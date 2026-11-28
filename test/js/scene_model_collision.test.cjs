@@ -120,3 +120,15 @@ test('line-of-sight and Fresnel entities are excluded from model collision heigh
     }
     f.probe.dispose();
 });
+
+test('collision profiler counts actual scheduled depth reads and resets without changing cache',()=>{
+    const f=fixture({cost:75});f.probe.setEnabled(true);
+    try{
+        assert.equal(f.probe.diagnostics(),null);f.probe.setDiagnosticsEnabled(true);
+        for(let i=0;i<10;i++)f.probe.collision(f.a,f.b);
+        assert.equal(f.probe.diagnostics().pickAttempts,0);f.flush();
+        const d=f.probe.diagnostics();assert.equal(d.queries,10);assert.equal(d.pickAttempts,1);assert.equal(d.pickMs,75);
+        f.probe.setDiagnosticsEnabled(false);assert.equal(f.probe.diagnostics(),null);
+        f.probe.setDiagnosticsEnabled(true);assert.equal(f.probe.diagnostics().pickAttempts,0);assert.equal(f.probe.diagnostics().cached,true);
+    }finally{f.probe.dispose();}
+});

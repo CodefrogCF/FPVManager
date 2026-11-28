@@ -569,10 +569,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
     if (!mounted || !_globeController.developerMenusEnabled) return;
     int? selected = routes.firstOrNull?.id;
     var repetitions = 1;
-    var structureTuning = false;
+    var matrixSelection = 0;
     var extrasProfile = 0;
     var rotationTest = false;
-    final choice = await showDialog<(int, int, bool, int, bool)>(
+    final choice = await showDialog<(int, int, int, int, bool)>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
@@ -618,19 +618,19 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                       ],
                       onChanged: (value) => refresh(() => selected = value),
                     ),
-                  DropdownButton<bool>(
+                  DropdownButton<int>(
                     key: const ValueKey('benchmark-matrix'),
-                    value: structureTuning,
+                    value: matrixSelection,
                     isExpanded: true,
                     items: [
                       DropdownMenuItem(
-                        value: false,
+                        value: 0,
                         child: Text(
                           german ? 'Layer / Funkanalyse' : 'Layers / radio',
                         ),
                       ),
                       DropdownMenuItem(
-                        value: true,
+                        value: 1,
                         child: Text(
                           german
                               ? 'Structures: LOD / Cache / Pfeiler'
@@ -638,9 +638,18 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 2,
+                        child: Text(
+                          german
+                              ? 'Infrastruktur: Tunnel / Hindernisse / Kollisionen'
+                              : 'Infrastructure: tunnels / obstacles / collisions',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
-                        refresh(() => structureTuning = value ?? false),
+                        refresh(() => matrixSelection = value ?? 0),
                   ),
                   Text(
                     german
@@ -658,7 +667,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    structureTuning
+                    matrixSelection == 2
+                        ? (german
+                              ? '7 Varianten, standardisierte Zusatzlayer je Fall. Modelle ergänzen Vektoren; Modellkollisionen sind beim Playback nur ein Konfigurationsvergleich.'
+                              : '7 cases, standardized extras per case. Models add to vectors; playback only compares collision configuration.')
+                        : matrixSelection == 1
                         ? (german
                               ? '12 Varianten. Structures wird je Variante neu initialisiert. Aufwärmrunde und Messflug werden getrennt ausgewertet; HTTP-Cache bleibt erhalten. SSE, Cache, Pfeiler (aus, eingefroren, nur Berechnung) und GPU-Zeitmessung werden einzeln variiert.'
                               : '12 cases. Recreate Structures per case; report warmup and measured pass separately; retain the HTTP cache. Vary SSE, cache, supports (off, frozen, compute only) and GPU timing separately.')
@@ -666,55 +679,59 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                               ? '6 Varianten, je eine Aufwärmrunde und ein Messflug. Cache bleibt erhalten. Messdaten lokal; JSON/CSV danach exportieren.'
                               : '6 cases, one warmup and one measured pass each. Caches retained. Local measurements; export JSON/CSV afterwards.'),
                   ),
-                  Text(
-                    german
-                        ? 'Vergleichsprofil (FOV 100°, Neigung 0°)'
-                        : 'Comparison profile (100° FOV, 0° tilt)',
-                  ),
-                  DropdownButton<int>(
-                    isExpanded: true,
-                    value: extrasProfile,
-                    items: [
-                      DropdownMenuItem(
-                        value: 0,
-                        child: Text(
-                          german ? 'Eigene Einstellungen' : 'Current settings',
+                  if (matrixSelection != 2) ...[
+                    Text(
+                      german
+                          ? 'Vergleichsprofil (FOV 100°, Neigung 0°)'
+                          : 'Comparison profile (100° FOV, 0° tilt)',
+                    ),
+                    DropdownButton<int>(
+                      isExpanded: true,
+                      value: extrasProfile,
+                      items: [
+                        DropdownMenuItem(
+                          value: 0,
+                          child: Text(
+                            german
+                                ? 'Eigene Einstellungen'
+                                : 'Current settings',
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 1,
-                        child: Text(
-                          german
-                              ? 'Tunnel / Hindernisse aus'
-                              : 'Tunnels / obstacles off',
+                        DropdownMenuItem(
+                          value: 1,
+                          child: Text(
+                            german
+                                ? 'Tunnel / Hindernisse aus'
+                                : 'Tunnels / obstacles off',
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 2,
-                        child: Text(
-                          german
-                              ? '3D-Tunnel / Hindernismodelle an'
-                              : '3D tunnels / obstacle models on',
+                        DropdownMenuItem(
+                          value: 2,
+                          child: Text(
+                            german
+                                ? '3D-Tunnel / Hindernismodelle an'
+                                : '3D tunnels / obstacle models on',
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 3,
-                        child: Text(
-                          german ? 'Nur 3D-Tunnel' : '3D tunnels only',
+                        DropdownMenuItem(
+                          value: 3,
+                          child: Text(
+                            german ? 'Nur 3D-Tunnel' : '3D tunnels only',
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 4,
-                        child: Text(
-                          german
-                              ? 'Nur Hindernismodelle'
-                              : 'Obstacle models only',
+                        DropdownMenuItem(
+                          value: 4,
+                          child: Text(
+                            german
+                                ? 'Nur Hindernismodelle'
+                                : 'Obstacle models only',
+                          ),
                         ),
-                      ),
-                    ],
-                    onChanged: (value) =>
-                        refresh(() => extrasProfile = value ?? 0),
-                  ),
+                      ],
+                      onChanged: (value) =>
+                          refresh(() => extrasProfile = value ?? 0),
+                    ),
+                  ],
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: rotationTest,
@@ -781,7 +798,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                   : () => Navigator.pop(dialogContext, (
                       selected!,
                       repetitions,
-                      structureTuning,
+                      matrixSelection,
                       extrasProfile,
                       rotationTest,
                     )),
@@ -824,7 +841,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         route,
         _simulationSettings,
         repetitions: choice.$2,
-        structureTuning: choice.$3,
+        structureTuning: choice.$3 == 1,
+        infrastructureTuning: choice.$3 == 2,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

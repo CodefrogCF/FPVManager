@@ -83,6 +83,44 @@ void main() {
     expect(BenchmarkCase.order(3, tuning: true).first, cases[6]);
   });
 
+  test(
+    'infrastructure matrix isolates model addition and collision preference',
+    () {
+      final cases = BenchmarkCase.infrastructureMatrix;
+      expect(cases.length, 7);
+      final vectors = cases.singleWhere(
+        (c) => c.id == 'infrastructure-vectors',
+      );
+      final models = cases.singleWhere((c) => c.id == 'infrastructure-models');
+      final noCollision = cases.singleWhere(
+        (c) => c.id == 'infrastructure-models-no-collisions',
+      );
+      expect(vectors.infrastructure!.vectors, isTrue);
+      expect(vectors.infrastructure!.models, isFalse);
+      expect(models.infrastructure!.vectors, isTrue);
+      expect(models.infrastructure!.models, isTrue);
+      expect(noCollision.infrastructure, (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: false,
+      ));
+      expect(models.structureTuning, noCollision.structureTuning);
+      expect(
+        cases.every((c) => c.layers.values.every((v) => v) && c.rf),
+        isTrue,
+      );
+      expect(
+        BenchmarkCase.order(2, infrastructure: true).toList(),
+        cases.reversed.toList(),
+      );
+      expect(
+        BenchmarkCase.order(3, infrastructure: true).toSet(),
+        cases.toSet(),
+      );
+    },
+  );
+
   test('benchmark summary uses quantiles of snapshots, not raw frames', () {
     expect(benchmarkPercentile([], .5), isNull);
     expect(benchmarkPercentile([40, 10, 30, 20], .5), 25);

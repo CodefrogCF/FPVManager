@@ -37,6 +37,12 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
         final ground = _map(scenery['groundAlignment']);
         final requests = _map(s['terrainRequests']);
         final layers = _map(s['layerStats']);
+        final infra = _map(s['infrastructure']);
+        final vectors = _map(infra['obstacleVectors']);
+        final models = _map(infra['obstacleModels']);
+        final tunnels = _map(infra['schematicTunnels']);
+        final collision = _map(infra['modelCollision']);
+        final supports = _map(s['bridgeSupports']);
         final age = s['frameAgeMs'];
         final fps = age is num && age <= 1500
             ? _number(s['renderFps'], 1)
@@ -69,6 +75,13 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             for (final kind in ['buildings', 'vegetation', 'structures'])
               if (layers[kind] is Map)
                 '$kind: ${_number(_map(layers[kind])['pending'])}/${_number(_map(layers[kind])['processing'])} · ${_mib(_map(layers[kind])['estimatedBytes'])} MiB',
+            if (infra.isNotEmpty) ...[
+              'Obs: ${_number(vectors['admittedFeatures'])} · models ready ${_number(models['ready'])}/${_number(models['requested'])}',
+              'Obs build/update ${_number(vectors['buildMs'], 1)}/${_number(vectors['updateMs'], 1)} ms',
+              'Tunnel ${_number(tunnels['admitted'])} · builds ${_number(tunnels['builds'])}',
+              'Bridge ${_number(supports['instances'])} · rebuilds ${_number(supports['fullRebuilds'])}',
+              'Collision picks ${_number(collision['pickAttempts'])} · ${_number(collision['pickMs'], 1)} ms',
+            ],
             'Scenery ${_number(scenery['residentModels'])} · loading ${_number(scenery['loading'])}',
             'Scenery FPC ${_mib(scenery['collisionBytes'])} MiB · Δ ${_number(scenery['activeCollisionTriangles'])}',
             if (ground.isNotEmpty) ...[

@@ -634,3 +634,25 @@ test('invalid OSM metadata is rejected without loading external assets or replac
   osmTags:{'man_made':'x'.repeat(101)}}]}),/Invalid/);
  p.vectors.dispose();
 });
+
+test('opt-in diagnostics distinguish reused and rebuilt obstacle records',async()=>{
+    const p=setup();
+    try{
+        assert.equal(p.vectors.diagnostics(),null);
+        p.vectors.setDiagnosticsEnabled(true);
+        await p.vectors.replace({revision:1,features:[line]});
+        let d=p.vectors.diagnostics();
+        assert.equal(d.vectors.loadedFeatures,1);assert.equal(d.vectors.sourceVertices,2);
+        assert.equal(d.vectors.admittedFeatures,1);assert.equal(d.vectors.polylineEntities,1);
+        assert.equal(d.vectors.fullRebuilds,1);assert.equal(d.vectors.rendered,null);
+        assert.equal(d.vectors.commands,null);assert.equal(d.models.requested,0);
+        const old=p.sources[0].entities.values[0];
+        await p.vectors.replace({revision:2,features:[line,{...line,id:'second'}]});
+        d=p.vectors.diagnostics();assert.equal(d.vectors.incrementalUpdates,1);
+        assert.equal(d.vectors.reusedFeatures,1);assert.equal(d.vectors.createdFeatures,2);
+        assert.equal(p.sources[0].entities.values[0],old);
+        p.vectors.setDiagnosticsEnabled(false);assert.equal(p.vectors.diagnostics(),null);
+        p.vectors.setDiagnosticsEnabled(true);d=p.vectors.diagnostics();
+        assert.equal(d.vectors.admittedFeatures,2);assert.equal(d.vectors.batches,0);
+    }finally{p.vectors.dispose();p.wms.dispose();}
+});

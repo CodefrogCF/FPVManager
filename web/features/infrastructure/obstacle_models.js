@@ -72,7 +72,23 @@
     // the original symbols until a model really is ready, also on load failure.
     function create(C,viewer) {
         const entries = new Map();
-        let disposed = false, stopAdded = null, stopRemoved = null;
+        let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
+        const now=()=>performance.now();
+        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0};else metrics=null;}
+        function diagnostics(ids){
+            if(!metrics)return null;
+            let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0;
+            const owners=new Set();
+            for(const [id,e] of entries){if(ids&&!ids.has(id))continue;requested++;if(e.primitive){primitives++;owners.add(e.primitive);}
+                if(e.primitive?.ready&&!e.failed){ready++;const stats=e.primitive.statistics;
+                    if(Number.isFinite(stats?.trianglesLength)&&Number.isFinite(stats?.geometryByteLength)){known++;triangles+=stats.trianglesLength;bytes+=stats.geometryByteLength;}}
+                if(e.failed)failed++;}
+            const list=viewer.scene.frameState?.commandList;
+            const ownerMatchedCommands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length:null;
+            return {...metrics,requested,primitives,ready,failed,pending:Math.max(0,requested-ready-failed),
+                statsKnownModels:known,triangles:known===ready?triangles:null,estimatedBytes:known===ready?bytes:null,
+                rendered:null,culled:null,instances:null,vertices:null,commands:null,ownerMatchedCommands,spatialChunks:null,gpuMs:null};
+        }
         function detach(entry) { entry.stopReady?.(); entry.stopError?.(); entry.stopReady=entry.stopError=null; }
         function display(entry,ready,failed=false) {
             entry.marker.point.distanceDisplayCondition = new C.DistanceDisplayCondition(ready ? entry.range : 0,Number.MAX_VALUE);
@@ -85,9 +101,12 @@
         stopAdded = viewer.scene.primitives?.primitiveAdded?.addEventListener(primitive => {
             const entry = entries.get(primitive.id?.id);
             if (!entry || disposed) return;
-            detach(entry); entry.primitive = primitive;
+            detach(entry); entry.primitive = primitive;entry.failed=false;
+            const d=metrics,started=d?now():0;if(d)d.primitiveAdded++;
             const showModel = ready => {
                 if (disposed || !entries.has(entry.entity.id) || entry.primitive !== primitive) return;
+                entry.failed=!ready;
+                if(d&&metrics===d){if(ready){d.readyEvents++;d.readyWallMs+=Math.max(0,now()-started);}else d.errorEvents++;}
                 display(entry,ready,!ready);
             };
             entry.stopReady = primitive.readyEvent.addEventListener(() => showModel(true));
@@ -97,13 +116,16 @@
         stopRemoved = viewer.scene.primitives?.primitiveRemoved?.addEventListener(primitive => {
             const entry=entries.get(primitive.id?.id);
             if (!entry || entry.primitive !== primitive || disposed) return;
-            detach(entry); entry.primitive=null; display(entry,false);
+            if(metrics)metrics.primitiveRemoved++;
+            detach(entry); entry.primitive=null;entry.failed=false; display(entry,false);
         });
         }
         return {
+            setDiagnosticsEnabled,diagnostics,
             add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null) {
                 const asset = uri(sourceType,agl,osmTags,coordinates);
                 if (!asset) return null;
+                const d=metrics,started=d?now():0;
                 listen();
                 const visibleRange=rangeFor(agl);
                 const entity = source.entities.add({position,show:false,model:{uri:asset,
@@ -112,17 +134,18 @@
                     runAnimations:false,shadows:C.ShadowMode.DISABLED,
                     distanceDisplayCondition:new C.DistanceDisplayCondition(0,visibleRange)}});
                 entries.set(entity.id,{entity,marker,stem,range:visibleRange});
+                if(d){d.created++;d.buildMs+=Math.max(0,now()-started);}
                 return entity;
             },
             remove(entity) {
                 const entry=entries.get(entity.id);
-                if (entry) { detach(entry); entries.delete(entity.id); }
+                if (entry) {const d=metrics,started=d?now():0;detach(entry); entries.delete(entity.id);if(d){d.removed++;d.disposeMs+=Math.max(0,now()-started);} }
                 if (!entries.size) { stopAdded?.(); stopRemoved?.(); stopAdded=stopRemoved=null; }
             },
             dispose() {
                 disposed = true; stopAdded?.(); stopRemoved?.();
                 for (const e of entries.values()) detach(e);
-                entries.clear();
+                entries.clear();metrics=null;
             }
         };
     }

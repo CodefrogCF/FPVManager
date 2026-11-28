@@ -69,3 +69,23 @@ test('performance mode also avoids rebuilding its already prepared solid-colour 
         assert.equal(primitive.appearance.isTranslucent(),false);
     }finally{service.dispose();}
 });
+
+test('tunnel profiler separates resident source mesh statistics from lazy collision preparation',async()=>{
+    const {C}=measuredCesium(),f=createViewer();
+    const service=T.create(C,f.viewer,()=>{},{sampleTerrain:async points=>points.map(()=>500)});
+    try{
+        assert.equal(service.performanceDiagnostics(),null);service.setDiagnosticsEnabled(true);service.setAutomaticEnabled(true);
+        const center={longitude:8.2,latitude:46.8+855/111319.49079327358};
+        await service.setAutomaticRoutes([route],center);
+        const d=service.performanceDiagnostics();assert.equal(d.visual.admitted,1);
+        assert.equal(d.visual.spatialChunks,1);assert.ok(d.visual.triangles>0);assert.ok(d.visual.estimatedBytes>0);
+        assert.equal(d.collision.meshBuilds,0);assert.equal(d.visual.rendered,null);
+        const point={...center,height:502};service.intersects(point,point);service.intersects(point,point);
+        const after=service.performanceDiagnostics();assert.equal(after.collision.queries,2);
+        assert.equal(after.collision.meshBuilds,1);assert.equal(after.collision.meshCacheHits,1);
+        assert.ok(after.collision.cachedTriangles>0);
+        service.setDiagnosticsEnabled(false);assert.equal(service.performanceDiagnostics(),null);
+        service.setDiagnosticsEnabled(true);assert.equal(service.performanceDiagnostics().visual.builds,0);
+        assert.equal(service.performanceDiagnostics().visual.triangles,d.visual.triangles);
+    }finally{service.dispose();}
+});

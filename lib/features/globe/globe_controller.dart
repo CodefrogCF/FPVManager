@@ -228,6 +228,7 @@ class GlobeController extends ChangeNotifier {
     );
     if (_disposed) return;
     if (!developerMenusEnabled) {
+      obstacles.setDiagnosticsEnabled(false);
       if (liveRadio.diagnosticsEnabled) liveRadio.setDiagnosticsEnabled(false);
       if (_ready) {
         // Visual debugging is independent of navigation and collisions.
@@ -476,6 +477,7 @@ class GlobeController extends ChangeNotifier {
   bool get vegetation3dVisible => _preferences.vegetation3dVisible;
   bool get structures3dVisible => _preferences.structures3dVisible;
   bool get sceneModelCollisionsEnabled =>
+      _benchmarkModelCollisionsOverride ??
       _preferences.sceneModelCollisionsEnabled;
   double get structuresOpacity => _preferences.structuresOpacity;
   double get tunnelRoutesOpacity => _preferences.tunnelRoutesOpacity;
@@ -1294,6 +1296,7 @@ class GlobeController extends ChangeNotifier {
   bool _benchmarkActive = false;
   bool get benchmarkActive => _benchmarkActive;
   bool? _benchmarkExtrasOverride;
+  bool? _benchmarkModelCollisionsOverride;
   bool get _effectiveSchematicTunnel3dEnabled =>
       _benchmarkExtrasOverride ?? schematicTunnel3dEnabled;
 
@@ -1332,6 +1335,8 @@ class GlobeController extends ChangeNotifier {
   Future<void> setBenchmarkExtras(
     bool enabled, {
     bool? obstaclesEnabled,
+    bool? obstacleModelsEnabled,
+    bool? modelCollisionsEnabled,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1341,7 +1346,14 @@ class GlobeController extends ChangeNotifier {
     }
     _benchmarkExtrasOverride = enabled;
     await _request({..._tunnelCommand, 'routesVisible': false});
-    await obstacles.setBenchmarkExtras(obstaclesEnabled ?? enabled);
+    await obstacles.setBenchmarkExtras(
+      obstaclesEnabled ?? enabled,
+      modelsEnabled: obstacleModelsEnabled,
+    );
+    if (_benchmarkModelCollisionsOverride != modelCollisionsEnabled) {
+      _benchmarkModelCollisionsOverride = modelCollisionsEnabled;
+      await _request(_sceneCommand());
+    }
   }
 
   Future<Map<String, dynamic>> benchmarkRotationPose(
@@ -1434,7 +1446,14 @@ class GlobeController extends ChangeNotifier {
           try {
             if (_ready && !_disposed) await _request(_tunnelCommand);
           } finally {
-            await obstacles.setBenchmarkExtras(null);
+            try {
+              await obstacles.setBenchmarkExtras(null);
+            } finally {
+              if (_benchmarkModelCollisionsOverride != null) {
+                _benchmarkModelCollisionsOverride = null;
+                if (_ready && !_disposed) await _request(_sceneCommand());
+              }
+            }
           }
         }
       } finally {
@@ -2644,16 +2663,32 @@ class GlobeController extends ChangeNotifier {
     String action = 'snapshot',
     bool gpuTiming = true,
     bool benchmarkWarmup = false,
-  }) {
+  }) async {
     if (!{'start', 'stop', 'snapshot'}.contains(action)) {
       throw ArgumentError.value(action, 'action');
     }
-    return _request({
+    if (action == 'stop') obstacles.setDiagnosticsEnabled(false);
+    final response = await _request({
       'type': 'scene-performance',
       'action': action,
       if (action == 'start' && !gpuTiming) 'gpuTiming': false,
       if (action == 'start' && benchmarkWarmup) 'benchmarkWarmup': true,
     });
+    if (action == 'start' && response['running'] == true) {
+      obstacles.setDiagnosticsEnabled(true);
+    }
+    final local = obstacles.performanceDiagnostics;
+    if (response['running'] == true && local != null) {
+      return {
+        ...response,
+        'infrastructure': {
+          if (response['infrastructure'] is Map)
+            ...(response['infrastructure'] as Map),
+          'obstacleDiscovery': local,
+        },
+      };
+    }
+    return response;
   }
 
   /// On-demand, local-only simulator timing metrics; never broadcast every

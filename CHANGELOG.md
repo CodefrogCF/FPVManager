@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.20.2]
+
+### Added
+
+- Add independent Developer performance diagnostics for obstacle vectors, obstacle models, schematic tunnels, bridge supports, infrastructure discovery and collision processing.
+- Track geometry lifecycle, primitive replacements, resource reuse, mesh complexity, estimated memory consumption and processing times.
+- Add a seven-case infrastructure benchmark matrix isolating tunnel rendering, obstacle vectors, additional obstacle models, model collision settings and synthetic bridge supports.
+- Record separate setup, discovery/warmup and measured revisit statistics, including initial cache occupancy.
+- Extend the Developer performance overlay and backward-compatible JSON/CSV exports with infrastructure-specific metrics.
+
+### Changed
+
+- Explicitly distinguish unavailable metrics from zero-cost observations.
+- Increase the bounded performance export limit to 32 MiB.
+- Document infrastructure diagnostics, benchmark interpretation and measurement limitations without changing flight physics, collision accuracy or RF precision.
+
 ## [0.20.1] - unreleased
 
 ### Performance and scene reliability

@@ -406,9 +406,15 @@
         const audit=[];
         const idHash=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16).padStart(8,'0');};
         function auditEvent(id,reason){if(!metrics)return;audit.push(`${idHash(id)}:${reason}`);if(audit.length>6)audit.shift();}
+        function removeSupportPrimitive(){
+            if(!primitive)return;
+            const d=metrics,start=d?now():0;
+            scene.primitives.remove(primitive);primitive=null;
+            if(d){d.primitiveDisposals++;d.primitiveDisposeMs+=Math.max(0,now()-start);}
+        }
         function clear(preserve=false,reason='reset'){
             if(metrics&&supports.length){metrics.supportCleared+=supports.length;metrics.lastRemovalReason=reason;for(const p of supports)auditEvent(p.id,reason);}
-            if(primitive){scene.primitives.remove(primitive);primitive=null;}
+            removeSupportPrimitive();
             supports=[];if(!preserve)validatedSupports.clear();drawSignature=null;credits(false);scene.requestRender?.();
         }
         function focus(){
@@ -534,7 +540,7 @@
             }
             if(!next.length){clear(sessionReuse,reason);return;}
             if(hidden()){
-                if(primitive){scene.primitives.remove(primitive);primitive=null;}
+                removeSupportPrimitive();
                 supports=next;drawSignature=null;credits(false);scene.requestRender?.();return;
             }
             const signature=JSON.stringify([opacity,next.map(p=>[p.id,p.longitude,p.latitude,p.bottom,p.top,p.radius]).sort((a,b)=>a[0].localeCompare(b[0]))]);
@@ -552,7 +558,7 @@
                 appearance:new C.PerInstanceColorAppearance({closed:true,translucent:opacity<1}),
                 shadows:C.ShadowMode?.DISABLED});
             scene.primitives.add(nextPrimitive);
-            if(primitive)scene.primitives.remove(primitive);
+            if(primitive){if(d)d.primitiveReplacements++;removeSupportPrimitive();}
             primitive=nextPrimitive;supports=next;drawSignature=signature;credits(true);scene.requestRender?.();
             if(d){d.geometryBuilds++;d.geometryBuildMs+=Math.max(0,now()-started);}
         }
@@ -1053,11 +1059,18 @@
             freezeContaminated=detailedActive>0;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
         return {hasGeometry:()=>supports.length>0,setEnabled,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
-            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
+            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
             diagnostics(){let fingerprint=2166136261;if(metrics)for(const p of [...supports].sort((a,b)=>a.id.localeCompare(b.id))){
                 const value=JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius]);
                 for(let i=0;i<value.length;i++)fingerprint=Math.imul(fingerprint^value.charCodeAt(i),16777619);
-            }return metrics?{...metrics,supportTransformHash:(fingerprint>>>0).toString(16).padStart(8,'0'),sessionSupportEntries:validatedSupports.size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:primitive&&!hidden()?supports.length:0,computedSupports:supports.length,...discoveryDiagnostics()}:null;},
+            }return metrics?{...metrics,supportTransformHash:(fingerprint>>>0).toString(16).padStart(8,'0'),sessionSupportEntries:validatedSupports.size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:primitive&&!hidden()?supports.length:0,computedSupports:supports.length,primitives:primitive?1:0,instances:primitive?supports.length:0,
+                fullRebuilds:metrics.primitiveReplacements,incrementalUpdates:0,spatialChunks:primitive?1:0,
+                // Cesium 1.145 cylinder (12 slices, position + normal): 48 vertices, 44 triangles.
+                vertices:primitive?supports.length*48:0,triangles:primitive?supports.length*44:0,
+                estimatedBytes:primitive?supports.length*1992:0,
+                commands:Array.isArray(scene.frameState?.commandList)&&scene.frameState.commandList.length<=8192?
+                    scene.frameState.commandList.filter(c=>primitive&&c.owner===primitive).length:null,
+                rendered:null,culled:null,gpuMs:null,...discoveryDiagnostics()}:null;},
             dispose(){if(disposed)return;disposed=true;enabled=false;++revision;controller?.abort();pending=null;
                 removeFrame?.();clear();cache=null;groundCache.clear();invalidateDeckCache();deckTileset=null;metrics=null;sourceSets.clear();disposeDiscovery();}};
     }

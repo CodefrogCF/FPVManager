@@ -61,7 +61,7 @@ class MainActivity : FlutterActivity() {
             val allowedSize = when {
                 profile -> 128 * 1024
                 backup || scenery -> 64 * 1024 * 1024
-                performance -> 16 * 1024 * 1024
+                performance -> 32 * 1024 * 1024
                 else -> 4 * 1024 * 1024
             }
             if (bytes == null || bytes.isEmpty() || bytes.size > allowedSize || name == null ||

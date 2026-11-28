@@ -720,7 +720,14 @@
         // all fallback services. Overall cancellation is reserved for dispose.
         const SOURCE_TIMEOUT_MS = Number.isInteger(requestTimeoutMs) &&
             requestTimeoutMs >= 10 && requestTimeoutMs <= 30000 ? requestTimeoutMs : 7000;
-        let rescanAfterPending = false;
+        let rescanAfterPending = false, scanMetrics=null;
+        function setDiagnosticsEnabled(value){if(value)scanMetrics??={scans:0,scanWallMs:0,cacheHits:0,scanFailures:0,flightQueries:0,flightQueryWallMs:0};else scanMetrics=null;}
+        async function scan(options,signal){
+            const d=scanMetrics,start=d?now():0;if(d)d.scans++;
+            try{const result=await scanInternal(options,signal);if(d&&result.fromCache)d.cacheHits++;return result;}
+            catch(error){if(d)d.scanFailures++;throw error;}
+            finally{if(d)d.scanWallMs+=Math.max(0,now()-start);}
+        }
         const scanCache = new Map();
         const cachedScanKey = (box, preferTagged) =>
             `${preferTagged?'tagged':'official'}:${box.map(v=>Math.round(v*250)/250).join(',')}`;
@@ -877,7 +884,8 @@
                 onRoutes(data.routes,center);
                 return true;
             })();
-            try{return await flightQuery;}finally{flightQuery=null;}
+            const d=scanMetrics,start=d?now():0;if(d)d.flightQueries++;
+            try{return await flightQuery;}finally{flightQuery=null;if(d)d.flightQueryWallMs+=Math.max(0,now()-start);}
         }
         function setAutomatic(enabled, refresh = false) {
             if (typeof enabled !== 'boolean' || typeof refresh !== 'boolean')
@@ -905,7 +913,7 @@
             updateVisibility();
             draw();return {visible, automatic, explorationAllowed:allowed, count:items.length};
         }
-        async function scan({longitude,latitude,radiusMeters = 600,preferTagged = false,viewportBox = null,catalogueOnly=false} = {},signal) {
+        async function scanInternal({longitude,latitude,radiusMeters = 600,preferTagged = false,viewportBox = null,catalogueOnly=false} = {},signal) {
             if (disposed || (!visible&&!catalogueOnly)) throw Error('Enable tunnel routes first.');
             if (!isOnline() && !offlineIndex) throw Error('No bundled tunnel index and no online tunnel source.');
             const area = bounds(longitude, latitude, radiusMeters);
@@ -1106,7 +1114,8 @@
                 datasetSource:route.source,sourceId:route.sourceId,portalsVerified:false,heightReference:'unavailable'});
             return true;
         }
-        return {set,setAutomatic,prefetchFlight,scan,focus,explore,stop,pick,
+        return {set,setAutomatic,prefetchFlight,scan,focus,explore,stop,pick,setDiagnosticsEnabled,
+            performanceDiagnostics:()=>scanMetrics?{...scanMetrics,loadedRoutes:items.length,cacheEntries:scanCache.size,pending:Number(pending)+Number(!!flightQuery)}:null,
             snapshot(){return {routes:items.map(r=>({...r,coordinates:r.coordinates.map(p=>[...p])})),
                 center:itemsCenter && {...itemsCenter}};},
             geometry(routeId){const r=routeById(routeId);return {id:r.id,source:r.source,sourceId:r.sourceId,
@@ -2723,7 +2732,14 @@
         }
         return {min,max,triangles,triangleBounds};
     }
-    function collisionMesh(model){
+    function collisionMesh(model,metrics=null){
+        const cached=collisionCache.get(model);
+        if(cached){if(metrics)metrics.meshCacheHits++;return cached;}
+        const start=metrics?performance.now():0;
+        try{const mesh=buildCollisionMesh(model);if(metrics){metrics.meshBuilds++;metrics.meshTrianglesBuilt+=mesh.triangleCount;}return mesh;}
+        finally{if(metrics)metrics.meshBuildMs+=Math.max(0,performance.now()-start);}
+    }
+    function buildCollisionMesh(model){
         let mesh=collisionCache.get(model);
         if(mesh)return mesh;
         if(model.kind==='georeferenced-trimesh'){
@@ -2775,11 +2791,11 @@
         collisionCache.set(model,mesh);
         return mesh;
     }
-    function collision(model,a,b,radius=.25){
+    function collision(model,a,b,radius=.25,metrics=null){
         if(!model||!a||!b||!finite(radius)||radius<0||radius>1||
             ![a.longitude,a.latitude,a.height,b.longitude,b.latitude,b.height].every(finite))return false;
         const dist=Math.hypot(length(a,b),b.height-a.height);
-        const mesh=collisionMesh(model),p=sub(ecef(a.longitude,a.latitude,a.height),mesh.origin),
+        const mesh=collisionMesh(model,metrics),p=sub(ecef(a.longitude,a.latitude,a.height),mesh.origin),
             q=sub(ecef(b.longitude,b.latitude,b.height),mesh.origin),r2=radius*radius+1e-10;
         const padding=radius+1e-6,
             minX=Math.min(p[0],q[0])-padding,maxX=Math.max(p[0],q[0])+padding,
@@ -2834,7 +2850,39 @@
         let autoApertureMaterial=null,autoMaterialPrevious=null,autoMaterialIdentity=null,activeApertureSpecs=[],apertureRevision=0;
         let lastAutoSignature=null,autoInFlightSignature=null,autoCompletedAt=-Infinity;
         let autoPortals=null,lastRequestedRoutes=null,lastRequestedCenter=null;
-        let autoDiagnostics={considered:0,skipped:0,reason:null,clipped:0};
+        let autoDiagnostics={considered:0,skipped:0,reason:null,clipped:0}, perf=null;
+        const geometryStats=new WeakMap();
+        function children(p){return C.PrimitiveCollection&&p instanceof C.PrimitiveCollection&&typeof p.get==='function'?
+            Array.from({length:p.length},(_,i)=>p.get(i)):[p];}
+        function setDiagnosticsEnabled(value){if(value)perf??={builds:0,buildMs:0,disposals:0,disposeMs:0,
+            routeUpdates:0,routeUpdateWallMs:0,reusedUpdates:0,replacedWindows:0,reusedWindows:0,newWindows:0,
+            meshBuilds:0,meshBuildMs:0,meshTrianglesBuilt:0,meshCacheHits:0,collisionQueries:0,collisionQueryMs:0};else perf=null;}
+        function removePrimitive(p){const d=perf,start=d?performance.now():0;const result=scene.primitives.remove(p);
+            if(d&&result!==false){d.disposals++;d.disposeMs+=Math.max(0,performance.now()-start);}return result;}
+        function performanceDiagnostics(){
+            if(!perf)return null;
+            const entries=autoModels.map(e=>e.primitive);if(primitive)entries.push(primitive);
+            let primitives=0,instances=0,vertices=0,triangles=0,bytes=0,unknown=false,admitted=0,readyCount=0;
+            const owners=new Set();
+            for(const p of entries){const members=children(p);for(const member of members)owners.add(member);
+                primitives+=members.length;if(p.show!==false)admitted++;if(members.length&&members.every(x=>x.ready===true))readyCount++;
+                const g=geometryStats.get(p);if(!g||g.unknown){unknown=true;continue;}
+                instances+=g.instances;vertices+=g.vertices;triangles+=g.triangles;bytes+=g.bytes;
+            }
+            const list=scene.frameState?.commandList;
+            const commands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length:null;
+            const residentModels=autoModels.map(e=>e.model);if(model)residentModels.push(model);
+            let cachedMeshes=0,cachedTriangles=0;for(const m of residentModels){const mesh=collisionCache.get(m);if(mesh){cachedMeshes++;cachedTriangles+=mesh.triangleCount;}}
+            return {visual:{builds:perf.builds,buildMs:perf.buildMs,disposals:perf.disposals,disposeMs:perf.disposeMs,
+                routeUpdates:perf.routeUpdates,routeUpdateWallMs:perf.routeUpdateWallMs,reusedUpdates:perf.reusedUpdates,
+                replacedWindows:perf.replacedWindows,reusedWindows:perf.reusedWindows,newWindows:perf.newWindows,
+                loadedRoutes:lastRequestedRoutes?.length??0,admitted,ready:readyCount,pending:!!autoInFlightSignature||pending,
+                spatialChunks:entries.length,primitives,instances:unknown?null:instances,vertices:unknown?null:vertices,
+                triangles:unknown?null:triangles,estimatedBytes:unknown?null:bytes,rendered:null,culled:null,commands,gpuMs:null,
+                apertureCount:activeApertureSpecs.length},collision:{meshBuilds:perf.meshBuilds,meshBuildMs:perf.meshBuildMs,
+                meshTrianglesBuilt:perf.meshTrianglesBuilt,meshCacheHits:perf.meshCacheHits,queries:perf.collisionQueries,queryMs:perf.collisionQueryMs,
+                cachedMeshes,cachedTriangles,enabled:collisionEnabled,automaticEnabled:autoEnabled}};
+        }
         const attributionApi=(typeof module==='object'&&module.exports?require('../map/map_providers.js'):globalThis.FPVMapProviders)??{
             retainStaticCredit:(display,credit)=>display?.addStaticCredit?.(credit),
             releaseStaticCredit:(display,credit)=>display?.removeStaticCredit?.(credit)};
@@ -2859,6 +2907,22 @@
                 error:error??autoDiagnostics.reason});
         }
         function createPrimitive(next){
+            const d=perf,start=d?performance.now():0;
+            const p=buildPrimitive(next);
+            // Capture source-buffer sizes before Cesium releases geometryInstances.
+            const g={instances:0,vertices:0,triangles:0,bytes:0,unknown:false};
+            for(const child of children(p)){
+                if(!child.geometryInstances){g.unknown=true;continue;}
+                for(const instance of [].concat(child.geometryInstances)){
+                    const geom=instance.geometry;if(!geom?.attributes?.position?.values||!geom.indices){g.unknown=true;continue;}
+                    g.instances++;g.vertices+=geom.attributes.position.values.length/3;
+                    g.triangles+=geom.indices.length/3;g.bytes+=geom.indices.byteLength;
+                    for(const attribute of Object.values(geom.attributes))g.bytes+=attribute?.values?.byteLength??0;
+                }
+            }
+            geometryStats.set(p,g);if(d){d.builds++;d.buildMs+=Math.max(0,performance.now()-start);}return p;
+        }
+        function buildPrimitive(next){
             // Keep the collision triangle mesh unchanged. Draw the synthetic
             // tunnel with separate face materials and built-in road markings;
             // a single Cesium primitive batches all instances on mobile.
@@ -3142,7 +3206,7 @@
         function clearAuto(){
             ++autoRevision;lastAutoSignature=null;autoInFlightSignature=null;
             autoCompletedAt=-Infinity;releaseAutoAperture();releaseAutoPortals();
-            for(const entry of autoModels)scene.primitives.remove(entry.primitive);
+            for(const entry of autoModels)removePrimitive(entry.primitive);
             autoModels=[];lastInterior=null;lastRequestedRoutes=null;lastRequestedCenter=null;
             autoDiagnostics={considered:0,skipped:0,reason:null,clipped:0};
             scene.requestRender?.();publishAutomatic();
@@ -3527,6 +3591,11 @@
             }
         }
         async function setAutomaticRoutes(routes,center){
+            const d=perf,start=d?performance.now():0;if(d)d.routeUpdates++;
+            try{const result=await setAutomaticRoutesInternal(routes,center);if(d&&result.reused)d.reusedUpdates++;return result;}
+            finally{if(d)d.routeUpdateWallMs+=Math.max(0,performance.now()-start);}
+        }
+        async function setAutomaticRoutesInternal(routes,center){
             if(disposed||!autoEnabled)return {count:autoModels.length};
             if(!Array.isArray(routes)||routes.length>160)throw Error('Invalid automatic tunnel routes');
             lastRequestedRoutes=routes;lastRequestedCenter=center;
@@ -3651,7 +3720,7 @@
             const batchSize=isSimulating()?1:AUTO_BATCH;
             for(let i=0;i<candidates.length&&chosen.length<budget;i+=batchSize){
                 if(token!==autoRevision||disposed){
-                    for(const entry of added)scene.primitives.remove(entry.primitive);
+                    for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
                     return {count:autoModels.length,cancelled:true};
                 }
@@ -3675,7 +3744,7 @@
                 let result={heights:[],terrainError:null};
                 if(pending.length)result=await elevations(pending);
                 if(token!==autoRevision||disposed){
-                    for(const entry of added)scene.primitives.remove(entry.primitive);
+                    for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
                     return {count:autoModels.length,cancelled:true};
                 }
@@ -3727,7 +3796,7 @@
                                 portalApproachHeights:approaches,portalContextHeights:lateral,
                                 globalEndpointHeights:entry.route.resolvedSourceEndpointHeights||originalHeights,junctionEndpointHeights});
                         if(token!==autoRevision||disposed){
-                            for(const staged of added)scene.primitives.remove(staged.primitive);
+                            for(const staged of added)removePrimitive(staged.primitive);
                             if(token===autoRevision)autoInFlightSignature=null;
                             return {count:autoModels.length,cancelled:true};
                         }
@@ -3770,7 +3839,7 @@
                 }
             }
             if(token!==autoRevision||disposed){
-                for(const entry of added)scene.primitives.remove(entry.primitive);
+                for(const entry of added)removePrimitive(entry.primitive);
                 if(token===autoRevision)autoInFlightSignature=null;
                 return {count:autoModels.length,cancelled:true};
             }
@@ -3813,12 +3882,12 @@
                     // and height sources at the portal.
                     for(let i=chosen.length-1;i>=0;i--)if(chosen[i].id===occupied.id){
                         const replacement=chosen.splice(i,1)[0],staged=added.indexOf(replacement);
-                        if(staged>=0){added.splice(staged,1);scene.primitives.remove(replacement.primitive);}
+                        if(staged>=0){added.splice(staged,1);removePrimitive(replacement.primitive);}
                     }
                     if(chosen.length>=budget){
                         const evicted=chosen.pop();
                         const staged=added.indexOf(evicted);
-                        if(staged>=0){added.splice(staged,1);scene.primitives.remove(evicted.primitive);}
+                        if(staged>=0){added.splice(staged,1);removePrimitive(evicted.primitive);}
                     }
                     chosen.unshift({...occupied,bridgeHeightCheckedAt:now()});pinnedForFlight=true;
                 }
@@ -3830,7 +3899,7 @@
             for(const planned of attachJunctionOpenings(junctionPlan)){
                 if(isSimulating())await yieldToFrame();
                 if(token!==autoRevision||disposed){
-                    for(const entry of added)scene.primitives.remove(entry.primitive);
+                    for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
                     return {count:autoModels.length,cancelled:true};
                 }
@@ -3838,7 +3907,7 @@
                 const replacement=createPrimitive(planned.model);
                 scene.primitives.add(replacement);
                 const staged=added.findIndex(other=>other.primitive===entry.primitive);
-                if(staged>=0){scene.primitives.remove(entry.primitive);added.splice(staged,1);}
+                if(staged>=0){removePrimitive(entry.primitive);added.splice(staged,1);}
                 const updated={...entry,model:planned.model,primitive:replacement};
                 added.push(updated);chosen[index]=updated;
             }
@@ -3857,18 +3926,20 @@
                 // distant viewport tunnels retain their lazy collision cache.
                 await yieldToFrame();
                 if(token!==autoRevision||disposed){
-                    for(const entry of added)scene.primitives.remove(entry.primitive);
+                    for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
                     return {count:autoModels.length,cancelled:true};
                 }
                 // The pilot can move during the yield. Warm at most one
                 // currently occupied staged model, after all junction cuts.
                 const occupied=occupiedStagedEntry();
-                if(occupied)collisionMesh(occupied.model);
+                if(occupied)collisionMesh(occupied.model,perf);
             }
             releaseAutoPortals();
             const keep=new Set(chosen.map(entry=>entry.primitive));
-            for(const entry of autoModels)if(!keep.has(entry.primitive))scene.primitives.remove(entry.primitive);
+            for(const entry of autoModels)if(!keep.has(entry.primitive))removePrimitive(entry.primitive);
+            if(perf){const old=new Map(autoModels.map(e=>[e.id,e.primitive]));for(const e of chosen){
+                if(!old.has(e.id))perf.newWindows++;else if(old.get(e.id)===e.primitive)perf.reusedWindows++;else perf.replacedWindows++;}}
             autoModels=chosen;lastAutoSignature=signature;autoCompletedAt=now();
             autoInFlightSignature=null;
             for(const entry of autoModels)entry.primitive.show=!model||entry.id!==model.identity;
@@ -3907,7 +3978,7 @@
             collisionTriangles:model?.collisionGeometry?.triangles.length??null,error});}
         function stop(){
             ++revision;flight=false;pending=false;model=null;
-            if(primitive){scene.primitives.remove(primitive);primitive=null;}
+            if(primitive){removePrimitive(primitive);primitive=null;}
             if(clipping){
                 if(scene.globe.clippingPolygons===clipping)scene.globe.clippingPolygons=oldClipping;
                 clipping=null;oldClipping=null;
@@ -4226,11 +4297,15 @@
             return true;
         }
         function intersects(a,b){
-            if(flight&&model)return collision(model,a,b);
+            const d=perf,start=d?performance.now():0;if(d)d.collisionQueries++;
+            try{return intersectsInternal(a,b,d);}finally{if(d)d.collisionQueryMs+=Math.max(0,performance.now()-start);}
+        }
+        function intersectsInternal(a,b,d){
+            if(flight&&model)return collision(model,a,b,.25,d);
             // Opting into simulated 3D tunnels also enables their geometry
             // collision: there must not be invisible pass-through walls.
-            if(autoEnabled&&autoModels.some(entry=>nearEntry(entry,a,b)&&collision(entry.model,a,b)))return true;
-            return collisionEnabled&&!!model&&collision(model,a,b);
+            if(autoEnabled&&autoModels.some(entry=>nearEntry(entry,a,b)&&collision(entry.model,a,b,.25,d)))return true;
+            return collisionEnabled&&!!model&&collision(model,a,b,.25,d);
         }
         function diagnostics(){
             // Local, read-only developer snapshot; no network, telemetry or
@@ -4265,7 +4340,7 @@
             flightCoverageTarget,artificialBoundaryNear,
             apertureSpecs:()=>activeApertureSpecs.map(spec=>({...spec,forward:{...spec.forward}})),
             apertureRevision:()=>apertureRevision,
-            setAutomaticEnabled,setAutomaticRoutes,setPerformanceProfile,diagnostics,
+            setAutomaticEnabled,setAutomaticRoutes,setPerformanceProfile,diagnostics,setDiagnosticsEnabled,performanceDiagnostics,
             get flight(){return flight;},get model(){return model;},stop,
             dispose(){if(disposed)return;stop();clearAuto();removeAutoClipFrame?.();disposed=true;},status(){return {ready:!!model,flight,pending,
                 collisionEnabled,autoEnabled,autoCount:autoModels.length,quality:model?.quality??null};}};
@@ -4584,7 +4659,9 @@
         setTimer=setTimeout,clearTimer=clearTimeout}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
-        let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision();
+        let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
+        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0};else metrics=null;}
+        function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached}:null;}
         const horizontalDistance=(a,b)=>Math.hypot((a.longitude-b.longitude)*111320*
             Math.cos((a.latitude+b.latitude)*Math.PI/360),(a.latitude-b.latitude)*111320);
         function supported(){
@@ -4612,7 +4689,7 @@
             timer=null;
             const target=requested;requested=null;
             if(!target||!supported()||now()<nextSampleAt)return;
-            const time=now();nextSampleAt=time+MIN_INTERVAL_MS;
+            const time=now(),d=metrics;nextSampleAt=time+MIN_INTERVAL_MS;if(d)d.pickAttempts++;
             try{
                 const point=C.Cartographic.fromDegrees(target.longitude,target.latitude);
                 const top=scene.sampleHeight(point,visualOnlyExclusions(),.5),
@@ -4622,7 +4699,7 @@
                     Math.max(MIN_INTERVAL_MS,lastSampleMs*12));
                 cached=Number.isFinite(top)&&Number.isFinite(ground)?
                     {...target,top,ground,at:sampled}:null;
-            }catch(_){cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}
+            }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{if(d)d.pickMs+=Math.max(0,now()-time);}
         }
         // Depth reads can force an offscreen scene render and a GPU readback.
         // The simulation only consumes a nearby, recent result. Coalesce all
@@ -4642,6 +4719,7 @@
             return {enabled};
         }
         function collision(from,to,radius=.25){
+            if(metrics)metrics.queries++;
             const revision=exclusionRevision();if(revision!==lastExclusionRevision){lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
             if(!supported()||!Number.isFinite(radius)||radius<0||radius>1||
                 !from||!to||![from.latitude,from.longitude,from.height,
@@ -4671,7 +4749,7 @@
             }
             return false;
         }
-        return {setEnabled,collision,dispose(){
+        return {setEnabled,collision,setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;requested=cached=null;removePost?.();
             if(timer!==null){clearTimer(timer);timer=null;}
         },

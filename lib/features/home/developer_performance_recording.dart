@@ -10,7 +10,7 @@ class DeveloperPerformanceRecording {
   static const maxSamples = 600;
   static const maxBenchmarkSamples = 1500;
   // Keep in sync with the Android savePerformance channel limit.
-  static const maxExportBytes = 16 * 1024 * 1024;
+  static const maxExportBytes = 32 * 1024 * 1024;
   DeveloperPerformanceRecording({this.sampleLimit = maxSamples})
     : assert(sampleLimit > 0 && sampleLimit <= maxBenchmarkSamples);
   final int sampleLimit;
@@ -51,6 +51,11 @@ class DeveloperPerformanceRecording {
           }
           flatten('$prefix.$key', entry.value);
         }
+      } else if (value == null &&
+          (prefix.startsWith('infrastructure.') ||
+              prefix.startsWith('bridgeSupports.'))) {
+        // Explicitly unavailable; null in JSON and blank in CSV.
+        row[prefix] = null;
       } else if (value is num && value.isFinite || value is bool) {
         row[prefix] = value;
       } else if (value is String &&
@@ -89,6 +94,7 @@ class DeveloperPerformanceRecording {
       'sceneCommands',
       'sceneTileLoading',
       'bridgeSupports',
+      'infrastructure',
       'bridgeCommands',
       'animationCadence',
       'canvas',
@@ -152,7 +158,7 @@ class DeveloperPerformanceRecording {
   Uint8List encodeForExport({required bool csv}) {
     final bytes = encode(csv: csv);
     if (bytes.length > maxExportBytes) {
-      throw StateError('Diagnostic export exceeds 16 MiB');
+      throw StateError('Diagnostic export exceeds 32 MiB');
     }
     return bytes;
   }

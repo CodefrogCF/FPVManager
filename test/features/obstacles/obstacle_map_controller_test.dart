@@ -135,6 +135,23 @@ void main() {
         await globe.setBenchmarkExtras(false, obstaclesEnabled: true);
         expect(globe.benchmarkMapSettings['schematicTunnels'], isFalse);
         expect(globe.obstacles.modelsVisible, isTrue);
+        await globe.setBenchmarkExtras(
+          false,
+          obstaclesEnabled: true,
+          obstacleModelsEnabled: false,
+          modelCollisionsEnabled: false,
+        );
+        expect(globe.obstacles.vectorsVisible, isTrue);
+        expect(globe.obstacles.modelsVisible, isFalse);
+        expect(globe.benchmarkMapSettings['modelCollisions'], isFalse);
+        await globe.setBenchmarkExtras(
+          false,
+          obstaclesEnabled: true,
+          obstacleModelsEnabled: true,
+          modelCollisionsEnabled: true,
+        );
+        expect(globe.obstacles.modelsVisible, isTrue);
+        expect(globe.benchmarkMapSettings['modelCollisions'], isTrue);
         expect(globe.schematicTunnel3dEnabled, isFalse);
       } finally {
         await globe.endBenchmark();
@@ -145,6 +162,7 @@ void main() {
         'obstacleModels',
         'obstacleVectors',
         'hazardAreas',
+        'modelCollisions',
       ]) {
         expect(globe.benchmarkMapSettings[key], before[key]);
       }

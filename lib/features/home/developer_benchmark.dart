@@ -30,12 +30,15 @@ class BenchmarkCase {
     this.bridgeSupports = true,
     this.gpuTiming = true,
     this.bridgeMode = 0,
+    this.infrastructure,
   }) : assert((sse == null) == (cacheMiB == null));
   final String id;
   final bool buildings, structures, vegetation, rf, bridgeSupports, gpuTiming;
   final int? sse, cacheMiB;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
   final int bridgeMode;
+  final ({bool tunnels, bool vectors, bool models, bool collisions})?
+  infrastructure;
   Map<String, Object>? get structureTuning => sse == null
       ? null
       : {
@@ -98,8 +101,99 @@ class BenchmarkCase {
       gpuTiming: false,
     ),
   ];
-  static Iterable<BenchmarkCase> order(int repetition, {bool tuning = false}) {
-    final cases = tuning ? structureMatrix : matrix;
+  // Models are an addition to the vector source (fallback markers/stems stay
+  // available). Collision-off affects the model preference, not mandatory
+  // tunnel walls. Playback does not exercise flight physics collision queries.
+  static const infrastructureMatrix = [
+    BenchmarkCase(
+      'infrastructure-reference',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-tunnels',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: true,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-vectors',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-models',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-models-no-collisions',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: false,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-combined',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'infrastructure-models-no-supports',
+      sse: 24,
+      cacheMiB: 16,
+      bridgeSupports: false,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
+  static Iterable<BenchmarkCase> order(
+    int repetition, {
+    bool tuning = false,
+    bool infrastructure = false,
+  }) {
+    final cases = infrastructure
+        ? infrastructureMatrix
+        : tuning
+        ? structureMatrix
+        : matrix;
     if (repetition == 3) {
       final offset = cases.length ~/ 2;
       return [...cases.skip(offset), ...cases.take(offset)];
@@ -159,6 +253,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     SimulationSettings settings, {
     required int repetitions,
     bool structureTuning = false,
+    bool infrastructureTuning = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -170,9 +265,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     if (active || repetitions < 1 || repetitions > 3) {
       throw StateError('Invalid benchmark request');
     }
+    if (structureTuning && infrastructureTuning) {
+      throw StateError('Choose one benchmark matrix');
+    }
+    final standardized = standardizeExtras || infrastructureTuning;
     final tunnelsEnabled = benchmarkTunnels ?? enableBenchmarkExtras;
     final obstaclesEnabled = benchmarkObstacles ?? enableBenchmarkExtras;
-    final extrasProfile = !standardizeExtras
+    final extrasProfile = infrastructureTuning
+        ? 'per-case'
+        : !standardized
         ? 'original'
         : tunnelsEnabled
         ? (obstaclesEnabled ? 'models-on' : 'tunnels-only')
@@ -181,8 +282,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     // Preserve the current graphics, FOV, physics and lighting mode. Fix the
     // lighting clock when enabled. Use the same captured settings for all runs.
     final fixed = settings.withCameraTilt(
-      standardizeExtras ? 0.0 : settings.cameraTiltDegrees,
-      cameraFovDegrees: standardizeExtras ? 100.0 : settings.cameraFovDegrees,
+      standardized ? 0.0 : settings.cameraTiltDegrees,
+      cameraFovDegrees: standardized ? 100.0 : settings.cameraFovDegrees,
       sceneTime: SceneTime(
         enabled: settings.sceneTime.enabled || globe.realisticLighting,
         fixedUtc: settings.sceneTime.fixedUtc ?? DateTime.utc(2026, 6, 21, 12),
@@ -209,7 +310,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (structureTuning
+        (infrastructureTuning
+            ? BenchmarkCase.infrastructureMatrix.length
+            : structureTuning
             ? BenchmarkCase.structureMatrix.length
             : BenchmarkCase.matrix.length) *
         repetitions;
@@ -222,10 +325,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final metadata = <String, Object?>{
       'kind': 'route-playback-benchmark',
       'routeSha256': routeHash,
-      'cachePolicy': structureTuning
+      'cachePolicy': structureTuning || infrastructureTuning
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': structureTuning ? 'structures-tuning-v9' : 'layers-v2',
+      'matrix': infrastructureTuning
+          ? 'infrastructure-v1'
+          : structureTuning
+          ? 'structures-tuning-v9'
+          : 'layers-v2',
       'repetitions': repetitions,
       'runs': runs,
       'platform': platform,
@@ -235,10 +342,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'renderScale': fixed.renderScale,
       'cameraFovDegrees': fixed.cameraFovDegrees,
       'cameraTiltDegrees': fixed.cameraTiltDegrees,
-      'standardizeExtras': standardizeExtras,
+      'standardizeExtras': standardized,
       'extrasProfile': extrasProfile,
       'rotationTestRequested': rotationTest,
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
+      'infrastructureDiagnosticsVersion': 1,
+      'collisionPolicy': 'playback-does-not-run-flight-collision-physics',
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
       'rfPolicy': 'same-profile-spawn-station',
@@ -250,10 +359,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await quiesceProfiler();
       check();
-      if (standardizeExtras) {
+      if (standardized) {
         await globe.setBenchmarkExtras(
-          tunnelsEnabled,
-          obstaclesEnabled: obstaclesEnabled,
+          infrastructureTuning ? false : tunnelsEnabled,
+          obstaclesEnabled: infrastructureTuning ? false : obstaclesEnabled,
         );
       }
       check();
@@ -278,6 +387,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         for (final variant in BenchmarkCase.order(
           repeat,
           tuning: structureTuning,
+          infrastructure: infrastructureTuning,
         )) {
           check();
           runIndex++;
@@ -296,6 +406,33 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           runs.add(result);
           status = '${variant.id}: warmup';
           _notify();
+          final infra = variant.infrastructure;
+          if (infra != null) {
+            // Capture setup costs separately from the two playback passes.
+            final beforeSetup = await globe.scenePerformance(
+              action: 'start',
+              benchmarkWarmup: true,
+            );
+            final setupClock = Stopwatch()..start();
+            await globe.setBenchmarkExtras(
+              infra.tunnels,
+              obstaclesEnabled: infra.vectors,
+              obstacleModelsEnabled: infra.models,
+              modelCollisionsEnabled: infra.collisions,
+            );
+            check();
+            final setup = await globe.scenePerformance();
+            result['setup'] = {
+              'wallMs': setupClock.elapsedMilliseconds,
+              'initialInfrastructure': beforeSetup['infrastructure'],
+              'infrastructure': setup['infrastructure'],
+              'bridgeSupports': setup['bridgeSupports'],
+            };
+            await globe.scenePerformance(action: 'stop');
+            check();
+          }
+          final effectiveMapSettings = globe.benchmarkMapSettings;
+          if (infra != null) result['mapSettings'] = effectiveMapSettings;
           await globe.setBenchmarkLayers(
             variant.layers,
             structureTuning: variant.structureTuning,
@@ -315,7 +452,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           // Profile the first pass independently. It is a fresh Structures
           // working set, not a cold HTTP/browser session. Do not freeze during
           // warmup; the frozen A/B variant must finish discovering geometry.
-          await globe.scenePerformance(
+          final initialWarmup = await globe.scenePerformance(
             action: 'start',
             gpuTiming: variant.gpuTiming,
             benchmarkWarmup: true,
@@ -327,12 +464,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           var warmSamples = 0, warmSupports = 0;
           int? firstSupportMs;
           Map<String, Object?> warmCounters = {};
+          Object? warmInfrastructure;
           await _waitPass(
             duration,
             sample: () async {
               final scene = await globe.scenePerformance();
               check();
               warmSamples++;
+              warmInfrastructure = scene['infrastructure'];
               final fps = scene['renderFps'];
               if (fps is num && fps.isFinite) warmFps.add(fps.toDouble());
               final supports = scene['bridgeSupports'];
@@ -370,6 +509,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'bridgeGeometrySnapshots': warmSupports,
             'firstSupportMs': firstSupportMs,
             'lastSampleCounters': warmCounters,
+            'initialInfrastructure': initialWarmup['infrastructure'],
+            'initialBridgeSupports': initialWarmup['bridgeSupports'],
+            'infrastructure': warmInfrastructure,
+            'phase': 'discovery-warmup-resident-caches-not-flushed',
           };
           check();
           // Reset the rolling window and counters after warmup without flushing
@@ -397,6 +540,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           var supportGeometrySnapshots = 0;
           var maxComputedSupports = 0, maxVisibleSupports = 0;
           var structureReady = 0, structureLoading = 0;
+          Object? measuredInfrastructure;
+          var vectorObserved = false,
+              modelObserved = false,
+              tunnelObserved = false;
+          var diagnosticsObserved = false, collisionPreferenceVerified = true;
           final structureTriangles = <double>[];
           final structureCommands = <double>[];
           final effectiveSse = <double>[];
@@ -411,6 +559,34 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             sample: () async {
               final scene = await globe.scenePerformance();
               check();
+              final infrastructure = scene['infrastructure'];
+              measuredInfrastructure = infrastructure;
+              if (infrastructure is Map) {
+                diagnosticsObserved |= [
+                  'obstacleVectors',
+                  'obstacleModels',
+                  'schematicTunnels',
+                  'modelCollision',
+                ].every((key) => infrastructure[key] is Map);
+                bool positive(String layer, String key) {
+                  final stats = infrastructure[layer];
+                  return stats is Map &&
+                      stats[key] is num &&
+                      (stats[key] as num) > 0;
+                }
+
+                vectorObserved |= positive(
+                  'obstacleVectors',
+                  'admittedEntities',
+                );
+                modelObserved |= positive('obstacleModels', 'ready');
+                tunnelObserved |= positive('schematicTunnels', 'admitted');
+                if (infra != null) {
+                  final stats = infrastructure['modelCollision'];
+                  collisionPreferenceVerified &=
+                      stats is Map && stats['enabled'] == infra.collisions;
+                }
+              }
               final rf = globe.liveRadio.diagnostics;
               if (rf['quality'] == 'valid') rfValid++;
               final frameRate = scene['renderFps'];
@@ -550,14 +726,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'benchmarkVegetation': variant.vegetation,
                   'benchmarkRfEnabled': variant.rf,
                   'benchmarkFovDegrees': fixed.cameraFovDegrees,
-                  'benchmarkStandardizedExtras': standardizeExtras,
-                  'benchmarkExtrasProfile': metadata['extrasProfile'],
-                  'benchmarkModelCollisions': mapSettings['modelCollisions'],
-                  'benchmarkSchematicTunnels': mapSettings['schematicTunnels'],
-                  'benchmarkObstacleWms': mapSettings['obstacleWms'],
-                  'benchmarkObstacleVectors': mapSettings['obstacleVectors'],
-                  'benchmarkObstacleModels': mapSettings['obstacleModels'],
-                  'benchmarkHazardAreas': mapSettings['hazardAreas'],
+                  'benchmarkStandardizedExtras': standardized,
+                  'benchmarkExtrasProfile': infra != null
+                      ? variant.id
+                      : metadata['extrasProfile'],
+                  'benchmarkPhase': 'measured-revisit',
+                  'benchmarkModelCollisions':
+                      effectiveMapSettings['modelCollisions'],
+                  'benchmarkSchematicTunnels':
+                      effectiveMapSettings['schematicTunnels'],
+                  'benchmarkObstacleWms': effectiveMapSettings['obstacleWms'],
+                  'benchmarkObstacleVectors':
+                      effectiveMapSettings['obstacleVectors'],
+                  'benchmarkObstacleModels':
+                      effectiveMapSettings['obstacleModels'],
+                  'benchmarkHazardAreas': effectiveMapSettings['hazardAreas'],
                   'benchmarkGpuTiming': variant.gpuTiming,
                   if (variant.sse != null) ...{
                     'benchmarkStructuresSse': variant.sse,
@@ -612,7 +795,25 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 fps.isNotEmpty &&
                 (!variant.bridgeSupports || supportGeometrySnapshots > 0);
           }
-          result['status'] = result['structureTuningVerified'] == false
+          result['measuredInfrastructure'] = measuredInfrastructure;
+          if (infra != null) {
+            result['infrastructureObserved'] = {
+              'vectors': vectorObserved,
+              'modelsReady': modelObserved,
+              'tunnels': tunnelObserved,
+            };
+            result['collisionPreferenceVerified'] =
+                diagnosticsObserved && collisionPreferenceVerified;
+            result['infrastructureVerified'] =
+                diagnosticsObserved &&
+                collisionPreferenceVerified &&
+                vectorObserved == infra.vectors &&
+                modelObserved == infra.models &&
+                tunnelObserved == infra.tunnels;
+          }
+          result['status'] = result['infrastructureVerified'] == false
+              ? 'completed-infrastructure-unverified'
+              : result['structureTuningVerified'] == false
               ? 'completed-tuning-unverified'
               : result['layerVisibilityVerified'] != true
               ? 'completed-layers-unverified'
@@ -625,7 +826,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final rotation = metadata['stationaryRotation'];
           if (rotationTest &&
               variant ==
-                  (structureTuning
+                  (infrastructureTuning
+                      ? BenchmarkCase.infrastructureMatrix.first
+                      : structureTuning
                       ? BenchmarkCase.structureMatrix.first
                       : BenchmarkCase.matrix.first) &&
               (rotation is! Map ||

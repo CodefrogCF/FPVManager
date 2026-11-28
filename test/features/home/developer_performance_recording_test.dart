@@ -46,6 +46,34 @@ void main() {
     expect(recording.count, 0);
   });
 
+  test('infrastructure diagnostics retain unavailable metrics and numeric data in both formats', () {
+    final recording = DeveloperPerformanceRecording()..start();
+    recording.add(
+      {
+        'infrastructure': {
+          'obstacleVectors': {'admittedFeatures': 12, 'commands': null},
+          'obstacleModels': {'ready': 3, 'gpuMs': null},
+          'modelCollision': {'queries': 0, 'enabled': true},
+        },
+        'bridgeSupports': {'fullRebuilds': 4},
+      },
+      {'benchmarkPhase': 'measured-revisit'},
+    );
+    final json = jsonDecode(utf8.decode(recording.encode(csv: false))) as Map;
+    final sample = (json['samples'] as List).single as Map;
+    expect(sample['infrastructure.obstacleVectors.admittedFeatures'], 12);
+    expect(
+      sample.containsKey('infrastructure.obstacleVectors.commands'),
+      isTrue,
+    );
+    expect(sample['infrastructure.obstacleVectors.commands'], isNull);
+    expect(sample['infrastructure.modelCollision.queries'], 0);
+    expect(sample['bridgeSupports.fullRebuilds'], 4);
+    final csv = utf8.decode(recording.encode(csv: true));
+    expect(csv, contains('infrastructure.obstacleModels.gpuMs'));
+    expect(csv, contains('infrastructure.modelCollision.enabled'));
+  });
+
   test('benchmark limit is independent of manual recording', () {
     final recording = DeveloperPerformanceRecording(
       sampleLimit: DeveloperPerformanceRecording.maxBenchmarkSamples,

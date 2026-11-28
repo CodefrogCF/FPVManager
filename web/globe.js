@@ -80,6 +80,18 @@ function postToFlutter(message) {
     let terrainManager = null;
     let benchmarkSession = false;
     let flyer = null, routePlayback = null, flightRecording = null, liveRadio = null, scenePerformance = null, sceneEnvironment = null, tunnels = null, tunnelVolumes = null, infrastructureClearance = null, modelCollisions = null, windLayer = null, globePositions = null, applyFlightTime = null, requestedFlightTime = null;
+    function setInfrastructureDiagnostics(value){
+        obstacleVectors?.setDiagnosticsEnabled(value);tunnels?.setDiagnosticsEnabled(value);
+        tunnelVolumes?.setDiagnosticsEnabled(value);modelCollisions?.setDiagnosticsEnabled(value);
+    }
+    function infrastructurePerformance(){
+        if(!scenePerformance?.running)return null;
+        const obstacles=obstacleVectors?.diagnostics(),tunnel=tunnelVolumes?.performanceDiagnostics();
+        return {obstacleVectors:obstacles?.vectors??null,obstacleModels:obstacles?.models??null,
+            tunnelDiscovery:tunnels?.performanceDiagnostics()??null,schematicTunnels:tunnel?.visual??null,
+            tunnelCollision:tunnel?.collision??null,modelCollision:modelCollisions?.diagnostics()??null};
+    }
+
     let schematicTunnelsEnabled = false;
     let mapLabels = null, mapCredits = null, localSceneryPreview = null, sceneryReplacement = null, sceneryManager = null, sceneryEditor = null, regional3D = null;
     let regionalTerrain = false, regionalTerrainChanging = false, regionalBuildingsRequested = false, regionalTerrainRevision = 0;
@@ -822,11 +834,11 @@ function postToFlutter(message) {
                     if(command.gpuTiming!==undefined&&typeof command.gpuTiming!=='boolean')throw Error('Invalid GPU timing option');
                     if(command.gpuTiming===false&&!benchmarkSession)throw Error('GPU timing override requires benchmark');
                     if(command.benchmarkWarmup!==undefined&&(command.benchmarkWarmup!==true||!benchmarkSession))throw Error('Invalid benchmark warmup');
-                    if(!scenePerformance.running){sceneryManager?.resetPerformance();terrainManager?.setDiagnosticsEnabled(true);sceneEnvironment?.setDiagnosticsEnabled(true);bridge.setDiagnosticsEnabled(true);}
+                    if(!scenePerformance.running){sceneryManager?.resetPerformance();terrainManager?.setDiagnosticsEnabled(true);sceneEnvironment?.setDiagnosticsEnabled(true);bridge.setDiagnosticsEnabled(true);setInfrastructureDiagnostics(true);}
                     if(benchmarkSession&&!command.benchmarkWarmup)sceneEnvironment?.beginBenchmarkMeasurement?.();
                     scenePerformance.start({gpuTiming:command.gpuTiming??true});
                 }
-                else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);return {running:false};}
+                else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false};}
                 else if(command.action!=='snapshot')throw Error('Invalid scene diagnostics action');
                 return scenePerformance.snapshot();
             }
@@ -1147,7 +1159,7 @@ function postToFlutter(message) {
             stopNavigation();
             if(benchmarkSession){
                 benchmarkSession=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
-                scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);
+                scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);
             }
             if (rendererReady) {
                 terrainManager.networkChanged();
@@ -1298,7 +1310,7 @@ function postToFlutter(message) {
         let pendingTerrainTiles=null;
         scenePerformance = FPVScenePerformance.create(viewer,{
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
-            resources:()=>({...sceneEnvironment?.resourceStats(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{

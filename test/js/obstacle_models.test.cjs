@@ -148,3 +148,26 @@ test('Säntis regression: surveyed height is retained and the model is slender c
  assert.equal(Models.classify('POLE',40,{},coord),'antenna-mast');
  assert.equal(Models.nearbySite([9.342444,NaN]),false);
 });
+
+test('model diagnostics report readiness, known mesh statistics and scoped command ownership',()=>{
+    const primitives=new C.PrimitiveCollection(),source=new C.CustomDataSource('test');
+    const scene={primitives,requestRender(){},frameState:{commandList:[]}};
+    const models=Models.create(C,{scene});
+    const base=C.Cartesian3.fromDegrees(8.4,46.7,500);
+    const marker=source.entities.add({position:base,point:{pixelSize:7}}),stem=source.entities.add({polyline:{positions:[base,base]}});
+    try{
+        assert.equal(models.diagnostics(),null);models.setDiagnosticsEnabled(true);
+        const entity=models.add('TRANSMISSION_LINE',10,base,source,marker,stem);
+        assert.equal(models.diagnostics().pending,1);
+        const primitive={id:entity,ready:false,readyEvent:new C.Event(),errorEvent:new C.Event(),
+            statistics:{trianglesLength:42,geometryByteLength:840}};
+        primitives.add(primitive);primitive.ready=true;primitive.readyEvent.raiseEvent();
+        scene.frameState.commandList=[{owner:primitive},{owner:{}}];
+        const d=models.diagnostics();assert.equal(d.ready,1);assert.equal(d.pending,0);
+        assert.equal(d.triangles,42);assert.equal(d.estimatedBytes,840);assert.equal(d.ownerMatchedCommands,1);
+        assert.equal(d.commands,null);assert.equal(d.gpuMs,null);
+        assert.equal(models.diagnostics(new Set()).requested,0);
+        models.setDiagnosticsEnabled(false);assert.equal(models.diagnostics(),null);
+        models.setDiagnosticsEnabled(true);assert.equal(models.diagnostics().created,0);assert.equal(models.diagnostics().ready,1);
+    }finally{models.dispose();}
+});

@@ -57,7 +57,7 @@ Use the [device template](../../tool/benchmarks/reference/advanced_physics_devic
 and [scenario definitions](../../tool/benchmarks/reference/scenarios.json).
 Save deliberate exports under `.local-performance/` (ignored by Git). Tools do not
 upload telemetry or automatically discover/profile other devices.
-Performance JSON and CSV exports are limited to 16 MiB on all platforms,
+Performance JSON and CSV exports are limited to 32 MiB on all platforms,
 including Android. Other file-export limits are unchanged.
 
 ## Physics trace comparison
@@ -116,6 +116,7 @@ when enabled, and does not test manual flight physics or actual reception.
 |---|---|
 | `layers-v2` | Reference, no buildings, no Structures, no vegetation, terrain, no RF |
 | `structures-tuning-v9` | Reference SSE 24/cache 16 MiB; SSE 32/40/48/64; cache 24/32/48 MiB; supports off; frozen warmed supports; compute-only supports; GPU timer off |
+| `infrastructure-v1` | Reference; schematic tunnels only; obstacle vectors only; vectors + models; vectors + models with model collisions off; combined tunnels/vectors/models; vectors + models without synthetic bridge supports |
 
 Structures tuning fixes overflow to 4 MiB, dynamic SSE factor 24 and foveated
 cone 0.1. Each variant changes one factor; all three standard tilesets and RF
@@ -169,8 +170,64 @@ coverage as well as FPS. `visibleSupports` counts admitted primitive instances,
 not pixels actually visible. GPU timings require timer-query support; JS
 geometry-construction time excludes later Cesium/GPU uploads.
 
+### Infrastructure diagnostics (0.20.2)
+
+The `infrastructure-v1` matrix standardizes FOV/tilt to 100°/0°, SSE to 24,
+Structures cache to 16 MiB and overflow to 4 MiB. Buildings, Structures,
+vegetation and RF stay requested. It temporarily overrides tunnels, obstacle
+vectors/models and the model-collision preference per case; WMS/hazards stay
+off. The models case **adds models to vectors** (including fallback markers
+and stems), so compare against vectors-only for the incremental model cost.
+Existing layer and Structures matrices and their five comparison profiles remain.
+The collision-off case compares the preference, not actual collision-physics
+work: route playback does not run the fixed-step manual-flight collision loop.
+Mandatory schematic tunnel walls retain their collision behavior. Use a manual
+flight with the Developer profiler to measure actual collision queries.
+
+The following fixed-size groups are returned only during active profiling and
+flattened into JSON/CSV sample columns:
+
+| Group | Measurements |
+|---|---|
+| `infrastructure.obstacleDiscovery` | Flutter viewport/database query batches, cache hits, payload preparation and wall time, cached/admitted feature counts |
+| `infrastructure.obstacleVectors` | Source and admitted features/vertices/entities, staged batches, reused/created/removed records, complete/partial rebuilds, synchronous creation/update/disposal and terrain sampling/binding time |
+| `infrastructure.obstacleModels` | Requested models, associated primitives, ready/failed/pending models, lifecycle counts and timing, ready-model triangle and geometry-byte statistics where exposed by Cesium |
+| `infrastructure.tunnelDiscovery` | Catalogue scan and flight-index query wall time, cache hits/entries, loaded routes, pending operations |
+| `infrastructure.schematicTunnels` | Resident/admitted/ready windows, source surface primitives/instances/vertices/triangles/bytes, window replacement/reuse, construction/disposal and route update timing, aperture count |
+| `infrastructure.tunnelCollision` | Lazy collision mesh builds and time, cache hits and resident mesh triangles, intersection query counts and time |
+| `infrastructure.modelCollision` | Model collision preference, support/availability, actual scheduled depth-pick attempts, failures, wall time and query counts |
+| `bridgeSupports` | Existing discovery and height counters plus primitive instances, 12-slice cylinder source geometry estimates, full primitive replacements/disposals and observed owner-matched commands |
+
+Counts describe source/admitted or ready geometry, not screen-visible pixels.
+Source buffer bytes exclude Cesium's combined buffers, GPU uploads, textures,
+shader allocations and JS overhead. Models use `Model.statistics` for ready
+geometry and report `statsKnownModels`. Vector entities do not expose stable
+primitive ownership. Bridge/tunnel `commands` counts match the direct primitive
+owners in the observed command list, excluding unowned commands and tunnel
+portal guides. Model `ownerMatchedCommands` is a partial attribution, not
+complete layer commands; scene command count is a separate global metric.
+The command list is only inspected on snapshot, with an 8,192-entry cap. Per-layer
+GPU timing, actual rendered/culled object counts and unsupported mesh counts are
+`null` (blank CSV), not zero; global GPU timing still depends on the timer extension.
+Timing categories may overlap (e.g. commit includes terrain updates/disposal);
+wall times include waiting and yields and must not be summed as CPU/GPU time.
+Tunnel source-buffer counts are captured once during existing mesh construction;
+other new timings/counters and snapshot scans are opt-in, without per-frame export.
+
+JSON run summaries retain `setup` (infrastructure matrix), `warmup` initial and
+final infrastructure/cache counters, and `measuredInfrastructure`. Measured CSV
+samples carry `benchmarkPhase=measured-revisit` and effective layer preferences.
+Inspect initial cache occupancy and discovery/cache-hit counters to distinguish
+first discovery in an empty observed working set from warmed or reused geometry.
+There is no full HTTP/OS/database cache flush; even a fresh Structures tileset
+may reuse cached resources. A fully cold process test requires a fresh session
+and separately controlled data/cache conditions. Cases lacking required admitted
+vectors, ready models, tunnel geometry or matching collision preference are marked
+`completed-infrastructure-unverified`; this does not certify pixel visibility or
+collision execution. Existing exports retain schema version 1 and prior fields.
+
 The runner retains at most 1,500 measured snapshots (manual recording: 600),
-exports locally within the 16 MiB limit and restores temporary settings.
+exports locally within the 32 MiB limit and restores temporary settings.
 Timeout, collisions, terrain changes, backgrounding, cancellation or exhaustion
 stop the suite. Export partial data if needed. Reload the renderer if restoration
 cannot be confirmed. No route coordinates or raw provider errors are exported.

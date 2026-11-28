@@ -60,13 +60,42 @@ class ObstacleMapController extends ChangeNotifier {
         (area.north + y).clamp(-90, 90).toDouble(),
       );
   bool? _benchmarkExtrasOverride;
+  bool? _benchmarkModelsOverride;
+  Map<String, num>? _performance;
+
+  void setDiagnosticsEnabled(bool enabled) {
+    if (enabled) {
+      _performance ??= {
+        'viewportUpdates': 0,
+        'queryBatches': 0,
+        'cacheHits': 0,
+        'queryWallMs': 0,
+        'payloadBuildMs': 0,
+        'viewportWallMs': 0,
+        'failedUpdates': 0,
+      };
+    } else {
+      _performance = null;
+    }
+  }
+
+  Map<String, num>? get performanceDiagnostics => _performance == null
+      ? null
+      : {
+          ..._performance!,
+          'cachedFeatures': _cachedFeatures.length,
+          'cachedSupports': _cachedSupports.length,
+          'admittedFeatures': _rendered.length,
+        };
   bool get wmsVisible =>
       _benchmarkExtrasOverride == null && preferences().obstacleWmsVisible;
   double get wmsOpacity => preferences().obstacleWmsOpacity;
   bool get vectorsVisible =>
       _benchmarkExtrasOverride ?? preferences().obstacleVectorsVisible;
   bool get modelsVisible =>
-      _benchmarkExtrasOverride ?? preferences().obstacleModelsVisible;
+      _benchmarkModelsOverride ??
+      _benchmarkExtrasOverride ??
+      preferences().obstacleModelsVisible;
   bool get hazardsVisible =>
       _benchmarkExtrasOverride == null && preferences().hazardAreasVisible;
   double get bufferMeters => preferences().obstacleBufferMeters;
@@ -212,9 +241,16 @@ class ObstacleMapController extends ChangeNotifier {
   /// Temporary benchmark-only override. True enables vectors/models;
   /// false suppresses all obstacle layers; null restores preferences.
   /// WMS and hazard overlays stay off in both standardized profiles.
-  Future<void> setBenchmarkExtras(bool? value) async {
-    if (_benchmarkExtrasOverride == value) return;
+  Future<void> setBenchmarkExtras(bool? value, {bool? modelsEnabled}) async {
+    if (modelsEnabled == true && value != true) {
+      throw ArgumentError('Obstacle models require the vector source');
+    }
+    if (_benchmarkExtrasOverride == value &&
+        _benchmarkModelsOverride == modelsEnabled) {
+      return;
+    }
     _benchmarkExtrasOverride = value;
+    _benchmarkModelsOverride = modelsEnabled;
     _query++;
     _debounce?.cancel();
     _sentVectors = _sentHazards = null;
@@ -247,6 +283,7 @@ class ObstacleMapController extends ChangeNotifier {
       setBenchmarkExtras(value ? false : null);
 
   void rendererLost() {
+    setDiagnosticsEnabled(false);
     _ready = false;
     _query++;
     _debounce?.cancel();
@@ -393,6 +430,13 @@ class ObstacleMapController extends ChangeNotifier {
       _notify();
       return;
     }
+    final metrics = _performance;
+    final clock = metrics == null ? null : (Stopwatch()..start());
+    void count(String key, num delta) {
+      if (metrics != null) metrics[key] = (metrics[key] ?? 0) + delta;
+    }
+
+    count('viewportUpdates', 1);
     try {
       final requested = hazardsVisible
           ? _expand(viewport, bufferMeters / 60000, bufferMeters / 100000)
@@ -407,69 +451,80 @@ class ObstacleMapController extends ChangeNotifier {
       if (_coverage == null ||
           _coverageKey != cacheKey ||
           !_contains(_coverage!, requested)) {
-        var area = _expand(
-          requested,
-          ((viewport.east - viewport.west) * .25).clamp(.01, .05),
-          ((viewport.north - viewport.south) * .25).clamp(.01, .05),
-        );
-        features = await provider.cache.queryObstacles(
-          snapshot.key,
-          area,
-          categories,
-          localViewOnly: false,
-        );
-        if (!current()) return;
-        // Dense views retain the original display budget instead of allowing
-        // offscreen neighbours to displace relevant visible obstacles.
-        if (features.length > 1200) {
-          area = requested;
+        count('queryBatches', 1);
+        final queryClock = metrics == null ? null : (Stopwatch()..start());
+        try {
+          var area = _expand(
+            requested,
+            ((viewport.east - viewport.west) * .25).clamp(.01, .05),
+            ((viewport.north - viewport.south) * .25).clamp(.01, .05),
+          );
           features = await provider.cache.queryObstacles(
             snapshot.key,
             area,
             categories,
             localViewOnly: false,
           );
+          if (!current()) return;
+          // Dense views retain the original display budget instead of allowing
+          // offscreen neighbours to displace relevant visible obstacles.
+          if (features.length > 1200) {
+            area = requested;
+            features = await provider.cache.queryObstacles(
+              snapshot.key,
+              area,
+              categories,
+              localViewOnly: false,
+            );
+          }
+          // Hidden support masts still anchor cable display, so category visibility
+          // does not change an otherwise known attachment height.
+          var supportArea = area;
+          for (final feature in features) {
+            if (!feature.parts.any((p) => p.kind == 'LineString')) continue;
+            supportArea = ObstacleViewport(
+              feature.west < supportArea.west ? feature.west : supportArea.west,
+              feature.south < supportArea.south
+                  ? feature.south
+                  : supportArea.south,
+              feature.east > supportArea.east ? feature.east : supportArea.east,
+              feature.north > supportArea.north
+                  ? feature.north
+                  : supportArea.north,
+            );
+          }
+          supports =
+              vectorsVisible &&
+                  (categories.contains(ObstacleCategory.powerLines) ||
+                      categories.contains(ObstacleCategory.cableways))
+              ? await provider.cache.queryObstacles(
+                  snapshot.key,
+                  supportArea,
+                  {
+                    ObstacleCategory.masts,
+                    ObstacleCategory.powerLines,
+                    ObstacleCategory.cableways,
+                  },
+                  pointsOnly: true,
+                  localViewOnly: false,
+                )
+              : <ObstacleFeature>[];
+          if (!current()) return;
+          _coverage = area;
+          _coverageKey = cacheKey;
+          _cachedFeatures = features;
+          _cachedSupports = supports;
+        } finally {
+          if (queryClock != null) {
+            count('queryWallMs', queryClock.elapsedMicroseconds / 1000);
+          }
         }
-        // Hidden support masts still anchor cable display, so category visibility
-        // does not change an otherwise known attachment height.
-        var supportArea = area;
-        for (final feature in features) {
-          if (!feature.parts.any((p) => p.kind == 'LineString')) continue;
-          supportArea = ObstacleViewport(
-            feature.west < supportArea.west ? feature.west : supportArea.west,
-            feature.south < supportArea.south
-                ? feature.south
-                : supportArea.south,
-            feature.east > supportArea.east ? feature.east : supportArea.east,
-            feature.north > supportArea.north
-                ? feature.north
-                : supportArea.north,
-          );
-        }
-        supports =
-            vectorsVisible &&
-                (categories.contains(ObstacleCategory.powerLines) ||
-                    categories.contains(ObstacleCategory.cableways))
-            ? await provider.cache.queryObstacles(
-                snapshot.key,
-                supportArea,
-                {
-                  ObstacleCategory.masts,
-                  ObstacleCategory.powerLines,
-                  ObstacleCategory.cableways,
-                },
-                pointsOnly: true,
-                localViewOnly: false,
-              )
-            : <ObstacleFeature>[];
-        if (!current()) return;
-        _coverage = area;
-        _coverageKey = cacheKey;
-        _cachedFeatures = features;
-        _cachedSupports = supports;
+      } else {
+        count('cacheHits', 1);
       }
       final heights = await (_heights ??= SwissObstacleHeights.load());
       if (!current()) return;
+      final buildClock = metrics == null ? null : (Stopwatch()..start());
       var vertices = 0, parts = 0, projected = 0;
       final payload = <Map<String, dynamic>>[];
       final rendered = <String, ObstacleFeature>{};
@@ -549,6 +604,9 @@ class ObstacleMapController extends ChangeNotifier {
       }
       if (!current()) return;
       final signature = jsonEncode([snapshot.key, modelsVisible, payload]);
+      if (buildClock != null) {
+        count('payloadBuildMs', buildClock.elapsedMicroseconds / 1000);
+      }
       if (vectorsVisible && _sentVectors != signature) {
         final revision = ++_revision;
         await send({
@@ -585,9 +643,14 @@ class ObstacleMapController extends ChangeNotifier {
       vectorError = null;
       _notify();
     } catch (e) {
+      count('failedUpdates', 1);
       if (current()) {
         vectorError = 'Obstacle preview unavailable: $e';
         _notify();
+      }
+    } finally {
+      if (clock != null) {
+        count('viewportWallMs', clock.elapsedMicroseconds / 1000);
       }
     }
   }

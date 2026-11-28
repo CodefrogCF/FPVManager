@@ -173,6 +173,29 @@
         onFeatures = () => {}} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
+        let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
+        function setDiagnosticsEnabled(value){
+            if(value)metrics??={batches:0,fullRebuilds:0,incrementalUpdates:0,reusedFeatures:0,
+                createdFeatures:0,removedFeatures:0,buildMs:0,updateMs:0,disposeMs:0,
+                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,cancelledBatches:0};
+            else metrics=null;
+            models.setDiagnosticsEnabled(value);
+        }
+        function diagnostics(){
+            if(!metrics)return null;
+            let points=0,lines=0,modelEntities=0;
+            const ids=new Set();
+            for(const record of records.values())for(const entity of record.entities){
+                if(entity.model){modelEntities++;ids.add(entity.id);continue;}
+                if(entity.point)points++;if(entity.polyline)lines++;
+            }
+            return {vectors:{...metrics,loadedFeatures,sourceVertices,admittedFeatures:records.size,
+                pointEntities:points,polylineEntities:lines,admittedEntities:points+lines,
+                pendingBatches,pendingFeatures:pendingRecords.size,terrainCacheEntries:heightCache.size,
+                rendered:null,culled:null,primitives:null,instances:null,vertices:null,triangles:null,
+                commands:null,spatialChunks:null,estimatedBytes:null,gpuMs:null},
+                models:{...models.diagnostics(ids),admittedEntities:modelEntities}};
+        }
         const heightCache = new Map(), pendingRecords = new Set();
         let terrainProvider = viewer.terrainProvider, heightGeneration = 0;
         const models = Models.create(C,viewer);
@@ -208,6 +231,7 @@
             }
             function begin() { scan = {points:[...locations.values()], index:0, epoch:terrainEpoch}; }
             function batch() {
+                const d=metrics,start=d?now():0;
                 const end = Math.min(scan.index + terrainBatchSize, scan.points.length), ready = isTerrainReady();
                 for (; scan.index < end; scan.index++) {
                     const point = scan.points[scan.index];
@@ -216,9 +240,11 @@
                     point.next = !ready ? null : Number.isFinite(height) && height >= -1500 && height <= 16000
                         ? height : point.height ?? heightCache.get(point.key) ?? null;
                 }
+                if(d){d.terrainBatches++;d.terrainSampleMs+=Math.max(0,now()-start);}
                 return scan.index === scan.points.length;
             }
             function commit() {
+                const d=metrics,start=d?now():0;
                 const changed = new Set();
                 const ready = isTerrainReady();
                 for (const point of scan.points) {
@@ -239,6 +265,7 @@
                 try { for (const binding of changed) { binding.apply(binding.points); binding.force=false; } }
                 finally { entities.resumeEvents?.(); }
                 scannedEpoch = scan.epoch; scannedAt = now(); scan = null;
+                if(d){d.terrainBindingsUpdated+=changed.size;d.terrainUpdateMs+=Math.max(0,now()-start);}
                 if (changed.size) viewer.scene.requestRender?.();
             }
             return {
@@ -344,6 +371,7 @@
                 }
             }
             if (parts > 4000 || vertices > 40000) throw new Error('Obstacle rendering limit exceeded');
+            return vertices;
         }
         function supportIndex(features) {
             const grid = new Map(), cell = (x,y) => `${Math.floor(x*10000)},${Math.floor(y*10000)}`;
@@ -410,7 +438,7 @@
             for (const entity of record.entities) models.remove(entity);
         }
         async function replace(command, signal) {
-            validate(command);
+            const validatedVertices=validate(command);
             if (disposed || command.revision <= revision) return;
             revision = command.revision;
             // Keep the data source AND unchanged entity identities. Cesium's
@@ -428,6 +456,8 @@
             const ids = new Map();
             const current = () => !disposed && revision === command.revision && !signal?.aborted;
             let committed = false;
+            const d=metrics,started=d?now():0,hadRecords=records.size>0;
+            let reused=0,removed=0;pendingBatches++;
             try {
                 await sourceReady;
                 if (!current()) return;
@@ -443,12 +473,13 @@
                     const signature = JSON.stringify([f,Boolean(command.useModels && f.parts.length === 1 && f.parts[0].kind === 'Point'),anchors]);
                     const old = records.get(f.id);
                     if (old?.signature === signature) {
-                        nextRecords.set(f.id,old);
+                        nextRecords.set(f.id,old);reused++;
                         for (const binding of old.bindings) heights.watch(...binding);
                         for (const entity of old.entities) ids.set(entity.id,{id:f.id,revision:command.revision});
                         if (++index % 80 === 0) await yieldBatch();
                         continue;
                     }
+                    const buildStart=d?now():0;
                     const record = {signature,entities:[],bindings:[]};
                     created.push(record); pendingRecords.add(record); nextRecords.set(f.id,record);
                     const bindings = {watch(coordinates,apply) {
@@ -484,23 +515,31 @@
                             clampToGround:!p.elevated, arcType:p.elevated ? C.ArcType.NONE : C.ArcType.GEODESIC}});
                         remember(entity);
                     }
+                    if(d)d.buildMs+=Math.max(0,now()-buildStart);
                     if (++index % 80 === 0) await yieldBatch();
                 }
                 if (!current()) return;
                 await heights.prime(current);
                 if (!current()) return;
+                const updateStart=d?now():0;
                 source.entities.suspendEvents?.();
                 try {
                     heights.commit();
                     for (const [id,old] of records) if (nextRecords.get(id) !== old) {
-                        forget(old);
+                        const disposeStart=d?now():0;
+                        forget(old);removed++;
                         for (const entity of old.entities) source.entities.remove(entity);
+                        if(d)d.disposeMs+=Math.max(0,now()-disposeStart);
                     }
                     for (const record of created) for (const entity of record.entities) {
                         next.entities.remove(entity); source.entities.add(entity);
                     }
                     terrain?.dispose(); terrain = heights;
                     records = nextRecords; selection = ids;
+                    loadedFeatures=command.features.length;sourceVertices=validatedVertices;
+                    if(d){d.batches++;d.createdFeatures+=created.length;d.reusedFeatures+=reused;d.removedFeatures+=removed;
+                        if(created.length||removed){if(hadRecords&&reused)d.incrementalUpdates++;else d.fullRebuilds++;}
+                        d.updateMs+=Math.max(0,now()-updateStart);}
                     hasLoadedModels = [...records.values()].some(record => record.entities.some(entity => !!entity.model));
                     committed = true;
                 } finally { source.entities.resumeEvents?.(); }
@@ -510,6 +549,7 @@
                 onFeatures(command.features);
                 viewer.scene.requestRender?.();
             } finally {
+                pendingBatches--;if(d){d.batchWallMs+=Math.max(0,now()-started);if(!committed)d.cancelledBatches++;}
                 for (const record of created) {
                     pendingRecords.delete(record);
                     if (!committed) forget(record);
@@ -517,11 +557,11 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
+        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics, hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();
                 terrain?.dispose(); terrain = null;
                 for (const record of pendingRecords) forget(record);
-                pendingRecords.clear(); records.clear(); models.dispose(); heightCache.clear();
+                pendingRecords.clear(); records.clear(); models.dispose(); heightCache.clear(); metrics=null;loadedFeatures=sourceVertices=0;
                 onFeatures([]);
                 remove(source); source = null; selection.clear(); setCredit(false); }};
     }

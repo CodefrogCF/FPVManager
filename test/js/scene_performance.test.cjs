@@ -160,3 +160,11 @@ test('benchmark can omit GPU queries while retaining CPU frame timing; next norm
     assert.equal(snapshot.cpuRenderMs.p50,4);assert.equal(snapshot.renderFps,50);
     p.stop();p.start();assert.equal(queries,1);assert.equal(p.snapshot().gpuRenderMs.enabled,true);p.dispose();
 });
+
+test('scene profiler forwards scoped infrastructure snapshots without collecting them per frame',()=>{
+    const preRender=new Event(),postRender=new Event();let reads=0;
+    const p=create({scene:{preRender,postRender}},{resources:()=>{reads++;return {infrastructure:{obstacleModels:{ready:2,gpuMs:null}}};}});
+    try{p.start();preRender.fire();postRender.fire();assert.equal(reads,0);
+        assert.deepEqual(p.snapshot().infrastructure,{obstacleModels:{ready:2,gpuMs:null}});assert.equal(reads,1);
+    }finally{p.dispose();}
+});

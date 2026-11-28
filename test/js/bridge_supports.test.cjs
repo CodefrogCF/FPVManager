@@ -811,3 +811,21 @@ test('a partial native preview expands only after its discovery-cache retry wind
         p.setClock(12101);await p.manager.refresh(ORIGIN);assert.equal(discoveries,2);
     }finally{p.manager.dispose();}
 });
+
+test('bridge diagnostics count admitted source geometry and primitive replacement without changing station placement',async()=>{
+    const p=fixture();p.manager.setDiagnosticsEnabled(true);p.manager.setEnabled(true);
+    try{
+        const result=await p.manager.refresh(ORIGIN);const primitive=p.primitives[0];
+        p.viewer.scene.frameState={commandList:[{owner:primitive},{owner:{}}]};
+        let d=p.manager.diagnostics();assert.equal(d.instances,result.count);assert.equal(d.primitives,1);
+        assert.equal(d.triangles,result.count*44);assert.equal(d.vertices,result.count*48);
+        assert.equal(d.commands,1);assert.equal(d.rendered,null);assert.equal(d.fullRebuilds,0);
+        p.manager.setOpacity(.8);d=p.manager.diagnostics();assert.equal(d.fullRebuilds,1);
+        assert.equal(d.primitiveDisposals,1);assert.equal(d.incrementalUpdates,0);
+        p.manager.setDiagnosticsEnabled(false);assert.equal(p.manager.diagnostics(),null);
+        const C=require('../../web/cesium/index.cjs');
+        const g=C.CylinderGeometry.createGeometry(new C.CylinderGeometry({length:10,topRadius:1,bottomRadius:1,slices:12,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}));
+        assert.equal(g.attributes.position.values.length/3,48);assert.equal(g.indices.length/3,44);
+        assert.equal(g.indices.byteLength+Object.values(g.attributes).reduce((n,a)=>n+(a?.values?.byteLength??0),0),1992);
+    }finally{p.manager.dispose();}
+});
