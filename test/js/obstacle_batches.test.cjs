@@ -121,3 +121,52 @@ test('superseded pending batch cannot publish removed members',()=>{
     assert.ok(h.scene.frameState.commandList.every(c=>c.owner.geometryInstances.every(i=>i.id!==a.entity)));
     models.dispose();
 });
+
+test('visual templates reduce original topology where suitable, retain every axis extent and do not mutate source buffers',()=>{
+    let source=0,medium=0,far=0;
+    for(const name of fs.readdirSync(path.join(__dirname,'../../web/models/obstacles')).filter(n=>n.endsWith('.glb'))){
+        const t=B.template('models/obstacles/'+name),original=Buffer.from(t.positions.buffer.slice(0));
+        const bounds=p=>[0,1,2].flatMap(k=>{const values=[];for(let i=k;i<p.length;i+=3)values.push(p[i]);return [Math.min(...values),Math.max(...values)];});
+        const m=B.visualTemplate(t,1),f=B.visualTemplate(t,2);
+        for(const v of [m,f]){assert.deepEqual(bounds(v.positions),bounds(t.positions));assert.ok(v.indices.every(i=>i<v.positions.length/3));assert.ok(v.normals.every(Number.isFinite));}
+        assert.ok(m.indices.length<=t.indices.length);assert.ok(f.indices.length<=m.indices.length);
+        assert.deepEqual(Buffer.from(t.positions.buffer),original);source+=t.indices.length;medium+=m.indices.length;far+=f.indices.length;
+    }
+    assert.ok(medium<source*.75);assert.ok(far<source*.60);
+});
+
+test('LOD has near-field protection, projected-size promotion and hysteresis',()=>{
+    assert.equal(B.selectLod(299,0,2),0);assert.equal(B.selectLod(5000,40,2),0);
+    assert.equal(B.selectLod(1400,8,1),1);assert.equal(B.selectLod(1400,8,2),2);
+    assert.equal(B.selectLod(900,3,2),1);assert.equal(B.selectLod(3000,11,1),1);
+    assert.equal(B.selectLod(3000,11,2),2);assert.equal(B.selectLod(NaN,0,2),0);
+});
+
+test('full original CPU obstacle collision is invariant across visual LOD and pending GPU replacement',()=>{
+    const h=harness(),C=h.C;let clock=0;
+    h.viewer.camera={positionWC:C.Cartesian3.fromDegrees(8.45,46.7,600),frustum:{fovy:1}};h.scene.drawingBufferHeight=369;
+    const models=Models.create(C,h.viewer,{now:()=>clock}),a=h.add(models,'a');models.setDiagnosticsEnabled(true);
+    const ids=new Set([a.entity.id]),base=a.entity.position.getValue(C.JulianDate.now()),t=B.template('models/obstacles/power-pylon.glb');
+    const local=new C.Cartesian3(...t.positions.subarray(0,3));
+    const point=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(B.modelMatrix(C,base,20),local,new C.Cartesian3()));
+    const contact={longitude:C.Math.toDegrees(point.longitude),latitude:C.Math.toDegrees(point.latitude),height:point.height};
+    const clear={...contact,height:contact.height+100};
+    models.sync(ids);assert.equal(models.collision(contact,contact),true,'physical collision exists before a GPU batch');assert.equal(models.collision(clear,clear),false);
+    const revision=models.collisionRevision();assert.ok(models.exclusions().includes(a.entity));
+    h.settle();let d=models.diagnostics();assert.equal(d.lodFar,1);assert.equal(d.physical.triangles,t.indices.length/3);assert.ok(d.triangles<d.physical.triangles);assert.equal(d.physical.builds,1);
+    const originalPrimitive=h.scene.frameState.commandList[0].owner;assert.ok(models.exclusions().includes(originalPrimitive));
+    h.viewer.camera.positionWC=C.Cartesian3.fromDegrees(8.4,46.7,550);clock+=2500;h.frame();
+    assert.equal(models.collisionRevision(),revision);assert.equal(models.collision(contact,contact),true);
+    assert.equal(a.marker.point.distanceDisplayCondition.getValue(C.JulianDate.now()).near,6000,'old visual remains until new geometry is ready');
+    h.settle();d=models.diagnostics();assert.equal(d.lodFull,1);assert.equal(d.triangles,t.indices.length/3);assert.equal(d.physical.builds,1);
+    assert.equal(models.collision(contact,contact),true);assert.equal(models.collision(clear,clear),false);
+    const builds=d.chunkBuilds;clock+=2500;h.settle();assert.equal(models.diagnostics().chunkBuilds,builds,'stationary camera does not rebuild');
+    models.remove(a.entity);models.sync(new Set());assert.equal(models.collision(contact,contact),false);assert.equal(models.diagnostics().physical.objects,0);models.dispose();
+});
+
+test('visual LOD replacement preserves full mesh fallback and physical data on GPU failure',()=>{
+    const h=harness(),C=h.C;let clock=0;h.viewer.camera={positionWC:C.Cartesian3.fromDegrees(8.45,46.7,600),frustum:{fovy:1}};h.scene.drawingBufferHeight=369;
+    const models=Models.create(C,h.viewer,{now:()=>clock}),a=h.add(models,'a');models.setDiagnosticsEnabled(true);models.sync(new Set([a.entity.id]));h.settle();
+    const revision=models.collisionRevision();h.scene.frameState.commandList[0].owner.fail=true;h.frame();h.frame();
+    assert.equal(models.diagnostics().physical.objects,1);assert.equal(models.collisionRevision(),revision);assert.equal(a.entity.model.show.getValue(C.JulianDate.now()),true);models.dispose();
+});

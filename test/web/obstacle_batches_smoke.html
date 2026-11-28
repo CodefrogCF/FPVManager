@@ -5,6 +5,7 @@
 <script src="/features/infrastructure/obstacle_batches.js"></script>
 <script src="/features/infrastructure/obstacle_models.js"></script>
 <script src="/features/map/map_providers.js"></script>
+<script src="/features/scene/scene_environment.js"></script>
 <script src="/features/infrastructure/obstacle_layers.js"></script>
 <style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
 <script>
@@ -23,7 +24,7 @@ try{
     const dir=C.Cartesian3.normalize(C.Cartesian3.subtract(top,destination,new C.Cartesian3()),new C.Cartesian3());
     const up=C.Cartesian3.normalize(base,new C.Cartesian3());
     viewer.camera.setView({destination,orientation:{direction:dir,up}});
-    vectors=FPVObstacles.createVectors(C,viewer);vectors.setDiagnosticsEnabled(true);
+    vectors=FPVObstacles.createVectors(C,viewer,{batchLines:true});vectors.setDiagnosticsEnabled(true);
     const f=(id,x)=>({id,category:'masts',sourceType:'STACK',parts:[{kind:'Point',elevated:true,heightAgl:50,coordinates:[[x,lat,550]]}]});
     const lines=Array.from({length:4},(_,i)=>({id:'cable'+i,category:'powerLines',parts:[{kind:'LineString',elevated:true,coordinates:[[lon+.0002,lat+.00001*i,540],[lon+.0005,lat+.00001*i,540]]}]}));
     const features=[f('first',lon),f('second',lon+.0003),...lines];
@@ -35,7 +36,19 @@ try{
     viewer.scene.requestRender();await new Promise(r=>setTimeout(r,150));
     const pixel=C.SceneTransforms.worldToWindowCoordinates(viewer.scene,C.Cartesian3.fromDegrees(lon,lat,525));
     const picked=viewer.scene.pick(pixel);check(vectors.pick(picked?.id)?.id==='first','real Cesium per-instance pick');
-    const build=d.models.chunkBuilds;
+    const source=FPVObstacleBatches.template('models/obstacles/chimney.glb');
+    const vertex=new C.Cartesian3(...source.positions.subarray(0,3));
+    const hit=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(FPVObstacleBatches.modelMatrix(C,base,50),vertex,new C.Cartesian3()));
+    const contact={longitude:C.Math.toDegrees(hit.longitude),latitude:C.Math.toDegrees(hit.latitude),height:hit.height};
+    check(vectors.collision(contact,contact),'full original CPU collider');
+    const revision=vectors.collisionRevision();
+    const far=C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(0,-4500,400),new C.Cartesian3());
+    viewer.camera.setView({destination:far,orientation:{direction:C.Cartesian3.normalize(C.Cartesian3.subtract(top,far,new C.Cartesian3()),new C.Cartesian3()),up}});
+    await wait(()=>vectors.diagnostics().models.lodFar===2&&vectors.diagnostics().models.pendingChunks===0);
+    check(vectors.collision(contact,contact)&&vectors.collisionRevision()===revision,'far LOD retains original collision');
+    viewer.camera.setView({destination,orientation:{direction:dir,up}});
+    await wait(()=>vectors.diagnostics().models.lodFull===2&&vectors.diagnostics().models.pendingChunks===0);
+    const build=vectors.diagnostics().models.chunkBuilds;
     await vectors.replace({revision:2,useModels:true,features});await new Promise(r=>setTimeout(r,150));
     check(vectors.diagnostics().models.chunkBuilds===build,'unchanged viewport batch reused');
     await vectors.replace({revision:3,useModels:true,features:[features[0],...lines]});
@@ -43,6 +56,7 @@ try{
     check(vectors.diagnostics().models.primitives===1,'localized removal');
     await vectors.replace({revision:4,useModels:false,features:[]});
     check(vectors.diagnostics().models.primitives===0&&vectors.diagnostics().vectors.batchedLinePrimitives===0,'layer removal releases chunks');
+    check(!vectors.collision(contact,contact)&&vectors.diagnostics().models.physical.objects===0,'layer removal releases collision');
     finish('pass');
 }catch(e){finish('fail',String(e?.stack??e));}finally{vectors?.dispose();viewer?.destroy();}
 })();

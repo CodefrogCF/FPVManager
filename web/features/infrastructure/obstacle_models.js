@@ -1,7 +1,7 @@
 (function(root,factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./obstacle_batches.js'));
-    else root.FPVObstacleModels = factory(root.FPVObstacleBatches);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function(Batches) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./obstacle_batches.js'),()=>require('../scene/scene_environment.js').FPVTunnelFlythrough?.sweptSphereHitsTriangle);
+    else root.FPVObstacleModels = factory(root.FPVObstacleBatches,()=>root.FPVTunnelFlythrough?.sweptSphereHitsTriangle);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function(Batches,collisionKernel) {
     'use strict';
     const types = Object.freeze({TRANSMISSION_LINE:'power-pylon', POLE:'utility-pole',
         MAST:'antenna-mast', TOWER:'lattice-tower', CRANE:'tower-crane', STACK:'chimney',
@@ -70,10 +70,30 @@
     }
     // Batch publication is driven by committed source/terrain changes. The
     // legacy per-model visualizer remains a fallback for unsupported/failed batches.
-    function create(C,viewer) {
+    function create(C,viewer,{now=()=>performance.now(),visualLod=true}={}) {
         const entries = new Map();
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
-        const now=()=>performance.now();
+        const physical=Batches?.createPhysicalIndex(C,C.Matrix4?.inverse&&C.Cartesian3?.fromDegrees?collisionKernel?.():null);
+        let physicalItems=[],lastLodCheck=-Infinity,lastCamera=null,lastProjection=null;
+        const lods=new Map();
+        function view(){const camera=viewer.camera,p=camera?.positionWC,fovy=camera?.frustum?.fovy,
+            height=viewer.scene.drawingBufferHeight??viewer.scene.canvas?.height;
+            if(!p||![p.x,p.y,p.z,fovy,height].every(Number.isFinite)||fovy<=0||fovy>=Math.PI||height<=0)return null;
+            return {p,projection:height/(2*Math.tan(fovy/2))};}
+        function visualItems(v,initial=false){let changed=false;const items=[];
+            for(const item of physicalItems){if(item.entry.legacy)continue;const old=lods.get(item.id)??0;
+                const distance=v?Math.max(1,C.Cartesian3.distance(v.p,item.position)-item.entry.agl):0;
+                // Full detail when no reliable projected size or physical kernel exists.
+                const lod=visualLod&&physical?.available&&v?Batches.selectLod(distance,item.entry.agl*v.projection/distance,old):0;
+                const t=Batches.visualTemplate(item.t,lod);const effective=t===item.t?0:lod;
+                if(old!==effective){changed=true;if(metrics&&!initial)metrics.lodTransitions++;}lods.set(item.id,effective);
+                items.push({...item,t,lod:effective,distance,partitionVertices:item.vertices,vertices:t.positions.length/3,triangles:t.indices.length/3,
+                    bytes:t.positions.length*8+t.normals.byteLength+t.indices.byteLength,signature:`${item.physicalSignature}:${effective}`});}
+            // Source-stable partitions are unaffected by this admission order;
+            // nearby cells are published before distant ones.
+            items.sort((a,b)=>a.distance-b.distance||a.key.localeCompare(b.key));
+            return {items,changed};
+        }
         let activeIds=new Set();
         const batches=Batches?.create(C,viewer,{onReady(item){
             const e=entries.get(item.id);if(e!==item.entry)return;
@@ -88,13 +108,31 @@
             if(failed){e.legacy=true;e.entity.model.show=true;listen();}
         }});
         function sync(ids=activeIds){
-            activeIds=ids;if(!batches?.enabled)return;
+            activeIds=ids;
+            if(!batches?.enabled&&!physical?.available)return;
             const time=C.JulianDate.now(),items=[];
-            for(const id of ids){const e=entries.get(id);if(!e||e.legacy)continue;
-                const item=Batches.modelItem(C,e,time);if(item)items.push(item);}
-            batches.reconcile(items);
+            for(const id of ids){const e=entries.get(id);if(!e)continue;
+                const item=Batches.modelItem(C,e,time);if(item)items.push({...item,physicalSignature:item.signature});}
+            physicalItems=items;physical?.replace(items);
+            for(const id of lods.keys())if(!ids.has(id))lods.delete(id);
+            if(batches?.enabled)batches.reconcile(visualItems(view(),true).items);
         }
-        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0};else metrics=null;batches?.setDiagnosticsEnabled(value);}
+        const stopLod=viewer.scene.preUpdate?.addEventListener(()=>{
+            if(disposed||!visualLod||!batches?.enabled||!physical?.available||!physicalItems.length||now()-lastLodCheck<2000||!batches.settled())return;
+            const v=view();lastLodCheck=now();if(!v)return;
+            if(lastCamera&&C.Cartesian3.distance(lastCamera,v.p)<80&&Math.abs(v.projection/lastProjection-1)<.15)return;
+            lastCamera=C.Cartesian3.clone(v.p);lastProjection=v.projection;
+            if(metrics)metrics.lodEvaluations++;
+            const result=visualItems(v);if(result.changed)batches.reconcile(result.items);
+        });
+        function exclusions(){
+            if(!physical?.available)return [];
+            const entities=new Set(physical.entities()),result=batches?.exclusions()??[];
+            for(const e of entries.values())if(entities.has(e.entity)){result.push(e.entity,e.marker,e.stem);if(e.primitive)result.push(e.primitive);}
+            return result;
+        }
+        function collision(from,to){return physical?.collision(from,to)===true;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0,lodTransitions:0,lodEvaluations:0};else metrics=null;batches?.setDiagnosticsEnabled(value);physical?.setDiagnosticsEnabled(value);}
         function diagnostics(ids){
             if(!metrics)return null;
             let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0,eligible=0,readyEligible=0,legacyRequested=0,legacyReady=0;
@@ -102,12 +140,13 @@
             for(const [id,e] of entries){if(ids&&!ids.has(id))continue;requested++;if(e.entity.show)eligible++;if(e.legacy)legacyRequested++;if(e.primitive){primitives++;owners.add(e.primitive);}
                 if(e.primitive?.ready&&!e.failed){ready++;legacyReady++;if(e.entity.show)readyEligible++;const stats=e.primitive.statistics;
                     if(Number.isFinite(stats?.trianglesLength)&&Number.isFinite(stats?.geometryByteLength)){known++;triangles+=stats.trianglesLength;bytes+=stats.geometryByteLength;}}
-                if(e.batchedReady){ready++;if(e.entity.show)readyEligible++;const t=Batches.template(e.asset);if(t){known++;triangles+=t.indices.length/3;bytes+=t.positions.length*8+t.normals.byteLength+t.indices.byteLength;}}
+                if(e.batchedReady){ready++;if(e.entity.show)readyEligible++;const t=Batches.template(e.asset);if(t){known++;}}
                 if(e.failed)failed++;}
             const list=viewer.scene.frameState?.commandList;
             const ownerMatchedCommands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length+(batched?.ownerMatchedCommands??0):null;
             return {...metrics,...(batched??{}),requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),
-                statsKnownModels:known,triangles:known===ready?triangles:null,estimatedBytes:known===ready?bytes:null,
+                statsKnownModels:known,triangles:known===ready?triangles+(batched?.triangles??0):null,estimatedBytes:known===ready?bytes+(batched?.estimatedBytes??0):null,
+                physical:physical?.diagnostics()??null,sourceTriangles:physicalItems.reduce((n,i)=>n+i.triangles,0),
                 rendered:null,culled:null,instances:batched?.instances??null,vertices:batched?.vertices??null,commands:null,ownerMatchedCommands,spatialChunks:batched?.spatialChunks??null,gpuMs:null};
         }
         function detach(entry) { entry.stopReady?.(); entry.stopError?.(); entry.stopReady=entry.stopError=null; }
@@ -142,7 +181,7 @@
         });
         }
         return {
-            setDiagnosticsEnabled,diagnostics,sync,
+            setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,collisionRevision:()=>physical?.revision()??0,
             add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null,key=null) {
                 const asset = uri(sourceType,agl,osmTags,coordinates);
                 if (!asset) return null;
@@ -165,7 +204,7 @@
                 if (!entries.size) { stopAdded?.(); stopRemoved?.(); stopAdded=stopRemoved=null; }
             },
             dispose() {
-                disposed = true; batches?.dispose();stopAdded?.(); stopRemoved?.();
+                disposed = true; stopLod?.();physical?.replace([]);physicalItems=[];lods.clear();batches?.dispose();stopAdded?.(); stopRemoved?.();
                 for (const e of entries.values()) detach(e);
                 entries.clear();metrics=null;
             }

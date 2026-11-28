@@ -40,6 +40,7 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
         final infra = _map(s['infrastructure']);
         final vectors = _map(infra['obstacleVectors']);
         final models = _map(infra['obstacleModels']);
+        final physical = _map(models['physical']);
         final tunnels = _map(infra['schematicTunnels']);
         final collision = _map(infra['modelCollision']);
         final supports = _map(s['bridgeSupports']);
@@ -78,6 +79,8 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             if (infra.isNotEmpty) ...[
               'Obs: ${_number(vectors['admittedFeatures'])} · models ready ${_number(models['ready'])}/${_number(models['requested'])}',
               'Obs build/update ${_number(vectors['buildMs'], 1)}/${_number(vectors['updateMs'], 1)} ms',
+              'Obs LOD ${_number(models['lodFull'])}/${_number(models['lodMedium'])}/${_number(models['lodFar'])} · Δ ${_number(models['triangles'])}/${_number(models['sourceTriangles'])}',
+              'Obs collision ${_number(physical['objects'])} · queries ${_number(physical['queries'])} · ${_number(physical['queryMs'], 1)} ms',
               'Tunnel ${_number(tunnels['admitted'])} · builds ${_number(tunnels['builds'])}',
               'Bridge ${_number(supports['instances'])} · rebuilds ${_number(supports['fullRebuilds'])}',
               'Collision picks ${_number(collision['pickAttempts'])} · ${_number(collision['pickMs'], 1)} ms',

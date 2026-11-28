@@ -16,6 +16,98 @@
         }
         return templates.get(asset);
     }
+    // Visual templates are deliberately separate from the immutable GLB data.
+    // Cluster positions in unit-height space; retain extrema and all surviving
+    // faces, including thin members. Fall back to the preceding level if a
+    // reduction would erase the height or produce no useful mesh.
+    const lodTemplates=new WeakMap();
+    function reduced(t,step){
+        const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+        for(let i=0;i<t.positions.length;i++) {const k=i%3;lo[k]=Math.min(lo[k],t.positions[i]);hi[k]=Math.max(hi[k],t.positions[i]);}
+        const cells=new Map(),vertices=[],remap=[];
+        for(let i=0;i<t.positions.length;i+=3){
+            const v=Array.from(t.positions.subarray(i,i+3));
+            // Do not merge opposite exterior faces into an interior vertex.
+            const key=v.map((x,k)=>x===lo[k]?'min':x===hi[k]?'max':Math.round((x-lo[k])/step)).join(':');
+            let c=cells.get(key);if(!c){c={id:vertices.length,sum:[0,0,0],count:0};cells.set(key,c);vertices.push(c);}
+            c.count++;for(let k=0;k<3;k++)c.sum[k]+=v[k];remap.push(c.id);
+        }
+        const points=vertices.map(c=>c.sum.map(x=>x/c.count)),out=[],seen=new Set();
+        for(let i=0;i<t.indices.length;i+=3){const ids=Array.from(t.indices.subarray(i,i+3),j=>remap[j]);
+            if(new Set(ids).size!==3)continue;
+            const [a,b,c]=ids.map(j=>points[j]),u=b.map((x,k)=>x-a[k]),v=c.map((x,k)=>x-a[k]);
+            const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n);
+            if(length<1e-10)continue;const key=[...ids].sort((x,y)=>x-y).join(':');if(seen.has(key))continue;seen.add(key);
+            out.push({points:[a,b,c],normal:n.map(x=>x/length)});
+        }
+        if(!out.length||out.length>=t.indices.length/3)return t;
+        const positions=new Float32Array(out.length*9),normals=new Float32Array(out.length*9),indices=new Uint16Array(out.length*3);
+        out.forEach((f,i)=>f.points.forEach((v,j)=>{positions.set(v,i*9+j*3);normals.set(f.normal,i*9+j*3);indices[i*3+j]=i*3+j;}));
+        for(let k=0;k<3;k++){let a=Infinity,b=-Infinity;for(let i=k;i<positions.length;i+=3){a=Math.min(a,positions[i]);b=Math.max(b,positions[i]);}
+            if(Math.abs(a-lo[k])>1e-6||Math.abs(b-hi[k])>1e-6)return t;}
+        return {positions,normals,indices,color:t.color};
+    }
+    function visualTemplate(t,level){if(!level)return t;let variants=lodTemplates.get(t);
+        if(!variants){const medium=reduced(t,.018),far=reduced(t,.045);variants=[t,medium,far.indices.length<medium.indices.length?far:medium];lodTemplates.set(t,variants);}
+        return variants[level]??t;}
+    function selectLod(distance,pixels,previous=0){
+        if(!Number.isFinite(distance)||!Number.isFinite(pixels)||distance<=300)return 0;
+        if(previous===0&& (distance<375||pixels>=26))return 0;
+        if(distance<300||pixels>=36)return 0;
+        if(previous!==2&&(distance<1500||pixels>=9))return 1;
+        if(distance<1000||pixels>=14)return 1;
+        return 2;
+    }
+    // CPU-only authoritative obstacle meshes. The broad phase is geographic
+    // ECEF cells; each original unit-height template owns one reusable BVH.
+    // No visual LOD, scene depth, readiness or frame-state dependency.
+    const physicalTemplates=new WeakMap(), PHYSICAL_CELL=500;
+    function physicalTemplate(t){if(physicalTemplates.has(t))return physicalTemplates.get(t);
+        const faces=[];let extent=0;
+        for(let i=0;i<t.indices.length;i+=3){const tri=Array.from(t.indices.subarray(i,i+3),k=>Array.from(t.positions.subarray(k*3,k*3+3)));
+            const min=[0,1,2].map(k=>Math.min(...tri.map(v=>v[k]))),max=[0,1,2].map(k=>Math.max(...tri.map(v=>v[k])));
+            for(const v of tri)extent=Math.max(extent,Math.hypot(...v));faces.push({tri,min,max});}
+        function tree(items){const min=[0,1,2].map(k=>Math.min(...items.map(x=>x.min[k]))),max=[0,1,2].map(k=>Math.max(...items.map(x=>x.max[k])));
+            if(items.length<=8)return {min,max,items};const axis=[0,1,2].sort((a,b)=>(max[b]-min[b])-(max[a]-min[a]))[0];
+            items.sort((a,b)=>a.min[axis]+a.max[axis]-b.min[axis]-b.max[axis]);const half=items.length>>1;
+            return {min,max,left:tree(items.slice(0,half)),right:tree(items.slice(half))};}
+        const result={root:tree(faces),extent,triangles:faces.length};physicalTemplates.set(t,result);return result;
+    }
+    function overlaps(a,b,min,max,r){return min.every((v,i)=>Math.max(a[i],b[i])+r>=v&&Math.min(a[i],b[i])-r<=max[i]);}
+    function createPhysicalIndex(C,hitTriangle){
+        let records=new Map(),grid=new Map(),metrics=null,revision=0;
+        function cells(min,max,visit){for(let x=Math.floor(min[0]/PHYSICAL_CELL);x<=Math.floor(max[0]/PHYSICAL_CELL);x++)for(let y=Math.floor(min[1]/PHYSICAL_CELL);y<=Math.floor(max[1]/PHYSICAL_CELL);y++)for(let z=Math.floor(min[2]/PHYSICAL_CELL);z<=Math.floor(max[2]/PHYSICAL_CELL);z++)visit(`${x}:${y}:${z}`);}
+        const arr=p=>[p.x,p.y,p.z];
+        function replace(items){if(!hitTriangle)return;
+            if(items.length===records.size&&items.every(item=>records.get(item.id)?.sig===(item.physicalSignature??item.signature)))return;
+            const start=metrics?performance.now():0,next=new Map(),index=new Map();let changed=false;
+            for(const item of items){const sig=item.physicalSignature??item.signature;let r=records.get(item.id);
+                if(r?.sig!==sig){const mesh=physicalTemplate(item.t),radius=mesh.extent*item.entry.agl;
+                    r={sig,mesh,scale:item.entry.agl,entity:item.entity,position:arr(item.position),radius,inverse:C.Matrix4.inverse(modelMatrix(C,item.position,item.entry.agl),new C.Matrix4())};changed=true;if(metrics)metrics.builds++;}
+                next.set(item.id,r);cells(r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),key=>{if(!index.has(key))index.set(key,[]);index.get(key).push(r);});}
+            if(changed||records.size!==next.size||[...records.keys()].some(id=>!next.has(id)))revision++;
+            records=next;grid=index;if(metrics)metrics.buildMs+=performance.now()-start;
+        }
+        function collision(from,to,radius=.25){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
+            const start=metrics?performance.now():0;if(metrics)metrics.queries++;
+            try{const a=C.Cartesian3.fromDegrees(from.longitude,from.latitude,from.height),b=C.Cartesian3.fromDegrees(to.longitude,to.latitude,to.height),p=arr(a),q=arr(b);
+                // Existing simulator sweeps are short; very long requests can
+                // otherwise traverse an unbounded Cartesian volume.
+                if(C.Cartesian3.distance(a,b)>15)return false;
+                const candidates=new Set();cells(p.map((v,i)=>Math.min(v,q[i])-radius),p.map((v,i)=>Math.max(v,q[i])+radius),key=>{for(const r of grid.get(key)??[])candidates.add(r);});
+                for(const r of candidates){if(!overlaps(p,q,r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),radius))continue;
+                    if(metrics)metrics.candidates++;
+                    const local=v=>arr(C.Matrix4.multiplyByPoint(r.inverse,v,new C.Cartesian3())),u=local(a),v=local(b),rr=radius/r.scale,stack=[r.mesh.root];
+                    while(stack.length){const n=stack.pop();if(!overlaps(u,v,n.min,n.max,rr))continue;
+                        if(n.items){for(const f of n.items){if(!overlaps(u,v,f.min,f.max,rr))continue;if(metrics)metrics.triangleTests++;if(hitTriangle(u,v,f.tri,rr*rr)){if(metrics)metrics.contacts++;return true;}}}
+                        else stack.push(n.left,n.right);}
+                }return false;
+            }finally{if(metrics)metrics.queryMs+=performance.now()-start;}
+        }
+        return {replace,collision,available:!!hitTriangle,revision:()=>revision,entities:()=>[...records.values()].map(r=>r.entity),
+            setDiagnosticsEnabled(v){if(v)metrics??={builds:0,buildMs:0,queries:0,queryMs:0,candidates:0,triangleTests:0,contacts:0};else metrics=null;},
+            diagnostics(){return metrics?{...metrics,available:!!hitTriangle,objects:records.size,cells:grid.size,triangles:[...records.values()].reduce((n,r)=>n+r.mesh.triangles,0)}:null;}};
+    }
     function supports(C,viewer){return !!(catalog&&C.Primitive&&C.Geometry&&C.GeometryInstance&&C.PerInstanceColorAppearance&&
         C.DistanceDisplayConditionGeometryInstanceAttribute&&C.ShowGeometryInstanceAttribute&&C.Matrix4&&C.Transforms&&
         viewer.scene.primitives?.add&&viewer.scene.primitives?.remove&&viewer.scene.preUpdate?.addEventListener);}
@@ -54,7 +146,7 @@
         for(const [key,members] of cells){members.sort((a,b)=>a.key.localeCompare(b.key)||a.id.localeCompare(b.id));
             let part=[],vertices=0,index=0;
             const flush=()=>{if(part.length){result.set(`${key}/${index++}`,part);part=[];vertices=0;}};
-            for(const item of members){if(part.length>=MAX_INSTANCES||vertices+item.vertices>limit)flush();part.push(item);vertices+=item.vertices;}
+            for(const item of members){if(part.length>=MAX_INSTANCES||vertices+(item.partitionVertices??item.vertices)>limit)flush();part.push(item);vertices+=item.partitionVertices??item.vertices;}
             flush();
         }return result;
     }
@@ -106,7 +198,7 @@
                 if(g.pending&&!same(g.pending.items,next)){remove(g.pending);g.pending=null;}
                 if(g.active&&!matches(g.active,next)){
                     const nextById=new Map((next??[]).map(i=>[i.id,i]));let keep=true;
-                    for(const old of g.active.items){if(!g.active.hidden.has(old.id)&&nextById.get(old.id)?.signature!==old.signature){keep=hideMember(g.active,old)&&keep;onFallback(old,false);}}
+                    for(const old of g.active.items){if(!g.active.hidden.has(old.id)&&(nextById.get(old.id)?.physicalSignature??nextById.get(old.id)?.signature)!==(old.physicalSignature??old.signature)){keep=hideMember(g.active,old)&&keep;onFallback(old,false);}}
                     if(!keep||!next){for(const old of g.active.items)if(!g.active.hidden.has(old.id))onFallback(old,false);remove(g.active);g.active=null;}
                 }else if(g.active&&metrics)metrics.chunkReuses++;
                 if(!next){remove(g.pending);groups.delete(key);}
@@ -145,13 +237,15 @@
             const owners=new Set([...active,...pending].map(b=>b.primitive));const list=scene.frameState?.commandList;
             const matched=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length:null;
             const expected=[...desired.values()].flat(),current=new Map(expected.map(i=>[i.id,i]));
-            const admitted=active.flatMap(b=>b.items.filter(i=>!b.hidden.has(i.id)&&current.get(i.id)?.signature===i.signature));
+            const admitted=active.flatMap(b=>b.items.filter(i=>!b.hidden.has(i.id)&&(current.get(i.id)?.physicalSignature??current.get(i.id)?.signature)===(i.physicalSignature??i.signature)));
             return {...metrics,batchSupported:enabled,batchedRequested:expected.length,batchedReady:admitted.length,spatialChunks:active.length,primitives:active.length+pending.length,instances:admitted.length,
                 pendingChunks:pending.length,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
                 vertices:admitted.reduce((n,i)=>n+i.vertices,0),triangles:kind==='model'?admitted.reduce((n,i)=>n+i.triangles,0):null,
-                estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched};
+                estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched,
+                lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null};
         }
-        return {enabled,reconcile,diagnostics,setDiagnosticsEnabled,dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();desired.clear();metrics=null;}};
+        return {enabled,reconcile,diagnostics,setDiagnosticsEnabled,settled:()=>!dirty&&![...groups.values()].some(g=>g.pending),
+            exclusions:()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean).flatMap(b=>[b.primitive,b.wrapper])),dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();desired.clear();metrics=null;}};
     }
-    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition};
+    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,visualTemplate,createPhysicalIndex};
 });

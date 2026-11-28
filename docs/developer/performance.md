@@ -192,7 +192,7 @@ flattened into JSON/CSV sample columns:
 |---|---|
 | `infrastructure.obstacleDiscovery` | Flutter viewport/database query batches, cache hits, payload preparation and wall time, cached/admitted feature counts |
 | `infrastructure.obstacleVectors` | Source and admitted features/vertices/entities, staged batches, reused/created/removed records, complete/partial rebuilds, synchronous creation/update/disposal and terrain sampling/binding time |
-| `infrastructure.obstacleModels` | Requested models, associated primitives, ready/failed/pending models, lifecycle counts and timing, eligible/ready model populations, batch chunks, build/reuse/disposal/failure counters, source mesh triangles/vertices/bytes and legacy fallback statistics |
+| `infrastructure.obstacleModels` | Requested models, associated primitives, ready/failed/pending models, lifecycle counts and timing, eligible/ready model populations, batch chunks, build/reuse/disposal/failure counters, visual/source triangles, vertices, estimated bytes, LOD and independent physical collision statistics |
 | `infrastructure.tunnelDiscovery` | Catalogue scan and flight-index query wall time, cache hits/entries, loaded routes, pending operations |
 | `infrastructure.schematicTunnels` | Resident/admitted/ready windows, source surface primitives/instances/vertices/triangles/bytes, window replacement/reuse, construction/disposal and route update timing, aperture count |
 | `infrastructure.tunnelCollision` | Lazy collision mesh builds and time, cache hits and resident mesh triangles, intersection query counts and time |
@@ -205,7 +205,7 @@ shader allocations and JS overhead. Batched models report source double-position
 normal and index byte estimates; legacy models use `Model.statistics`. These
 byte estimates are not directly comparable to 0.20.2's GLB statistics.
 `statsKnownModels` distinguishes known geometry. Vector entities do not expose
-complete primitive ownership; `batchedLine*` fields describe only the new
+complete primitive ownership; `batchedLine*` fields describe only the optional
 compatible cable collection subset. Bridge/tunnel `commands` counts match the direct primitive
 owners in the observed command list, excluding unowned commands and tunnel
 portal guides. Model `ownerMatchedCommands` is a partial attribution, not
@@ -242,76 +242,93 @@ Timeout, collisions, terrain changes, backgrounding, cancellation or exhaustion
 stop the suite. Export partial data if needed. Reload the renderer if restoration
 cannot be confirmed. No route coordinates or raw provider errors are exported.
 
-## Obstacle rendering batches (0.20.3)
+## Obstacle rendering, visual LOD and collision (0.20.4)
 
-The 0.20.2 S22 infrastructure benchmark identified ready GLB models as the
-primary additional rendering cost: 616 separate model primitives, 357,504
-source triangles, 134 median owner-matched commands; the measured model case
-was 27.29 FPS versus 51.33 FPS for vectors alone. Disabling model collisions
-removed the depth picks but did not reproduce an FPS gain. The second manual
-flight also recorded 350 terrain batches and zero changed terrain bindings.
+The 0.20.3 S22 benchmark verified all 21 infrastructure runs (546 measured
+samples) with the same route/RF hashes and Balanced/50% render scale as 0.20.2.
+All model cases retained the full 623-model population throughout measurement.
 
-The local, texture-free GLBs remain the authoritative schematic assets. The
-batch mesh catalog is derived byte-for-byte from their position, normal and
-index buffers. Regenerate it with
-`python tool/data/generate_obstacle_batch_meshes.py` after asset changes, and
-check it with the same command plus `--check`. Runtime decoding is lazy; the
-shared source template is never mutated by Cesium's geometry combine pipeline.
+| Infrastructure case | 0.20.2 FPS | 0.20.3 FPS | 0.20.2 / 0.20.3 median commands |
+|---|---:|---:|---:|
+| Reference | 52.08 | 54.71 | 100.5 / 97 |
+| Tunnels | 56.93 | 48.34 | 141.5 / 143.5 |
+| Vectors | 51.33 | 41.34 | 91.5 / 154 |
+| Vectors and models | 27.29 | 36.76 | 234.5 / 208 |
+| Models, no model collisions | 23.94 | 34.71 | 224.5 / 212 |
+| Combined | 20.66 | 24.93 | 275.5 / 268 |
+| Models, no synthetic bridge supports | 37.28 | 58.87 | 220 / 199 |
 
-- Models use Cesium `GeometryInstance`/`Primitive` batches with the original
-  glTF axis correction, ENU position, surveyed AGL scale and per-instance
-  6/12 km distance display conditions. Base colors are retained with a
-  two-sided per-instance-color appearance, not identical glTF PBR lighting.
-  This is geometry batching, not hardware GPU instancing: the combined
-  GPU geometry still contains each object's vertices and triangles.
-- Group by stable 2.5 km ECEF cells and source identity; cap a model chunk at
-  48 instances and 60,000 source vertices. Use one pending chunk per model/line
-  manager. Build new chunks only after a committed source or terrain change;
-  unchanged chunks retain identity. Keep unchanged members of an old chunk
-  until the replacement is ready, hide removed/moved instances immediately,
-  and use original markers/stems or the legacy GLB path on failure.
-- Compatible elevated straight power-line/cableway polylines use spatial
-  `PolylineCollection` chunks (4–48 lines, at most 4,096 source vertices per
-  chunk). Sparse, long or unsupported lines and ground-clamped geometries keep their existing
-  entities. Preserve coordinates, color, width and per-feature picking IDs.
-- Terrain refinement coalesces tile-progress events, ignores orientation-only
-  motion for known anchors, and uses a 250 m translation threshold with a
-  2 s known-anchor refinement cadence. Unresolved anchors can retry sooner;
-  actual provider/readiness changes invalidate old anchors immediately.
-- Original obstacle features, source attribution, collision algorithms and RF
-  sampling are unchanged. Batches contribute the same source geometry to
-  existing render-based depth picks; real GPU collision/appearance checks
-  remain necessary. No visual LOD reduction is applied.
+FPS values are means of three run medians. Model primitives fell from 616 to
+58 and owner-matched commands from 134 to 58. Terrain refinement batches fell
+from 675 to 170, with no changed bindings during measured phases. The manual
+0.20.3 flight had a median 24.98 FPS over 57 active samples. Differences in
+scene content, thermal state and device history are not controlled.
 
-Exported model `chunkBuilds`, `chunkReuses`, `chunkDisposals`, `chunkFailures`,
-`chunkBuildMs`, `chunkReadyWallMs`, `pendingChunks`, `queuedChunks`,
-`batchedReady` and `legacyRequested` describe the new lifecycle. The line
-subset reports `batchedLinePrimitives`, `batchedLineInstances`,
-`batchedLineCommands` and `lineChunk*` counters. Compare scene command counts
-and frame times on the same route with the original population and no fallback.
-The per-chunk command count can vary by pass/material/renderer; actual GPU time
-and GPU memory remain unavailable on unsupported hardware.
+### Current visual pipeline
 
-### 0.20.2 baseline for the next device validation
+- The eleven local GLBs remain the reference schematic meshes. The byte-exact
+  batch catalog is generated by `python tool/data/generate_obstacle_batch_meshes.py`
+  and checked with `--check`. Geometry batching is not hardware GPU instancing.
+- Reuse source-space templates, geographic ENU/AGL transforms and original
+  picking IDs. Preserve 6/12 km distance display conditions and the 2.5 km
+  cells, 48-instance and 60,000-source-vertex limits. The partition uses original
+  vertex counts to avoid reshuffling chunk membership when visual detail changes.
+- Three visual levels: full, medium (1.8% unit-height vertex clustering), far
+  (4.5%). Retain axis extrema, remove degenerate/duplicate faces, recompute
+  visual normals, and retain a higher-detail template if simplification cannot
+  preserve its bounds. Not every asset can be reduced (e.g. communication-lattice).
+  Geometric bounds are preserved, not pixel-identical silhouette or topology.
+- Full detail within 300 m conservative object distance or at large projected
+  height. Enter full at 36 px, leave below 26 px and beyond 375 m. Medium/far
+  hysteresis uses 1,000/1,500 m and 14/9 px thresholds. Check no more often than
+  every 2 s after 80 m translation or 15% projection change, and after existing
+  batch work settles. Nearby cells get priority. A visual replacement retains
+  existing geometry until ready; movement or source changes hide stale members.
+- Restore the standard Cesium Entity path for elevated power lines/cableways by
+  default: the 0.20.3 dedicated collections coincided with a vectors-only
+  regression. The experimental line batch path remains available internally
+  for comparison. Keep all line coordinates and attachment heights; no visual
+  cable decimation is introduced.
+- Retain the terrain-event coalescing, 250 m translation threshold, 2 s known
+  anchor refinement cadence and immediate provider/readiness invalidation.
 
-| Infrastructure case | S22 mean of run medians (FPS) | Median scene commands |
-|---|---:|---:|
-| Reference | 52.08 | 100.5 |
-| Tunnels | 56.93 | 141.5 |
-| Vectors | 51.33 | 91.5 |
-| Vectors and models | 27.29 | 234.5 |
-| Models, no model collisions | 23.94 | 224.5 |
-| Combined | 20.66 | 275.5 |
-| Models, no synthetic bridge supports | 37.28 | 220 |
+### Independent physical geometry and RF
 
-21/21 verified runs, 551 measured samples; Balanced, 50% render scale, 100°
-FOV, SSE 24, 16 MiB Structures cache, same Wassen route as the S22 V9 series.
-Repeat `infrastructure-v1` with three repetitions on S22, S25 Ultra and
-Windows; do not compare FPS from partially loaded model sets. Targets on S22
-are 45 FPS with models, 40 FPS combined, and 60 FPS with models but no bridge
-supports, with fewer model commands and unchanged geometry. These are goals,
-not 0.20.3 measurements. Run a manual flight to verify cable attachment,
-model picking, collision and RF continuity, including a layer off/on cycle.
+The original schematic meshes, resolved terrain anchors and AGL transforms
+form the physical obstacle population. Source/terrain commits rebuild only
+changed physical records; visual LOD and GPU readiness do not modify them.
+A 500 m ECEF broad phase and shared original-mesh BVHs use the existing
+swept-sphere/triangle kernel for short (up to 15 m) simulator sweeps with the
+existing 0.25 m radius. Contact remains a hard stop, not a surveyed obstacle
+or rigid-body response. The previous depth-pick surface approximation for
+these known models is replaced rather than assumed equivalent. Exclude their
+visual primitives and associated markers/stems from general scene depth picks;
+other scene geometry and line handling retain the existing collision path.
+Explicit model visibility/category and model collision preferences retain
+previous participation semantics. Unknown terrain does not invent a collider.
+The physical data cover the committed obstacle working set, not all real hazards.
+
+The existing RF path uses terrain and Scenery RF geometry/materials; the
+schematic obstacle GLBs did not independently contribute material-aware RF
+attenuation. That path and source obstacle records are unchanged. Do not claim
+new obstacle RF coverage or use the simulator as authoritative safety data.
+
+### Validation
+
+`infrastructure.obstacleModels.triangles` now describes admitted visual mesh
+triangles (plus legacy statistics where available), `sourceTriangles` the
+eligible original geometry; `lodFull/Medium/Far`, `lodTransitions` and
+`lodEvaluations` describe visual detail and transitions. `physical` reports
+resident objects/cells/original triangles, build/query counts and times,
+candidate and triangle tests and contacts. `lineBatchEnabled` indicates whether
+the experimental line path is used; its unavailable counters remain null.
+Benchmark metadata identifies diagnostics version 2 and the visual/collision
+policy. Use the same `infrastructure-v1` matrix on S22, S25 Ultra and Windows,
+with three repeats and 50% scale. Compare complete populations and visual LOD
+counts; a lower triangle count is now expected. Verify manual near-field
+contacts, distant silhouettes, cable attachment, RF continuity, model picking,
+and layer off/on. GPU timing and actual visual pixel coverage remain unavailable
+where the renderer cannot measure them. No 0.20.4 device gain is claimed yet.
 
 ## Bridge supports: current architecture
 

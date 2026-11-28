@@ -170,11 +170,11 @@
 
     function createVectors(C, viewer, {yieldBatch = () => new Promise(r => setTimeout(r,0)),
         isTerrainReady = () => true, now = () => performance.now(), terrainBatchSize = 128,
-        onFeatures = () => {}} = {}) {
+        onFeatures = () => {}, batchLines = false} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
         let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
-        const lineBatches=Batches?.create(C,viewer,{kind:'line',onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}});
+        const lineBatches=batchLines?Batches?.create(C,viewer,{kind:'line',onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}}):null;
         function syncBatches(){
             if(disposed)return;
             const ids=new Set(),lines=[];
@@ -205,7 +205,7 @@
                 pendingBatches,pendingFeatures:pendingRecords.size,terrainCacheEntries:heightCache.size,
                 rendered:null,culled:null,primitives:null,instances:null,vertices:null,triangles:null,
                 commands:null,spatialChunks:null,estimatedBytes:null,gpuMs:null,
-                batchedLinePrimitives:lineStats?.primitives??null,batchedLineInstances:lineStats?.instances??null,
+                lineBatchEnabled:!!lineBatches?.enabled,batchedLinePrimitives:lineStats?.primitives??null,batchedLineInstances:lineStats?.instances??null,
                 batchedLineVertices:lineStats?.vertices??null,batchedLineCommands:lineStats?.ownerMatchedCommands??null,
                 batchedLineChunks:lineStats?.spatialChunks??null,lineChunkBuilds:lineStats?.chunkBuilds??null,
                 lineChunkReuses:lineStats?.chunkReuses??null,lineChunkFailures:lineStats?.chunkFailures??null,
@@ -594,7 +594,8 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics, hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
+        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics, collision:(from,to)=>models.collision(from,to),
+            visualOnlyModels:()=>models.exclusions(),collisionRevision:()=>models.collisionRevision(), hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();
                 terrain?.dispose(); terrain = null;
                 for (const record of pendingRecords) forget(record);

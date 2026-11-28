@@ -13,6 +13,6 @@ test('real Cesium obstacle batches render, preserve individual picking and relea
     });
     try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
         const result=await runPage('http://127.0.0.1:'+server.address().port+'/test/web/obstacle_batches_smoke.html',{timeoutMs:45000});
-        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.checks.length,7);
+        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.checks.length,10);
     }finally{server.closeAllConnections();if(server.listening)await new Promise(r=>server.close(r));}
 });

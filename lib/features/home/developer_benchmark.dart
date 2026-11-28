@@ -346,8 +346,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'extrasProfile': extrasProfile,
       'rotationTestRequested': rotationTest,
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
-      'infrastructureDiagnosticsVersion': 1,
-      'collisionPolicy': 'playback-does-not-run-flight-collision-physics',
+      'infrastructureDiagnosticsVersion': 2,
+      'obstacleVisualPolicy': 'distance-projected-size-hysteresis',
+      'collisionPolicy':
+          'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
       'rfPolicy': 'same-profile-spawn-station',

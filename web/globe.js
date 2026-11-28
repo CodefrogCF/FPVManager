@@ -1350,10 +1350,10 @@ function postToFlutter(message) {
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {exclusionRevision:()=>sceneryReplacement?.revision()??0,hasVisibleModels:()=>flyer?.active===true&&(
+                {exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
-                    extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[])]}) : null;
+                    extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
         infrastructureClearance = typeof FPVInfrastructureClearance !== 'undefined'
             ? FPVInfrastructureClearance.create(Cesium, viewer, () => tunnelVolumes?.model ?? null)
             : null;
@@ -1561,6 +1561,7 @@ function postToFlutter(message) {
                 // floor and ceiling are still tested by intersects() above.
                 tunnelVolumes?.segmentInside(from,to)===true ? false :
                 infrastructureClearance?.collision(from,to)===true ? 'bridge' :
+                (!tunnelVolumes?.flight && modelCollisions?.status().enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
                 (!tunnelVolumes?.flight && modelCollisions?.collision(from,to)) || sceneryManager?.collision(from,to) || false,
             terrainCollision:flightRenderer.terrainCollision,
             applyPose:point=>{

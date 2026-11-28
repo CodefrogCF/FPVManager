@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.20.4]
+
+### Performance and scene reliability
+
+- Introduce independent full, medium and far visual LOD variants for schematic obstacle models while preserving original mesh data, geographic placement, surveyed heights and picking identities.
+- Select obstacle visual detail using distance, projected screen size, hysteresis and bounded update intervals.
+- Preserve existing spatial chunk membership and retain published geometry until replacement batches are ready.
+- Introduce an independent CPU obstacle collision index using spatial cells, shared original-mesh BVHs and swept-sphere triangle tests.
+- Decouple obstacle collision geometry from visual LOD and GPU batch readiness while respecting existing layer and collision preferences.
+- Preserve existing RF analysis, terrain sampling precision and source obstacle data.
+- Restore standard Cesium Entity rendering for elevated power lines and cableways after the dedicated line batching path showed a performance regression.
+- Extend Developer diagnostics and benchmark exports with visual LOD distribution, original and visual triangle counts, and independent collision processing statistics.
+- Add regression coverage for mesh simplification, LOD hysteresis, collision invariance, geometry replacement and resource cleanup.
+- Update the performance guide with measured v0.20.3 results and current implementation details.
+
 ## [0.20.3]
 
 ### Performance and scene reliability
