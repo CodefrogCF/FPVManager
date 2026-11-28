@@ -6,6 +6,41 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('obstacle comparison requires all currently eligible models ready', () {
+    expect(
+      benchmarkObstacleModelsComplete({
+        'eligible': 0,
+        'readyEligible': 0,
+        'failed': 0,
+      }),
+      isFalse,
+    );
+    expect(
+      benchmarkObstacleModelsComplete({
+        'eligible': 616,
+        'readyEligible': 10,
+        'failed': 0,
+      }),
+      isFalse,
+    );
+    expect(
+      benchmarkObstacleModelsComplete({
+        'eligible': 616,
+        'readyEligible': 616,
+        'failed': 0,
+      }),
+      isTrue,
+    );
+    expect(
+      benchmarkObstacleModelsComplete({
+        'eligible': 616,
+        'readyEligible': 616,
+        'failed': 1,
+      }),
+      isFalse,
+    );
+    expect(benchmarkObstacleModelsComplete({'ready': 616}), isFalse);
+  });
   test('support-on runs require actual geometry in their intended mode', () {
     expect(
       benchmarkSupportGeometryObserved(0, computed: 0, visible: 0),

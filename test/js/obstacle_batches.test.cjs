@@ -1,0 +1,123 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const Cesium=require('../../web/cesium/index.cjs');
+const B=require('../../web/features/infrastructure/obstacle_batches.js');
+const Models=require('../../web/features/infrastructure/obstacle_models.js');
+function harness(){
+    const preUpdate=new Cesium.Event(),primitives=new Cesium.PrimitiveCollection(),frameState={commandList:[]};
+    class FakePrimitive{
+        constructor(opts){Object.assign(this,opts);this.ready=false;this.attributes=new Map(opts.geometryInstances.map(i=>[i.id,{show:i.attributes.show.value}]));}
+        update(frame){if(this.fail)throw Error('GPU failure');this.ready=true;frame.commandList.push({owner:this});}
+        getGeometryInstanceAttributes(id){return this.attributes.get(id);}
+        isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;}
+    }
+    class FakePolylineCollection{
+        constructor(){this.lines=[];}add(o){const item={...o,show:true};this.lines.push(item);return item;}
+        update(frame){frame.commandList.push({owner:this});}isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;}
+    }
+    const C={...Cesium,Primitive:FakePrimitive,PolylineCollection:FakePolylineCollection,Material:{fromType:(type,uniforms)=>({type,uniforms})}};
+    const scene={preUpdate,primitives,frameState,requestRender(){}};
+    const source=new C.CustomDataSource();
+    function frame(){frameState.commandList=[];preUpdate.raiseEvent();primitives.update(frameState);}
+    function settle(n=25){for(let i=0;i<n;i++)frame();}
+    function add(models,id,lon=8.4,lat=46.7,agl=20){const base=C.Cartesian3.fromDegrees(lon,lat,500);
+        const marker=source.entities.add({position:base,point:{pixelSize:7}}),stem=source.entities.add({polyline:{positions:[base,base]}});
+        const entity=models.add('TRANSMISSION_LINE',agl,base,source,marker,stem,{},[lon,lat],id);entity.show=true;return {entity,marker,stem};}
+    return {C,scene,viewer:{scene},source,frame,settle,add,primitives};
+}
+
+test('generated batch templates exactly retain original GLB position, normal and index buffers',()=>{
+    const directory=path.join(__dirname,'../../web/models/obstacles');
+    for(const filename of fs.readdirSync(directory).filter(n=>n.endsWith('.glb'))){
+        const raw=fs.readFileSync(path.join(directory,filename)),len=raw.readUInt32LE(12),g=JSON.parse(raw.subarray(20,20+len)),bin=raw.subarray(28+len);
+        const t=B.template('models/obstacles/'+filename),p=g.meshes[0].primitives[0];
+        for(const [name,index] of [['positions',p.attributes.POSITION],['normals',p.attributes.NORMAL],['indices',p.indices]]){
+            const a=g.accessors[index],v=g.bufferViews[a.bufferView],start=(v.byteOffset??0)+(a.byteOffset??0);
+            assert.deepEqual(Buffer.from(t[name].buffer),bin.subarray(start,start+t[name].byteLength));
+        }
+        assert.deepEqual(t.color,g.materials[p.material].pbrMetallicRoughness.baseColorFactor);
+        const geom=B.geometry(Cesium,t);assert.equal(geom.indices.length,t.indices.length);assert.equal(geom.attributes.normal.values.length,t.normals.length);
+        geom.indices[0]=65535;assert.notEqual(t.indices[0],65535,'pipeline mutation cannot damage shared template');
+    }
+});
+
+test('batch world transform matches Cesium glTF axis correction and surveyed AGL',()=>{
+    const C=Cesium,base=C.Cartesian3.fromDegrees(8.4,46.7,500),agl=123.5;
+    const m=B.modelMatrix(C,base,agl),legacy=C.Matrix4.multiplyByUniformScale(C.Matrix4.multiply(C.Transforms.eastNorthUpToFixedFrame(base),
+        C.ModelUtility.getAxisCorrectionMatrix(C.Axis.Y,C.Axis.Z,new C.Matrix4()),new C.Matrix4()),agl,new C.Matrix4());
+    assert.ok(C.Matrix4.equals(m,legacy));
+    const top=C.Matrix4.multiplyByPoint(m,new C.Cartesian3(0,1,0),new C.Cartesian3());
+    assert.ok(Math.abs(C.Cartographic.fromCartesian(top).height-623.5)<1e-6);
+});
+
+test('spatial partitions are deterministic, bounded and independent of input order',()=>{
+    const items=Array.from({length:160},(_,i)=>({id:`id${i}`,key:`source${i}`,cell:i<120?'a':'b',vertices:1584}));
+    const a=B.partition(items),b=B.partition([...items].reverse());assert.deepEqual(a,b);
+    assert.equal([...a.values()].flat().length,160);
+    for(const chunk of a.values()){assert.ok(chunk.length<=48);assert.ok(chunk.reduce((sum,i)=>sum+i.vertices,0)<=60000);}
+});
+
+test('model batch retains fallback until ready, preserves unchanged chunks, picks by original entity and releases resources',()=>{
+    const h=harness(),models=Models.create(h.C,h.viewer),time=h.C.JulianDate.now();models.setDiagnosticsEnabled(true);
+    const a=h.add(models,'a'),b=h.add(models,'b',8.4001),far=h.add(models,'far',8.8);
+    const ids=new Set([a,b,far].map(x=>x.entity.id));models.sync(ids);h.frame();
+    assert.equal(a.marker.point.distanceDisplayCondition?.getValue(time)?.near??0,0);
+    assert.equal(h.scene.frameState.commandList.length,0,'pending commands are not published');h.settle();
+    let d=models.diagnostics(ids);assert.equal(d.ready,3);assert.equal(d.primitives,2);assert.equal(d.instances,3);
+    assert.equal(a.entity.model.show.getValue(time),false);assert.equal(a.marker.point.distanceDisplayCondition.getValue(time).near,6000);
+    const commands=h.scene.frameState.commandList;assert.ok(commands.some(c=>c.owner.geometryInstances.some(i=>i.id===a.entity)));
+    const previous=commands.map(c=>c.owner),farPrimitive=previous.find(p=>p.geometryInstances.some(i=>i.id===far.entity));
+    models.sync(ids);h.settle();assert.equal(models.diagnostics(ids).chunkBuilds,2);assert.deepEqual(h.scene.frameState.commandList.map(c=>c.owner),previous);
+    models.remove(b.entity);ids.delete(b.entity.id);models.sync(ids);h.frame();
+    assert.equal(a.marker.point.distanceDisplayCondition.getValue(time).near,6000,'unchanged instance stays published during replacement');
+    assert.equal(previous.find(p=>p.geometryInstances.some(i=>i.id===b.entity)).getGeometryInstanceAttributes(b.entity).show[0],0);
+    h.settle();d=models.diagnostics(ids);assert.equal(d.ready,2);assert.equal(d.chunkBuilds,3);assert.ok(h.scene.frameState.commandList.some(c=>c.owner===farPrimitive));
+    a.entity.position=h.C.Cartesian3.fromDegrees(8.4,46.7,520);models.sync(ids);assert.equal(a.marker.point.distanceDisplayCondition.getValue(time).near,0);
+    h.settle();assert.equal(a.marker.point.distanceDisplayCondition.getValue(time).near,6000);
+    models.dispose();assert.equal(h.primitives.length,0);assert.equal(h.scene.preUpdate.numberOfListeners,0);
+});
+
+test('failed pending model batch restores legacy model path and does not publish stale commands',()=>{
+    const h=harness(),models=Models.create(h.C,h.viewer),a=h.add(models,'a'),time=h.C.JulianDate.now();models.setDiagnosticsEnabled(true);
+    models.sync(new Set([a.entity.id]));h.frame();
+    // Promote the fake primitive, then simulate a renderer failure.
+    h.frame();h.scene.frameState.commandList[0].owner.fail=true;h.frame();h.frame();
+    assert.equal(a.entity.model.show.getValue(time),true);assert.equal(a.marker.point.distanceDisplayCondition.getValue(time).near,0);
+    assert.equal(models.diagnostics().chunkFailures,1);assert.equal(h.primitives.length,0);
+    models.dispose();assert.equal(h.scene.preUpdate.numberOfListeners,0);
+});
+
+test('compatible cable polylines are grouped without changing their vertices or pick identity',()=>{
+    const h=harness(),C=h.C,time=C.JulianDate.now(),ready=[],fallback=[];
+    const batches=B.create(C,h.viewer,{kind:'line',onReady:i=>ready.push(i.entity),onFallback:i=>fallback.push(i.entity)});batches.setDiagnosticsEnabled(true);
+    const positions=[C.Cartesian3.fromDegrees(8.4,46.7,500),C.Cartesian3.fromDegrees(8.401,46.7,510)];
+    const entities=Array.from({length:5},()=>h.source.entities.add({polyline:{positions,width:3,material:C.Color.RED,arcType:C.ArcType.NONE}}));
+    batches.reconcile(entities.map(e=>B.lineItem(e,time)));h.settle();assert.equal(batches.diagnostics().primitives,1);assert.equal(ready.length,5);
+    const primitive=h.scene.frameState.commandList[0].owner;assert.deepEqual(primitive.lines.find(l=>l.id===entities[0]).positions,positions);assert.equal(primitive.lines.find(l=>l.id===entities[0]).id,entities[0]);
+    batches.reconcile(entities.slice(1).map(e=>B.lineItem(e,time)));assert.equal(primitive.lines.find(l=>l.id===entities[0]).show,false);assert.ok(fallback.includes(entities[0]));h.settle();
+    assert.equal(batches.diagnostics().instances,4);batches.reconcile([]);assert.equal(h.primitives.length,0);batches.dispose();
+});
+
+test('actual Cesium geometry pipeline combines batch templates without losing triangle topology',()=>{
+    const C=Cesium,items=[8.4,8.4001].map((lon,i)=>{
+        const t=B.template('models/obstacles/power-pylon.glb');
+        return new C.GeometryInstance({id:'pylon'+i,geometry:B.geometry(C,t),modelMatrix:B.modelMatrix(C,C.Cartesian3.fromDegrees(lon,46.7,500),20)});
+    });
+    const expected=items.reduce((sum,i)=>sum+i.geometry.indices.length,0);
+    const output=C.PrimitivePipeline.combineGeometry({instances:items,ellipsoid:C.Ellipsoid.WGS84,
+        projection:new C.GeographicProjection(),elementIndexUintSupported:true,scene3DOnly:true,
+        vertexCacheOptimize:false,compressVertices:true,modelMatrix:C.Matrix4.clone(C.Matrix4.IDENTITY),createPickOffsets:true});
+    assert.equal(output.geometries.length,1);
+    assert.equal(output.geometries[0].indices.length,expected);
+    assert.equal(output.boundingSpheres.length,2);
+    assert.ok(output.geometries[0].attributes.batchId);
+});
+
+test('superseded pending batch cannot publish removed members',()=>{
+    const h=harness(),models=Models.create(h.C,h.viewer),a=h.add(models,'a'),b=h.add(models,'b',8.4001);
+    models.setDiagnosticsEnabled(true);models.sync(new Set([a.entity.id,b.entity.id]));h.frame();
+    models.remove(a.entity);models.sync(new Set([b.entity.id]));h.settle();
+    const d=models.diagnostics();assert.equal(d.ready,1);assert.equal(d.instances,1);assert.equal(d.primitives,1);
+    assert.ok(h.scene.frameState.commandList.every(c=>c.owner.geometryInstances.every(i=>i.id!==a.entity)));
+    models.dispose();
+});

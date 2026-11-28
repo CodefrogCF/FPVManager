@@ -656,3 +656,20 @@ test('opt-in diagnostics distinguish reused and rebuilt obstacle records',async(
         assert.equal(d.vectors.admittedFeatures,2);assert.equal(d.vectors.batches,0);
     }finally{p.vectors.dispose();p.wms.dispose();}
 });
+
+test('orientation-only camera events do not resample validated obstacle heights; tile streaming is coalesced',async()=>{
+    let ground=600;
+    const p=setup({groundHeight:()=>ground});
+    p.viewer.camera.positionWC={x:1000,y:2000,z:3000};
+    await p.vectors.replace({revision:1,features:[{id:'mast',category:'masts',parts:[{
+        kind:'Point',elevated:true,coordinates:[[8,46,650]],heightAgl:50}]}]});
+    p.camera.fire();p.frame(2001);
+    const count=p.heightCalls;
+    for(let i=0;i<30;i++){p.camera.fire();p.frame(100);}
+    assert.equal(p.heightCalls,count);
+    for(let i=0;i<20;i++){p.tiles.fire(i%2);p.frame(100);}
+    assert.ok(p.heightCalls-count<=1,'rapid tile-progress changes are coalesced');
+    ground=620;p.tiles.fire(0);p.frame(2001);
+    assert.equal(p.sources[0].entities.values[0].position[2],670);
+    p.vectors.dispose();
+});

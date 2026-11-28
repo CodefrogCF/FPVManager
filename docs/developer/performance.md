@@ -179,10 +179,11 @@ vectors/models and the model-collision preference per case; WMS/hazards stay
 off. The models case **adds models to vectors** (including fallback markers
 and stems), so compare against vectors-only for the incremental model cost.
 Existing layer and Structures matrices and their five comparison profiles remain.
-The collision-off case compares the preference, not actual collision-physics
-work: route playback does not run the fixed-step manual-flight collision loop.
-Mandatory schematic tunnel walls retain their collision behavior. Use a manual
-flight with the Developer profiler to measure actual collision queries.
+The collision-off case compares the model-collision preference. Route playback
+does not run regular fixed-step flight physics, but 0.20.2 exports show scheduled
+model depth picks and tunnel clearance queries during playback. Use the actual
+query/pick counters and a separate manual flight to interpret collision cost.
+Mandatory schematic tunnel walls retain their collision behavior.
 
 The following fixed-size groups are returned only during active profiling and
 flattened into JSON/CSV sample columns:
@@ -191,7 +192,7 @@ flattened into JSON/CSV sample columns:
 |---|---|
 | `infrastructure.obstacleDiscovery` | Flutter viewport/database query batches, cache hits, payload preparation and wall time, cached/admitted feature counts |
 | `infrastructure.obstacleVectors` | Source and admitted features/vertices/entities, staged batches, reused/created/removed records, complete/partial rebuilds, synchronous creation/update/disposal and terrain sampling/binding time |
-| `infrastructure.obstacleModels` | Requested models, associated primitives, ready/failed/pending models, lifecycle counts and timing, ready-model triangle and geometry-byte statistics where exposed by Cesium |
+| `infrastructure.obstacleModels` | Requested models, associated primitives, ready/failed/pending models, lifecycle counts and timing, eligible/ready model populations, batch chunks, build/reuse/disposal/failure counters, source mesh triangles/vertices/bytes and legacy fallback statistics |
 | `infrastructure.tunnelDiscovery` | Catalogue scan and flight-index query wall time, cache hits/entries, loaded routes, pending operations |
 | `infrastructure.schematicTunnels` | Resident/admitted/ready windows, source surface primitives/instances/vertices/triangles/bytes, window replacement/reuse, construction/disposal and route update timing, aperture count |
 | `infrastructure.tunnelCollision` | Lazy collision mesh builds and time, cache hits and resident mesh triangles, intersection query counts and time |
@@ -200,9 +201,12 @@ flattened into JSON/CSV sample columns:
 
 Counts describe source/admitted or ready geometry, not screen-visible pixels.
 Source buffer bytes exclude Cesium's combined buffers, GPU uploads, textures,
-shader allocations and JS overhead. Models use `Model.statistics` for ready
-geometry and report `statsKnownModels`. Vector entities do not expose stable
-primitive ownership. Bridge/tunnel `commands` counts match the direct primitive
+shader allocations and JS overhead. Batched models report source double-position,
+normal and index byte estimates; legacy models use `Model.statistics`. These
+byte estimates are not directly comparable to 0.20.2's GLB statistics.
+`statsKnownModels` distinguishes known geometry. Vector entities do not expose
+complete primitive ownership; `batchedLine*` fields describe only the new
+compatible cable collection subset. Bridge/tunnel `commands` counts match the direct primitive
 owners in the observed command list, excluding unowned commands and tunnel
 portal guides. Model `ownerMatchedCommands` is a partial attribution, not
 complete layer commands; scene command count is a separate global metric.
@@ -223,14 +227,91 @@ There is no full HTTP/OS/database cache flush; even a fresh Structures tileset
 may reuse cached resources. A fully cold process test requires a fresh session
 and separately controlled data/cache conditions. Cases lacking required admitted
 vectors, ready models, tunnel geometry or matching collision preference are marked
-`completed-infrastructure-unverified`; this does not certify pixel visibility or
-collision execution. Existing exports retain schema version 1 and prior fields.
+`completed-infrastructure-unverified`. Model cases also require at least one
+measured snapshot with all terrain-eligible models ready and no reported failed
+models. `obstacleModelReadiness` reports ready/complete/fully-batched and full-
+population snapshot counts, maximum requested/eligible/legacy counts, and median
+FPS for complete snapshots. A complete eligible set need not equal the entire
+requested population; compare these counts and the complete-only FPS before
+claiming a gain. These checks do not certify pixel visibility or collision
+execution. Existing exports retain schema version 1 and prior fields.
 
 The runner retains at most 1,500 measured snapshots (manual recording: 600),
 exports locally within the 32 MiB limit and restores temporary settings.
 Timeout, collisions, terrain changes, backgrounding, cancellation or exhaustion
 stop the suite. Export partial data if needed. Reload the renderer if restoration
 cannot be confirmed. No route coordinates or raw provider errors are exported.
+
+## Obstacle rendering batches (0.20.3)
+
+The 0.20.2 S22 infrastructure benchmark identified ready GLB models as the
+primary additional rendering cost: 616 separate model primitives, 357,504
+source triangles, 134 median owner-matched commands; the measured model case
+was 27.29 FPS versus 51.33 FPS for vectors alone. Disabling model collisions
+removed the depth picks but did not reproduce an FPS gain. The second manual
+flight also recorded 350 terrain batches and zero changed terrain bindings.
+
+The local, texture-free GLBs remain the authoritative schematic assets. The
+batch mesh catalog is derived byte-for-byte from their position, normal and
+index buffers. Regenerate it with
+`python tool/data/generate_obstacle_batch_meshes.py` after asset changes, and
+check it with the same command plus `--check`. Runtime decoding is lazy; the
+shared source template is never mutated by Cesium's geometry combine pipeline.
+
+- Models use Cesium `GeometryInstance`/`Primitive` batches with the original
+  glTF axis correction, ENU position, surveyed AGL scale and per-instance
+  6/12 km distance display conditions. Base colors are retained with a
+  two-sided per-instance-color appearance, not identical glTF PBR lighting.
+  This is geometry batching, not hardware GPU instancing: the combined
+  GPU geometry still contains each object's vertices and triangles.
+- Group by stable 2.5 km ECEF cells and source identity; cap a model chunk at
+  48 instances and 60,000 source vertices. Use one pending chunk per model/line
+  manager. Build new chunks only after a committed source or terrain change;
+  unchanged chunks retain identity. Keep unchanged members of an old chunk
+  until the replacement is ready, hide removed/moved instances immediately,
+  and use original markers/stems or the legacy GLB path on failure.
+- Compatible elevated straight power-line/cableway polylines use spatial
+  `PolylineCollection` chunks (4–48 lines, at most 4,096 source vertices per
+  chunk). Sparse, long or unsupported lines and ground-clamped geometries keep their existing
+  entities. Preserve coordinates, color, width and per-feature picking IDs.
+- Terrain refinement coalesces tile-progress events, ignores orientation-only
+  motion for known anchors, and uses a 250 m translation threshold with a
+  2 s known-anchor refinement cadence. Unresolved anchors can retry sooner;
+  actual provider/readiness changes invalidate old anchors immediately.
+- Original obstacle features, source attribution, collision algorithms and RF
+  sampling are unchanged. Batches contribute the same source geometry to
+  existing render-based depth picks; real GPU collision/appearance checks
+  remain necessary. No visual LOD reduction is applied.
+
+Exported model `chunkBuilds`, `chunkReuses`, `chunkDisposals`, `chunkFailures`,
+`chunkBuildMs`, `chunkReadyWallMs`, `pendingChunks`, `queuedChunks`,
+`batchedReady` and `legacyRequested` describe the new lifecycle. The line
+subset reports `batchedLinePrimitives`, `batchedLineInstances`,
+`batchedLineCommands` and `lineChunk*` counters. Compare scene command counts
+and frame times on the same route with the original population and no fallback.
+The per-chunk command count can vary by pass/material/renderer; actual GPU time
+and GPU memory remain unavailable on unsupported hardware.
+
+### 0.20.2 baseline for the next device validation
+
+| Infrastructure case | S22 mean of run medians (FPS) | Median scene commands |
+|---|---:|---:|
+| Reference | 52.08 | 100.5 |
+| Tunnels | 56.93 | 141.5 |
+| Vectors | 51.33 | 91.5 |
+| Vectors and models | 27.29 | 234.5 |
+| Models, no model collisions | 23.94 | 224.5 |
+| Combined | 20.66 | 275.5 |
+| Models, no synthetic bridge supports | 37.28 | 220 |
+
+21/21 verified runs, 551 measured samples; Balanced, 50% render scale, 100°
+FOV, SSE 24, 16 MiB Structures cache, same Wassen route as the S22 V9 series.
+Repeat `infrastructure-v1` with three repetitions on S22, S25 Ultra and
+Windows; do not compare FPS from partially loaded model sets. Targets on S22
+are 45 FPS with models, 40 FPS combined, and 60 FPS with models but no bridge
+supports, with fewer model commands and unchanged geometry. These are goals,
+not 0.20.3 measurements. Run a manual flight to verify cable attachment,
+model picking, collision and RF continuity, including a layer off/on cycle.
 
 ## Bridge supports: current architecture
 
@@ -316,6 +397,6 @@ FPS; S22 model collisions were disabled in that series. V7's S22 48 MiB result
 (92.20 FPS) did not reproduce in V8 (46.97 off, 17.07 on). These are short-scene
 measurements, not sustained thermal or memory guarantees. V8's extra deck
 picks cannot be attributed solely to optional promotions (72/23/42 attempts in
-extras-off measured runs, at most three picks each). The new pacing and separate
-tunnel/obstacle profiles require device validation; do not infer V9 FPS from
-V8. Keep real visual checks, identical route/settings and long-flight tests.
+extras-off measured runs, at most three picks each). V9 subsequently isolated obstacles as the largest additional layer cost;
+0.20.2 further separated the model and vector paths (see baseline above).
+Keep real visual checks, identical route/settings and long-flight tests.

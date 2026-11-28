@@ -1,7 +1,7 @@
 (function(root,factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.FPVObstacleModels = factory();
-})(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./obstacle_batches.js'));
+    else root.FPVObstacleModels = factory(root.FPVObstacleBatches);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function(Batches) {
     'use strict';
     const types = Object.freeze({TRANSMISSION_LINE:'power-pylon', POLE:'utility-pole',
         MAST:'antenna-mast', TOWER:'lattice-tower', CRANE:'tower-crane', STACK:'chimney',
@@ -68,26 +68,47 @@
     function rangeFor(heightAgl) {
         return Number.isFinite(heightAgl)&&heightAgl>=80?maximumRange:range;
     }
-    // One listener per source, no frame polling or extra terrain queries. Keep
-    // the original symbols until a model really is ready, also on load failure.
+    // Batch publication is driven by committed source/terrain changes. The
+    // legacy per-model visualizer remains a fallback for unsupported/failed batches.
     function create(C,viewer) {
         const entries = new Map();
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
         const now=()=>performance.now();
-        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0};else metrics=null;}
+        let activeIds=new Set();
+        const batches=Batches?.create(C,viewer,{onReady(item){
+            const e=entries.get(item.id);if(e!==item.entry)return;
+            e.batchedReady=true;e.failed=false;e.entity.model.show=false;
+            e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);
+            e.stem.polyline.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);
+        },onFallback(item,failed){
+            const e=entries.get(item.id);if(e!==item.entry)return;
+            e.batchedReady=false;
+            e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(0,Number.MAX_VALUE);
+            e.stem.polyline.distanceDisplayCondition=new C.DistanceDisplayCondition(0,Number.MAX_VALUE);
+            if(failed){e.legacy=true;e.entity.model.show=true;listen();}
+        }});
+        function sync(ids=activeIds){
+            activeIds=ids;if(!batches?.enabled)return;
+            const time=C.JulianDate.now(),items=[];
+            for(const id of ids){const e=entries.get(id);if(!e||e.legacy)continue;
+                const item=Batches.modelItem(C,e,time);if(item)items.push(item);}
+            batches.reconcile(items);
+        }
+        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0};else metrics=null;batches?.setDiagnosticsEnabled(value);}
         function diagnostics(ids){
             if(!metrics)return null;
-            let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0;
-            const owners=new Set();
-            for(const [id,e] of entries){if(ids&&!ids.has(id))continue;requested++;if(e.primitive){primitives++;owners.add(e.primitive);}
-                if(e.primitive?.ready&&!e.failed){ready++;const stats=e.primitive.statistics;
+            let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0,eligible=0,readyEligible=0,legacyRequested=0,legacyReady=0;
+            const owners=new Set();const batched=batches?.diagnostics();
+            for(const [id,e] of entries){if(ids&&!ids.has(id))continue;requested++;if(e.entity.show)eligible++;if(e.legacy)legacyRequested++;if(e.primitive){primitives++;owners.add(e.primitive);}
+                if(e.primitive?.ready&&!e.failed){ready++;legacyReady++;if(e.entity.show)readyEligible++;const stats=e.primitive.statistics;
                     if(Number.isFinite(stats?.trianglesLength)&&Number.isFinite(stats?.geometryByteLength)){known++;triangles+=stats.trianglesLength;bytes+=stats.geometryByteLength;}}
+                if(e.batchedReady){ready++;if(e.entity.show)readyEligible++;const t=Batches.template(e.asset);if(t){known++;triangles+=t.indices.length/3;bytes+=t.positions.length*8+t.normals.byteLength+t.indices.byteLength;}}
                 if(e.failed)failed++;}
             const list=viewer.scene.frameState?.commandList;
-            const ownerMatchedCommands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length:null;
-            return {...metrics,requested,primitives,ready,failed,pending:Math.max(0,requested-ready-failed),
+            const ownerMatchedCommands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length+(batched?.ownerMatchedCommands??0):null;
+            return {...metrics,...(batched??{}),requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),
                 statsKnownModels:known,triangles:known===ready?triangles:null,estimatedBytes:known===ready?bytes:null,
-                rendered:null,culled:null,instances:null,vertices:null,commands:null,ownerMatchedCommands,spatialChunks:null,gpuMs:null};
+                rendered:null,culled:null,instances:batched?.instances??null,vertices:batched?.vertices??null,commands:null,ownerMatchedCommands,spatialChunks:batched?.spatialChunks??null,gpuMs:null};
         }
         function detach(entry) { entry.stopReady?.(); entry.stopError?.(); entry.stopReady=entry.stopError=null; }
         function display(entry,ready,failed=false) {
@@ -121,19 +142,20 @@
         });
         }
         return {
-            setDiagnosticsEnabled,diagnostics,
-            add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null) {
+            setDiagnosticsEnabled,diagnostics,sync,
+            add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null,key=null) {
                 const asset = uri(sourceType,agl,osmTags,coordinates);
                 if (!asset) return null;
                 const d=metrics,started=d?now():0;
-                listen();
+                const legacy=!batches?.enabled||!Batches.template(asset);
+                if(legacy)listen();
                 const visibleRange=rangeFor(agl);
-                const entity = source.entities.add({position,show:false,model:{uri:asset,
+                const entity = source.entities.add({position,show:false,model:{uri:asset,show:legacy,
                     scale:agl,minimumPixelSize:0,maximumScale:agl,
                     enableVerticalExaggeration:false,heightReference:C.HeightReference.NONE,
                     runAnimations:false,shadows:C.ShadowMode.DISABLED,
                     distanceDisplayCondition:new C.DistanceDisplayCondition(0,visibleRange)}});
-                entries.set(entity.id,{entity,marker,stem,range:visibleRange});
+                entries.set(entity.id,{entity,marker,stem,range:visibleRange,asset,agl,key,legacy,batchedReady:false});
                 if(d){d.created++;d.buildMs+=Math.max(0,now()-started);}
                 return entity;
             },
@@ -143,7 +165,7 @@
                 if (!entries.size) { stopAdded?.(); stopRemoved?.(); stopAdded=stopRemoved=null; }
             },
             dispose() {
-                disposed = true; stopAdded?.(); stopRemoved?.();
+                disposed = true; batches?.dispose();stopAdded?.(); stopRemoved?.();
                 for (const e of entries.values()) detach(e);
                 entries.clear();metrics=null;
             }

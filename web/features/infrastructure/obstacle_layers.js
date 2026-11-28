@@ -1,7 +1,7 @@
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./obstacle_models.js'),require('../map/map_providers.js'));
-    else root.FPVObstacles = factory(root.FPVObstacleModels,root.FPVMapProviders);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Models,Credits) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./obstacle_models.js'),require('../map/map_providers.js'),require('./obstacle_batches.js'));
+    else root.FPVObstacles = factory(root.FPVObstacleModels,root.FPVMapProviders,root.FPVObstacleBatches);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Models,Credits,Batches) {
     'use strict';
     const creditApi=Credits??{retainStaticCredit:(d,c)=>d?.addStaticCredit(c),releaseStaticCredit:(d,c)=>d?.removeStaticCredit(c)};
     const WMS = Object.freeze({url: 'https://wms.geo.admin.ch/',
@@ -174,16 +174,27 @@
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
         let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
+        const lineBatches=Batches?.create(C,viewer,{kind:'line',onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}});
+        function syncBatches(){
+            if(disposed)return;
+            const ids=new Set(),lines=[];
+            const time=lineBatches?.enabled?C.JulianDate.now():null;
+            for(const record of records.values()){
+                for(const entity of record.entities)if(entity.model)ids.add(entity.id);
+                if(time)for(const [entity,key] of record.batchableLines??[]){const item=Batches.lineItem(entity,time,key);if(item)lines.push(item);}
+            }
+            models.sync(ids);lineBatches?.reconcile(lines);
+        }
         function setDiagnosticsEnabled(value){
             if(value)metrics??={batches:0,fullRebuilds:0,incrementalUpdates:0,reusedFeatures:0,
                 createdFeatures:0,removedFeatures:0,buildMs:0,updateMs:0,disposeMs:0,
-                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,cancelledBatches:0};
+                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,terrainLocationsSampled:0,terrainRefinementScans:0,cancelledBatches:0};
             else metrics=null;
-            models.setDiagnosticsEnabled(value);
+            models.setDiagnosticsEnabled(value);lineBatches?.setDiagnosticsEnabled(value);
         }
         function diagnostics(){
             if(!metrics)return null;
-            let points=0,lines=0,modelEntities=0;
+            let points=0,lines=0,modelEntities=0;const lineStats=lineBatches?.diagnostics();
             const ids=new Set();
             for(const record of records.values())for(const entity of record.entities){
                 if(entity.model){modelEntities++;ids.add(entity.id);continue;}
@@ -193,14 +204,21 @@
                 pointEntities:points,polylineEntities:lines,admittedEntities:points+lines,
                 pendingBatches,pendingFeatures:pendingRecords.size,terrainCacheEntries:heightCache.size,
                 rendered:null,culled:null,primitives:null,instances:null,vertices:null,triangles:null,
-                commands:null,spatialChunks:null,estimatedBytes:null,gpuMs:null},
+                commands:null,spatialChunks:null,estimatedBytes:null,gpuMs:null,
+                batchedLinePrimitives:lineStats?.primitives??null,batchedLineInstances:lineStats?.instances??null,
+                batchedLineVertices:lineStats?.vertices??null,batchedLineCommands:lineStats?.ownerMatchedCommands??null,
+                batchedLineChunks:lineStats?.spatialChunks??null,lineChunkBuilds:lineStats?.chunkBuilds??null,
+                lineChunkReuses:lineStats?.chunkReuses??null,lineChunkFailures:lineStats?.chunkFailures??null,
+                lineChunkBuildMs:lineStats?.chunkBuildMs??null,lineChunkDisposeMs:lineStats?.chunkDisposeMs??null,
+                lineChunkDisposals:lineStats?.chunkDisposals??null,linePendingChunks:lineStats?.pendingChunks??null,
+                lineQueuedChunks:lineStats?.queuedChunks??null},
                 models:{...models.diagnostics(ids),admittedEntities:modelEntities}};
         }
         const heightCache = new Map(), pendingRecords = new Set();
-        let terrainProvider = viewer.terrainProvider, heightGeneration = 0;
+        let terrainProvider = viewer.terrainProvider, heightGeneration = 0, terrainReady=isTerrainReady();
         const models = Models.create(C,viewer);
         if (!Number.isInteger(terrainBatchSize) || terrainBatchSize < 1 || terrainBatchSize > 512) throw new Error('Invalid terrain batch size');
-        let terrain = null, terrainEpoch = 0;
+        let terrain = null, terrainEpoch = 0, refinementDelay=200, lastTileEvent=-Infinity, cameraAnchor=null,lastUnknownMotion=-Infinity;
         let selection = new Map();
         const credit = new C.Credit('<a href="https://www.bazl.admin.ch/de/luftfahrthindernisdaten-schweiz" target="_blank" rel="noopener">BAZL / Skyguide · Luftfahrthindernisse</a>', false);
         let credited = false;
@@ -216,7 +234,7 @@
         // cable attachments and mast tops always use the same height snapshot.
         function terrainBindings(entities) {
             const locations = new Map(), bindings = new Set();
-            let scan = null, scannedEpoch = -1, scannedAt = -Infinity;
+            let scan = null, scannedEpoch = -1, scannedAt = -Infinity, unresolved=0;
             function watch(coordinates, apply, force = false) {
                 const points = coordinates.map(([lon,lat]) => {
                     const key = `${lon},${lat}`;
@@ -233,6 +251,7 @@
             function batch() {
                 const d=metrics,start=d?now():0;
                 const end = Math.min(scan.index + terrainBatchSize, scan.points.length), ready = isTerrainReady();
+                if(d&&ready)d.terrainLocationsSampled+=end-scan.index;
                 for (; scan.index < end; scan.index++) {
                     const point = scan.points[scan.index];
                     if (point.generation !== heightGeneration) { point.height=undefined; point.generation=heightGeneration; }
@@ -264,12 +283,15 @@
                 entities.suspendEvents?.();
                 try { for (const binding of changed) { binding.apply(binding.points); binding.force=false; } }
                 finally { entities.resumeEvents?.(); }
+                unresolved=scan.points.filter(p=>p.height==null).length;
                 scannedEpoch = scan.epoch; scannedAt = now(); scan = null;
-                if(d){d.terrainBindingsUpdated+=changed.size;d.terrainUpdateMs+=Math.max(0,now()-start);}
+                if(d){d.terrainRefinementScans++;d.terrainBindingsUpdated+=changed.size;d.terrainUpdateMs+=Math.max(0,now()-start);}
                 if (changed.size) viewer.scene.requestRender?.();
+                return changed.size;
             }
             return {
                 watch,
+                unresolved:()=>unresolved,
                 async prime(current) {
                     begin();
                     while (!batch()) { await yieldBatch(); if (!current()) return; }
@@ -279,10 +301,10 @@
                 update() {
                     if (!locations.size) return;
                     if (!scan) {
-                        if (scannedEpoch === terrainEpoch || now() - scannedAt < 200) return;
+                        if (scannedEpoch === terrainEpoch || now() - scannedAt < (unresolved?Math.min(400,refinementDelay):refinementDelay)) return;
                         begin();
                     }
-                    if (batch()) commit();
+                    if (batch()&&commit()) syncBatches();
                 },
                 hide() {
                     scan = null;
@@ -292,19 +314,32 @@
                 dispose() { locations.clear(); bindings.clear(); scan = null; }
             };
         }
-        function terrainChanged() {
-            terrainEpoch++;
-            if (!isTerrainReady() || viewer.terrainProvider !== terrainProvider) {
-                terrainProvider = viewer.terrainProvider;
-                heightGeneration++;
-                heightCache.clear(); terrain?.hide();
+        function terrainChanged(delay=200) {
+            terrainEpoch++;refinementDelay=delay;
+            const ready=isTerrainReady();
+            if (ready!==terrainReady || viewer.terrainProvider !== terrainProvider) {
+                terrainProvider=viewer.terrainProvider;terrainReady=ready;
+                heightGeneration++;heightCache.clear();terrain?.hide();syncBatches();
             }
+        }
+        function tileProgress(count){
+            if(typeof count!=='number'){terrainChanged();return;}
+            // Tile load counts are noisy. Refine after settlement, or at a
+            // bounded rate while streaming so newly loaded anchors appear.
+            if(count===0||now()-lastTileEvent>=1000){lastTileEvent=now();terrainChanged(2000);}
+        }
+        function cameraMoved(){
+            const p=viewer.camera?.positionWC;
+            if(!p||![p.x,p.y,p.z].every(Number.isFinite))return;
+            if(!cameraAnchor||Math.hypot(p.x-cameraAnchor.x,p.y-cameraAnchor.y,p.z-cameraAnchor.z)>=250){
+                cameraAnchor={x:p.x,y:p.y,z:p.z};terrainChanged(2000);
+            }else if(terrain?.unresolved()&&now()-lastUnknownMotion>=2000){lastUnknownMotion=now();terrainChanged(2000);}
         }
         const listeners = [
             (viewer.scene.preUpdate ?? viewer.scene.preRender)?.addEventListener(() => terrain?.update()),
-            viewer.scene.globe.tileLoadProgressEvent?.addEventListener(terrainChanged),
-            viewer.camera?.changed?.addEventListener(terrainChanged),
-            viewer.camera?.moveEnd?.addEventListener(terrainChanged)
+            viewer.scene.globe.tileLoadProgressEvent?.addEventListener(tileProgress),
+            viewer.camera?.changed?.addEventListener(cameraMoved),
+            viewer.camera?.moveEnd?.addEventListener(cameraMoved)
         ];
         // The source provides two distinct vertical values for point obstacles:
         // an absolute LN02 top elevation and a height above local ground (AGL).
@@ -314,14 +349,14 @@
         // rendered terrain sample. Never keep the original absolute top while
         // moving only the bottom: doing so changes the displayed object height.
         // Original source elevations remain in Flutter's obstacle attributes.
-        function pointAboveTerrain(coordinate, agl, color, next, heights, models, sourceType, osmTags) {
+        function pointAboveTerrain(coordinate, agl, color, next, heights, models, sourceType, osmTags,key) {
             const [lon,lat,sourceElevation] = coordinate;
             const sourceTop = Number.isFinite(sourceElevation) ? sourceElevation : 0;
             const fallbackTop = C.Cartesian3.fromDegrees(lon,lat,sourceTop);
             const marker = next.entities.add({position:fallbackTop, show:false,
                 point:{pixelSize:7,color,outlineColor:C.Color.BLACK,outlineWidth:1,heightReference:C.HeightReference.NONE}});
             const stem = next.entities.add({polyline:{positions:[fallbackTop,fallbackTop],show:false,width:2,material:color,arcType:C.ArcType.NONE}});
-            const model = models?.add(sourceType,agl,fallbackTop,next,marker,stem,osmTags,[lon,lat]);
+            const model = models?.add(sourceType,agl,fallbackTop,next,marker,stem,osmTags,[lon,lat],key);
             heights.watch([coordinate], ([point]) => {
                 const ground = point.height, visible = ground != null && ground + agl <= 16000;
                 marker.show = visible; stem.polyline.show = visible;
@@ -480,7 +515,7 @@
                         continue;
                     }
                     const buildStart=d?now():0;
-                    const record = {signature,entities:[],bindings:[]};
+                    const record = {signature,entities:[],bindings:[],batchableLines:[]};
                     created.push(record); pendingRecords.add(record); nextRecords.set(f.id,record);
                     const bindings = {watch(coordinates,apply) {
                         record.bindings.push([coordinates,apply]); heights.watch(coordinates,apply,true);
@@ -490,16 +525,16 @@
                     // Swiss obstacle KML can include an extra Point merely to
                     // label a line/polygon. It is not a separate 3D obstacle.
                     const hasLineOrArea = f.parts.some(p => p.kind !== 'Point');
-                    for (const p of f.parts) {
+                    for (const [partIndex,p] of f.parts.entries()) {
                         if (p.kind === 'Point' && hasLineOrArea) continue;
                         if(p.kind==='LineString' && p.elevated && ['powerLines','cableways'].includes(f.category)){
                             const anchored=anchoredCable(p,findSupport,color,next,bindings);
-                            if(anchored){remember(anchored);continue;}
+                            if(anchored){remember(anchored);record.batchableLines.push([anchored,`${f.id}:${partIndex}`]);continue;}
                         }
                         const colorPoint = p.kind === 'Point' && p.heightAgl != null;
                         if (colorPoint) {
                             const entities = pointAboveTerrain(p.coordinates[0],p.heightAgl,color,next,bindings,
-                                command.useModels && f.parts.length === 1 ? models : null,f.sourceType,f.osmTags);
+                                command.useModels && f.parts.length === 1 ? models : null,f.sourceType,f.osmTags,f.id);
                             for (const entity of entities) remember(entity);
                             continue;
                         }
@@ -514,6 +549,7 @@
                         } : {polyline:{positions:points, width:p.elevated ? 3 : 2, material:color,
                             clampToGround:!p.elevated, arcType:p.elevated ? C.ArcType.NONE : C.ArcType.GEODESIC}});
                         remember(entity);
+                        if(entity.polyline&&p.elevated&&p.kind==='LineString'&&['powerLines','cableways'].includes(f.category))record.batchableLines.push([entity,`${f.id}:${partIndex}`]);
                     }
                     if(d)d.buildMs+=Math.max(0,now()-buildStart);
                     if (++index % 80 === 0) await yieldBatch();
@@ -543,6 +579,7 @@
                     hasLoadedModels = [...records.values()].some(record => record.entities.some(entity => !!entity.model));
                     committed = true;
                 } finally { source.entities.resumeEvents?.(); }
+                syncBatches();
                 setCredit(command.features.length > 0);
                 // Consumers see only the atomically committed source batch,
                 // never cancelled or superseded staging data.
@@ -561,7 +598,7 @@
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();
                 terrain?.dispose(); terrain = null;
                 for (const record of pendingRecords) forget(record);
-                pendingRecords.clear(); records.clear(); models.dispose(); heightCache.clear(); metrics=null;loadedFeatures=sourceVertices=0;
+                pendingRecords.clear(); records.clear(); lineBatches?.dispose();models.dispose(); heightCache.clear(); metrics=null;loadedFeatures=sourceVertices=0;
                 onFeatures([]);
                 remove(source); source = null; selection.clear(); setCredit(false); }};
     }

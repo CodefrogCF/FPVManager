@@ -545,6 +545,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               modelObserved = false,
               tunnelObserved = false;
           var diagnosticsObserved = false, collisionPreferenceVerified = true;
+          var modelReadySnapshots = 0, modelCompleteSnapshots = 0;
+          var modelFullyBatchedSnapshots = 0, modelMaxEligible = 0;
+          var modelMaxLegacy = 0, modelMaxRequested = 0;
+          var modelFullPopulationSnapshots = 0;
+          final completeModelFps = <double>[];
           final structureTriangles = <double>[];
           final structureCommands = <double>[];
           final effectiveSse = <double>[];
@@ -580,6 +585,32 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'admittedEntities',
                 );
                 modelObserved |= positive('obstacleModels', 'ready');
+                final modelStats = infrastructure['obstacleModels'];
+                if (modelStats is Map) {
+                  final eligible = modelStats['eligible'];
+                  final legacy = modelStats['legacyRequested'];
+                  final requested = modelStats['requested'];
+                  if (requested is int && requested > modelMaxRequested) {
+                    modelMaxRequested = requested;
+                  }
+                  if (positive('obstacleModels', 'ready')) {
+                    modelReadySnapshots++;
+                  }
+                  if (eligible is int && eligible > modelMaxEligible) {
+                    modelMaxEligible = eligible;
+                  }
+                  if (legacy is int && legacy > modelMaxLegacy) {
+                    modelMaxLegacy = legacy;
+                  }
+                  if (benchmarkObstacleModelsComplete(modelStats)) {
+                    modelCompleteSnapshots++;
+                    if (requested == eligible) modelFullPopulationSnapshots++;
+                    addNumber(completeModelFps, scene['renderFps']);
+                    if (modelStats['batchedReady'] == eligible && legacy == 0) {
+                      modelFullyBatchedSnapshots++;
+                    }
+                  }
+                }
                 tunnelObserved |= positive('schematicTunnels', 'admitted');
                 if (infra != null) {
                   final stats = infrastructure['modelCollision'];
@@ -802,6 +833,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               'modelsReady': modelObserved,
               'tunnels': tunnelObserved,
             };
+            result['obstacleModelReadiness'] = {
+              'readySnapshots': modelReadySnapshots,
+              'completeSnapshots': modelCompleteSnapshots,
+              'fullyBatchedSnapshots': modelFullyBatchedSnapshots,
+              'maxEligible': modelMaxEligible,
+              'maxRequested': modelMaxRequested,
+              'fullPopulationSnapshots': modelFullPopulationSnapshots,
+              'maxLegacyRequested': modelMaxLegacy,
+              'completeMedianFps': benchmarkPercentile(completeModelFps, .5),
+            };
             result['collisionPreferenceVerified'] =
                 diagnosticsObserved && collisionPreferenceVerified;
             result['infrastructureVerified'] =
@@ -809,6 +850,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 collisionPreferenceVerified &&
                 vectorObserved == infra.vectors &&
                 modelObserved == infra.models &&
+                (!infra.models || modelCompleteSnapshots > 0) &&
                 tunnelObserved == infra.tunnels;
           }
           result['status'] = result['infrastructureVerified'] == false
@@ -1075,6 +1117,16 @@ double? benchmarkPercentile(List<double> values, double fraction) {
 
 class _BenchmarkCancelled implements Exception {
   const _BenchmarkCancelled();
+}
+
+/// A missing terrain anchor is not a ready model. Verify all currently eligible
+/// models, while recording the full requested/eligible population separately.
+bool benchmarkObstacleModelsComplete(Map<dynamic, dynamic> stats) {
+  final eligible = stats['eligible'];
+  return eligible is num &&
+      eligible > 0 &&
+      stats['readyEligible'] == eligible &&
+      stats['failed'] == 0;
 }
 
 /// Requested visibility alone does not demonstrate that a bridge was built.

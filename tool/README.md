@@ -58,3 +58,5 @@ known hashes and verified replacements. Only matching old files are removed;
 locally edited content is retained. Empty obsolete subdirectories are removed
 only when empty. The older migration helpers are retained for previous overlay
 formats; the current plan is applied with `cleanup_repository.py`.
+
+For an obstacle GLB catalog update, run `python tool/data/generate_obstacle_batch_meshes.py` to regenerate the corresponding classic-script batch meshes. The `--check` option verifies synchronization.

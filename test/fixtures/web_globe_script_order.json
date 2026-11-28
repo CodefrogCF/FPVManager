@@ -43,6 +43,8 @@
   "signal_analysis.js",
   "live_terrain_tile_cache.js",
   "live_radio.js",
+  "obstacle_batch_meshes.generated.js",
+  "obstacle_batches.js",
   "obstacle_models.js",
   "obstacle_layers.js",
   "situational_layers.js",

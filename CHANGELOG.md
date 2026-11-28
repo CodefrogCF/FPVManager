@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.20.3]
+
+### Performance and scene reliability
+
+- Replace individual schematic obstacle model primitives with bounded spatial GeometryInstance batches, reusing original GLB mesh templates and preserving geographic placement, surveyed heights, geometry detail and individual picking identities.
+- Batch compatible elevated power-line and cableway geometry while retaining the existing rendering path for sparse, long or unsupported geometries.
+- Reuse unchanged infrastructure chunks, replace only affected geometry and preserve validated members until replacement batches are ready.
+- Retain fallback symbols and legacy model rendering when batch preparation fails.
+- Reduce redundant obstacle terrain sampling through coalesced terrain events, translation-based refinement and cached height reuse.
+- Extend infrastructure diagnostics with batch lifecycle, geometry readiness, spatial chunk, fallback and terrain refinement metrics.
+- Strengthen benchmark validation to distinguish complete model populations from partially loaded geometry.
+- Add regression tests for mesh fidelity, spatial batching, geographic transformations, picking identities and resource cleanup.
+
 ## [0.20.2]
 
 ### Added
