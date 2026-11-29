@@ -1421,14 +1421,16 @@ class GlobeController extends ChangeNotifier {
 
   Future<void> startBenchmarkPlayback(
     FlightRoute route,
-    SimulationSettings settings,
-  ) async {
+    SimulationSettings settings, {
+    bool activePhysics = false,
+  }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
     }
     await _request({
       ...RoutePlaybackRequest(route, settings).command,
       'benchmark': true,
+      if (activePhysics) 'activePhysics': true,
     }, timeout: _bridge.options.terrainTimeout);
   }
 
@@ -2665,6 +2667,7 @@ class GlobeController extends ChangeNotifier {
     String action = 'snapshot',
     bool gpuTiming = true,
     bool benchmarkWarmup = false,
+    bool physicsPhases = true,
   }) async {
     if (!{'start', 'stop', 'snapshot'}.contains(action)) {
       throw ArgumentError.value(action, 'action');
@@ -2674,6 +2677,7 @@ class GlobeController extends ChangeNotifier {
       'type': 'scene-performance',
       'action': action,
       if (action == 'start' && !gpuTiming) 'gpuTiming': false,
+      if (action == 'start' && !physicsPhases) 'physicsPhases': false,
       if (action == 'start' && benchmarkWarmup) 'benchmarkWarmup': true,
     });
     if (action == 'start' && response['running'] == true) {

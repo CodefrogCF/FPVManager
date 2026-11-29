@@ -837,11 +837,12 @@ function postToFlutter(message) {
                 // send per-frame events over the Flutter bridge.
                 if(command.action==='start'){
                     if(command.gpuTiming!==undefined&&typeof command.gpuTiming!=='boolean')throw Error('Invalid GPU timing option');
+                    if(command.physicsPhases!==undefined&&(typeof command.physicsPhases!=='boolean'||!benchmarkSession))throw Error('Physics profiling override requires benchmark');
                     if(command.gpuTiming===false&&!benchmarkSession)throw Error('GPU timing override requires benchmark');
                     if(command.benchmarkWarmup!==undefined&&(command.benchmarkWarmup!==true||!benchmarkSession))throw Error('Invalid benchmark warmup');
                     if(!scenePerformance.running){sceneryManager?.resetPerformance();terrainManager?.setDiagnosticsEnabled(true);sceneEnvironment?.setDiagnosticsEnabled(true);bridge.setDiagnosticsEnabled(true);setInfrastructureDiagnostics(true);}
                     if(benchmarkSession&&!command.benchmarkWarmup)sceneEnvironment?.beginBenchmarkMeasurement?.();
-                    scenePerformance.start({gpuTiming:command.gpuTiming??true});
+                    scenePerformance.start({gpuTiming:command.gpuTiming??true,physicsPhases:command.physicsPhases??true});
                 }
                 else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false};}
                 else if(command.action!=='snapshot')throw Error('Invalid scene diagnostics action');
@@ -885,11 +886,12 @@ function postToFlutter(message) {
             case "set-obstacle-wms": obstacleWms.set(command); return {};
             case "set-obstacle-vectors": await obstacleVectors.replace(command,signal); return {};
             case 'obstacle-preparation-status': {
-                if(!Number.isSafeInteger(command.flightId)||!Number.isSafeInteger(command.revision)||!['committed','partial','disabled','unavailable'].includes(command.state)||
+                if(!Number.isSafeInteger(command.flightId)||!Number.isSafeInteger(command.revision)||!Number.isSafeInteger(command.reportId)||command.reportId<1||!['committed','partial','disabled','unavailable'].includes(command.state)||
                     !Array.isArray(command.nearIds)||command.nearIds.length>2400||command.nearIds.some(id=>typeof id!=='string'||id.length>160))throw Error('Invalid obstacle preparation');
                 if((flyer?.active||flyer?.pending)&&flyer.status().flightId===command.flightId){
-                    if(obstacleVectors.setProtected(command.nearIds,command.state,command.revision))obstaclePreparation={flightId:command.flightId,state:command.state};
-                }
+                    if(!obstacleVectors.setProtected(command.nearIds,command.state,command.revision,command.reportId))throw Error('Obstacle publication superseded');
+                    obstaclePreparation={flightId:command.flightId,state:command.state};
+                }else throw Error('Obstacle preparation belongs to an old flight');
                 return {};
             }
             case "set-hazard-areas": await hazardAreas.replace(command,signal); return {};
@@ -949,7 +951,7 @@ function postToFlutter(message) {
                 try{return await routePlayback.start(command,signal);}
                 finally{if(requestedFlightTime===preview)requestedFlightTime=null;}
             }
-            case 'route-playback-control': return routePlayback.control(command);
+            case 'route-playback-control': return routePlayback.control(command,signal);
             case 'flight-recording-control': return flightRecording.control(command);
             case 'set-flight-radio-monitor': return liveRadio.monitor(command);
             case 'query-live-radio-terrain': return queryLiveRadioTerrain(command,signal);
@@ -1334,7 +1336,7 @@ function postToFlutter(message) {
         function applyAdaptive(level,cfg){
             const base=sceneEnvironment.baselineStructuresSse();
             const effective=FPVScenePerformance.adaptiveOverrides(level,cfg,{baselineSse:base,baselineScale:adaptiveBaseScale,
-                depthCollision:modelCollisions?.status().enabled!==false,terrainCollision:!benchmarkSession||!routePlayback?.active});
+                depthCollision:modelCollisions?.status().enabled!==false,terrainCollision:!benchmarkSession||!routePlayback?.active||!!flyer?.benchmarkStatus()});
             adaptivePressure=effective.discoveryPressure;
             obstacleVectors?.setAdaptivePressure?.(effective.obstaclePressure);
             sceneEnvironment.setAdaptiveSse(effective.structuresSse===base?null:effective.structuresSse);
@@ -1355,7 +1357,7 @@ function postToFlutter(message) {
         adaptiveReset=()=>{if(adaptive.settings().enabled)configureAdaptive();};
         viewer.scene.postRender.addEventListener(()=>{
             if(!adaptive.settings().enabled)return;
-            const terrainLock=!benchmarkSession||!routePlayback?.active;
+            const terrainLock=!benchmarkSession||!routePlayback?.active||!!flyer?.benchmarkStatus();
             if(terrainLock!==adaptiveTerrainLock){adaptiveTerrainLock=terrainLock;adaptiveSync?.();}
             const active=flyer?.active===true&&!flyer.paused&&document.visibilityState!=='hidden'&&(!routePlayback?.loaded||routePlayback.status().phase==='playing');
             // Do not sample idle, paused, or background frames.
@@ -1367,7 +1369,8 @@ function postToFlutter(message) {
         scenePerformance = FPVScenePerformance.create(viewer,{
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
-            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective},infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup}})
+            onStart:()=>flightRenderer.resetHeightDiagnostics(),
+            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective},infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
@@ -1539,6 +1542,9 @@ function postToFlutter(message) {
                 // enter-flight command. Await the current spawn's committed
                 // nearby records, not all distant visual LOD work. Bounded
                 // fallback keeps unavailable/offline datasets from deadlocking.
+                const terrainWarmupStarted=performance.now();
+                const terrainWarmupQueries=await flightRenderer.preparePhysicsTerrain(flyer.position,signal);
+                const terrainWarmupMs=performance.now()-terrainWarmupStarted;
                 const deadline=performance.now()+4000;
                 let state='timeout';
                 while(performance.now()<deadline){
@@ -1546,13 +1552,14 @@ function postToFlutter(message) {
                     const report=obstaclePreparation;
                     if(report?.flightId===flightId){
                         if(['disabled','unavailable','partial'].includes(report.state)){state=report.state;break;}
-                        if(obstacleVectors.nearStatus().nearVisualReady){state='ready';break;}
+                        const near=obstacleVectors.nearStatus();
+                        if(near.nearGeometryReady){state=near.nearVisualReady?'ready':'physical-ready';break;}
                     }
                     viewer.scene.requestRender?.();
                     await new Promise(resolve=>setTimeout(resolve,50));
                 }
                 signal.throwIfAborted();
-                flightStartup={state,waitMs:performance.now()-started,...obstacleVectors?.nearStatus()};
+                flightStartup={state,waitMs:performance.now()-started,terrainWarmupQueries,terrainWarmupMs,...obstacleVectors?.nearStatus()};
             },
             captureCamera: () => {
                 viewer.camera.cancelFlight();
@@ -1646,7 +1653,9 @@ function postToFlutter(message) {
             renderedHeight:point=>tunnelVolumes?.floorAt(point)??sceneryManager?.replacementHeight(point,poly=>sceneryReplacement?.terrainMaskActive(poly)===true||regional3D?.terrainMaskActive(poly)===true)??flightRenderer.renderedHeight(point),
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),
             measurePhysicsPhase:(name,call)=>scenePerformance.measurePhysicsPhase(name,call),
-            profilePhysics:()=>scenePerformance.running,
+            profilePhysics:()=>scenePerformance.detailedPhysics,
+            beginPhysicsFrame:()=>{flightRenderer.beginPhysicsFrame();sceneryManager?.beginPhysicsFrame();modelCollisions?.beginPhysicsFrame();},
+            endPhysicsFrame:()=>{modelCollisions?.endPhysicsFrame();sceneryManager?.endPhysicsFrame();flightRenderer.endPhysicsFrame();},
             collisionAvailability:(from,to)=>sceneryManager?.collisionAvailability(from,to)??{ready:true},
             modeledCollision:(from,to)=>tunnelVolumes?.intersects(from,to)===true ? 'tunnel' :
                 // A surface-height approximation must not fill the interior of
@@ -1654,7 +1663,7 @@ function postToFlutter(message) {
                 // floor and ceiling are still tested by intersects() above.
                 tunnelVolumes?.segmentInside(from,to)===true ? false :
                 infrastructureClearance?.collision(from,to)===true ? 'bridge' :
-                (!tunnelVolumes?.flight && modelCollisions?.status().enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
+                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
                 (!tunnelVolumes?.flight && modelCollisions?.collision(from,to)) || sceneryManager?.collision(from,to) || false,
             terrainCollision:flightRenderer.terrainCollision,
             applyPose:point=>{
@@ -1696,7 +1705,7 @@ function postToFlutter(message) {
         document.getElementById('route-playback-restart').addEventListener('click',()=>replayCommand({action:'restart'}));
         playbackSpeed.addEventListener('change',()=>replayCommand({action:'speed',speed:Number(playbackSpeed.value)}));
         playbackDisplay(routePlayback.status());
-        const playbackBlocking=()=>routePlayback?.active===true;
+        const playbackBlocking=()=>benchmarkSession||routePlayback?.active===true;
         const currentAgent=()=>flyer.active?flyer:walker;
         const navigation={status:()=>({active:!!navigationActive(),mode:flyer.active?flyer.flightMode:'ground',controller:flyer.controller}),stop:stopNavigation,
             key:(...args)=>{if(!playbackBlocking())currentAgent().key(...args);},

@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.20.23]
+
+### Flight readiness and obstacle coverage verification
+
+- Separate physical obstacle readiness from visual model readiness during flight startup.
+- Introduce bounded terrain collision preparation before flight activation.
+- Prioritize nearby obstacle geometry without changing spatial chunk membership.
+- Preserve bounded fallback behavior for incomplete or unavailable infrastructure data.
+- Introduce acknowledged obstacle publication revisions and monotonic coverage report identifiers.
+- Reject outdated obstacle preparation reports.
+- Distinguish pending publication transitions from matching-revision population hash discrepancies.
+- Preserve strict obstacle coverage verification and existing protected admission budgets.
+
+## [0.20.22]
+
+### Active flight physics benchmarks
+
+- Introduce a dedicated active flight benchmark using the actual Advanced Physics simulation.
+- Generate deterministic scripted GPS control inputs based on fixed-step simulation time.
+- Execute a bounded and reproducible number of physics steps independently of rendering cadence.
+- Introduce four benchmark variants covering detailed and coarse physics profiling with and without model collisions.
+- Preserve RF analysis and fixed graphics settings throughout the comparison.
+- Separate flight preparation diagnostics from measured active flight performance.
+- Record final aircraft state, collision outcomes, blocked movement and failsafe activity.
+- Add regression coverage for deterministic flight results across rendering frame rates and profiling configurations.
+
+## [0.20.21]
+
+### Physics allocation and profiling optimization
+
+- Reduce redundant position calculations and temporary object allocations in fixed-step simulation.
+- Reuse compatible physics state snapshots within synchronous updates.
+- Avoid unnecessary detailed profiling wrappers when phase timing is disabled.
+- Preserve coarse physics timing independently of detailed phase instrumentation.
+- Extend diagnostics with exact terrain height cache statistics.
+- Preserve flight forces, simulation frequency and physical collision behavior.
+
+## [0.20.20]
+
+### Terrain and model collision optimization
+
+- Bound accelerated terrain mesh traversal to the exact collision sweep segment.
+- Reuse identical terrain height queries within synchronous physics updates.
+- Avoid retaining terrain query results across asynchronous geometry changes.
+- Reuse unchanged scenery collision availability information within physics updates.
+- Introduce conservative spatial filtering for infrastructure surface collision candidates.
+- Reduce repeated model collision capability and exclusion-state checks.
+- Preserve original collision geometry, terrain accuracy and RF sampling precision.
+
 ## [0.20.19] - unreleased
 
 ### RF freshness and obstacle coverage verification

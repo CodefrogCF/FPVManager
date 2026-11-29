@@ -169,3 +169,12 @@ test('scene profiler forwards scoped infrastructure snapshots without collecting
         assert.deepEqual(p.snapshot().infrastructure,{obstacleModels:{ready:2,gpuMs:null}});assert.equal(reads,1);
     }finally{p.dispose();}
 });
+
+test('coarse physics profiling keeps step timing but skips phase timers',()=>{
+    const f=fixture();f.profiler.start({physicsPhases:false});
+    assert.equal(f.profiler.detailedPhysics,false);
+    f.profiler.measurePhysicsStep(()=>f.profiler.measurePhysicsPhase('terrain',()=>f.setTime(3)),1/120);
+    let s=f.profiler.snapshot();assert.equal(s.physicsStep.count,1);assert.equal(s.physicsStep.totalMs,3);assert.deepEqual(s.physicsPhases,{});
+    f.profiler.stop();f.profiler.start();assert.equal(f.profiler.detailedPhysics,true);
+    f.profiler.measurePhysicsPhase('terrain',()=>f.setTime(6));assert.equal(f.profiler.snapshot().physicsPhases.terrain.count,1);f.profiler.dispose();
+});

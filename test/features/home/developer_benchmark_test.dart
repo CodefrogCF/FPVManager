@@ -6,6 +6,58 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test(
+    'physics matrix isolates detail instrumentation and collision policy',
+    () {
+      final cases = BenchmarkCase.physicsMatrix;
+      expect(cases.map((c) => c.physicsPhases), [true, false, true, false]);
+      expect(cases.map((c) => c.infrastructure?.collisions), [
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(cases.every((c) => !c.adaptive && c.rf), isTrue);
+    },
+  );
+  test('coverage requires acknowledged revision and report identity', () {
+    final discovery = {
+      'localRevision': 7,
+      'reportedRevision': 7,
+      'reportedReportId': 4,
+      'reportPending': 0,
+    };
+    final vectors = {
+      'publishedRevision': 7,
+      'protectedRevision': 7,
+      'protectedReportId': 4,
+    };
+    expect(
+      benchmarkObstacleCoverageRevisionMatches(discovery, vectors),
+      isTrue,
+    );
+    expect(
+      benchmarkObstacleCoverageRevisionMatches({
+        ...discovery,
+        'reportPending': 1,
+      }, vectors),
+      isFalse,
+    );
+    expect(
+      benchmarkObstacleCoverageRevisionMatches({
+        ...discovery,
+        'localRevision': 8,
+      }, vectors),
+      isFalse,
+    );
+    expect(
+      benchmarkObstacleCoverageRevisionMatches(discovery, {
+        ...vectors,
+        'protectedReportId': 3,
+      }),
+      isFalse,
+    );
+  });
   test('adaptive matrix isolates opt-in rendering and collision policy', () {
     final cases = BenchmarkCase.adaptiveMatrix;
     expect(cases.length, 4);

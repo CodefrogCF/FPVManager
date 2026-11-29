@@ -18,6 +18,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(controller,batterySimulation,signalHud,failsafeModule,rescueVelocity,flightPhysics,motorPropeller,electricalPropulsion,bodyAxisAerodynamics,rotationalDynamics,autonomousControl,descentAerodynamics,collisionResponse){
     'use strict';
     const R=6378137,rad=Math.PI/180,g=9.80665;
+    const benchmarkInputs=[[.7,0,.25],[.5,.6,0],[0,.8,-.15],[-.5,0,0],[0,-.8,.2],[.65,0,0]];
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const valid=p=>p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<89.9&&Math.abs(p.longitude)<=180;
     const wrap=a=>((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
@@ -86,9 +87,9 @@
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
         onSurfaceDiscontinuity=()=>false,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
-        isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false}){
-        const phase=(name,call)=>measurePhysicsPhase&&profilePhysics()?measurePhysicsPhase(name,call):call();
-        const profileCall=(name,fn)=>fn&&((...args)=>phase(name,()=>fn(...args)));
+        isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
+        let detailedPhysics=false;
+        const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
         const renderedHeight=profileCall('terrainHeight',rawRenderedHeight),terrainCollision=profileCall('terrainSweep',rawTerrainCollision),
             modeledCollision=profileCall('modelCollision',rawModeledCollision),collisionAvailability=profileCall('collisionAvailability',rawCollisionAvailability),sampleWind=profileCall('wind',rawSampleWind);
         let active=false,pending=false,paused=false,playback=false,operation=0,abort=null,saved=null,spawn=null,position=null;
@@ -149,12 +150,12 @@
             const output={...status(),...interpolated};
             applyPose({...interpolated.position,...output,...(config.flightMode==='gps'&&config.physicsModel==='legacy'?{}:orientation(interpolated.attitude))});
         }
-        let runtime=null;
+        let runtime=null,benchmarkScript=null,benchmarkSteps=0,benchmarkContacts=0,benchmarkBlocked=0,benchmarkFailsafe=0;
         function buildRuntime(){return flightPhysics.createRuntime({mode:config.physicsModel,hz:config.physicsStepHz,
             integrate:measurePhysicsStep?dt=>measurePhysicsStep(stepCore,dt):stepCore,snapshot:physicsSnapshot,present:renderPhysics,isActive:()=>active});}
         function stop(message=null){
             const running=active||pending;
-            ++operation;abort?.abort();abort=null;clearKeys();brake();motorThrust=0;runtime?.reset();active=pending=paused=playback=false;reason=message;
+            ++operation;abort?.abort();abort=null;benchmarkScript=null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=0;clearKeys();brake();motorThrust=0;runtime?.reset();active=pending=paused=playback=false;reason=message;
             windInfo=null;wind={north:0,east:0,up:0};flightElapsedSeconds=0;battery=null;propulsion=null;propulsionState=null;propulsionElectrical=null;propulsionHoverCommand=0;lastReplaySeconds=null;failsafe.reset();linkAssessment=null;wasFailsafeControlled=false;flightControl=null;aeroFloor=null;descentEffects=null;lastCollision=null;groundContact=false;
             terrainVerification={state:'complete',samples:0,missingSamples:0,unverifiedDistanceMeters:0};
             if(saved)restoreCamera(saved);saved=null;
@@ -162,7 +163,7 @@
         }
         // Only the in-process replay controller may pass a previously verified
         // terrain sample. Never read it from the externally supplied command.
-        async function start(command,signal,{benchmarkGround}={}){
+        async function start(command,signal,{benchmarkGround,benchmarkControls}={}){
             if(!valid(command))throw new Error('Invalid simulation spawn position');
             const next=parameters(command);
             if(!isTerrainReady())throw new Error('Detailed terrain is required for simulated flight');
@@ -177,7 +178,7 @@
                 if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
                 if(!Number.isFinite(sampled))throw new Error('No terrain height at spawn');
                 stage='initialization';
-                config=next;runtime=buildRuntime();failsafe.setConfiguration(next.failsafe);lastReplaySeconds=null;battery=batterySimulation.create(config.batteryProfile,
+                config=next;benchmarkScript=benchmarkControls??null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=0;runtime=buildRuntime();failsafe.setConfiguration(next.failsafe);lastReplaySeconds=null;battery=batterySimulation.create(config.batteryProfile,
                     {resistanceOhmsPerCell:config.batterySagResistanceOhmsPerCell});
                 stage='camera';
                 saved=captureCamera();
@@ -185,7 +186,7 @@
                 applyGraphics?.(config.graphicsProfile,config.renderScale,config);
                 stage='initialization';
                 spawn={latitude:command.latitude,longitude:command.longitude};
-                position={...spawn};height=sampled+config.agl;ground=homeHeight=sampled;heading=saved.heading||0;gpsHeadingTarget=heading;pitch=roll=0;q=euler(heading,0,0);
+                position={...spawn};height=sampled+config.agl;ground=homeHeight=sampled;heading=benchmarkScript?.heading??saved.heading??0;gpsHeadingTarget=heading;pitch=roll=0;q=euler(heading,0,0);
                 // Hardware is optional and independent of battery-HUD enablement.
                 // A battery profile can supply the voltage if the drone has none.
                 const p=config.propulsionProfile;
@@ -623,7 +624,7 @@
         // the authority for known geometry; rendered height samples supply a
         // normal only when all surrounding terrain data exists. Unknown geometry
         // is NEVER assigned a fabricated plane or granted a clear path.
-        function advancedCollisionTravel(travel,dt,floor){
+        function advancedCollisionTravel(travel,dt,floor,proposed){
             // Resting contact is latched only after a verified gentle terrain
             // collision. Release for takeoff, strong horizontal thrust, or
             // uncertain/changed terrain; never latch a missing tile.
@@ -651,12 +652,12 @@
                 groundContact=false;
             }
             const origin={...position,height},horizontal=Math.hypot(travel.north,travel.east);
-            const target=horizontal===0?position:move(position,travel.north,travel.east);
+            const target=horizontal===0?position:proposed;
             const destination={...target,height:height+travel.up};
             let samples=1,missingSamples=Number(!Number.isFinite(floor)),unverifiedMeters=0;
             const hitModel=modeledCollision(origin,destination);
             const hitTerrain=terrainCollision?.(origin,destination);
-            const at=t=>({...horizontal===0?position:move(position,travel.north*t,travel.east*t),height:height+travel.up*t});
+            const at=t=>t===1?destination:({...horizontal===0?position:move(position,travel.north*t,travel.east*t),height:height+travel.up*t});
             function result(contact,message){
                 terrainVerification={state:missingSamples===0?'complete':missingSamples===samples?'unavailable':'partial',
                     samples,missingSamples,unverifiedDistanceMeters:terrainVerification.unverifiedDistanceMeters+unverifiedMeters};
@@ -796,9 +797,17 @@
             ground=previousTerrain;lastCollision=null;groundContact=false;
             return result(false,missingSamples?'Terrain collision unverified: tiles still loading':null);
         }
+        function calculateTravel(dt,controlled,fs){
+            return config.physicsModel==='advanced'&&(controlled||config.flightMode==='gps')?advancedAssistedStep(dt,controlled?fs:null):
+                controlled?legacyAutomatedStep(dt,fs):config.flightMode==='gps'?gpsStep(dt):fpvStep(dt);
+        }
         function stepCore(seconds){
             if(!active||playback)return;
             if(!isTerrainReady()){stop('Terrain unavailable; returned to globe view');return;}
+            if(benchmarkScript&&Number.isFinite(seconds)&&seconds>0&&!paused){
+                const t=benchmarkSteps++/config.physicsStepHz,section=Math.floor(t/4)%6;
+                const controls=benchmarkInputs[section];forward=controls[0];right=controls[1];vertical=controls[2];
+            }
             const previousGround=ground;
             const floor=renderedHeight({...position,height});
             // A missing synthetic segment can suddenly expose mountain terrain
@@ -838,19 +847,18 @@
                 }
                 reason='GPS Rescue: simulated landing complete';pose();return;
             }
-            const controlled=fs.active;
+            const controlled=fs.active;if(benchmarkScript&&controlled)benchmarkFailsafe++;
             if(controlled&&!wasFailsafeControlled)clearKeys();
             if(!controlled&&wasFailsafeControlled)gpsHeadingTarget=heading;
             wasFailsafeControlled=controlled;
-            const travel=phase('flightForces',()=>config.physicsModel==='advanced'&&(controlled||config.flightMode==='gps')?
-                advancedAssistedStep(dt,controlled?fs:null):
-                controlled?legacyAutomatedStep(dt,fs):config.flightMode==='gps'?gpsStep(dt):fpvStep(dt));
+            const travel=detailedPhysics?measurePhysicsPhase('flightForces',()=>calculateTravel(dt,controlled,fs)):calculateTravel(dt,controlled,fs);
             if(config.physicsModel==='legacy'||!controlled&&config.flightMode!=='gps')flightControl=null;
             const proposed=move(position,travel.north,travel.east),availability=collisionAvailability({...position,height},{...proposed,height:height+travel.up});
-            if(availability?.ready===false){brake();reason='Scenery collision geometry unavailable: movement paused'+(availability.message?' · '+availability.message:'');pose();return;}
+            if(availability?.ready===false){if(benchmarkScript)benchmarkBlocked++;brake();reason='Scenery collision geometry unavailable: movement paused'+(availability.message?' · '+availability.message:'');pose();return;}
             // Consume simulated energy only after collision/terrain checks below.
             if(config.physicsModel==='advanced'){
-                const outcome=phase('advancedCollisionTravel',()=>advancedCollisionTravel(travel,dt,floor));
+                const outcome=detailedPhysics?measurePhysicsPhase('advancedCollisionTravel',()=>advancedCollisionTravel(travel,dt,floor,proposed)):advancedCollisionTravel(travel,dt,floor,proposed);
+                if(benchmarkScript&&outcome.contact)benchmarkContacts++;
                 reason=outcome.message;
             }else{
             let horizontal=Math.hypot(travel.north,travel.east);
@@ -929,18 +937,21 @@
         }
         function tick(seconds){
             if(!active||playback)return;
-            if(paused){runtime?.discardBacklog();stepCore(seconds);return;}
-            if(!runtime){stepCore(seconds);return;}
-            // Fixed substeps can update physics and collision multiple times,
-            // but present only one interpolated camera pose per rendered frame.
-            deferPose=config.physicsModel==='advanced';
-            try{runtime.advance(seconds);}finally{deferPose=false;}
+            detailedPhysics=!!measurePhysicsPhase&&profilePhysics();
+            const scoped=config.physicsModel==='advanced';
+            if(scoped)beginPhysicsFrame();
+            try{
+                if(paused){runtime?.discardBacklog();stepCore(seconds);return;}
+                if(!runtime){stepCore(seconds);return;}
+                deferPose=config.physicsModel==='advanced';
+                runtime.advance(seconds,benchmarkScript?Math.max(0,benchmarkScript.steps-benchmarkSteps):Infinity);
+            }finally{deferPose=false;detailedPhysics=false;if(scoped)endPhysicsFrame();}
         }
         async function reset(signal){
             if(!active||!spawn)return {};
             return start({...spawn,...config},signal??new AbortController().signal);
         }
-        return {start,stop,reset,tick,status,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
+        return {start,stop,reset,tick,status,benchmarkStatus:()=>benchmarkScript?{steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},
             controllerSettings(value){
                 config={...config,controller:controller.configuration(value)};clearKeys();

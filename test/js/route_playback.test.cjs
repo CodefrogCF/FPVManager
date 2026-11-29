@@ -303,3 +303,30 @@ test('completed benchmark route can pause for rotation without rewinding the mea
     const after=m.poses.at(-1);assert.equal(after.latitude,before.latitude);assert.equal(after.longitude,before.longitude);
     assert.equal(after.height,before.height);assert.equal(after.seconds,before.seconds);
 });
+
+test('active benchmark runs exact fixed-step inputs, not playback poses, and holds startup/endpoint',async()=>{
+    const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:35,benchmark:true,activePhysics:true,settings:{flightMode:'acro',physicsStepHz:120,physicsModel:'legacy',maxSpeed:12}});
+    async function run(fps){
+        let steps=0,phaseCalls=0,collisionCalls=0;
+        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+            modeledCollision:()=>{collisionCalls++;return false;},terrainCollision:()=>false,
+            captureCamera:()=>({heading:2}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{},
+            measurePhysicsStep:(fn,dt)=>{steps++;return fn(dt);},measurePhysicsPhase:(_,fn)=>{phaseCalls++;return fn();},profilePhysics:()=>fps===30});
+        sim.playbackPose=()=>{throw Error('Active benchmark must not teleport along the route');};
+        const replay=create({simulator:sim,sampleGround:async points=>points.map(()=>1000)});
+        await replay.prepareBenchmark(route,signal());await replay.start(route,signal());
+        assert.equal(replay.status().phase,'paused');replay.tick(2);assert.equal(steps,0);
+        replay.control({action:'resume'});replay.tick(2);assert.equal(steps,0,'discard startup frame');
+        for(let i=0;i<40*fps&&replay.status().phase==='playing';i++)replay.tick(1/fps);
+        assert.equal(replay.status().phase,'finished');
+        const state=sim.benchmarkStatus();assert.equal(state.steps,state.targetSteps);assert.equal(steps,state.targetSteps);
+        assert.ok(collisionCalls>=steps);assert.ok(distance(state.position,a)>1);
+        assert.equal(sim.status().physicsModel,'advanced');assert.equal(sim.status().mode,'gps');
+        assert.equal(phaseCalls>0,fps===30);replay.tick(1);assert.equal(sim.benchmarkStatus().steps,steps);
+        await replay.control({action:'restart'},signal());assert.equal(replay.status().phase,'paused');assert.equal(sim.benchmarkStatus().steps,0);
+        replay.control({action:'stop'});assert.equal(sim.active,false);
+        return state;
+    }
+    const a30=await run(30),a120=await run(120);
+    assert.deepEqual(a30,a120,'same scripted steps yield the same state with profiling on/off and different frame cadence');
+});

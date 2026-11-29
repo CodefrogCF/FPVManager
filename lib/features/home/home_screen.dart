@@ -665,6 +665,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 5,
+                        child: Text(
+                          german
+                              ? 'Aktive Flugphysik: Profiling / Kollisionen'
+                              : 'Active flight physics: profiling / collisions',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -685,7 +694,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 4
+                    matrixSelection == 5
+                        ? (german
+                              ? 'Vier Varianten mit echter Advanced Physics im GPS-Modus: Detail-Profiling an/aus, Modellkollisionen an/aus. Die Route bestimmt Start und Ausrichtung; feste Steuerinputs bestimmen den Flug. Kein Kamerarotationstest.'
+                              : 'Four cases with real Advanced Physics in GPS mode: detailed profiling on/off, model collisions on/off. Route provides spawn and heading; scripted controls determine the flight. No rotation test.')
+                        : matrixSelection == 4
                         ? (german
                               ? 'Vier Varianten: fest/adaptiv, jeweils mit und ohne Modellkollisionen; Hindernismodelle an. Ziel-FPS und Qualitätsgrenzen aus den Simulationseinstellungen.'
                               : 'Four cases: fixed/adaptive, with and without model collisions; obstacle models on. Target FPS and quality limits from simulation settings.')
@@ -758,17 +771,18 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           refresh(() => extrasProfile = value ?? 0),
                     ),
                   ],
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: rotationTest,
-                    title: Text(
-                      german
-                          ? 'Stationären Kamerarotationstest ergänzen'
-                          : 'Include stationary camera rotation test',
+                  if (matrixSelection != 5)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: rotationTest,
+                      title: Text(
+                        german
+                            ? 'Stationären Kamerarotationstest ergänzen'
+                            : 'Include stationary camera rotation test',
+                      ),
+                      onChanged: (value) =>
+                          refresh(() => rotationTest = value ?? false),
                     ),
-                    onChanged: (value) =>
-                        refresh(() => rotationTest = value ?? false),
-                  ),
                   if (_benchmark.status != 'idle') ...[
                     const SizedBox(height: 12),
                     Text(
@@ -871,6 +885,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         infrastructureTuning: choice.$3 == 2,
         discoveryTuning: choice.$3 == 3,
         adaptiveTuning: choice.$3 == 4,
+        physicsTuning: choice.$3 == 5,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

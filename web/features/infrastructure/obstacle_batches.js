@@ -222,6 +222,7 @@
     }
     function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null}={}){
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
+        let priorityIds=new Set();
         const cache=new Map(),cacheLimit=32,cacheBytesLimit=24*1024*1024;let cacheBytes=0;
         let enabled=supports(C,viewer)&&(kind==='model'||!!(C.PolylineCollection&&C.Material));
         const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v.id===b[i].id&&v.signature===b[i].signature);
@@ -271,13 +272,19 @@
             if(metrics){metrics.chunkBuilds++;metrics.chunkBuildMs+=Math.max(0,now()-start);}return batch;
         }
         const matches=(batch,items)=>!!batch&&!batch.hidden.size&&same(batch.items,items);
+        function sortPriority(){
+            const nearest=part=>part.reduce((n,i)=>Math.min(n,i.distance??Infinity),Infinity);
+            const protectedPart=part=>part.some(i=>priorityIds.has(i.id));
+            desired=new Map([...desired].sort((a,b)=>Number(protectedPart(b[1]))-Number(protectedPart(a[1]))||nearest(a[1])-nearest(b[1])||a[0].localeCompare(b[0])));
+        }
+        function setPriority(ids){
+            const next=new Set(ids);if(next.size===priorityIds.size&&[...next].every(id=>priorityIds.has(id)))return;
+            priorityIds=next;if(kind==='model'){sortPriority();dirty=true;scene.requestRender?.();}
+        }
         function reconcile(items){
             if(!enabled||disposed)return;
             desired=partition(items,kind==='line'?MAX_LINE_VERTICES:MAX_VERTICES,kind==='model'?desired:null);
-            if(kind==='model'){
-                const nearest=part=>part.reduce((n,i)=>Math.min(n,i.distance??Infinity),Infinity);
-                desired=new Map([...desired].sort((a,b)=>nearest(a[1])-nearest(b[1])||a[0].localeCompare(b[0])));
-            }
+            if(kind==='model')sortPriority();
             // Sparse lines already benefit from Cesium's Entity batching. Do
             // not split them into extra single-purpose collections.
             if(kind==='line')for(const [key,part] of desired)if(part.length<4)desired.delete(key);
@@ -340,7 +347,7 @@
                 estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched,
                 lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null,lodUltraFar:kind==='model'?admitted.filter(i=>i.lod===3).length:null};
         }
-        return {enabled,reconcile,diagnostics,setDiagnosticsEnabled,settled:()=>!dirty&&![...groups.values()].some(g=>g.pending),
+        return {enabled,reconcile,setPriority,diagnostics,setDiagnosticsEnabled,settled:()=>!dirty&&![...groups.values()].some(g=>g.pending),
             exclusions:()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean).flatMap(b=>[b.primitive,b.wrapper])),dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();for(const k of [...cache.keys()])evict(k);desired.clear();metrics=null;}};
     }
     return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,selectUltraLod,visualExtent,visualTemplate,createPhysicalIndex,prepareTemplates};

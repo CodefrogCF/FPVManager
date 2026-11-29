@@ -106,3 +106,18 @@ test('unsupported terrain internals and non-3D scenes retain the public Cesium p
         assert.equal(f.state.publicPicks,1);
     }
 });
+
+test('exact height reuse never crosses a physics frame or conflates nearby positions',()=>{
+    const f=fixture();let calls=0,value=1000;
+    f.viewer.scene.globe.getHeight=()=>{calls++;return value;};
+    const adapter=create(C,f.viewer),p={latitude:46.7,longitude:8.4,height:1200};
+    adapter.beginPhysicsFrame();
+    assert.equal(adapter.renderedHeight(p),1000);
+    assert.equal(adapter.renderedHeight({...p,height:1400}),1000);
+    assert.equal(calls,1);
+    adapter.renderedHeight({...p,longitude:p.longitude+1e-10});assert.equal(calls,2);
+    adapter.endPhysicsFrame();value=1100;
+    adapter.beginPhysicsFrame();assert.equal(adapter.renderedHeight(p),1100);adapter.endPhysicsFrame();
+    assert.deepEqual(adapter.heightDiagnostics(),{hits:1,queries:3});
+    value=NaN;assert.ok(Number.isNaN(adapter.renderedHeight(p)));
+});

@@ -173,7 +173,7 @@
         onFeatures = () => {}, batchLines = false,scheduler=null} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
-        let protectedIds=[],coverageState='unknown',protectedRevision=-1,publishedRevision=-1,populationHash=0x811c9dc5;
+        let protectedIds=[],coverageState='unknown',protectedRevision=-1,protectedReportId=0,publishedRevision=-1,populationHash=0x811c9dc5;
         function hashIds(ids){let h=0x811c9dc5;for(const id of [...ids].sort()){for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),0x01000193);h=Math.imul(h,0x01000193);}return h>>>0;}
         function nearStatus(){
             let ready=0,modelsReady=0,modelsRequested=0,physicalModelsReady=0;
@@ -188,7 +188,7 @@
             }
             const complete=coverageState==='committed'&&protectedRevision===publishedRevision;
             return {nearRequested:protectedIds.length,nearReady:ready,nearModelsRequested:modelsRequested,nearModelsReady:modelsReady,nearModelsPhysicalReady:physicalModelsReady,
-                nearPopulationHash:hashIds(covered),populationHash,publishedRevision,protectedRevision,
+                nearPopulationHash:hashIds(covered),populationHash,publishedRevision,protectedRevision,protectedReportId,
                 nearGeometryReady:complete&&ready===protectedIds.length,
                 nearCoverageComplete:complete,nearVisualReady:complete&&ready===protectedIds.length&&modelsRequested===modelsReady};
         }
@@ -673,9 +673,12 @@
             }
         }
         return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,
-            setProtected(ids,state,reportedRevision=publishedRevision){
+            setProtected(ids,state,reportedRevision=publishedRevision,reportId=0){
+                if(state!=='unknown'&&reportId<protectedReportId)return false;
                 if(['committed','partial'].includes(state)&&reportedRevision!==publishedRevision)return false;
-                protectedIds=[...new Set(ids)];coverageState=state;protectedRevision=reportedRevision;return true;
+                protectedIds=[...new Set(ids)];coverageState=state;protectedRevision=reportedRevision;protectedReportId=reportId;
+                models.setPriority?.(protectedIds.flatMap(id=>(records.get(id)?.entities??[]).filter(entity=>entity.model).map(entity=>entity.id)));
+                return true;
             },setAdaptivePressure:value=>models.setAdaptivePressure(value), collision:(from,to)=>models.collision(from,to),
             visualOnlyModels:()=>models.exclusions(),collisionRevision:()=>models.collisionRevision(), hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();

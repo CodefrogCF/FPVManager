@@ -719,3 +719,11 @@ test('near coverage requires matching committed renderer revision',async()=>{
  assert.equal(p.vectors.setProtected([line.id],'committed',1),false);assert.equal(p.vectors.setProtected(['next'],'partial',2),true);assert.equal(p.vectors.nearStatus().nearGeometryReady,false);
  assert.equal(p.vectors.setProtected(['next'],'committed',2),true);assert.equal(p.vectors.nearStatus().nearVisualReady,true);p.vectors.dispose();
 });
+
+test('older same-revision coverage reports cannot overwrite newer reports',async()=>{
+ const p=setup({groundHeight:()=>600});await p.vectors.replace({revision:1,features:[line]});
+ assert.equal(p.vectors.setProtected([line.id],'committed',1,2),true);
+ assert.equal(p.vectors.setProtected([],'partial',1,1),false);
+ assert.equal(p.vectors.nearStatus().protectedReportId,2);
+ assert.equal(p.vectors.nearStatus().nearGeometryReady,true);p.vectors.dispose();
+});

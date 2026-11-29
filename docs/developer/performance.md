@@ -680,3 +680,30 @@ legacy infrastructure check, and only covers known candidates from the source,
 not real-world completeness. Compare identical routes, obstacle settings and
 profiles. Verify new Quality coverage, rotation, long-range landmarks, startup
 fallbacks and manual RF continuity on physical devices.
+
+### Active flight physics benchmark (0.20.23)
+
+The **Active flight physics: profiling / collisions** matrix starts Advanced GPS flight
+from the saved route's initial pose and uses the route duration to select a fixed
+number of physics steps. Six deterministic four-second stick phases repeat until
+that step count is reached. It does not teleport the aircraft along the saved
+route. The four cases pair detailed/coarse physics diagnostics with model
+collisions enabled/disabled; RF remains enabled and adaptive rendering is off.
+Coarse diagnostics still time entire steps, but omit nested phase timers. Each
+case includes a warmup and a measured flight. Compare equal step counts, end
+poses, collision outcomes and dropped time before comparing FPS or phase costs.
+Different terrain residency, weather or contacts can affect live trajectories.
+
+Terrain ray traversal is bounded by the exact swept segment; exact height results
+and synchronous collision-state lookups may be reused within a physics update,
+never across asynchronous terrain or scenery publication. Original mesh tests and
+configured fixed-step frequency are retained. Spawn terrain warming is bounded
+and opportunistic. Physical obstacle readiness is distinguished from visual
+readiness; visual preparation can continue after physical readiness. The existing
+bounded timeout remains for incomplete physical preparation.
+
+Coverage reports include an acknowledged publication revision and monotonically
+increasing report identifier. The benchmark distinguishes pending revision/report
+transitions from hash discrepancies on matching revisions, without counting
+pending observations as verified. This checks known admitted data, not missing
+source data or independent physical coverage beyond admission limits.

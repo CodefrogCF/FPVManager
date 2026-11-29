@@ -3,7 +3,7 @@ description: "Open-source FPV flight planning and situational awareness app with
 
 publish_to: 'none'
 
-version: 0.20.19+72
+version: 0.20.23+76
 
 environment:
   sdk: ^3.13.0

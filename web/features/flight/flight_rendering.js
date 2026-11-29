@@ -172,6 +172,7 @@
         return {prepare,status:()=>({supported:true,preparing,completed,total,elapsed})};
     }
     const terrainPickerOwners=new WeakMap();
+    let sweepLimit=Infinity;
     function createTerrainMeshPicker(C,{maxBytes=16*1024*1024,maxMeshes=64}={}){
         const prototype=C.TerrainMesh?.prototype;
         if(!prototype||typeof prototype.pick!=='function'||!C.IntersectionTests?.rayTriangleParametric||
@@ -248,7 +249,7 @@
                 const cache=cacheFor(this);
                 if(!cache)return original.call(this,ray,cullBackFaces,mode,projection);
                 const {positions,indices,bounds,leafBase}=cache;
-                let best=Infinity,depth=1;stack[0]=1;
+                let best=sweepLimit,found=false,depth=1;stack[0]=1;
                 while(depth){
                     const node=stack[--depth],k=node*6;
                     if(bounds[k]>bounds[k+3])continue;
@@ -266,10 +267,10 @@
                         c.x=positions[z];c.y=positions[z+1];c.z=positions[z+2];
                         const hit=C.IntersectionTests.rayTriangleParametric(ray,a,b,c,cullBackFaces);
                         triangleTests++;
-                        if(hit!==undefined&&hit>=0&&hit<best)best=hit;
+                        if(hit!==undefined&&hit>=0&&hit<=best){best=hit;found=true;}
                     }
                 }
-                return best<Infinity?C.Ray.getPoint(ray,best):undefined;
+                return found?C.Ray.getPoint(ray,best):undefined;
             }
             const updateExaggeration=prototype.updateExaggeration,updateSceneMode=prototype.updateSceneMode;
             function exaggeration(...args){forget(this);return updateExaggeration.apply(this,args);}
@@ -339,7 +340,9 @@
             if(!tile.data)continue;
             if(typeof tile.data.pick!=='function')
                 return publicTerrainSegmentIntersects(C,viewer,ray,limit,result);
-            const intersection=tile.data.pick(ray,scene.mode,scene.mapProjection,true,result);
+            const previousLimit=sweepLimit;let intersection;
+            try{sweepLimit=limit;intersection=tile.data.pick(ray,scene.mode,scene.mapProjection,true,result);}
+            finally{sweepLimit=previousLimit;}
             if(intersection&&C.Cartesian3.distance(ray.origin,intersection)<=limit)return true;
         }
         return false;
@@ -419,6 +422,10 @@
         const streaming=createStreamingBudget(viewer.scene.globe,{now});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);
+        // Exact coordinates only, scoped to a synchronous physics update.
+        // No reuse across a render, provider change or asynchronous mesh publication.
+        let heightFrame=false,lastLat,lastLon,lastHeight,hasHeight=false;
+        let heightHits=0,heightQueries=0;
         function cartesian(point,result){return C.Cartesian3.fromDegrees(point.longitude,point.latitude,point.height,ellipsoid,result);}
         function world(vector,result){
             local.x=vector.east;local.y=vector.north;local.z=vector.up;
@@ -447,9 +454,28 @@
                 onProfile(profile);
                 viewer.scene.requestRender();
             },
+            beginPhysicsFrame(){heightFrame=true;hasHeight=false;},
+            endPhysicsFrame(){heightFrame=false;hasHeight=false;},
+            async preparePhysicsTerrain(point,signal){
+                if(!point||!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude))return 0;
+                const deadline=performance.now()+150;let count=0;
+                for(const [lat,lon] of [[0,0],[.00015,0],[-.00015,0],[0,.0002],[0,-.0002]]){
+                    signal?.throwIfAborted();
+                    if(count&&performance.now()>=deadline)break;
+                    C.Cartographic.fromDegrees(point.longitude+lon,point.latitude+lat,0,location);
+                    try{viewer.scene.globe.getHeight(location);}catch(_){/* Optional preparation; normal flight validation remains authoritative. */}count++;
+                    await new Promise(resolve=>setTimeout(resolve,0));
+                }
+                return count;
+            },
+            heightDiagnostics:()=>({hits:heightHits,queries:heightQueries}),
+            resetHeightDiagnostics(){heightHits=heightQueries=0;},
             renderedHeight(point){
+                if(heightFrame&&hasHeight&&point.latitude===lastLat&&point.longitude===lastLon){heightHits++;return lastHeight;}
                 C.Cartographic.fromDegrees(point.longitude,point.latitude,0,location);
-                return viewer.scene.globe.getHeight(location);
+                const value=viewer.scene.globe.getHeight(location);heightQueries++;
+                if(heightFrame){lastLat=point.latitude;lastLon=point.longitude;lastHeight=value;hasHeight=true;}
+                return value;
             },
             applyPose(point){
                 if(Number.isFinite(point.cameraFovDegrees)&&viewer.camera.frustum){

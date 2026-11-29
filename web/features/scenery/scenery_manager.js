@@ -916,12 +916,17 @@
                 }catch(_){logFailure();}finally{clearTimer(check.timer);check.timer=null;}
             })();
         }
+        let physicsFrame=false,physicsPlan=null,physicsColliders=null;const physicsPatches=new Map();
+        function beginPhysicsFrame(){physicsFrame=true;physicsPlan=null;physicsColliders=null;physicsPatches.clear();}
+        function endPhysicsFrame(){physicsFrame=false;physicsPlan=null;physicsColliders=null;physicsPatches.clear();}
         function verifiedPatches(e){
+            if(physicsFrame&&physicsPatches.has(e))return physicsPatches.get(e);
             const candidates=candidatePatches(e),check=e.seamCheck;
             const approved=candidates.filter(c=>c.seamToleranceM===undefined||!!(check&&check.state==='checked'&&!check.abort.signal.aborted&&check.item===e.item&&check.key===terrainKey()&&check.collider===e.collider&&check.groundCollider===e.groundCollider&&check.alignment===e.effectiveAlignment&&check.results.get(JSON.stringify(c.polygon))?.approved));
             // The large underlay replaces, rather than stacks over, the smaller
             // R8 cutouts. If its live seam fails, certified small patches survive.
-            const large=approved.find(c=>c.source==='underlay');return large?[large]:approved;
+            const large=approved.find(c=>c.source==='underlay'),result=large?[large]:approved;
+            if(physicsFrame)physicsPatches.set(e,result);return result;
         }
         function frameFor(e){if(!e.collisionFrame||e.collisionAlignment!==e.effectiveAlignment){e.collisionAlignment=e.effectiveAlignment;e.collisionFrame=Collision.transform(e.effectiveAlignment??original(e));}return e.collisionFrame;}
         // Cheap dependency token: asynchronous readiness and provider changes
@@ -942,6 +947,7 @@
             return maskRevision;
         }
         function replacementPlan(){
+            if(physicsFrame&&physicsPlan!==null)return physicsPlan;
             const rev=replacementRevision();if(rev!==maskPlanRevision){
                 maskPlan=[];
                 for(const e of entries.values()){
@@ -950,7 +956,7 @@
                 }
                 maskPlanRevision=rev;
             }
-            return maskPlan;
+            if(physicsFrame)physicsPlan=maskPlan;return maskPlan;
         }
         function activeRegions(kind,forFlight=false,includeLegacy=true){
             if(kind==='terrain')return Array.from(entries.values()).flatMap(e=>{
@@ -1091,7 +1097,8 @@
         }
         function collision(from,to){
             let first=false;
-            for(const e of entries.values())if(collisionReady(e)){
+            const candidates=physicsFrame?(physicsColliders??=Array.from(entries.values()).filter(collisionReady)):entries.values();
+            for(const e of candidates)if(physicsFrame||collisionReady(e)){
                 for(const mesh of e.colliders??[e.collider]){
                     const hit=Collision.contact(mesh,frameFor(e),from,to,.25,e.item.collisionSidedness??'double');
                     if(hit&&(!first||hit.fraction<first.fraction)){if(e.item.collisionIndependent)hit.independent=true;first=hit;e.lastHit={triangle:hit.triangle,fraction:hit.fraction};}
@@ -1150,7 +1157,7 @@
         }
         function selectedScenery(primitive){return Array.from(entries.values()).find(e=>e.models.includes(primitive))?.item.id??null;}
         function setPreviewHidden(id,hidden){const e=entries.get(id);if(!e)throw Error('Unknown scenery');e.previewHidden=Boolean(hidden);syncCalibrationVisibility(e);viewer.scene.requestRender?.();}
-        return {initialize,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).filter(e=>replacementReady(e)&&e.item.replacement?.buildings.enabled).flatMap(e=>e.item.replacement.buildings.features),replacementHeight,replacementPassage,collision,radioPath,radioPaths,retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
+        return {initialize,beginPhysicsFrame,endPhysicsFrame,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).filter(e=>replacementReady(e)&&e.item.replacement?.buildings.enabled).flatMap(e=>e.item.replacement.buildings.features),replacementHeight,replacementPassage,collision,radioPath,radioPaths,retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
     }
     return {sceneryCredits,validate,presets,streamingOptions,predictPoint,qualityOptions,distanceM,terrainAligned,fitGroundReference,pickRenderedGroundHeights,sampleAnchorGround,create,catalogUrl,managedModelUrl,insideGroundPatch,groundLocal,normalizeTerrainCertificate,verifyTerrainAsset,segmentCovered,seamPoints,evaluateSeam};
 });

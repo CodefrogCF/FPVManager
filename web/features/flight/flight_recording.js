@@ -222,7 +222,7 @@
     }
     function create({simulator,sampleGround,renderedGround=()=>null,emit=()=>{},display=()=>{},prepareInfrastructure=()=>{}}){
         let flight=null,phase='idle',time=0,rate=1,operation=0,loading=false,lastEmit=-1,reason=null;
-        let loadingAbort=null,infrastructureAbort=null,benchmarkFlight=null,benchmarkAbort=null,benchmarkReplay=false;
+        let loadingAbort=null,infrastructureAbort=null,benchmarkFlight=null,benchmarkAbort=null,benchmarkReplay=false,activePhysics=false,physicsCommand=null,skipPhysicsFrame=false;
         async function prepareBenchmark(command,signal){
             if(loading||flight||benchmarkAbort)throw Error('Stop replay before preparing benchmark');
             const limit=command.benchmarkLimitSeconds;
@@ -251,7 +251,7 @@
             speed:rate,recorded:flight?.recorded??false,reason,
             assumedSpeed:flight?.assumedSpeed??false,assumedHeight:flight?.assumedHeight??false});
         function publish(force=false){const s=status();display(s);if(force||Math.abs(time-lastEmit)>=.5||!s.active){lastEmit=time;emit('route-playback-state',s);} }
-        function interrupt(message){++operation;infrastructureAbort?.abort();infrastructureAbort=null;loadingAbort?.abort();loadingAbort=null;benchmarkAbort?.abort();benchmarkAbort=null;benchmarkReplay=false;flight=null;phase='idle';loading=false;time=0;reason=message??null;publish(true);}
+        function interrupt(message){++operation;infrastructureAbort?.abort();infrastructureAbort=null;loadingAbort?.abort();loadingAbort=null;benchmarkAbort?.abort();benchmarkAbort=null;benchmarkReplay=false;activePhysics=false;physicsCommand=null;flight=null;phase='idle';loading=false;time=0;reason=message??null;publish(true);}
         async function start(command,signal){
             interrupt();const token=operation;loading=true;phase='loading';publish(true);
             const pending=new AbortController();loadingAbort=pending;
@@ -279,11 +279,16 @@
                 // Benchmark preparation already verified this spawn against the
                 // terrain provider. Do not fetch it again for every variant;
                 // each pass must start from exactly the same terrain/altitude.
-                const started=await simulator.start({...command.settings,latitude:first.latitude,longitude:first.longitude,agl,flightMode:'gps'},pending.signal,
-                    command.benchmark===true?{benchmarkGround:terrain}:undefined);
+                const usePhysics=command.benchmark===true&&command.activePhysics===true;
+                if(command.activePhysics===true&&!usePhysics)throw Error('Active physics requires benchmark');
+                const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl,flightMode:'gps'};
+                const controls=usePhysics?{heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
+                if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}
+                const options=command.benchmark===true?{benchmarkGround:terrain,...(controls?{benchmarkControls:controls}:{})}:undefined;
+                const started=await simulator.start(settings,pending.signal,options);
                 pending.signal.throwIfAborted();if(token!==operation||started?.cancelled||!simulator.active)throw Error('Replay cancelled');
-                flight=next;benchmarkReplay=command.benchmark===true;time=0;rate=1;phase='playing';loading=false;reason=null;
-                if(simulator.playbackPose(evaluate(flight,0))===false&&benchmarkReplay)throw Error('Benchmark spawn collision');
+                flight=next;benchmarkReplay=command.benchmark===true;activePhysics=usePhysics;physicsCommand=usePhysics?{...command}:null;time=0;rate=1;phase=activePhysics?'paused':'playing';loading=false;reason=null;skipPhysicsFrame=activePhysics;
+                if(!activePhysics&&simulator.playbackPose(evaluate(flight,0))===false&&benchmarkReplay)throw Error('Benchmark spawn collision');
                 publish(true);return status();
             }catch(error){
                 const cancelled=token!==operation||pending.signal.aborted;
@@ -291,7 +296,13 @@
                 throw cancelled?Error('Replay cancelled'):error;
             }finally{signal?.removeEventListener('abort',cancel);if(loadingAbort===pending)loadingAbort=null;}
         }
-        function control(command){
+        function control(command,signal){
+            if(activePhysics){
+                if(command.action==='restart')return start(physicsCommand,signal??new AbortController().signal);
+                if(command.action==='resume'&&phase==='paused'){phase='playing';skipPhysicsFrame=true;publish(true);return status();}
+                if(command.action==='stop'){interrupt('Benchmark stopped');simulator.stop();return status();}
+                throw Error('Active physics benchmark controls are locked');
+            }
             if(command.action==='speed'){
                 if(benchmarkReplay||![.25,.5,1,2,4].includes(command.speed)||!flight)throw Error('Invalid replay speed');
                 rate=command.speed;
@@ -306,6 +317,15 @@
         function tick(dt){if(phase!=='playing'||!flight)return;
             if(!simulator.active){interrupt('Renderer or simulator stopped');return;}
             if(!finite(dt)||dt<=0)return;
+            if(activePhysics){
+                if(skipPhysicsFrame){skipPhysicsFrame=false;return;}
+                simulator.tick(dt);
+                const result=simulator.benchmarkStatus();
+                if(!result||!simulator.active){interrupt('Active physics benchmark stopped');return;}
+                time=flight.duration*Math.min(1,result.steps/result.targetSteps);
+                if(result.steps>=result.targetSteps){phase='finished';}
+                publish(phase==='finished');return;
+            }
             const nextTime=Math.min(flight.duration,time+Math.min(dt,.1)*rate);
             const frame=evaluate(flight,nextTime);
             if(frame.aglTarget!=null){
@@ -325,7 +345,7 @@
             publish(time>=flight.duration);
         }
         function rotationPose(heading,pitch){
-            if(!benchmarkReplay||phase!=='paused'||!flight||!simulator.active)throw Error('Rotation requires paused benchmark playback');
+            if(activePhysics||!benchmarkReplay||phase!=='paused'||!flight||!simulator.active)throw Error('Rotation requires paused benchmark playback');
             if(!finite(heading)||heading<0||heading>=360||!finite(pitch)||Math.abs(pitch)>45)throw Error('Invalid benchmark rotation');
             const pose=evaluate(flight,time);
             if(simulator.playbackPose({...pose,heading:pose.heading+heading*Math.PI/180,pitch:pitch*Math.PI/180,speed:0})===false)
@@ -333,10 +353,10 @@
             return status();
         }
         function sceneryLookahead(){
-            if(!flight||phase!=='playing')return [];
+            if(activePhysics||!flight||phase!=='playing')return [];
             return [1,3,5].map(seconds=>{const p=evaluate(flight,time+seconds*rate);return {latitude:p.latitude,longitude:p.longitude,height:p.height};});
         }
-        return {start,control,tick,interrupt,status,sceneryLookahead,rotationPose,prepareBenchmark,clearBenchmark(){benchmarkAbort?.abort();benchmarkAbort=null;benchmarkFlight=null;},get active(){return phase==='playing'||phase==='paused';},
+        return {start,control,tick,interrupt,status,sceneryLookahead,rotationPose,prepareBenchmark,clearBenchmark(){benchmarkAbort?.abort();benchmarkAbort=null;benchmarkFlight=null;},get active(){return phase==='playing'||phase==='paused'||(activePhysics&&phase==='finished');},
             get loaded(){return Boolean(flight);}};
     }
     return {MAX_SAMPLES,prepare,evaluate,create,distance,bearing};

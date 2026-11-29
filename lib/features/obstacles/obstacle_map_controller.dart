@@ -53,6 +53,10 @@ class ObstacleMapController extends ChangeNotifier {
   int? _focusFlightId;
   int _populationHash = ObstacleFocus.populationHash(const []);
   String? _preparationSignature;
+  int? _reportedRevision, _reportedNearHash, _reportedPopulationHash;
+  bool _reportedComplete = false;
+  int _reportSequence = 0;
+  int? _reportedReportId, _pendingReportId;
   List<ObstacleFeature> _cachedFeatures = [], _cachedSupports = [];
 
   static bool _contains(ObstacleViewport outer, ObstacleViewport inner) =>
@@ -98,10 +102,14 @@ class ObstacleMapController extends ChangeNotifier {
           'obstaclePopulationHash': _rendered.isEmpty
               ? ObstacleFocus.populationHash(const [])
               : _populationHash,
-          if (_focus case final focus?)
-            'nearObstaclePopulationHash': ObstacleFocus.populationHash(
-              _rendered.values.where(focus.protectedNear).map((f) => f.id),
-            ),
+          'localRevision': _revision,
+          'reportedRevision': ?_reportedRevision,
+          'reportedNearHash': ?_reportedNearHash,
+          'reportedPopulationHash': ?_reportedPopulationHash,
+          'reportedComplete': _reportedComplete ? 1 : 0,
+          'reportedReportId': ?_reportedReportId,
+          'reportPending': _pendingReportId == null ? 0 : 1,
+          'nearObstaclePopulationHash': ?_reportedNearHash,
         };
   bool get wmsVisible =>
       _benchmarkExtrasOverride == null && preferences().obstacleWmsVisible;
@@ -390,6 +398,12 @@ class ObstacleMapController extends ChangeNotifier {
         _focusFlightId = event['flightId'] is int
             ? event['flightId'] as int
             : null;
+        if (oldFlightId != _focusFlightId) {
+          _reportedRevision = _reportedNearHash = _reportedPopulationHash =
+              _reportedReportId = _pendingReportId = null;
+          _reportedComplete = false;
+          _preparationSignature = null;
+        }
         if (_focusFlightId != null && !vectorsVisible && _ready) {
           unawaited(_reportPreparation(_focusFlightId!, 'disabled'));
         }
@@ -457,21 +471,37 @@ class ObstacleMapController extends ChangeNotifier {
     List<String> nearIds = const [],
   }) async {
     if (_disposed || !_ready || flightId != _focusFlightId) return;
-    final signature = jsonEncode([flightId, state, _revision, nearIds]);
-    if (_preparationSignature == signature) return;
+    final revision = _revision;
+    final population = _populationHash;
+    final nearHash = ObstacleFocus.populationHash(nearIds);
+    final signature = jsonEncode([flightId, state, revision, nearIds]);
+    if (_preparationSignature == signature && _pendingReportId == null) return;
+    final reportId = ++_reportSequence;
+    _pendingReportId = reportId;
     try {
       await send({
         'type': 'obstacle-preparation-status',
         'flightId': flightId,
         'state': state,
-        'revision': _revision,
+        'revision': revision,
         'nearIds': nearIds,
+        'reportId': reportId,
       });
-      if (!_disposed && flightId == _focusFlightId) {
+      if (!_disposed &&
+          flightId == _focusFlightId &&
+          revision == _revision &&
+          _pendingReportId == reportId) {
         _preparationSignature = signature;
+        _reportedRevision = revision;
+        _reportedReportId = reportId;
+        _reportedNearHash = nearHash;
+        _reportedPopulationHash = population;
+        _reportedComplete = state == 'committed';
       }
     } catch (_) {
       /* Renderer transition: bounded preparation can time out. */
+    } finally {
+      if (_pendingReportId == reportId) _pendingReportId = null;
     }
   }
 
@@ -485,6 +515,9 @@ class ObstacleMapController extends ChangeNotifier {
   Future<void> _clearVectors() async {
     if (!_ready || _disposed) return;
     _rendered = {};
+    _reportedRevision = _reportedNearHash = _reportedPopulationHash =
+        _reportedReportId = _pendingReportId = null;
+    _reportedComplete = false;
     _preparationSignature = null;
     _admissionKey = null;
     _sentVectors = null;

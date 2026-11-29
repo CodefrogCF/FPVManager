@@ -4543,7 +4543,7 @@
             assessedComparisons: assessed};
     }
     function create(C, viewer, getTunnelModel = () => null) {
-        let surfaces = [], source = null, visual = null, visible = false, report = null, route = null, disposed = false;
+        let surfaces = [], surfaceBounds=[], source = null, visual = null, visible = false, report = null, route = null, disposed = false;
         let retainedTunnel = null, assessment = 0;
         const scene = viewer.scene;
         function clearVisual() {
@@ -4573,7 +4573,7 @@
         function replace(document) {
             if (disposed) throw Error('Infrastructure renderer disposed.');
             const next = validateDocument(document);
-            ++assessment;surfaces = next.surfaces;source = next.source;report = null;route = null;clearVisual();
+            ++assessment;surfaces = next.surfaces;surfaceBounds=surfaces.map(s=>({s,west:Math.min(...s.centerline.map(p=>p.longitude)),east:Math.max(...s.centerline.map(p=>p.longitude)),south:Math.min(...s.centerline.map(p=>p.latitude)),north:Math.max(...s.centerline.map(p=>p.latitude))}));source = next.source;report = null;route = null;clearVisual();
             return {count: surfaces.length, quality: next.quality, source};
         }
         function assess(input) {
@@ -4616,12 +4616,21 @@
         }
         function collision(a, b, radius = .25) {
             if (disposed || !(visible || collisionEnabled) || !surfaces.length || !a || !b) return false;
+            // Conservative Swiss bounds: even at 47.9° latitude a degree of longitude exceeds 70 km.
+            // Preserve all original probes, including boundary contacts.
+            const candidates=surfaceBounds.filter(({s,west,east,south,north})=>{
+                const pad=(s.widthMeters/2+radius)/65000;
+                return Math.max(a.longitude,b.longitude)>=west-pad&&Math.min(a.longitude,b.longitude)<=east+pad&&
+                    Math.max(a.latitude,b.latitude)>=south-pad&&Math.min(a.latitude,b.latitude)<=north+pad&&
+                    Math.max(a.height,b.height)>=s.bottomMetersWgs84-radius&&Math.min(a.height,b.height)<=s.topMetersWgs84+radius;
+            });
+            if(!candidates.length)return false;
             const probes = Math.min(32, Math.max(1, Math.ceil(distance(a, b) / .25)));
             for (let i = 0; i <= probes; i++) {
                 const t = i / probes, point = {latitude: a.latitude + (b.latitude - a.latitude) * t,
                     longitude: a.longitude + (b.longitude - a.longitude) * t,
                     height: a.height + (b.height - a.height) * t};
-                if (surfaces.some(s => surfaceClearance(point, s, radius) <= 0)) return true;
+                for(const {s} of candidates)if(surfaceClearance(point,s,radius)<=0)return true;
             }
             return false;
         }
@@ -4644,7 +4653,7 @@
             status: () => ({surfaceCount: surfaces.length, source, visible, hasReport: !!report,
                 retainedTunnel: !!retainedTunnel}),
             dispose() {if (disposed) return;clearVisual();surfaces = [];retainedTunnel = null;
-                report = route = null;disposed = true;}};
+                report = route = null;surfaceBounds=[];disposed = true;}};
     }
     return {validateDocument, surfaceClearance, tunnelClearance, analyse, create,
         MAX_SURFACES, MAX_ROUTE, MAX_PROBES};
@@ -4668,6 +4677,9 @@
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
+        let physicsFrame=false,frameSupported,frameExclusionRevision;
+        function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
+        function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
         function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0};else metrics=null;}
         function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached}:null;}
         const horizontalDistance=(a,b)=>Math.hypot((a.longitude-b.longitude)*111320*
@@ -4721,15 +4733,15 @@
         function setEnabled(value){
             if(typeof value!=='boolean')throw Error('Invalid 3D collision preference');
             if(!disposed){
-                enabled=value;nextSampleAt=-Infinity;requested=cached=null;
+                endPhysicsFrame();enabled=value;nextSampleAt=-Infinity;requested=cached=null;
                 if(timer!==null){clearTimer(timer);timer=null;}
             }
             return {enabled};
         }
         function collision(from,to,radius=.25){
             if(metrics)metrics.queries++;
-            const revision=exclusionRevision();if(revision!==lastExclusionRevision){lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
-            if(!supported()||!Number.isFinite(radius)||radius<0||radius>1||
+            const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
+            if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
                 !from||!to||![from.latitude,from.longitude,from.height,
                     to.latitude,to.longitude,to.height].every(Number.isFinite))return false;
             const distance=Math.hypot((to.longitude-from.longitude)*75000,
@@ -4757,7 +4769,7 @@
             }
             return false;
         }
-        return {setEnabled,collision,setDiagnosticsEnabled,diagnostics,dispose(){
+        return {setEnabled,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;requested=cached=null;removePost?.();
             if(timer!==null){clearTimer(timer);timer=null;}
         },
