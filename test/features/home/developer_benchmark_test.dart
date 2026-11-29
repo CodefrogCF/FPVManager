@@ -156,6 +156,23 @@ void main() {
     },
   );
 
+  test(
+    'discovery matrix keeps the reference settings for each paired pass',
+    () {
+      final reference = BenchmarkCase.structureMatrix.first;
+      final discovery = BenchmarkCase.discoveryMatrix.single;
+      expect(discovery.structureTuning, reference.structureTuning);
+      expect(discovery.layers, reference.layers);
+      expect(discovery.rf, isTrue);
+      for (var repetition = 1; repetition <= 3; repetition++) {
+        expect(
+          BenchmarkCase.order(repetition, discovery: true).single,
+          discovery,
+        );
+      }
+    },
+  );
+
   test('benchmark summary uses quantiles of snapshots, not raw frames', () {
     expect(benchmarkPercentile([], .5), isNull);
     expect(benchmarkPercentile([40, 10, 30, 20], .5), 25);

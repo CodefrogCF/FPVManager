@@ -296,3 +296,48 @@ test('initial discovery samples distinct nearby axes before exhausting its budge
         assert.equal(new Set(picked.slice(0,25)).size,25);assert.ok(picked.length<=96);
     }finally{f.manager.dispose();}
 });
+
+test('discovery v2 bounds misses, separates unavailable from rejected and retries without a negative classification',async()=>{
+    let clock=10000,calls=0,state='missing';
+    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true,now:()=>clock});
+    f.manager.setDiagnosticsEnabled(true);
+    f.viewer.scene.pickFromRay=()=>{calls++;return state==='missing'?undefined:{object:{tileset:f.selected,getProperty:k=>({KUNSTBAUTE:200,UUID:'bridge'})[k]},position:{height:state==='invalid'?6000:1450}};};
+    try{
+        await f.manager.discover(center);const first=calls;assert.ok(first>0&&first<=48);
+        assert.equal(f.manager.diagnostics().nativeUnavailable,first);assert.equal(f.manager.diagnostics().nativeRoadCacheEntries,0);
+        clock+=2100;await f.manager.discover(center);assert.ok(f.manager.diagnostics().nativeRetryDeferred>0);assert.ok(calls-first<first);
+        clock+=9000;state='invalid';await f.manager.discover(center);assert.ok(f.manager.diagnostics().nativeRejected>0);assert.equal(f.manager.diagnostics().nativeRoadCacheEntries,0);
+        clock+=9000;state='valid';const result=await f.manager.discover(center);assert.ok(result.bridges.some(b=>b.nativeStations.length>0));
+        f.manager.invalidate();assert.equal(f.manager.diagnostics().nativeRetryEntries,0);
+    }finally{f.manager.dispose();}
+});
+
+test('discovery v2 retains exact committed station identities across reversed official axes',async()=>{
+    const Supports=require('../../web/features/infrastructure/bridge_supports.js');
+    let clock=10000,reverse=false;
+    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true,now:()=>clock,
+        fetcher:async()=>{const data=structuredClone(fixture.identify);if(reverse)for(const item of data.results){if(item.geometry.type==='LineString')item.geometry.coordinates.reverse();}return {ok:true,json:async()=>data};}});
+    f.manager.setDiagnosticsEnabled(true);
+    try{
+        const first=await f.manager.discover(center);assert.ok(first.bridges.length);
+        for(const b of first.bridges)for(const station of b.nativeStations)f.manager.commitValidated({...station,sourceId:b.sourceId,nativeIdentified:b.nativeIdentified});
+        const old=Supports.stations(first.bridges,center);assert.ok(old.length>0);
+        clock+=310000;reverse=true;
+        const next=await f.manager.discover(center),stations=Supports.stations(next.bridges,center);
+        assert.ok(f.manager.diagnostics().nativeCachedAnchors>0);
+        assert.ok(old.every(p=>stations.some(q=>q.id===p.id&&q.longitude===p.longitude&&q.latitude===p.latitude&&q.height===p.height)));
+        assert.ok(f.manager.diagnostics().nativeSessionHits>0);
+    }finally{f.manager.dispose();}
+});
+
+test('discovery v2 initial sweep finds a later road without exhausting picks on preceding misses',async()=>{
+    const lines=Array.from({length:25},(_,i)=>({featureId:`road-${i}`,geometry:{type:'LineString',coordinates:[
+        [center.longitude-.004,center.latitude+i*.00008],[center.longitude+.004,center.latitude+i*.00008]]}}));
+    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true,fetcher:async()=>({ok:true,json:async()=>({results:lines})})});
+    const picked=[];f.viewer.scene.pickFromRay=ray=>{picked.push(ray.origin.latitude);
+        if(Math.abs(ray.origin.latitude-(center.latitude+24*.00008))>1e-7)return undefined;
+        return {object:{tileset:f.selected,getProperty:k=>({KUNSTBAUTE:200,UUID:'last-road'})[k]},position:{height:1450}};};
+    try{const result=await f.manager.discover(center);assert.ok(result.bridges.some(b=>b.sourceId==='last-road'&&b.nativeStations.length>0));
+        assert.equal(new Set(picked.slice(0,25)).size,25);assert.ok(picked.length<=48);}
+    finally{f.manager.dispose();}
+});

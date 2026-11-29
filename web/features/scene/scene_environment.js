@@ -252,7 +252,7 @@
             return true;
         }
         function release(l){
-            if(l===layers.structures)bridgeSupports?.setEnabled?.(false);
+            if(l===layers.structures){bridgeSupports?.setEnabled?.(false);bridgeSupports?.invalidateSource?.();}
             clearTimer(l.timer);l.timer=null;
             l.revision++;l.pending=null;for(const remove of l.removers)remove();l.removers=[];
             l.releaseVegetationModels?.();l.releaseVegetationModels=null;l.usesForestComposition=false;

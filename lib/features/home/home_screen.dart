@@ -647,6 +647,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 3,
+                        child: Text(
+                          german
+                              ? 'Brücken: Ersterkennung / Wiederholungsflug'
+                              : 'Bridges: discovery / revisit',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -667,7 +676,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 2
+                    matrixSelection == 3
+                        ? (german
+                              ? 'Ein Vergleichspaar pro Wiederholung: frisches Structures-Tileset, Erstüberflug und erneuter Flug mit erhaltenem Session-Cache. Tunnel und Hindernisse aus; HTTP-Cache bleibt erhalten.'
+                              : 'One pair per repetition: fresh Structures tileset, first pass and revisit with retained session cache. Tunnels and obstacles off; HTTP cache retained.')
+                        : matrixSelection == 2
                         ? (german
                               ? '7 Varianten, standardisierte Zusatzlayer je Fall. Modelle ergänzen Vektoren; Modellkollisionen sind beim Playback nur ein Konfigurationsvergleich.'
                               : '7 cases, standardized extras per case. Models add to vectors; playback only compares collision configuration.')
@@ -679,7 +692,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                               ? '6 Varianten, je eine Aufwärmrunde und ein Messflug. Cache bleibt erhalten. Messdaten lokal; JSON/CSV danach exportieren.'
                               : '6 cases, one warmup and one measured pass each. Caches retained. Local measurements; export JSON/CSV afterwards.'),
                   ),
-                  if (matrixSelection != 2) ...[
+                  if (matrixSelection < 2) ...[
                     Text(
                       german
                           ? 'Vergleichsprofil (FOV 100°, Neigung 0°)'
@@ -843,6 +856,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         repetitions: choice.$2,
         structureTuning: choice.$3 == 1,
         infrastructureTuning: choice.$3 == 2,
+        discoveryTuning: choice.$3 == 3,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

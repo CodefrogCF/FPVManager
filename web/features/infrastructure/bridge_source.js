@@ -58,10 +58,25 @@
         }
         return routes;
     }
+    function canonicalAxes(routes){
+        // Stable complete-axis identity independent of result/part ordering or
+        // digitization direction. No snapping, merging or height inference.
+        return routes.map(route=>{
+            const forward=JSON.stringify(route.coordinates),reversed=route.coordinates.slice().reverse(),backward=JSON.stringify(reversed);
+            const coordinates=forward<=backward?route.coordinates:reversed,encoded=forward<=backward?forward:backward;
+            let a=2166136261,b=0x9e3779b9;
+            for(let i=0;i<encoded.length;i++){const ch=encoded.charCodeAt(i);a=Math.imul(a^ch,16777619);b=Math.imul(b^ch,1597334677);}
+            return {...route,coordinates,id:`swisstopo-native:${route.sourceId}:${(a>>>0).toString(16)}-${(b>>>0).toString(16)}`};
+        });
+    }
     function lineTools(line){
         const cumulative=[0];
         for(let i=1;i<line.length;i++)cumulative.push(cumulative.at(-1)+distance(line[i-1],line[i]));
         const total=cumulative.at(-1);
+        const bounds=line.reduce((b,p)=>({west:Math.min(b.west,p.longitude),east:Math.max(b.east,p.longitude),
+            south:Math.min(b.south,p.latitude),north:Math.max(b.north,p.latitude)}),{west:Infinity,east:-Infinity,south:Infinity,north:-Infinity});
+        const nearBounds=p=>{const lon=Math.max(bounds.west,Math.min(bounds.east,p.longitude)),lat=Math.max(bounds.south,Math.min(bounds.north,p.latitude));
+            return distance(p,{longitude:lon,latitude:lat})<=25;};
         const at=along=>{
             let i=0;while(i<line.length-2&&cumulative[i+1]<along)i++;
             const t=Math.max(0,Math.min(1,(along-cumulative[i])/(cumulative[i+1]-cumulative[i]||1)));
@@ -79,7 +94,7 @@
             }
             return best;
         };
-        return {total,at,nearest};
+        return {total,at,nearest,nearBounds};
     }
     async function limitedJson(response,signal){
         if(!response?.ok)throw Error(`Official bridge roads unavailable (${response?.status||'network'})`);
@@ -104,18 +119,18 @@
         return document;
     }
     function createPickBudget({now=()=>globalThis.performance?.now?.()??Date.now(),mobile=false,
-        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7}={}){
+        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7,initialRecovery=false}={}){
         let next=0,average=0;
         return {record(cost){
-            if(!active()||!hasGeometry()){next=0;return;}
+            if(!active()||(!hasGeometry()&&!initialRecovery)){next=0;return;}
             average=average?average*.75+cost*.25:cost;
             // Bound recovery to avoid starvation. More expensive picks and
             // slow frames leave more time for ordinary visible rendering.
             const recovery=Math.min(120,Math.max(0,average*(mobile?2:1)-8,
                 Math.min(60,Math.max(0,frameMs()-16.7))));
-            next=now()+recovery;
+            next=now()+(hasGeometry()?recovery:Math.min(16,recovery));
         },async wait(signal){
-            signal?.throwIfAborted?.();if(!active()||!hasGeometry())return 0;
+            signal?.throwIfAborted?.();if(!active()||(!hasGeometry()&&!initialRecovery))return 0;
             const start=now(),delay=Math.min(120,Math.max(0,next-start));
             if(delay>0)await new Promise(resolve=>{
                 const finish=()=>{clearTimeout(timer);signal?.removeEventListener('abort',finish);resolve();};
@@ -126,11 +141,17 @@
     }
     function create(C,viewer,{getDeckTileset,fetcher=(...args)=>fetch(...args),cachedOnly=false,
         isOnline=()=>globalThis.navigator?.onLine!==false,now=()=>Date.now(),
-        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null}={}){
+        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false}={}){
         const scene=viewer.scene;let disposed=false,cache=null,nativeCache=null,pending=null,controller=null,retryAt=-Infinity;
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
-        const probeCache=new Map(),negativeCache=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
+        const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
+        let sweep=0;
+        const bounded=(map,key,value,limit=PROBE_LIMIT)=>{map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);};
+        // Unloaded/unknown and rejected heights are retryable, never classified roads.
+        function deferPoint(key,state){const old=retryPoints.get(key),attempts=Math.min(4,(old?.attempts??0)+1);
+            bounded(retryPoints,key,{state,attempts,until:now()+Math.min(8000,2000*2**attempts)});}
+        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();sweep=0;}
         let probeSource=null,metrics=null,epoch=0,firstProfilePublished=false;
         // Session-local source-axis index. Positions are independent of the
         // camera and native tile LOD. Only contiguous same-ID hits form spans.
@@ -154,9 +175,9 @@
                 for(const {a,k} of entries.slice(0,count-POINT_LIMIT))a.points.delete(k);
             }
         }
-        function invalidate(){probeCache.clear();negativeCache.clear();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0};else metrics=null;}
-        function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
+        function invalidate(){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0};else metrics=null;}
+        function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
         function exclusions(selected){
             const result=[],collection=scene.primitives;
             for(let i=0;i<(collection?.length||0);i++){
@@ -176,7 +197,7 @@
                 const code=feature.getProperty('KUNSTBAUTE')??feature.getProperty('kunstbaute');
                 if(!BRIDGE_CODES.has(Number(code)))return classify&&code!=null&&code!==''&&finite(Number(code))?{nonBridge:true}:null;
                 const position=hit.position&&C.Cartographic.fromCartesian(hit.position);
-                if(!finite(position?.height)||position.height< -500||position.height>5500)return null;
+                if(!finite(position?.height)||position.height< -500||position.height>5500)return discoveryV2&&classify?{rejected:true}:null;
                 const uuid=feature.getProperty('UUID'),objectId=feature.getProperty('OBJECTID');
                 return {...point,height:position.height,nativeId:String(uuid??objectId??''),
                     name:String(feature.getProperty('NAME')||'Bridge').slice(0,120),code:Number(code)};
@@ -186,7 +207,7 @@
             signal?.throwIfAborted?.();
             if(prefetchRoads){
                 const found=roadAreas.find(a=>distance(center,a.center)<250&&now()-a.time<300000);
-                if(found)return found.routes;
+                if(found){if(metrics)metrics.nativeRoadAreaHits++;return found.routes;}
             }
             if(cache&&distance(center,cache.center)<250&&now()-cache.time<300000)return cache.routes;
             if(cachedOnly||!isOnline())return [];
@@ -196,7 +217,7 @@
             const timer=setTimeout(()=>timeout.abort(),8000);
             try{
                 const response=await fetcher(urlFor(center),{signal:timeout.signal,credentials:'omit'});
-                const routes=parseIdentify(await limitedJson(response,signal));signal?.throwIfAborted?.();
+                const parsed=parseIdentify(await limitedJson(response,signal)),routes=discoveryV2?canonicalAxes(parsed):parsed;signal?.throwIfAborted?.();
                 if(disposed||generation!==epoch)return [];
                 cache={center:{...center},time:now(),routes};
                 if(prefetchRoads){roadAreas.push(cache);if(roadAreas.length>8)roadAreas.shift();}
@@ -329,11 +350,11 @@
             const result={bridges:bridges.slice(0,128),piers:[],invalidatedSections:[...invalidatedSections]};
             invalidatedSections.clear();return result;
         }
-        async function run(center,signal){
+        async function run(center,signal,preparation={}){
             const selected=getDeckTileset?.();
             if(disposed||!valid(center)||!selected||selected.show===false||!scene.pickFromRay||!C.Ray)
                 return {bridges:[],piers:[]};
-            if(probeSource!==selected){probeCache.clear();negativeCache.clear();nativeCache=null;axes.clear();invalidatedIndex.clear();probeSource=selected;firstProfilePublished=false;}
+            if(probeSource!==selected){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;axes.clear();invalidatedIndex.clear();probeSource=selected;firstProfilePublished=false;}
             if(incremental)return runIndexed(center,signal,selected);
             const generation=epoch,flight=isNavigationActive();
             if(nativeCache?.selected===selected&&distance(center,nativeCache.center)<80&&
@@ -341,21 +362,35 @@
                 if(metrics)metrics.nativeProfileHits++;return nativeCache.result;
             }
             const routes=await roads(center,signal),bridges=[];
-            const initial=sessionReuse&&flight&&!firstProfilePublished;
-            const ahead=sessionReuse?(lookahead()||[]).filter(p=>valid(p)&&distance(p,center)<=RADIUS).slice(0,3):[];
+            // Only equivalent complete axes are reused. Keep the original
+            // canonical full-axis station origin and exact coordinate precision.
+            const routeList=discoveryV2?[...new Map([...roadAreas.filter(a=>distance(a.center,center)<700&&now()-a.time<300000)
+                .slice(-2).flatMap(a=>a.routes),...routes].map(r=>[r.id,r])).values()]:routes;
+            let initial=sessionReuse&&flight&&!firstProfilePublished;
+            const ahead=sessionReuse?[...(lookahead()||[]),...(discoveryV2&&valid(preparation.ahead)?[preparation.ahead]:[])].filter(p=>valid(p)&&distance(p,center)<=RADIUS).slice(0,4):[];
+            // Existing source bridge records are only scheduling hints. Every
+            // positive height still requires the selected native bridge class.
+            const hints=discoveryV2&&Array.isArray(preparation.hints)?preparation.hints.filter(p=>valid(p)&&distance(p,center)<=RADIUS+100).slice(0,24):[];
             // A caller may start discovery from preUpdate. Cesium ray picking
             // renders an offscreen pass and must run after that frame unwinds.
             await yieldBatch(signal);signal?.throwIfAborted?.();
-            const candidates=routes.map(route=>{const tools=lineTools(route.coordinates);const near=tools.nearest(center);return {route,tools,near,priority:Math.min(near.gap,...ahead.map(p=>tools.nearest(p).gap+40))};})
+            const candidates=routeList.map(route=>{const tools=lineTools(route.coordinates);const near=tools.nearest(center);
+                const upcoming=ahead.map(p=>tools.nearest(p)).sort((a,b)=>a.gap-b.gap)[0];
+                const hint=hints.filter(tools.nearBounds).map(p=>tools.nearest(p)).filter(p=>p.gap<=20).sort((a,b)=>a.gap-b.gap)[0];
+                const lead=hint??(discoveryV2&&upcoming&&upcoming.gap+40<near.gap?upcoming:near);
+                const key=discoveryV2?route.id:axisKey(route),last=axisAttempts.get(key)??-Infinity;
+                const score=Math.min(near.gap,(upcoming?.gap??Infinity)+40);
+                return {route,tools,near,lead,key,priority:score-(hint?180:0)-(discoveryV2?Math.min(240,Math.max(0,(now()-last)/100)):0)};})
                 .filter(p=>p.near.gap<=RADIUS+100&&p.tools.total>=24&&p.tools.total<=20000)
                 .sort((a,b)=>a.priority-b.priority).slice(0,32);
+            
             let probes=0,visits=0;
             const batchMisses=new Set();
-            const budget=sessionReuse&&flight&&nativeCache?.result.bridges.length?(mobile?48:64):96;
+            const budget=discoveryV2?(mobile?48:64):sessionReuse&&flight&&nativeCache?.result.bridges.length?(mobile?48:64):96;
             const exhausted=()=>probes>=budget||visits>=192;
-            const probe=async (point,routeId)=>{
+            const probe=async (point,routeId,along)=>{
                 signal?.throwIfAborted?.();
-                if(exhausted())return null;visits++;if(!sessionReuse)probes++;
+                if(visits>=192||(!discoveryV2&&exhausted()))return null;visits++;if(!sessionReuse)probes++;
                 if(generation!==epoch||getDeckTileset?.()!==selected)throw Error('Bridge source changed');
                 const key=JSON.stringify([routeId,point.longitude,point.latitude]),hit=probeCache.get(key);
                 if((flight||sessionReuse)&&hit?.value&&(hit.committed||now()-hit.at<PROBE_TTL)){
@@ -366,6 +401,8 @@
                 if(sessionReuse&&batchMisses.has(key)){if(metrics)metrics.nativeBatchMissHits++;return null;}
                 const negative=negativeCache.get(key);
                 if(sessionReuse&&negative!==undefined&&now()-negative<15000){if(metrics)metrics.nativeClassifiedRoadHits++;return null;}
+                if(discoveryV2){const retry=retryPoints.get(key);if(retry&&now()<retry.until){if(metrics)metrics.nativeRetryDeferred++;return null;}}
+                if(probes>=budget)return null;
                 if(sessionReuse)probes++;
                 const d=metrics;
                 if(pickBudget){const waited=await pickBudget.wait(signal);if(d)d.nativeAdaptiveWaitMs+=waited;}
@@ -375,14 +412,16 @@
                 const observation=pick(point,selected,exclusions(selected),sessionReuse);
                 if(sessionReuse&&observation?.nonBridge){negativeCache.delete(key);negativeCache.set(key,now());
                     while(negativeCache.size>PROBE_LIMIT)negativeCache.delete(negativeCache.keys().next().value);}
-                const measured=observation?.nonBridge?null:observation;
+                const measured=observation?.nonBridge||observation?.rejected?null:observation;
+                if(discoveryV2){if(observation?.nonBridge||measured)retryPoints.delete(key);
+                    else{deferPoint(key,observation?.rejected?'rejected':'unavailable');if(d){if(observation?.rejected)d.nativeRejected++;else d.nativeUnavailable++;}}}
                 const result=measured?{...measured,observedAt:now()}:null;
                 if(sessionReuse&&!result)batchMisses.add(key);
                 const cost=Math.max(0,now()-start);if(d)d.nativePickMs+=cost;pickBudget?.record(cost);
                 // Missing geometry may become resident on the very next frame.
                 // Only source-identified positive observations are reusable.
                 if(result?.nativeId){
-                    probeCache.set(key,{value:result,at:now()});
+                    probeCache.set(key,{value:result,at:now(),routeId,along});
                     while(probeCache.size>PROBE_LIMIT)probeCache.delete(probeCache.keys().next().value);
                 }
                 await yieldBatch(signal);
@@ -395,22 +434,62 @@
             // Probe each nearest station once, then expand the first actual
             // bridge hit. If none qualifies, the existing offset search remains.
             let firstAnchor=null;
-            if(initial){
+            const cachedAnchors=new Map(),sweptAnchors=new Map();
+            if(discoveryV2){
+                // Find committed stations across the whole bounded local axis
+                // before issuing any anchor ray. This is not dependent on the
+                // position of the aircraft in the previous discovery window.
+                const committedByRoute=new Map();
+                for(const entry of probeCache.values())if(entry.committed&&finite(entry.along)){
+                    if(!committedByRoute.has(entry.routeId))committedByRoute.set(entry.routeId,[]);
+                    committedByRoute.get(entry.routeId).push(entry);
+                }
+                for(const c of candidates){const {route,tools,near}=c;let best=null;
+                    for(const entry of committedByRoute.get(route.id)||[]){const along=entry.along;
+                        if(along<0||along>tools.total||Math.abs(along-near.along)>1400||distance(entry.value,center)>RADIUS+100)continue;
+                        const p=tools.at(along);
+                        if(p.longitude!==entry.value.longitude||p.latitude!==entry.value.latitude)continue;
+                        if(!best||Math.abs(along-near.along)<Math.abs(best.along-near.along))best={candidate:c,along,hit:entry.value};}
+                    if(best){cachedAnchors.set(c,best);if(metrics){metrics.nativeCachedAnchors++;metrics.nativeSessionHits++;}}
+                }
+                // New areas deserve an early preview even when another
+                // section has already been discovered elsewhere this session.
+                initial=!cachedAnchors.size&&!(nativeCache?.selected===selected&&distance(center,nativeCache.center)<180&&nativeCache.result.bridges.length);
+                // Round-robin offset sweeps: no ordinary road can consume all
+                // five anchor picks before another road is considered. Rotate
+                // alternate offsets between refreshes to avoid starvation.
+                const offsets=[0,-48,48,-120,120],phase=sweep++%4;
+                const order=[0,...offsets.slice(1+phase),...offsets.slice(1,1+phase)];
+                if(metrics)metrics.nativeAnchorSweeps++;
+                const anchorBudget=cachedAnchors.size?Math.min(budget-16,mobile?12:20):Math.max(1,budget-16);
+                outer:for(const offset of order)for(const c of candidates){
+                    if(exhausted()||probes>=anchorBudget)break outer;
+                    if(cachedAnchors.has(c)||sweptAnchors.has(c))continue;
+                    const {route,tools,lead}=c,along=Math.max(0,Math.min(tools.total,Math.round(lead.along/24)*24+offset));
+                    const point=tools.at(along);if(distance(point,center)>RADIUS+100)continue;
+                    bounded(axisAttempts,c.key,now(),256);
+                    const hit=await probe(point,route.id,along);
+                    if(hit){const entry={candidate:c,along,hit};sweptAnchors.set(c,entry);
+                        if(initial&&now()>=(previewBackoff.get(c.key)??-Infinity)){firstAnchor=entry;break outer;}}
+                }
+            }else if(initial){
                 for(const candidate of candidates){
                     if(exhausted())break;
                     const {route,tools,near}=candidate;
                     const along=Math.max(0,Math.min(tools.total,Math.round(near.along/24)*24));
                     const point=tools.at(along);if(distance(point,center)>RADIUS+100)continue;
-                    const hit=await probe(point,route.id);
+                    const hit=await probe(point,route.id,along);
                     if(hit){firstAnchor={candidate,along,hit};break;}
                 }
             }
-            const ordered=firstAnchor?[firstAnchor.candidate,...candidates.filter(c=>c!==firstAnchor.candidate)]:candidates;
+            const ordered=discoveryV2?[...new Set([...(firstAnchor?[firstAnchor.candidate]:[]),...cachedAnchors.keys(),...sweptAnchors.keys()])]:
+                firstAnchor?[firstAnchor.candidate,...candidates.filter(c=>c!==firstAnchor.candidate)]:candidates;
             for(const candidate of ordered){
-                if(disposed||getDeckTileset?.()!==selected||exhausted())break;
+                if(disposed||getDeckTileset?.()!==selected||(!discoveryV2&&exhausted()))break;
                 const {route,tools,near}=candidate;
-                let anchor=firstAnchor?.candidate===candidate?firstAnchor.hit:null;
-                let anchorAlong=anchor?firstAnchor.along:null;const anchorPositions=new Set();
+                const found=discoveryV2?(cachedAnchors.get(candidate)??sweptAnchors.get(candidate)):firstAnchor?.candidate===candidate?firstAnchor:null;
+                let anchor=found?.hit??null;
+                let anchorAlong=found?.along??null;const anchorPositions=new Set();
                 // Prefer a committed anchor close to the aircraft before issuing
                 // additional GPU queries. Distant cached bridges must not hide
                 // unexamined nearby roads.
@@ -427,7 +506,7 @@
                     if(anchorPositions.has(along))continue;anchorPositions.add(along);
                     const point=tools.at(along);
                     if(distance(point,center)>RADIUS+100)continue;
-                    anchor=await probe(point,route.id);if(anchor){anchorAlong=along;break;}
+                    anchor=await probe(point,route.id,along);if(anchor){anchorAlong=along;break;}
                 }
                 if(!anchor&&sessionReuse){
                     const start=Math.max(0,Math.ceil((near.along-1400)/24)),end=Math.min(Math.floor(tools.total/24),Math.floor((near.along+1400)/24));
@@ -466,12 +545,12 @@
                     if(exhausted())break;
                     if(hits.has(along))continue;
                     const side=along<anchorAlong?0:1;
-                    if(initial&&(Math.abs(along-anchorAlong)>144||misses[side]>=2)){
+                    if((initial&&Math.abs(along-anchorAlong)>144)||((initial||discoveryV2)&&misses[side]>=2)){
                         if(metrics)metrics.nativeEdgeDeferred++;continue;
                     }
                     const point=tools.at(along);
                     if(distance(point,center)>RADIUS+100)continue;
-                    const hit=await probe(point,route.id);
+                    const hit=await probe(point,route.id,along);
                     if(hit&&(!anchor.nativeId||hit.nativeId===anchor.nativeId)){hits.set(along,hit);misses[side]=0;}else misses[side]++;
                 }
                 const chunks=[];let chunk=[];
@@ -511,6 +590,8 @@
                         name:anchor.name,coordinates:coordinates.map(({longitude,latitude,height})=>({longitude,latitude,height})),
                         mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:anchor.code,nativeIdentified:!!anchor.nativeId,stableSection:sessionReuse,nativeStationKey:route.id,nativeStations});
                 }
+                if(discoveryV2&&initial&&firstAnchor?.candidate===candidate&&!bridges.some(b=>b.nativeStations?.length))
+                    bounded(previewBackoff,candidate.key,now()+8000,256);
                 if(bridges.length>=16||(initial&&bridges.some(b=>b.nativeStations?.length)))break;
             }
             signal?.throwIfAborted?.();
@@ -549,13 +630,13 @@
             }catch(_){/* optional visual preparation never blocks replay */}
             finally{signal?.removeEventListener('abort',cancel);if(prefetchController===active)prefetchController=null;}
         }
-        function discover(center,signal){
+        function discover(center,signal,preparation){
             if(disposed||!valid(center))return Promise.resolve({bridges:[],piers:[]});
             if(pending&&distance(center,pending.center)<120&&!pending.signal.aborted)return pending.promise;
             controller?.abort();controller=new AbortController();
             const current=controller,cancel=()=>current.abort();
             signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)current.abort();
-            const operation=run(center,current.signal).finally(()=>{
+            const operation=run(center,current.signal,preparation).finally(()=>{
                 signal?.removeEventListener('abort',cancel);if(pending?.promise===operation)pending=null;
             });
             pending={center:{...center},signal:current.signal,promise:operation};return operation;

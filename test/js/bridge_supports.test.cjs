@@ -880,3 +880,25 @@ test('frozen benchmark flags unpublished chunks and never publishes queued work 
         for(let i=0;i<4;i++)p.preUpdate.fire();assert.equal(p.created.length,before);assert.equal(p.primitives.length,0);
     }finally{p.manager.dispose();}
 });
+
+test('discovery v2 republishes validated session piers before a delayed revisit scan and survives temporary visibility',async()=>{
+    const selected={show:true};let resultPending=false,release,invalidations=0;
+    const q={...ORIGIN,height:532.6,observedAt:10000,station:4};
+    const profile={id:'chunk',sourceId:'uuid',source:'swisstopo',nativeStationKey:'road',nativeIdentified:true,
+        profileMethod:'loaded-native-road',coordinates:way().geometry.map(p=>({longitude:p.lon,latitude:p.lat,height:q.height})),
+        nativeStations:[{...q,probes:[q,q,q]}]};
+    const p=fixture({discoveryV2:true,cachedOnly:true,reuseFlightDeck:true,sessionReuse:true,isNavigationActive:()=>true,getDeckTileset:()=>selected,
+        invalidateDiscovery:()=>invalidations++,discoverBridges:()=>resultPending?new Promise(resolve=>release=resolve):Promise.resolve({bridges:[profile],piers:[]})});
+    p.manager.setEnabled(true);p.manager.setDiagnosticsEnabled(true);
+    try{
+        await p.manager.refresh(ORIGIN);const initial=p.manager.status().supports;assert.equal(initial.length,1);
+        const invalidated=invalidations;p.manager.setEnabled(false);assert.equal(p.primitives.length,0);
+        assert.equal(p.manager.diagnostics().sessionSupportEntries,1);p.manager.setEnabled(true);assert.equal(invalidations,invalidated);
+        p.setClock(900000);resultPending=true;const pending=p.manager.refresh(ORIGIN);
+        assert.deepEqual(p.manager.status().supports,initial,'validated geometry is restored before remote/native discovery completes');
+        assert.equal(p.manager.diagnostics().sessionReadmitted,1);release({bridges:[],piers:[]});await pending;
+        assert.deepEqual(p.manager.status().supports,initial);
+        p.manager.invalidateSource();assert.equal(p.manager.diagnostics().sessionSupportEntries,0);assert.equal(p.primitives.length,0);
+        assert.ok(invalidations>invalidated);
+    }finally{p.manager.dispose();}
+});

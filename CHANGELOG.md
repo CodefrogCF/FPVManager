@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.20.6] - unreleased
+
+### Performance and scene reliability
+
+- Improve initial bridge discovery through bounded round-robin road-axis sampling, route-aware prioritization and early local bridge profile publication.
+- Prioritize existing validated native stations before issuing additional GPU queries.
+- Introduce bounded retry states for temporarily unavailable and rejected native observations without treating missing geometry as confirmed negative evidence.
+- Preserve stable native axis identities across equivalent source responses and reversed coordinate ordering.
+- Re-admit previously validated bridge supports before new discovery completes during repeated overflights.
+- Preserve validated session caches across temporary visibility changes while invalidating them on actual source and terrain changes.
+- Reduce initial native pick budgets and limit additional anchor searches when validated bridge sections are available.
+- Extend adaptive GPU-pick pacing to initial discovery.
+- Preserve independent height validation, incremental bridge geometry publication, RF precision and existing collision behavior.
+- Add a dedicated paired initial-discovery and repeated-overflight benchmark with separate geometry readiness and cache reuse statistics.
+- Extend Developer diagnostics and regression coverage for discovery scheduling, cache identity, retry states and geometry continuity.
+- Update the performance guide with measured v0.20.5 results and current discovery behavior.
+
 ## [0.20.5] - unreleased
 
 ### Performance and scene reliability

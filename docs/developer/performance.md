@@ -117,6 +117,7 @@ when enabled, and does not test manual flight physics or actual reception.
 | `layers-v2` | Reference, no buildings, no Structures, no vegetation, terrain, no RF |
 | `structures-tuning-v9` | Reference SSE 24/cache 16 MiB; SSE 32/40/48/64; cache 24/32/48 MiB; supports off; frozen warmed supports; compute-only supports; GPU timer off |
 | `infrastructure-v1` | Reference; schematic tunnels only; obstacle vectors only; vectors + models; vectors + models with model collisions off; combined tunnels/vectors/models; vectors + models without synthetic bridge supports |
+| `bridge-discovery-v1` | One paired initial/revisit flight per repetition, SSE 24/cache 16 MiB, dynamic supports, RF and standard tilesets on, tunnels/obstacles off, FOV 100°/tilt 0° |
 
 Structures tuning fixes overflow to 4 MiB, dynamic SSE factor 24 and foveated
 cone 0.1. Each variant changes one factor; all three standard tilesets and RF
@@ -145,7 +146,13 @@ settings too.
 For each case, the runner records a separate `warmup` summary (snapshot count,
 median FPS, first observed support time in ms, support coverage and last
 sampled pick/cache counters), then resets the profiler before the measured
-replay. The Structures matrix recreates its tileset per case; HTTP/browser,
+replay. The dedicated discovery matrix uses this same paired procedure: a
+new Structures instance per repetition, followed by a revisit on that instance.
+`firstComputedMs`, `firstPublishedMs`, maximum support populations, initial
+revisit cache occupancy and last counters distinguish discovery from publication.
+Null first times mean no observation in the sampled pass; times are sampled,
+not exact events. The HTTP cache is not cold and retained supports can be
+outside the current view. Compare counts/hashes and inspect the scene. The Structures matrix recreates its tileset per case; HTTP/browser,
 other tileset and terrain caches are not explicitly flushed. The layer matrix
 retains resident tilesets. Warmup counters can include flight initialization;
 these are not cold-network/device starts. For an independent cold session,
@@ -340,21 +347,32 @@ reuse. Unobserved points split spans, and excessive slopes/outliers are rejected
 Mapped piers and explicit mapped-only exclusions take precedence; unsupported
 suspension/arch inference is avoided. No missing height is fabricated.
 
-- **Discovery:** near-road/route-lookahead priority, bounded road-area cache
-  (8 areas, 5 min), initial local preview around a classified anchor (±144 m,
-  stop each direction after two misses), then full bounded scans. At most 96
-  new native picks initially, 48 mobile/64 desktop with a prior profile, and
-  192 visits per refresh. Initial discovery probes nearest stations across axes
-  before spending the remaining budget on offsets; unknown duplicate picks are
-  skipped only within that batch. Partial previews retry after at least 2.1 s
-  in the same area. Optional
-  ordinary replay prefetch streams axes only; it never blocks flight start.
+- **Discovery:** prioritize nearby/upcoming axes and existing classified bridge
+  source records as scheduling hints only. Use a bounded road-area cache (8
+  areas, 5 min), supplement current axes with up to two overlapping cached
+  areas, and sweep alternate anchor offsets across roads rather than exhausting
+  one road first. Exact complete-axis geometry is canonicalized for reversed
+  coordinate order and stable source IDs; clipped/changed axes are not assumed
+  equivalent. At most 48 new native picks mobile/64 desktop and 192 visits
+  per refresh, reserving 16 picks for profile expansion. With committed anchors,
+  new anchor sweeps use at most 12 mobile/20 desktop picks per refresh. An initial preview
+  expands ±144 m and stops after two misses per direction; follow-ups extend
+  contiguous same-ID sections. An isolated preview anchor is temporarily
+  deprioritized. Partial previews retry after at least 2.1 s. Ordinary replay
+  prefetch streams up to three road areas only, never blocking flight start.
 - **Session reuse:** exact source-axis native observations (4,096 entries) are
   committed after a corresponding station passes terrain/deck clearance
-  validation. Uncommitted positive hits expire after 120 s; explicit ordinary
-  road classifications after 15 s. Missing/unidentified hits are retryable.
-  Ground samples (2,048) are provider-scoped and normally expire after 120 s;
-  identified native stations can reuse them within the session.
+  validation. Index committed anchors by exact axis and station; search them before new GPU
+  picks; publish previously
+  validated transforms before waiting for discovery on a revisit. Uncommitted
+  positive hits expire after 120 s; explicit ordinary road classifications
+  after 15 s. Unavailable or rejected observations are separate retry states
+  (4–8 s bounded backoff, 4,096 entries), never confirmed negatives. Unknown
+  data is retried and cannot invalidate validated sections. Ground samples
+  (2,048) remain provider-scoped; identified native stations may reuse them
+  within the session. Temporary visibility changes with the same tileset and
+  terrain preserve validated records; actual source destruction/replacement or
+  terrain invalidation clears height caches. Road axes remain RAM-only.
 - **Deck validation:** source-identified native profiles avoid redundant deck
   picks. Other candidates require coherent three-probe measurements (2.5–150 m
   clearance, local consistency) or an explicit source height. Selected-content
@@ -367,7 +385,7 @@ suspension/arch inference is avoided. No missing height is fabricated.
   eligible. Detailed fallback
   uses a whole coherent group, never mixed passes; requests are serial with an
   8 s refresh deadline. An outstanding Cesium request prevents a new one.
-- **Continuity:** retain validated native station records (512) until eviction
+- **Continuity:** retain validated native or independently confirmed deck records (512) until eviction
   or invalidation. Admit new geometry within 700 m; keep already admitted piers
   within 900 m, or up to 1,200 m if their bounding sphere intersects the camera
   frustum. Existing profile budgets still cap rendering. Missing/partial scans
@@ -375,8 +393,8 @@ suspension/arch inference is avoided. No missing height is fabricated.
   conflicting/excluded geometry remain authoritative. Portal visibility changes
   invalidate visual picking signatures only. Native height corrections above
   25 cm need a second independent observation.
-- **Scheduling:** picks yield across frames; after first geometry, shared
-  cost/frame-cadence feedback adds up to 120 ms recovery. Pending flight scans
+- **Scheduling:** picks yield across frames; shared cost/frame-cadence feedback
+  adds up to 16 ms recovery before first geometry, up to 120 ms afterward. Pending flight scans
   survive movements within 700 m of their center. Native piers publish as a
   batch; other incremental updates coalesce to 250 ms. Identical geometry
   reuses its primitive. No data is persisted to disk.
@@ -389,7 +407,10 @@ SSE remains 24 (Quality/Balanced), 40 (Performance), 52 (Compatibility), and
 
 Diagnostics: `nativeEarlyProfiles`, `nativeEdgeDeferred`, `nativeSessionHits`,
 `nativeSessionCommitted`, `nativeClassifiedRoadHits`, `deckIndependentRechecks`,
-`deckStableHits`, `deckPromotionDeferred`, `deckPromotionMisses`, `nativeBatchMissHits`, pick counts/times and adaptive wait times track work and reuse.
+`deckStableHits`, `deckPromotionDeferred`, `deckPromotionMisses`, `nativeBatchMissHits`,
+`nativeRetryDeferred`, `nativeUnavailable`, `nativeRejected`, `nativeCachedAnchors`,
+`nativeAnchorSweeps`, `nativeRoadAreaHits`, `nativeRetryEntries` and
+`sessionReadmitted` track discovery and reuse alongside pick counts/times.
 `supportTransformHash` fingerprints sorted identity/position/height/radius;
 `supportAudit` retains only recent hashed IDs and reasons. Addition, removal,
 position, height, radius and clear counters are separate (clear and draw
@@ -398,7 +419,7 @@ initial consistently incorrect heights may survive until eviction or explicit
 invalidation. Frustum retention does not guarantee on-screen visibility or
 unlimited geometry beyond the search radius.
 
-### Latest device evidence (V8, 2026-11-28)
+### Historical cross-device evidence (V8, 2026-11-28)
 
 | Device | Reference FPS, extras off | Reference FPS, extras on | Without supports, extras on |
 |---|---:|---:|---:|
@@ -460,4 +481,30 @@ across measured runs; geometry constructor time totals only 40 ms.
 - Keep `infrastructure-v1` for continuity. The existing Structures matrix
   provides dynamic/frozen/compute-only/disabled support cases at SSE 24 and
   16 MiB. Compare verified cases with comparable support coverage; no new GPU
-  pick budget, cache policy, RF or collision approximation is introduced.
+  RF or collision approximation is introduced by the geometry publication change.
+
+### Discovery baseline (S22, 0.20.5)
+
+Same Wassen route hash, Structures matrix, extras off, Balanced/50% render
+scale, 36 runs (35 verified; one empty frozen run), 938 measured samples.
+Mean reference run median FPS 57.15 vs 45.75 in 0.20.1 V9. Dynamic 57.15,
+compute-only 51.46, disabled 88.53; the two verified frozen runs average
+82.60 FPS but contain different support populations (2 and 47).
+
+| Measured pass counters | V9 (0.20.1) | 0.20.5 |
+|---|---:|---:|
+| Native picks | 3,195 | 5,963 |
+| Native pick duration | 110.57 s | 185.32 s |
+| Deck picks | 3,030 | 885 |
+| Deck pick duration | 113.12 s | 26.20 s |
+| Native session hits | 35 | 139 |
+| Geometry builds | 620 (global) | 273 (chunks) |
+
+Only 11/30 dynamic/compute-only warmups observed any support, at 7.8–17.8 s.
+Warmups recorded another 5,167 native picks. All 273 measured chunk builds
+were published, no chunk failures or cancellations; the sampled rotation
+retained 16 transforms. Different bridge coverage and counter definitions
+limit direct performance comparisons. Re-run the paired discovery matrix
+and the Structures matrix after the discovery changes; do not accept a
+latency/FPS improvement produced by missing geometry. No v0.20.6 device
+measurements yet.

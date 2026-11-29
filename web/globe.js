@@ -1287,10 +1287,10 @@ function postToFlutter(message) {
             bridgeLastFrame=current;
         });
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
-            active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
+            initialRecovery:true,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
         bridgeSource=typeof FPVBridgeSource!=='undefined'?FPVBridgeSource.create(Cesium,viewer,{
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
-            getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,pickBudget:bridgePickBudget,
+            getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,pickBudget:bridgePickBudget,
             lookahead:()=>routePlayback?.sceneryLookahead()??[]}):null;
         bridgeSupports=typeof FPVBridgeSupports!=='undefined'
             ?FPVBridgeSupports.create(Cesium,viewer,{sampleTerrain:sampleSceneTerrain,
@@ -1300,7 +1300,7 @@ function postToFlutter(message) {
                 discoverBridges:bridgeSource?.discover,disposeDiscovery:()=>bridgeSource?.dispose(),
                 invalidateDiscovery:()=>bridgeSource?.invalidate(),discoveryDiagnostics:()=>bridgeSource?.diagnostics(),
                 setDiscoveryDiagnostics:value=>bridgeSource?.setDiagnosticsEnabled(value),
-                reuseFlightDeck:true,sessionReuse:true,allowStandaloneSources:false,pickBudget:bridgePickBudget,commitNative:bridgeSource?.commitValidated,mobile:mobileBridgeBudget,lookahead:()=>routePlayback?.sceneryLookahead()??[]})
+                reuseFlightDeck:true,sessionReuse:true,discoveryV2:true,allowStandaloneSources:false,pickBudget:bridgePickBudget,commitNative:bridgeSource?.commitValidated,mobile:mobileBridgeBudget,lookahead:()=>routePlayback?.sceneryLookahead()??[]})
             :null;
         sceneEnvironment = FPVSceneEnvironment.create(Cesium,viewer,sendToFlutter,{urls:window.FPVSceneSources,
             forestComposition:globalThis.FPVForestComposition?.create(),

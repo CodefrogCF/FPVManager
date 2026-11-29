@@ -253,7 +253,7 @@
         isOnline=()=>globalThis.navigator?.onLine!==false,isNavigationActive=()=>false,
         getDeckTileset=null,discoverBridges=null,disposeDiscovery=()=>{},
         fetcher=(...args)=>fetch(...args),now=()=>Date.now(),yieldBatch=afterFrame,terrainIdentity=()=>null,
-        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{}}={}){
+        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false}={}){
         const scene=viewer.scene;
         let enabled=false,structuresEnabled=false,benchmarkSuppressed=false,disposed=false,profile='balanced',opacity=1,revision=0,controller=null;
         const sourceSets=new Map();
@@ -330,8 +330,15 @@
         const flightDeckKey=p=>JSON.stringify([p.id,p.source,p.sourceId,p.deckMetersWgs84??null,p.heightMeters??null,p.probes.map(q=>[q.longitude,q.latitude])]);
         const confirmedDecks=new Map(),CONFIRMED_TTL=sessionReuse?Infinity:300000;
         const sessionNative=record=>sessionReuse&&record?.candidate.nativeIdentified===true&&record.candidate.profileMethod==='loaded-native-road'&&finite(record.candidate.observedAt);
-        const usableRecord=record=>record&&(now()-record.at<FLIGHT_DECK_TTL||sessionNative(record));
-        const retainedPool=()=>sessionReuse?[...supports,...[...validatedSupports.values()].filter(sessionNative).map(r=>r.support).filter(p=>!supports.some(q=>q.id===p.id))]:supports;
+        const sessionValidated=record=>{
+            if(sessionNative(record))return true;
+            if(!discoveryV2||!sessionReuse||!record)return false;
+            const confirmed=confirmedDecks.get(flightDeckKey(record.candidate));
+            return !!confirmed&&Math.abs(confirmed.base-record.base)<=.25&&plausibleDeck(record.candidate,confirmed.heights,record.base)&&
+                Math.abs(confirmed.heights[1]-(record.support.top+.1))<=.25;
+        };
+        const usableRecord=record=>record&&(now()-record.at<FLIGHT_DECK_TTL||sessionValidated(record));
+        const retainedPool=()=>sessionReuse?[...supports,...[...validatedSupports.values()].filter(sessionValidated).map(r=>r.support).filter(p=>!supports.some(q=>q.id===p.id))]:supports;
         function storeObservation(key,entry){observations.delete(key);observations.set(key,entry);while(observations.size>DECK_LIMIT)observations.delete(observations.keys().next().value);}
         function storeConfirmed(key,entry){confirmedDecks.delete(key);confirmedDecks.set(key,entry);
             while(confirmedDecks.size>DECK_LIMIT)confirmedDecks.delete(confirmedDecks.keys().next().value);}
@@ -665,7 +672,7 @@
                 if(!finite(ground[i])||ground[i]< -500||ground[i]>9000){if(metrics)metrics.deckInvalidGround++;continue;}
                 const key=deckKey(p,ground[i]),stableKey=flightDeckKey(p),hit=deckCache.get(key);
                 const confirmed=confirmedDecks.get(stableKey);
-                if(flight&&confirmed&&now()-confirmed.at<CONFIRMED_TTL&&Math.abs(confirmed.base-ground[i])<=.25&&plausibleDeck(p,confirmed.heights,ground[i])){
+                if((flight||(discoveryV2&&sessionReuse&&selected))&&confirmed&&now()-confirmed.at<CONFIRMED_TTL&&Math.abs(confirmed.base-ground[i])<=.25&&plausibleDeck(p,confirmed.heights,ground[i])){
                     groups[i]=confirmed.heights.slice();storeConfirmed(stableKey,confirmed);
                     if(metrics){metrics.deckHits++;metrics.deckPersistentHits++;metrics.deckStableHits++;}publish(i);continue;
                 }
@@ -878,9 +885,24 @@
                     for(const data of sourceSets.values()){
                         local.bridges.push(...data.bridges);local.piers.push(...data.piers);
                     }
+                    // Restore source-validated station transforms before waiting for new
+                    // road or GPU queries. Honor known structural exclusions.
+                    if(discoveryV2&&sessionReuse&&supportEpoch===deckEpoch&&getDeckTileset?.()===deckTileset){
+                        const mappedOnly=[...local.bridges,...(cache&&distance(center,cache.center)<250?cache.data.bridges:[])].filter(mappedOnlyBridge);
+                        const reused=retainedPool().filter(p=>{const record=validatedSupports.get(p.id);return usableRecord(record)&&retainInArea(p,center)&&
+                            !(!p.mapped&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));});
+                        const existing=new Set(supports.map(p=>p.id)),admitted=reused.sort((a,b)=>priority(a)-priority(b)).slice(0,BUDGETS[profile]);
+                        if(admitted.some(p=>!existing.has(p.id))){if(metrics)metrics.sessionReadmitted+=admitted.filter(p=>!existing.has(p.id)).length;
+                            draw(admitted,'session-revisit');}
+                    }
                     let native={bridges:[],piers:[]},remote={bridges:[],piers:[]};
                     if(structuresEnabled&&discoverBridges&&(!getDeckTileset||getDeckTileset())){
-                        try{native=await discoverBridges(center,signal)||native;}
+                        try{
+                            const hintBridges=discoveryV2?[...local.bridges,...(cache&&distance(center,cache.center)<250?cache.data.bridges:[])].filter(b=>!mappedOnlyBridge(b)):[];
+                            const hints=hintBridges.flatMap(b=>b.coordinates.filter((_,i)=>i===0||i===Math.floor(b.coordinates.length/2)||i===b.coordinates.length-1))
+                                .filter(p=>distance(p,center)<=RADIUS+100).sort((a,b)=>priority(a)-priority(b)).slice(0,24);
+                            native=await discoverBridges(center,signal,{ahead,hints})||native;
+                        }
                         catch(err){if(signal.aborted)throw err;}
                     }
                     signal.throwIfAborted?.();
@@ -1087,14 +1109,21 @@
             if(center&&(!lastCenter||(partialRetryAt!==null&&now()>=partialRetryAt)||distance(center,lastCenter)>(flight?250:120)||
                 (!supports.length&&elapsed>2000)||elapsed>(flight?30000:15000)))void refresh(center);
         });
-        function updateEnabled(){
+        function updateEnabled(preserve=false){
             enabled=!benchmarkSuppressed&&(structuresEnabled||(allowStandaloneSources&&sourceSets.size>0));
-            if(!enabled){++revision;controller?.abort();pending=null;pendingCenter=null;clear(false,'disabled');}
+            if(!enabled){++revision;controller?.abort();pending=null;pendingCenter=null;clear(preserve,'disabled');}
         }
         function setEnabled(value){
             if(typeof value!=='boolean')throw Error('Invalid bridge support preference');
             if(disposed||structuresEnabled===value)return {enabled:enabled&&!disposed,count:supports.length,pending:!!pending};
-            structuresEnabled=value;invalidateDeckCache();if(!value)deckTileset=null;updateEnabled();return status();
+            const sameSource=discoveryV2&&!!deckTileset&&getDeckTileset?.()===deckTileset&&terrainIdentity()===groundIdentity;
+            structuresEnabled=value;
+            if(!sameSource){invalidateDeckCache();if(!value)deckTileset=null;}
+            lastRefreshAt=-Infinity;updateEnabled(sameSource);return status();
+        }
+        function invalidateSource(){
+            // Explicit release/destruction, unlike temporary camera visibility.
+            ++revision;controller?.abort();pending=null;pendingCenter=null;invalidateDeckCache();deckTileset=null;clear(false,'source-release');
         }
         function setBenchmarkSuppressed(value){
             if(typeof value!=='boolean')throw Error('Invalid benchmark support preference');
@@ -1108,6 +1137,10 @@
             const data=visible?parseSourceFeatures(features,{...options,sourceId}):{bridges:[],piers:[]};
             const signature=JSON.stringify(data),previous=sourceSets.get(sourceId);
             if(previous?JSON.stringify(previous)===signature:!data.bridges.length&&!data.piers.length)return status();
+            if(discoveryV2&&previous&&data.bridges.length===previous.bridges.length&&data.piers.length===previous.piers.length){
+                const equivalent=(a,b)=>{const byId=new Map(b.map(p=>[p.id,JSON.stringify(p)]));return byId.size===b.length&&new Set(a.map(p=>p.id)).size===a.length&&a.every(p=>byId.get(p.id)===JSON.stringify(p));};
+                if(equivalent(data.bridges,previous.bridges)&&equivalent(data.piers,previous.piers))return status();
+            }
             const unchanged=new Set(),nextFeatures=new Map([...data.bridges,...data.piers].map(p=>[p.id,JSON.stringify(p)]));
             for(const p of [...(previous?.bridges||[]),...(previous?.piers||[])])if(nextFeatures.get(p.id)===JSON.stringify(p))unchanged.add(p.id);
             if(data.bridges.length||data.piers.length)sourceSets.set(sourceId,data);
@@ -1145,8 +1178,8 @@
             freezeContaminated=detailedActive>0||[...desired].some(([key,items])=>!same(groups.get(key)?.active,items));
             for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
-        return {hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
-            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
+        return {hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
+            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0,sessionReadmitted:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
             diagnostics(){if(!metrics)return null;const shown=published(),batches=allBatches(),owners=new Set(batches.map(b=>b.primitive)),active=[...groups.values()].filter(g=>g.active);
                 const hash=items=>idHash([...items].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius])).join(''));
                 const readyById=new Map(shown.map(p=>[p.id,signature(p)]));const current=supports.filter(p=>readyById.get(p.id)===signature(p)).length;

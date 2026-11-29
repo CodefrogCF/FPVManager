@@ -184,12 +184,20 @@ class BenchmarkCase {
       ),
     ),
   ];
+  // Dedicated paired cold-source / resident-source test. The two passes
+  // run on the same Structures instance; a new repetition recreates it.
+  static const discoveryMatrix = [
+    BenchmarkCase('bridge-discovery-revisit', sse: 24, cacheMiB: 16),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
     bool infrastructure = false,
+    bool discovery = false,
   }) {
-    final cases = infrastructure
+    final cases = discovery
+        ? discoveryMatrix
+        : infrastructure
         ? infrastructureMatrix
         : tuning
         ? structureMatrix
@@ -254,6 +262,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required int repetitions,
     bool structureTuning = false,
     bool infrastructureTuning = false,
+    bool discoveryTuning = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -265,12 +274,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     if (active || repetitions < 1 || repetitions > 3) {
       throw StateError('Invalid benchmark request');
     }
-    if (structureTuning && infrastructureTuning) {
+    if ([
+          structureTuning,
+          infrastructureTuning,
+          discoveryTuning,
+        ].where((v) => v).length >
+        1) {
       throw StateError('Choose one benchmark matrix');
     }
-    final standardized = standardizeExtras || infrastructureTuning;
-    final tunnelsEnabled = benchmarkTunnels ?? enableBenchmarkExtras;
-    final obstaclesEnabled = benchmarkObstacles ?? enableBenchmarkExtras;
+    final standardized =
+        standardizeExtras || infrastructureTuning || discoveryTuning;
+    final tunnelsEnabled =
+        !discoveryTuning && (benchmarkTunnels ?? enableBenchmarkExtras);
+    final obstaclesEnabled =
+        !discoveryTuning && (benchmarkObstacles ?? enableBenchmarkExtras);
     final extrasProfile = infrastructureTuning
         ? 'per-case'
         : !standardized
@@ -310,7 +327,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (infrastructureTuning
+        (discoveryTuning
+            ? BenchmarkCase.discoveryMatrix.length
+            : infrastructureTuning
             ? BenchmarkCase.infrastructureMatrix.length
             : structureTuning
             ? BenchmarkCase.structureMatrix.length
@@ -325,10 +344,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final metadata = <String, Object?>{
       'kind': 'route-playback-benchmark',
       'routeSha256': routeHash,
-      'cachePolicy': structureTuning || infrastructureTuning
+      'cachePolicy': structureTuning || infrastructureTuning || discoveryTuning
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': infrastructureTuning
+      'matrix': discoveryTuning
+          ? 'bridge-discovery-v1'
+          : infrastructureTuning
           ? 'infrastructure-v1'
           : structureTuning
           ? 'structures-tuning-v9'
@@ -348,6 +369,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
       'infrastructureDiagnosticsVersion': 2,
       'bridgeGeometryPolicy': 'spatial-chunks-v1',
+      'bridgeDiscoveryPolicy': 'bounded-axis-sweeps-session-reuse-v2',
       'obstacleVisualPolicy': 'distance-projected-size-hysteresis',
       'collisionPolicy':
           'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
@@ -391,6 +413,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           repeat,
           tuning: structureTuning,
           infrastructure: infrastructureTuning,
+          discovery: discoveryTuning,
         )) {
           check();
           runIndex++;
@@ -465,7 +488,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final warmClock = Stopwatch()..start();
           final warmFps = <double>[];
           var warmSamples = 0, warmSupports = 0;
-          int? firstSupportMs;
+          int? firstSupportMs, firstComputedMs, firstPublishedMs;
+          var warmMaxComputed = 0, warmMaxPublished = 0;
           Map<String, Object?> warmCounters = {};
           Object? warmInfrastructure;
           await _waitPass(
@@ -479,6 +503,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               if (fps is num && fps.isFinite) warmFps.add(fps.toDouble());
               final supports = scene['bridgeSupports'];
               if (supports is Map) {
+                final computed = supports['computedSupports'];
+                final published = supports['visibleSupports'];
+                if (computed is int && computed > warmMaxComputed) {
+                  warmMaxComputed = computed;
+                }
+                if (computed is num && computed > 0) {
+                  firstComputedMs ??= warmClock.elapsedMilliseconds;
+                }
+                if (published is int && published > warmMaxPublished) {
+                  warmMaxPublished = published;
+                }
+                if (published is num && published > 0) {
+                  firstPublishedMs ??= warmClock.elapsedMilliseconds;
+                }
                 if (benchmarkSupportGeometryObserved(
                   variant.bridgeMode,
                   computed: supports['computedSupports'],
@@ -506,6 +544,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     'deckPromotionMisses',
                     'nativeBatchMissHits',
                     'nativeEarlyProfiles',
+                    'nativeRetryDeferred',
+                    'nativeUnavailable',
+                    'nativeRejected',
+                    'nativeCachedAnchors',
+                    'nativeAnchorSweeps',
+                    'nativeRoadAreaHits',
+                    'nativeSessionCommitted',
+                    'sessionReadmitted',
+                    'deckStableHits',
+                    'nativeCacheEntries',
+                    'nativeRetryEntries',
+                    'nativeRoadCacheEntries',
+                    'computedSupports',
+                    'visibleSupports',
+                    'publishedTransformHash',
                   ])
                     key: supports[key],
                 };
@@ -517,6 +570,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'medianFps': benchmarkPercentile(warmFps, .5),
             'bridgeGeometrySnapshots': warmSupports,
             'firstSupportMs': firstSupportMs,
+            'firstComputedMs': firstComputedMs,
+            'firstPublishedMs': firstPublishedMs,
+            'maxComputedSupports': warmMaxComputed,
+            'maxPublishedSupports': warmMaxPublished,
             'lastSampleCounters': warmCounters,
             'initialInfrastructure': initialWarmup['infrastructure'],
             'initialBridgeSupports': initialWarmup['bridgeSupports'],
@@ -528,7 +585,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           // the actual resource caches. This isolates each measured pass.
           await globe.scenePerformance(action: 'stop');
           check();
-          await globe.scenePerformance(
+          final initialRevisit = await globe.scenePerformance(
             action: 'start',
             gpuTiming: variant.gpuTiming,
           );
@@ -550,6 +607,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           var maxUnpublishedSupports = 0, maxSupportChunks = 0;
           Object? measuredBridgeSupports;
           var maxComputedSupports = 0, maxVisibleSupports = 0;
+          int? revisitFirstComputedMs, revisitFirstPublishedMs;
           var structureReady = 0, structureLoading = 0;
           Object? measuredInfrastructure;
           var vectorObserved = false,
@@ -660,6 +718,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   final computed = supports['computedSupports'];
                   final visible = supports['visibleSupports'];
                   measuredBridgeSupports = supports;
+                  if (computed is num && computed > 0) {
+                    revisitFirstComputedMs ??= clock.elapsedMilliseconds;
+                  }
+                  if (visible is num && visible > 0) {
+                    revisitFirstPublishedMs ??= clock.elapsedMilliseconds;
+                  }
                   if (variant.bridgeSupports &&
                       variant.bridgeMode != 2 &&
                       supports['geometryReady'] == true &&
@@ -856,6 +920,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               'maxUnpublishedSupports': maxUnpublishedSupports,
               'maxSpatialChunks': maxSupportChunks,
               'lastCounters': measuredBridgeSupports,
+              'initialRevisit': initialRevisit['bridgeSupports'],
+              'firstComputedMs': revisitFirstComputedMs,
+              'firstPublishedMs': revisitFirstPublishedMs,
             };
             result['structureTuningVerified'] =
                 tuningVerified &&
@@ -904,7 +971,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final rotation = metadata['stationaryRotation'];
           if (rotationTest &&
               variant ==
-                  (infrastructureTuning
+                  (discoveryTuning
+                      ? BenchmarkCase.discoveryMatrix.first
+                      : infrastructureTuning
                       ? BenchmarkCase.infrastructureMatrix.first
                       : structureTuning
                       ? BenchmarkCase.structureMatrix.first
