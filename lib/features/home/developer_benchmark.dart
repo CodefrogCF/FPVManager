@@ -994,7 +994,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                         nearCoverageSnapshots++;
                       }
                     }
-                    if (vectors is Map && vectors['nearGeometryReady'] == true) {
+                    if (vectors is Map &&
+                        vectors['nearGeometryReady'] == true) {
                       nearGeometrySnapshots++;
                     }
                     if (vectors is Map && vectors['nearVisualReady'] == true) {
