@@ -711,3 +711,11 @@ test('quality admits 2400 unique visible features with independent bounded attac
  await assert.rejects(p.vectors.replace({revision:3,featureLimit:99999,features:[]}));
  p.vectors.dispose();
 });
+
+test('near coverage requires matching committed renderer revision',async()=>{
+ const p=setup({groundHeight:()=>600});await p.vectors.replace({revision:1,features:[line]});
+ assert.equal(p.vectors.setProtected([line.id],'committed',1),true);let d=p.vectors.nearStatus();assert.equal(d.nearCoverageComplete,true);assert.equal(d.nearGeometryReady,true);assert.equal(d.populationHash,d.nearPopulationHash);
+ await p.vectors.replace({revision:2,features:[{...line,id:'next'}]});assert.equal(p.vectors.nearStatus().nearCoverageComplete,false);
+ assert.equal(p.vectors.setProtected([line.id],'committed',1),false);assert.equal(p.vectors.setProtected(['next'],'partial',2),true);assert.equal(p.vectors.nearStatus().nearGeometryReady,false);
+ assert.equal(p.vectors.setProtected(['next'],'committed',2),true);assert.equal(p.vectors.nearStatus().nearVisualReady,true);p.vectors.dispose();
+});

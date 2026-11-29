@@ -218,3 +218,18 @@ test('far-ultra recovery reactivates cached geometry and invalidates cache on re
  assert.ok(h.scene.frameState.commandList.some(c=>c.owner===initial));
  models.remove(a.entity);models.sync(new Set());h.settle();assert.equal(models.diagnostics().lodCachedChunks,0);models.dispose();assert.equal(h.primitives.length,0);
 });
+
+test('incremental spatial partition preserves unaffected slots after removing a member',()=>{
+ const items=Array.from({length:100},(_,i)=>({id:`id-${String(i).padStart(3,'0')}`,key:`id-${String(i).padStart(3,'0')}`,cell:'cell',vertices:100}));
+ const before=B.partition(items,60000),after=B.partition([...items.slice(1),{id:'new',key:'new',cell:'cell',vertices:100}],60000,before);
+ assert.equal(after.size,before.size);for(const key of ['cell/1','cell/2'])assert.deepEqual(after.get(key),before.get(key));
+ assert.ok(after.get('cell/0').some(i=>i.id==='new'));assert.ok(!after.get('cell/0').some(i=>i.id==='id-000'));
+});
+
+test('physical obstacle index keeps unchanged records on population changes',()=>{
+ const h=harness(),models=Models.create(h.C,h.viewer);models.setDiagnosticsEnabled(true);
+ const a=h.add(models,'a'),b=h.add(models,'b');models.sync(new Set([a.entity.id,b.entity.id]));h.settle();
+ const before=models.diagnostics().physical;assert.equal(before.objects,2);
+ models.remove(b.entity);models.sync(new Set([a.entity.id]));h.settle();const after=models.diagnostics().physical;
+ assert.equal(after.objects,1);assert.equal(after.builds,before.builds);assert.ok(after.reusedRecords>before.reusedRecords);models.dispose();
+});

@@ -89,6 +89,10 @@ class LiveRadioController extends ChangeNotifier {
   int? get requestId => _activeRequest;
   double _terrainWallMs = 0, _publicationWallMs = 0, _poseWaitMs = 0;
   int _overtakenProfiles = 0;
+  int _expiredByMovement = 0,
+      _expiredByAge = 0,
+      _urgentStarts = 0,
+      _transientRetries = 0;
   String? _lastAttemptError;
   bool _urgentFollowup = false;
   Map<String, Object?> get diagnostics => {
@@ -96,6 +100,10 @@ class LiveRadioController extends ChangeNotifier {
     'publicationWallMs': _publicationWallMs,
     'poseWaitMs': _poseWaitMs,
     'overtakenProfiles': _overtakenProfiles,
+    'expiredByMovement': _expiredByMovement,
+    'expiredByAge': _expiredByAge,
+    'urgentStarts': _urgentStarts,
+    'transientRetries': _transientRetries,
     'lastAttemptError': _lastAttemptError,
     ..._diagnostics.snapshot(),
     'active': _activeRequest == null ? 0 : 1,
@@ -461,6 +469,8 @@ class LiveRadioController extends ChangeNotifier {
                   ) ||
               (_pose!.height - result!.altitude!).abs() > 12)) {
         status = 'Drone moved beyond the last profile';
+        ++_expiredByMovement;
+        _requestUrgentFollowup();
         _expirePosition();
         _notify();
       }
@@ -480,6 +490,15 @@ class LiveRadioController extends ChangeNotifier {
       _invalidate(quality: 'error', error: 'INVALID_RESULT');
       _notify();
     }
+  }
+
+  void _requestUrgentFollowup() {
+    _urgentFollowup = true;
+    _retryLatestPose = true;
+    // A previously scheduled ordinary throttle wake may be much later than
+    // the urgent near-field interval. Recalculate it, never cancel sampling.
+    _wake?.cancel();
+    _wake = null;
   }
 
   void _schedule() {
@@ -537,6 +556,7 @@ class LiveRadioController extends ChangeNotifier {
     _wake = null;
     _retryLatestPose = false;
     _lastAttempt = elapsed();
+    if (_urgentFollowup) ++_urgentStarts;
     _urgentFollowup = false;
     _lastAttemptPoseSequence = _poseSequence;
     final id = ++_requestSequence;
@@ -793,7 +813,7 @@ class LiveRadioController extends ChangeNotifier {
               );
         if (rechecked == null) {
           ++_overtakenProfiles;
-          _urgentFollowup = true;
+          _requestUrgentFollowup();
           _lastAttemptError = 'STALE';
           final retain = _previousObservationFresh();
           status = retain
@@ -969,6 +989,12 @@ class LiveRadioController extends ChangeNotifier {
           status = 'Unknown: ${_diagnostics.errorDetail}';
         }
         _lastAttemptError = category;
+        if (!publishing &&
+            const {'TIMEOUT', 'SAMPLING_ERROR'}.contains(category) &&
+            _poseSequence != _lastAttemptPoseSequence) {
+          ++_transientRetries;
+          _requestUrgentFollowup();
+        }
         // A transient query failure cannot revoke a still spatially and
         // temporally valid previous observation. Provider/validation errors
         // and failed publication remain fail-closed.
@@ -1028,12 +1054,15 @@ class LiveRadioController extends ChangeNotifier {
     _expiry = Timer(remaining > Duration.zero ? remaining : Duration.zero, () {
       if (!_disposed && settings.enabled && current && calculatedAt == stamp) {
         status = 'Unknown: profile older than 5 seconds';
+        ++_expiredByAge;
+        _requestUrgentFollowup();
         current = false;
         assessment = const LiveLinkAssessment();
         _diagnostics.quality = 'stale';
         _diagnostics.errorCategory = 'STALE';
         unawaited(_mapUnknown());
         _notify();
+        _schedule();
       }
     });
   }

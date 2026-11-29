@@ -192,7 +192,9 @@
         }
         return {
             setAdaptivePressure(value){if(adaptivePressure!==value){adaptivePressure=value;lodPressureDirty=true;viewer.scene.requestRender?.();}},
-            setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,collisionRevision:()=>physical?.revision()??0,
+            setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,
+            preparationStatus(entity){const e=entries.get(entity.id);if(!e)return {visual:false,physical:false};
+                return {visual:!!(e.batchedReady||e.primitive?.ready),physical:!!(entity.show&&(physical?.available?physical.has(entity.id):e.primitive?.ready))};},collisionRevision:()=>physical?.revision()??0,
             add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null,key=null) {
                 const asset = uri(sourceType,agl,osmTags,coordinates);
                 if (!asset) return null;

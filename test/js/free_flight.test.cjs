@@ -534,3 +534,15 @@ test('graphics preparation completes before activation and a failure restores th
     assert.equal(bad.model.active,false);assert.equal(bad.model.status().pending,false);
     assert.equal(bad.restored.length,1);
 });
+
+test('current graphics profile getter survives changes through the graphics setter',async()=>{
+ const p=setup();await start(p,{graphicsProfile:'quality'});assert.equal(p.model.currentGraphicsProfile,'quality');
+ p.model.graphicsProfile('balanced');assert.equal(p.model.currentGraphicsProfile,'balanced');
+ p.model.graphicsProfile('quality');assert.equal(p.model.currentGraphicsProfile,'quality');p.model.stop();
+});
+test('physics phase instrumentation preserves the advanced flight trajectory',async()=>{
+ const phases=new Set(),a=setup(),b=setup({profilePhysics:()=>true,measurePhysicsPhase:(name,call)=>{phases.add(name);return call();}});
+ for(const p of [a,b]){await start(p,{physicsModel:'advanced',flightMode:'acro',agl:500});input(p.model,{throttle:.65,pitch:.2});advance(p.model,2);}
+ assert.deepEqual(a.model.status().position,b.model.status().position);assert.equal(a.model.status().height,b.model.status().height);
+ assert.ok(phases.has('terrainHeight'));assert.ok(phases.has('flightForces'));a.model.stop();b.model.stop();
+});

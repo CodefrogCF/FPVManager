@@ -173,6 +173,25 @@
         onFeatures = () => {}, batchLines = false,scheduler=null} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
+        let protectedIds=[],coverageState='unknown',protectedRevision=-1,publishedRevision=-1,populationHash=0x811c9dc5;
+        function hashIds(ids){let h=0x811c9dc5;for(const id of [...ids].sort()){for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),0x01000193);h=Math.imul(h,0x01000193);}return h>>>0;}
+        function nearStatus(){
+            let ready=0,modelsReady=0,modelsRequested=0,physicalModelsReady=0;
+            const covered=[];
+            for(const id of protectedIds){const record=records.get(id);if(!record)continue;
+                covered.push(id);let physicalReady=true;
+                for(const entity of record.entities){
+                    if(entity.model){modelsRequested++;const status=models.preparationStatus(entity);if(status.visual)modelsReady++;if(status.physical)physicalModelsReady++;else physicalReady=false;}
+                    else if(entity.show===false)physicalReady=false;
+                }
+                if(physicalReady)ready++;
+            }
+            const complete=coverageState==='committed'&&protectedRevision===publishedRevision;
+            return {nearRequested:protectedIds.length,nearReady:ready,nearModelsRequested:modelsRequested,nearModelsReady:modelsReady,nearModelsPhysicalReady:physicalModelsReady,
+                nearPopulationHash:hashIds(covered),populationHash,publishedRevision,protectedRevision,
+                nearGeometryReady:complete&&ready===protectedIds.length,
+                nearCoverageComplete:complete,nearVisualReady:complete&&ready===protectedIds.length&&modelsRequested===modelsReady};
+        }
         let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
         const lineBatches=batchLines?Batches?.create(C,viewer,{kind:'line',scheduler,onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}}):null;
         function syncBatches(){
@@ -200,7 +219,7 @@
                 if(entity.model){modelEntities++;ids.add(entity.id);continue;}
                 if(entity.point)points++;if(entity.polyline)lines++;
             }
-            return {vectors:{...metrics,loadedFeatures,sourceVertices,admittedFeatures:records.size,
+            return {vectors:{...metrics,...nearStatus(),loadedFeatures,sourceVertices,admittedFeatures:records.size,
                 pointEntities:points,polylineEntities:lines,admittedEntities:points+lines,
                 pendingBatches,pendingFeatures:pendingRecords.size,terrainCacheEntries:heightCache.size,
                 rendered:null,culled:null,primitives:null,instances:null,vertices:null,triangles:null,
@@ -629,7 +648,7 @@
                         next.entities.remove(entity); source.entities.add(entity);
                     }
                     terrain?.dispose(); terrain = heights;
-                    records = nextRecords; selection = ids;
+                    records = nextRecords; selection = ids;publishedRevision=command.revision;populationHash=hashIds(records.keys());
                     loadedFeatures=command.features.length;sourceVertices=validatedVertices;
                     if(d){d.batches++;d.createdFeatures+=created.length;d.reusedFeatures+=reused;d.removedFeatures+=removed;
                         if(created.length||removed){if(hadRecords&&reused)d.incrementalUpdates++;else d.fullRebuilds++;}
@@ -653,12 +672,16 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,setAdaptivePressure:value=>models.setAdaptivePressure(value), collision:(from,to)=>models.collision(from,to),
+        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,
+            setProtected(ids,state,reportedRevision=publishedRevision){
+                if(['committed','partial'].includes(state)&&reportedRevision!==publishedRevision)return false;
+                protectedIds=[...new Set(ids)];coverageState=state;protectedRevision=reportedRevision;return true;
+            },setAdaptivePressure:value=>models.setAdaptivePressure(value), collision:(from,to)=>models.collision(from,to),
             visualOnlyModels:()=>models.exclusions(),collisionRevision:()=>models.collisionRevision(), hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();
                 terrain?.dispose(); terrain = null;
                 for (const record of pendingRecords) forget(record);
-                pendingRecords.clear(); records.clear(); lineBatches?.dispose();models.dispose(); heightCache.clear(); metrics=null;loadedFeatures=sourceVertices=0;
+                pendingRecords.clear(); records.clear(); protectedIds=[];coverageState='unknown'; lineBatches?.dispose();models.dispose(); heightCache.clear(); metrics=null;loadedFeatures=sourceVertices=0;
                 onFeatures([]);
                 remove(source); source = null; selection.clear(); setCredit(false); }};
     }

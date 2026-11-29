@@ -413,7 +413,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': adaptiveTuning
-          ? 'adaptive-rendering-v4'
+          ? 'adaptive-rendering-v5'
           : discoveryTuning
           ? 'bridge-discovery-v1'
           : infrastructureTuning
@@ -711,6 +711,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           var modelFullyBatchedSnapshots = 0, modelMaxEligible = 0;
           var modelMaxLegacy = 0, modelMaxRequested = 0;
           var modelFullPopulationSnapshots = 0;
+          var nearCoverageSnapshots = 0, nearGeometrySnapshots = 0;
+          var nearVisualSnapshots = 0, nearCoverageObserved = 0;
+          final populationHashes = <int>{}, nearPopulationHashes = <int>{};
           final completeModelFps = <double>[];
           final structureTriangles = <double>[];
           final structureCommands = <double>[];
@@ -747,6 +750,33 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'admittedEntities',
                 );
                 modelObserved |= positive('obstacleModels', 'ready');
+                final discovery = infrastructure['obstacleDiscovery'];
+                final vectors = infrastructure['obstacleVectors'];
+                if (discovery is Map) {
+                  final population = discovery['obstaclePopulationHash'];
+                  final nearPopulation =
+                      discovery['nearObstaclePopulationHash'];
+                  if (population is int) populationHashes.add(population);
+                  if (nearPopulation is int) {
+                    nearPopulationHashes.add(nearPopulation);
+                  }
+                  if (discovery['nearFeatureCoverageRatio'] is num) {
+                    nearCoverageObserved++;
+                    if (discovery['nearFeatureCoverageRatio'] == 1 &&
+                        vectors is Map &&
+                        vectors['nearCoverageComplete'] == true &&
+                        vectors['populationHash'] == population &&
+                        vectors['nearPopulationHash'] == nearPopulation) {
+                      nearCoverageSnapshots++;
+                    }
+                    if (vectors is Map && vectors['nearGeometryReady'] == true) {
+                      nearGeometrySnapshots++;
+                    }
+                    if (vectors is Map && vectors['nearVisualReady'] == true) {
+                      nearVisualSnapshots++;
+                    }
+                  }
+                }
                 final modelStats = infrastructure['obstacleModels'];
                 if (modelStats is Map) {
                   final eligible = modelStats['eligible'];
@@ -945,6 +975,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'publicationWallMs',
                       'poseWaitMs',
                       'overtakenProfiles',
+                      'expiredByMovement',
+                      'expiredByAge',
+                      'urgentStarts',
+                      'transientRetries',
                       'lastAttemptError',
                       'movementMeters',
                       'attempts',
@@ -1075,6 +1109,24 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               'fullPopulationSnapshots': modelFullPopulationSnapshots,
               'maxLegacyRequested': modelMaxLegacy,
               'completeMedianFps': benchmarkPercentile(completeModelFps, .5),
+            };
+            result['obstacleCoverage'] = {
+              'observedSnapshots': nearCoverageObserved,
+              'completeNearSnapshots': nearCoverageSnapshots,
+              'nearGeometryReadySnapshots': nearGeometrySnapshots,
+              'nearVisualReadySnapshots': nearVisualSnapshots,
+              'distinctPopulationHashes': populationHashes.length,
+              'distinctNearPopulationHashes': nearPopulationHashes.length,
+              'fullModelPopulationSnapshots': modelFullPopulationSnapshots,
+              'strictlyVerified':
+                  !infra.vectors ||
+                  fps.isNotEmpty &&
+                      nearCoverageObserved == fps.length &&
+                      nearCoverageSnapshots == fps.length &&
+                      nearGeometrySnapshots == fps.length &&
+                      nearVisualSnapshots == fps.length &&
+                      (!infra.models ||
+                          modelFullPopulationSnapshots == fps.length),
             };
             result['collisionPreferenceVerified'] =
                 diagnosticsObserved && collisionPreferenceVerified;

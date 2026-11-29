@@ -84,9 +84,13 @@
         const axis=(angle,x,y,z)=>({w:Math.cos(angle/2),x:x*Math.sin(angle/2),y:y*Math.sin(angle/2),z:z*Math.sin(angle/2)});
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
-    function createSimulator({sampleHeight,renderedHeight,terrainCollision,modeledCollision=()=>false,collisionAvailability=()=>({ready:true}),
+    function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
         onSurfaceDiscontinuity=()=>false,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
-        isTerrainReady,onState,sampleWind=()=>null,measurePhysicsStep=null}){
+        isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false}){
+        const phase=(name,call)=>measurePhysicsPhase&&profilePhysics()?measurePhysicsPhase(name,call):call();
+        const profileCall=(name,fn)=>fn&&((...args)=>phase(name,()=>fn(...args)));
+        const renderedHeight=profileCall('terrainHeight',rawRenderedHeight),terrainCollision=profileCall('terrainSweep',rawTerrainCollision),
+            modeledCollision=profileCall('modelCollision',rawModeledCollision),collisionAvailability=profileCall('collisionAvailability',rawCollisionAvailability),sampleWind=profileCall('wind',rawSampleWind);
         let active=false,pending=false,paused=false,playback=false,operation=0,abort=null,saved=null,spawn=null,position=null;
         let height=0,heading=0,pitch=0,roll=0,ground=null,homeHeight=null,reason=null,config=parameters({}),q=euler(0,0,0),gpsHeadingTarget=0;
         let velocity={north:0,east:0,up:0},rates={x:0,y:0,z:0},rotationTorque=rotationalDynamics.initialState(),input={throttle:0,yaw:0,pitch:0,roll:0};
@@ -838,15 +842,15 @@
             if(controlled&&!wasFailsafeControlled)clearKeys();
             if(!controlled&&wasFailsafeControlled)gpsHeadingTarget=heading;
             wasFailsafeControlled=controlled;
-            const travel=config.physicsModel==='advanced'&&(controlled||config.flightMode==='gps')?
+            const travel=phase('flightForces',()=>config.physicsModel==='advanced'&&(controlled||config.flightMode==='gps')?
                 advancedAssistedStep(dt,controlled?fs:null):
-                controlled?legacyAutomatedStep(dt,fs):config.flightMode==='gps'?gpsStep(dt):fpvStep(dt);
+                controlled?legacyAutomatedStep(dt,fs):config.flightMode==='gps'?gpsStep(dt):fpvStep(dt));
             if(config.physicsModel==='legacy'||!controlled&&config.flightMode!=='gps')flightControl=null;
             const proposed=move(position,travel.north,travel.east),availability=collisionAvailability({...position,height},{...proposed,height:height+travel.up});
             if(availability?.ready===false){brake();reason='Scenery collision geometry unavailable: movement paused'+(availability.message?' · '+availability.message:'');pose();return;}
             // Consume simulated energy only after collision/terrain checks below.
             if(config.physicsModel==='advanced'){
-                const outcome=advancedCollisionTravel(travel,dt,floor);
+                const outcome=phase('advancedCollisionTravel',()=>advancedCollisionTravel(travel,dt,floor));
                 reason=outcome.message;
             }else{
             let horizontal=Math.hypot(travel.north,travel.east);
@@ -936,7 +940,7 @@
             if(!active||!spawn)return {};
             return start({...spawn,...config},signal??new AbortController().signal);
         }
-        return {start,stop,reset,tick,status,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get graphicsProfile(){return config.graphicsProfile;},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
+        return {start,stop,reset,tick,status,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},
             controllerSettings(value){
                 config={...config,controller:controller.configuration(value)};clearKeys();

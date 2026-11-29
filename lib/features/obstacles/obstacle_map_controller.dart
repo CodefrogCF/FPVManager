@@ -49,7 +49,10 @@ class ObstacleMapController extends ChangeNotifier {
   int _hazardRevision = 0;
   Future<SwissObstacleHeights>? _heights;
   ObstacleViewport? _coverage;
-  String? _coverageKey, _sentVectors, _sentHazards;
+  String? _coverageKey, _sentVectors, _sentHazards, _admissionKey;
+  int? _focusFlightId;
+  int _populationHash = ObstacleFocus.populationHash(const []);
+  String? _preparationSignature;
   List<ObstacleFeature> _cachedFeatures = [], _cachedSupports = [];
 
   static bool _contains(ObstacleViewport outer, ObstacleViewport inner) =>
@@ -92,6 +95,13 @@ class ObstacleMapController extends ChangeNotifier {
           'cachedFeatures': _cachedFeatures.length,
           'cachedSupports': _cachedSupports.length,
           'admittedFeatures': _rendered.length,
+          'obstaclePopulationHash': _rendered.isEmpty
+              ? ObstacleFocus.populationHash(const [])
+              : _populationHash,
+          if (_focus case final focus?)
+            'nearObstaclePopulationHash': ObstacleFocus.populationHash(
+              _rendered.values.where(focus.protectedNear).map((f) => f.id),
+            ),
         };
   bool get wmsVisible =>
       _benchmarkExtrasOverride == null && preferences().obstacleWmsVisible;
@@ -257,6 +267,8 @@ class ObstacleMapController extends ChangeNotifier {
     }
     _benchmarkExtrasOverride = value;
     _benchmarkModelsOverride = modelsEnabled;
+    _admissionKey = null;
+    _preparationSignature = null;
     _query++;
     _debounce?.cancel();
     _sentVectors = _sentHazards = null;
@@ -295,6 +307,9 @@ class ObstacleMapController extends ChangeNotifier {
     _debounce?.cancel();
     _viewport = null;
     _focus = null;
+    _focusFlightId = null;
+    _preparationSignature = null;
+    _admissionKey = null;
     _landmarkCoverage = null;
     _rendered = {};
     _hazardsRendered = {};
@@ -366,14 +381,26 @@ class ObstacleMapController extends ChangeNotifier {
                 lat.toDouble(),
                 heading.toDouble(),
                 event['quality'] == true,
+                velocityEast: _velocity(event['velocityEast']),
+                velocityNorth: _velocity(event['velocityNorth']),
               )
             : null;
         final oldFocus = _focus;
+        final oldFlightId = _focusFlightId;
+        _focusFlightId = event['flightId'] is int
+            ? event['flightId'] as int
+            : null;
+        if (_focusFlightId != null && !vectorsVisible && _ready) {
+          unawaited(_reportPreparation(_focusFlightId!, 'disabled'));
+        }
         final focusChanged =
+            oldFlightId != _focusFlightId ||
             oldFocus?.longitude != focus?.longitude ||
             oldFocus?.latitude != focus?.latitude ||
             oldFocus?.heading != focus?.heading ||
-            oldFocus?.quality != focus?.quality;
+            oldFocus?.quality != focus?.quality ||
+            oldFocus?.velocityEast != focus?.velocityEast ||
+            oldFocus?.velocityNorth != focus?.velocityNorth;
         _focus = focus;
         if (!focusChanged &&
             previous != null &&
@@ -388,11 +415,8 @@ class ObstacleMapController extends ChangeNotifier {
             oldFocus != null &&
             _runningViewport == _query &&
             previous != null &&
-            previous.west == viewport.west &&
-            previous.east == viewport.east &&
-            previous.south == viewport.south &&
-            previous.north == viewport.north &&
-            oldFocus.quality == focus.quality) {
+            oldFocus.quality == focus.quality &&
+            oldFlightId == _focusFlightId) {
           _queuedFocus = true;
           return true;
         }
@@ -424,6 +448,33 @@ class ObstacleMapController extends ChangeNotifier {
     return false;
   }
 
+  static double _velocity(Object? value) =>
+      value is num && value.isFinite ? value.clamp(-200, 200).toDouble() : 0;
+
+  Future<void> _reportPreparation(
+    int flightId,
+    String state, {
+    List<String> nearIds = const [],
+  }) async {
+    if (_disposed || !_ready || flightId != _focusFlightId) return;
+    final signature = jsonEncode([flightId, state, _revision, nearIds]);
+    if (_preparationSignature == signature) return;
+    try {
+      await send({
+        'type': 'obstacle-preparation-status',
+        'flightId': flightId,
+        'state': state,
+        'revision': _revision,
+        'nearIds': nearIds,
+      });
+      if (!_disposed && flightId == _focusFlightId) {
+        _preparationSignature = signature;
+      }
+    } catch (_) {
+      /* Renderer transition: bounded preparation can time out. */
+    }
+  }
+
   void clearSelection() {
     if (selected != null) {
       selected = null;
@@ -434,6 +485,8 @@ class ObstacleMapController extends ChangeNotifier {
   Future<void> _clearVectors() async {
     if (!_ready || _disposed) return;
     _rendered = {};
+    _preparationSignature = null;
+    _admissionKey = null;
     _sentVectors = null;
     try {
       await send({
@@ -470,10 +523,12 @@ class ObstacleMapController extends ChangeNotifier {
     bool current() => !_disposed && _ready && _needsData && operation == _query;
     final snapshot = provider.status.dataset?.data;
     final viewport = _viewport;
+    final flightId = _focusFlightId;
     if (snapshot == null || viewport == null || !viewport.isLocal) {
       vectorStatus = snapshot == null ? 'No local vector dataset available' : 'Zoom in to inspect vector obstacles (local view up to about 60 km)';
       await _clearVectors();
       await _clearHazards();
+      if (flightId != null) await _reportPreparation(flightId, 'unavailable');
       _notify();
       return;
     }
@@ -498,7 +553,18 @@ class ObstacleMapController extends ChangeNotifier {
         vectorsVisible,
         focus != null,
       ]);
+      final admissionKey = jsonEncode([
+        snapshot.key,
+        categoryNames,
+        vectorsVisible,
+      ]);
+      final retained = _admissionKey == admissionKey
+          ? _rendered
+          : <String, ObstacleFeature>{};
+      final retainedIds = retained.keys.toSet();
       var features = _cachedFeatures, supports = _cachedSupports;
+      List<ObstacleFeature> allCandidates = [];
+      var nearCandidateSaturated = false;
       if (_coverage == null ||
           _coverageKey != cacheKey ||
           !_contains(_coverage!, requested)) {
@@ -584,11 +650,20 @@ class ObstacleMapController extends ChangeNotifier {
         // Separate near query ensures the candidate cap cannot hide a nearby
         // line when a retained broad window is extremely dense.
         final focusedClock = metrics == null ? null : (Stopwatch()..start());
-        final near = ObstacleViewport(
-          focus.longitude - .05,
-          focus.latitude - .035,
-          focus.longitude + .05,
-          focus.latitude + .035,
+        final ahead = focus.predicted;
+        final near = _expand(
+          ObstacleViewport(
+            focus.longitude < ahead.longitude
+                ? focus.longitude
+                : ahead.longitude,
+            focus.latitude < ahead.latitude ? focus.latitude : ahead.latitude,
+            focus.longitude > ahead.longitude
+                ? focus.longitude
+                : ahead.longitude,
+            focus.latitude > ahead.latitude ? focus.latitude : ahead.latitude,
+          ),
+          .05,
+          .035,
         );
         final nearby = features.length >= 12000 || !_contains(_coverage!, near)
             ? await provider.cache.queryObstacles(
@@ -602,6 +677,7 @@ class ObstacleMapController extends ChangeNotifier {
               )
             : <ObstacleFeature>[];
         if (!current()) return;
+        nearCandidateSaturated = nearby.length >= 12000;
         final landmarkArea = ObstacleViewport(
           focus.longitude - .78,
           focus.latitude - .52,
@@ -634,12 +710,27 @@ class ObstacleMapController extends ChangeNotifier {
         if (focusedClock != null) {
           count('queryWallMs', focusedClock.elapsedMicroseconds / 1000);
         }
-        features = focus.rank(
-          {
-            for (final f in [...features, ...nearby, ..._landmarks]) f.id: f,
-          }.values,
-          _rendered.keys.toSet(),
-        );
+        allCandidates = {
+          for (final f in [
+            ...retained.values,
+            ...features,
+            ...nearby,
+            ..._landmarks,
+          ])
+            if (categories.contains(f.category)) f.id: f,
+        }.values.toList();
+        features = focus.admit(allCandidates, retainedIds);
+        // Attachment points can remain valid even when their visible marker is
+        // not admitted. Keep selected source points in the anchor pool.
+        supports = {
+          for (final f in [...supports, ...retained.values])
+            if (const {
+              ObstacleCategory.masts,
+              ObstacleCategory.powerLines,
+              ObstacleCategory.cableways,
+            }.contains(f.category))
+              f.id: f,
+        }.values.toList();
       }
       final heights = await (_heights ??= SwissObstacleHeights.load());
       if (!current()) return;
@@ -767,14 +858,95 @@ class ObstacleMapController extends ChangeNotifier {
       ]);
       if (metrics != null) {
         metrics['featureLimit'] = featureLimit;
-        metrics['candidateFeatures'] = features.length;
+        metrics['candidateFeatures'] = focus == null
+            ? features.length
+            : allCandidates.length;
         metrics['attachmentAnchors'] = supportCount;
-        metrics['omittedFeatures'] = features.length - rendered.length;
+        metrics['omittedFeatures'] =
+            (focus == null ? features.length : allCandidates.length) -
+            rendered.length;
+        if (focus != null) {
+          final near = allCandidates.where(focus.protectedNear).toList();
+          final admittedNear = near
+              .where((f) => rendered.containsKey(f.id))
+              .toList();
+          metrics['protectedNearFeatures'] = admittedNear.length;
+          metrics['protectedPowerLines'] = admittedNear
+              .where(
+                (f) =>
+                    ObstacleFocus.isCable(f) &&
+                    f.category == ObstacleCategory.powerLines,
+              )
+              .length;
+          metrics['protectedCableways'] = admittedNear
+              .where(
+                (f) =>
+                    ObstacleFocus.isCable(f) &&
+                    f.category == ObstacleCategory.cableways,
+              )
+              .length;
+          metrics['retainedLandmarks'] = rendered.values
+              .where(
+                (f) =>
+                    ObstacleFocus.landmarkHeight(f) > 0 &&
+                    retainedIds.contains(f.id),
+              )
+              .length;
+          metrics['nearCandidates'] = near.length;
+          metrics['nearCandidateSaturated'] = nearCandidateSaturated ? 1 : 0;
+          metrics['nearFeatureCoverageRatio'] = near.isEmpty
+              ? 1
+              : admittedNear.length / near.length;
+        }
       }
       if (buildClock != null) {
         count('payloadBuildMs', buildClock.elapsedMicroseconds / 1000);
       }
+      final nearIds =
+          (focus == null
+                ? <String>[]
+                : rendered.values
+                      .where(focus.protectedNear)
+                      .map((f) => f.id)
+                      .toList())
+            ..sort();
+      final preparationState =
+          focus != null &&
+              (nearCandidateSaturated ||
+                  allCandidates
+                      .where(focus.protectedNear)
+                      .any((f) => !rendered.containsKey(f.id)))
+          ? 'partial'
+          : 'committed';
+      void recordAdmission(Map<String, ObstacleFeature> next) {
+        final previousIds = _rendered.keys.toSet();
+        count(
+          'admissionAdditions',
+          next.keys.where((id) => !previousIds.contains(id)).length,
+        );
+        count(
+          'admissionEvictions',
+          previousIds.where((id) => !next.containsKey(id)).length,
+        );
+        count('retentionHits', next.keys.where(previousIds.contains).length);
+        if (focus != null) {
+          final ahead = focus.predicted;
+          count(
+            'prefetchHits',
+            next.values
+                .where(
+                  (f) =>
+                      !previousIds.contains(f.id) &&
+                      !focus.protectedNear(f) &&
+                      ahead.protectedNear(f),
+                )
+                .length,
+          );
+        }
+      }
+
       if (vectorsVisible && _sentVectors != signature) {
+        _preparationSignature = null;
         if (focus != null && _rendered.isEmpty && rendered.length > 240) {
           // Publish nearby hazards before preparing distant visual scenery.
           // Include the independent attachment-only points; for the first
@@ -832,8 +1004,19 @@ class ObstacleMapController extends ChangeNotifier {
               'features': first,
             });
             if (!_disposed && _ready && revision == _revision) {
-              _rendered = {for (final id in firstIds) id: rendered[id]!};
+              final admitted = {for (final id in firstIds) id: rendered[id]!};
+              recordAdmission(admitted);
+              _rendered = admitted;
+              _populationHash = ObstacleFocus.populationHash(admitted.keys);
               _sentVectors = null;
+              _admissionKey = admissionKey;
+            }
+            if (flightId != null && current()) {
+              await _reportPreparation(
+                flightId,
+                preparationState,
+                nearIds: nearIds,
+              );
             }
             count('nearFirstPublications', 1);
             if (!current()) return;
@@ -850,9 +1033,16 @@ class ObstacleMapController extends ChangeNotifier {
           'features': payload,
         });
         if (!_disposed && _ready && revision == _revision) {
+          recordAdmission(rendered);
           _rendered = rendered;
+          _populationHash = ObstacleFocus.populationHash(rendered.keys);
           _sentVectors = signature;
+          _admissionKey = admissionKey;
         }
+      }
+      if (!current()) return;
+      if (flightId != null && vectorsVisible) {
+        await _reportPreparation(flightId, preparationState, nearIds: nearIds);
       }
       if (!current()) return;
       final hazardPayload = <Map<String, dynamic>>[];
@@ -897,7 +1087,9 @@ class ObstacleMapController extends ChangeNotifier {
         }
         if (!current()) return;
       }
-      final limited = features.length > rendered.length;
+      final limited =
+          (focus == null ? features.length : allCandidates.length) >
+          rendered.length;
       vectorStatus =
           '${rendered.length} nearby obstacles${limited ? (focus == null ? ' · display limit reached; zoom in' : ' · prioritized display limit reached') : ''}'
           '${projected > 0 ? ' · $projected ground markers (height unavailable/unsupported)' : ''}';

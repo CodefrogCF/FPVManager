@@ -96,4 +96,55 @@ void main() {
       expect(const ObstacleFocus(8.4, 46.7, 0, true).limit, 2400);
     },
   );
+  test('stable admission limits distant swaps but immediately admits a nearby cable', () {
+    const focus = ObstacleFocus(8.4, 46.7, 0, false);
+    final old = List.generate(1200, (i) => point('old-$i', 8.4, 46.78));
+    final retained = old.map((f) => f.id).toSet();
+    final better = List.generate(200, (i) => point('new-$i', 8.4, 46.73));
+    final chosen = focus.admit([...old, ...better], retained);
+    expect(chosen.length, 1200);
+    expect(chosen.where((f) => !retained.contains(f.id)).length, 24);
+    final cable = ObstacleFeature(
+      id: 'near-wire',
+      name: 'wire',
+      attributes: {'obstacleType': 'TRANSMISSION_LINE'},
+      parts: [
+        const ObstaclePart('LineString', 'absolute', [
+          [8.3, 46.7, 1000],
+          [8.5, 46.7, 1000],
+        ]),
+      ],
+    );
+    final withCable = focus.admit([...old, ...better, cable], retained);
+    expect(withCable.first.id, cable.id);
+    expect(withCable.length, 1200);
+  });
+  test('rotation alone does not replace equally distant retained objects', () {
+    const focus = ObstacleFocus(8.4, 46.7, 0, false);
+    final south = List.generate(1200, (i) => point('south-$i', 8.4, 46.65));
+    final north = List.generate(1200, (i) => point('north-$i', 8.4, 46.75));
+    final retained = south.map((f) => f.id).toSet();
+    expect(
+      focus.admit([...north, ...south], retained).map((f) => f.id).toSet(),
+      retained,
+    );
+    const quality = ObstacleFocus(8.4, 46.7, 0, true);
+    expect(quality.admit([...north, ...south], retained).length, 2400);
+  });
+  test(
+    'lookahead follows measured velocity and hashes are order independent',
+    () {
+      const focus = ObstacleFocus(8.4, 46.7, 0, false, velocityEast: 1000);
+      expect(focus.predicted.longitude, greaterThan(focus.longitude));
+      expect(focus.predicted.latitude, focus.latitude);
+      expect(
+        ObstacleFocus.populationHash(['a', 'b']),
+        ObstacleFocus.populationHash(['b', 'a']),
+      );
+      expect(
+        ObstacleFocus.populationHash(['a']),
+        isNot(ObstacleFocus.populationHash(['b'])),
+      );
+    },
+  );
 }

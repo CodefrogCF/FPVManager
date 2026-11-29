@@ -1,6 +1,56 @@
 # Changelog
 
-## [0.20.15]
+## [0.20.19] - unreleased
+
+### RF freshness and obstacle coverage verification
+
+- Introduce prioritized near-field RF follow-up queries after movement-related or age-related result expiration.
+- Preserve ongoing RF sampling and existing temporal and spatial validity limits.
+- Extend RF diagnostics with expiration reasons, urgent query starts and transient retries.
+- Introduce deterministic obstacle population hashes across Flutter admission and renderer publication.
+- Track protected obstacle coverage, physical readiness and visual readiness independently.
+- Add strict obstacle coverage verification to adaptive rendering benchmarks.
+- Preserve existing RF sampling precision and failsafe behavior.
+
+## [0.20.18] - unreleased
+
+### Flight startup and physics diagnostics
+
+- Introduce a bounded near-obstacle preparation phase before flight activation.
+- Prioritize geometry preparation for the current spawn position and flight identity.
+- Verify committed renderer revisions and nearby geometry readiness.
+- Preserve bounded fallback behavior for incomplete or unavailable obstacle datasets.
+- Extend startup diagnostics with preparation states and elapsed time.
+- Introduce opt-in profiling of terrain queries, flight forces, wind and collision processing.
+- Preserve fixed-step physics frequency and existing simulation algorithms.
+
+## [0.20.17] - unreleased
+
+### Predictive obstacle streaming and geometry retention
+
+- Introduce velocity-based obstacle lookahead with bounded prediction distance.
+- Preserve nearby obstacle coverage independently of camera orientation.
+- Retain relevant landmarks and previously admitted nearby infrastructure.
+- Preserve stable spatial chunk membership across incremental population changes.
+- Reuse unaffected geometry instances and compatible cached LOD primitives.
+- Update the physical obstacle index incrementally while retaining original collision geometry.
+- Extend obstacle streaming and geometry lifecycle diagnostics.
+
+## [0.20.16] - unreleased
+
+### Quality obstacle budget and stable admission
+
+- Fix the graphics profile accessor conflict that prevented Quality obstacle budgets from being applied.
+- Restore the intended 2400-feature Quality admission limit.
+- Introduce protected near-obstacle and cable admission zones.
+- Add distance-based retention hysteresis and bounded optional feature replacement.
+- Prevent camera rotation from causing unnecessary replacement of similarly relevant obstacles.
+- Reserve bounded admission capacity for large landmarks.
+- Preserve attachment anchors and existing geometry limits.
+- Report incomplete near-obstacle coverage instead of silently treating saturated admission as complete.
+- Add regression coverage for graphics profiles, protected admission and geometry retention.
+
+## [0.20.15] - unreleased
 
 ### Obstacle prioritization and LOD geometry reuse
 
@@ -17,7 +67,7 @@
 - Preserve physical mesh accuracy, source attribution, category filtering and picking identities.
 - Extend performance diagnostics and regression coverage.
 
-## [0.20.14]
+## [0.20.14] - unreleased
 
 ### Headroom-aware infrastructure scheduling
 
@@ -27,7 +77,7 @@
 - Preserve RF reservations, critical collision processing and background-task fairness.
 - Refine bridge discovery pacing on devices with available rendering capacity.
 
-## [0.20.13]
+## [0.20.13] - unreleased
 
 ### Live RF continuity
 
@@ -37,7 +87,7 @@
 - Extend diagnostics with terrain sampling, pose waiting and result publication timings.
 - Preserve RF sampling precision and existing failsafe behavior.
 
-## [0.20.12]
+## [0.20.12] - unreleased
 
 ### Flight startup stability
 
@@ -48,7 +98,7 @@
 - Extend diagnostics for template preparation, geometry publication and synchronization costs.
 - Preserve existing fixed-step flight physics and collision precision.
 
-## [0.20.11]
+## [0.20.11] - unreleased
 
 ### Terrain refinement and bridge availability
 
@@ -61,7 +111,7 @@
 - Preserve existing bridge validation, session caches, world-space continuity and incremental geometry publication.
 - Extend Developer diagnostics and regression coverage for terrain anchor reuse and native geometry availability.
 
-## [0.20.10]
+## [0.20.10] - unreleased
 
 ### Ultra-far obstacle rendering
 
@@ -73,7 +123,7 @@
 - Preserve power-line and cableway geometry without automatic thinning or removal.
 - Extend performance diagnostics with ultra-far model counts and add regression coverage for mesh fidelity, collision invariance and quality recovery.
 
-## [0.20.9]
+## [0.20.9] - unreleased
 
 ### Shared infrastructure scheduling and RF priority
 
@@ -86,7 +136,7 @@
 - Extend Developer diagnostics with per-lane admission, deferral, waiting and processing statistics.
 - Add regression coverage for scheduling fairness, cancellation, RF reservations and provider transitions.
 
-## [0.20.8]
+## [0.20.8] - unreleased
 
 ### Adaptive rendering and infrastructure scheduling
 
@@ -103,7 +153,7 @@
 - Add regression coverage for intermittent streaming, cadence detection, quality recovery, terrain refinement and bridge discovery.
 - Update the performance guide with measured v0.20.7 results and current adaptive rendering behavior.
 
-## [0.20.7]
+## [0.20.7] - unreleased
 
 ### Adaptive rendering
 

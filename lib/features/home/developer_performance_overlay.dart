@@ -39,6 +39,8 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
         final layers = _map(s['layerStats']);
         final infra = _map(s['infrastructure']);
         final vectors = _map(infra['obstacleVectors']);
+        final discovery = _map(infra['obstacleDiscovery']);
+        final startup = _map(s['flightStartup']);
         final models = _map(infra['obstacleModels']);
         final physical = _map(models['physical']);
         final tunnels = _map(infra['schematicTunnels']);
@@ -70,6 +72,8 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             'Physics ${flight['model'] ?? '—'} ${_number(flight['stepHz'])} Hz',
             'Step P95 ${_number(step['p95Ms'], 2)} ms · sub ${_number(flight['lastSubsteps'])}',
             'Queue ${_number(flight['queuedSeconds'], 3)} s · drop ${_number(flight['droppedSeconds'], 3)} s',
+            if (startup.isNotEmpty)
+              'Startup ${startup['state']} · ${_number(startup['waitMs'])} ms',
             'Terrain ${s['terrainState'] ?? '—'}${s['terrainWarning'] == true ? ' · !' : ''} · pending ${_number(s['pendingTerrainTiles'])}',
             'Provider ${s['terrainProvider'] ?? '—'} · peak ${_number(streaming['peak'])}',
             'Tile busy / last ${_number(streaming['activeMs'])}/${_number(streaming['lastBatchMs'])} ms',
@@ -84,6 +88,9 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             if (infra.isNotEmpty) ...[
               'Obs: ${_number(vectors['admittedFeatures'])} · models ready ${_number(models['ready'])}/${_number(models['requested'])}',
               'Obs build/update ${_number(vectors['buildMs'], 1)}/${_number(vectors['updateMs'], 1)} ms',
+              if (discovery.isNotEmpty)
+                'Obs budget ${_number(discovery['featureLimit'])} · +${_number(discovery['admissionAdditions'])}/−${_number(discovery['admissionEvictions'])}',
+              'Near ${_number(vectors['nearReady'])}/${_number(vectors['nearRequested'])} · models ${_number(vectors['nearModelsReady'])}/${_number(vectors['nearModelsRequested'])}',
               'Obs LOD ${_number(models['lodFull'])}/${_number(models['lodMedium'])}/${_number(models['lodFar'])}/${_number(models['lodUltraFar'])} · Δ ${_number(models['triangles'])}/${_number(models['sourceTriangles'])}',
               if (infra['scheduler'] is Map)
                 'Scheduler · RF ${_number(_map(infra['scheduler'])['radioActive'])} · waiting ${_number(_map(infra['scheduler'])['waitingLanes'])}',

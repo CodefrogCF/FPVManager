@@ -9,10 +9,55 @@ class ObstacleFocus {
     this.longitude,
     this.latitude,
     this.heading,
-    this.quality,
-  );
+    this.quality, {
+    this.velocityEast = 0,
+    this.velocityNorth = 0,
+  });
   final double longitude, latitude, heading;
   final bool quality;
+  final double velocityEast, velocityNorth;
+  int get optionalSwaps => quality ? 48 : 24;
+
+  static bool isCable(ObstacleFeature f) =>
+      (f.category == ObstacleCategory.powerLines ||
+          f.category == ObstacleCategory.cableways) &&
+      f.parts.any((p) => p.kind == 'LineString');
+  static double landmarkHeight(ObstacleFeature f) {
+    final height = double.tryParse(f.attributes['maxHeightAGL'] ?? '') ?? 0;
+    return height.isFinite &&
+            height >= 80 &&
+            f.parts.length == 1 &&
+            f.parts.first.kind == 'Point'
+        ? height
+        : 0;
+  }
+
+  bool protectedNear(ObstacleFeature f, {bool retained = false}) =>
+      proximity(f).distance <=
+      (isCable(f) ? 3000 : 1500) + (retained ? 500 : 0);
+  double range(ObstacleFeature f) {
+    final height = landmarkHeight(f);
+    return height > 0 ? math.min(50000.0, height * 400) : 15000.0;
+  }
+
+  // Use measured horizontal velocity, not the direction of the camera, for
+  // lookahead. Never move the safety zone away from the aircraft.
+  ObstacleFocus get predicted {
+    final speed = math.sqrt(
+      velocityEast * velocityEast + velocityNorth * velocityNorth,
+    );
+    final seconds = speed > 0 ? math.min(8.0, 800 / speed) : 0.0;
+    final sx = 111320 * math.max(.01, math.cos(latitude * math.pi / 180));
+    return ObstacleFocus(
+      (longitude + velocityEast * seconds / sx).clamp(-180.0, 180.0).toDouble(),
+      (latitude + velocityNorth * seconds / 111320)
+          .clamp(-89.9, 89.9)
+          .toDouble(),
+      heading,
+      quality,
+    );
+  }
+
   int get limit => quality ? 2400 : 1200;
 
   ({double distance, double forward}) proximity(ObstacleFeature feature) {
@@ -48,47 +93,65 @@ class ObstacleFocus {
     return (distance: best, forward: forward);
   }
 
-  List<ObstacleFeature> rank(
-    Iterable<ObstacleFeature> candidates,
-    Set<String> retained,
-  ) {
-    final scored = <({ObstacleFeature feature, int tier, double score})>[];
+  List<
+    ({
+      ObstacleFeature feature,
+      int tier,
+      double score,
+      double distance,
+      double approach,
+    })
+  >
+  _scores(Iterable<ObstacleFeature> candidates, Set<String> retained) {
+    final scored =
+        <
+          ({
+            ObstacleFeature feature,
+            int tier,
+            double score,
+            double distance,
+            double approach,
+          })
+        >[];
+    final ahead = predicted;
     for (final f in candidates) {
       final p = proximity(f);
-      final height = double.tryParse(f.attributes['maxHeightAGL'] ?? '') ?? 0;
-      final landmark =
-          height.isFinite &&
-          height >= 80 &&
-          f.parts.length == 1 &&
-          f.parts.first.kind == 'Point';
-      final cable =
-          (f.category == ObstacleCategory.powerLines ||
-              f.category == ObstacleCategory.cableways) &&
-          f.parts.any((p) => p.kind == 'LineString');
-      final near = p.distance <= 1500 || (cable && p.distance <= 3000);
-      final range = landmark ? math.min(50000.0, height * 400) : 15000.0;
-      if (p.distance > range) continue;
-      // Near hazards first (including lines crossing the aircraft vicinity),
-      // then prominent visible landmarks, then direction-weighted local detail.
+      final old = retained.contains(f.id);
+      final height = landmarkHeight(f);
+      final landmark = height > 0;
+      final cable = isCable(f);
+      final near = p.distance <= (cable ? 3000 : 1500);
+      final heldNear = old && p.distance <= (cable ? 3500 : 2000);
+      // A retained landmark cannot exceed its real model range. Local detail
+      // gets a small exit margin, never an unbounded session cache.
+      if (p.distance > range(f) + (old && !landmark ? 500 : 0)) continue;
       final tier = near
           ? 0
-          : landmark && (p.forward > -.15 || retained.contains(f.id))
+          : heldNear
           ? 1
-          : 2;
-      final direction = near
-          ? 1.0
-          : p.forward > .5
-          ? .6
+          : landmark && (p.forward > -.15 || old)
+          ? 2
+          : 3;
+      final direction = p.forward > .5
+          ? .75
           : p.forward < -.2
-          ? 1.5
+          ? 1.3
           : 1.0;
-      final score =
-          p.distance *
-          direction *
-          (cable ? .65 : 1) *
-          (retained.contains(f.id) && !near ? .85 : 1) /
-          (landmark && !near ? math.max(1, height / 80) : 1);
-      scored.add((feature: f, tier: tier, score: score));
+      final forecast = ahead.proximity(f).distance;
+      final approach = math.min(p.distance, forecast + 250);
+      final score = near || heldNear
+          ? p.distance
+          : approach *
+                direction *
+                (cable ? .65 : 1) /
+                (landmark ? math.max(1, height / 80) : 1);
+      scored.add((
+        feature: f,
+        tier: tier,
+        score: score,
+        distance: p.distance,
+        approach: approach,
+      ));
     }
     scored.sort((a, b) {
       final tier = a.tier.compareTo(b.tier);
@@ -96,6 +159,88 @@ class ObstacleFocus {
       final score = a.score.compareTo(b.score);
       return score != 0 ? score : a.feature.id.compareTo(b.feature.id);
     });
-    return scored.map((s) => s.feature).toList();
+    return scored;
+  }
+
+  List<ObstacleFeature> rank(
+    Iterable<ObstacleFeature> candidates,
+    Set<String> retained,
+  ) => _scores(candidates, retained).map((s) => s.feature).toList();
+
+  /// Protected entrants bypass the optional exchange budget. All other
+  /// previously admitted features survive unless a genuinely better candidate
+  /// replaces them, or they leave coverage. No dependence on input order.
+  List<ObstacleFeature> admit(
+    Iterable<ObstacleFeature> candidates,
+    Set<String> retained,
+  ) {
+    final scored = _scores(candidates, retained);
+    final chosen = <String>{};
+    void add(ObstacleFeature f) {
+      if (chosen.length < limit) chosen.add(f.id);
+    }
+
+    for (final s in scored.where((s) => s.tier <= 1)) {
+      add(s.feature);
+    }
+    // Separate bounded landmark reserve, after immediate hazards.
+    final landmarkReserve = quality ? 160 : 80;
+    final landmarks = scored.where((s) => s.tier == 2).toList();
+    for (final s in [
+      ...landmarks.where((s) => retained.contains(s.feature.id)),
+      ...landmarks.where((s) => !retained.contains(s.feature.id)),
+    ].take(landmarkReserve)) {
+      add(s.feature);
+    }
+    for (final s in scored.where((s) => retained.contains(s.feature.id))) {
+      add(s.feature);
+    }
+    for (final s in scored) {
+      add(s.feature);
+    }
+    var exchanges = 0;
+    final victims = scored.reversed
+        .where(
+          (s) =>
+              s.tier == 3 &&
+              retained.contains(s.feature.id) &&
+              chosen.contains(s.feature.id),
+        )
+        .toList();
+    var victimIndex = 0;
+    for (final s in scored) {
+      if (exchanges >= optionalSwaps || victimIndex >= victims.length) break;
+      if (chosen.contains(s.feature.id)) continue;
+      final victim = victims[victimIndex];
+      // A turn alone cannot swap equally distant objects back and forth.
+      // Require actual spatial/forecast improvement as well as view score.
+      if (s.tier > victim.tier ||
+          s.score >= victim.score * .65 ||
+          s.approach >= victim.approach * .85) {
+        continue;
+      }
+      chosen.remove(victim.feature.id);
+      chosen.add(s.feature.id);
+      victimIndex++;
+      exchanges++;
+    }
+    return scored
+        .where((s) => chosen.contains(s.feature.id))
+        .map((s) => s.feature)
+        .toList();
+  }
+
+  /// Deterministic 32-bit hash for coverage comparison; no raw coordinates or
+  /// source IDs are included in the performance export.
+  static int populationHash(Iterable<String> ids) {
+    var hash = 0x811c9dc5;
+    for (final id in ids.toSet().toList()..sort()) {
+      for (final unit in [...id.codeUnits, 0]) {
+        // Split the FNV multiplication to stay exact on Dart compiled to JS.
+        hash = ((hash ^ unit) & 0xffffffff);
+        hash = ((hash * 0x193) + ((hash & 0xff) << 24)) & 0xffffffff;
+      }
+    }
+    return hash;
   }
 }

@@ -632,3 +632,51 @@ baseline, S22 fixed/adaptive FPS were 55.81/56.31, and S25 Ultra 89.46/90.75.
 The S22 manual flight had 31.52 median FPS, 66.70 ms median frame P95,
 87/102 valid RF snapshots and 2.332 s dropped simulation time. Device validation
 of the new changes remains outstanding.
+
+### Stable obstacle streaming and flight preparation (0.20.16–0.20.19)
+
+The 0.20.15 S22 measured benchmark phases created and removed 16,689 obstacle
+features and built 936 model chunks. Only 22/312 snapshots had complete model
+readiness. The manual S22 flight measured 20.33 median FPS, 102.05 ms median
+frame P95, 2.377 s dropped simulation time and 98/104 valid RF snapshots.
+The Quality profile incorrectly used the Balanced limit due to a duplicate
+JavaScript accessor/method name. These measurements are a regression baseline,
+not a prediction of the new performance.
+
+Flight admission now reads the actual graphics profile: 1,200 visible features
+in other profiles and 2,400 in Quality, plus the existing bounded attachment
+budget. Protect objects within 1.5 km and cable segments within 3 km, with a
+500 m retention margin. Use actual horizontal velocity for up to eight seconds
+of lookahead, capped at 800 m. Retain previously admitted landmarks within their
+model range and reserve up to 80/160 landmark slots after near hazards. Outside
+protected admissions, exchange at most 24/48 retained features per selection;
+require a 35% score and 15% approach-distance improvement for optional swaps.
+Source/category/coverage changes and near entrants may exceed this exchange
+budget. Hard feature, geometry and candidate limits still apply; report partial
+near coverage rather than claim complete coverage if a known near feature is
+omitted or the separate near query saturates. This is not a separate unlimited
+physical obstacle pool, nor does it introduce cable collision geometry.
+
+Spatial chunk membership retains surviving instances instead of repacking
+unrelated chunks. Unchanged physical index records retain their original mesh
+and transform; LOD does not control collision fidelity. The existing ready
+replacement and LOD cache mechanisms remain in place. During flight entry,
+request near obstacle preparation for the current flight and renderer revision.
+After the existing shader preparation, wait up to four additional seconds for
+known near geometry and visual readiness. Disabled, unavailable, partial and
+timeout states remain explicit in startup diagnostics; flight can proceed on
+these fallback paths, so this does not guarantee a stall-free or fully populated
+scene. No physics time after activation is discarded by the preparation logic.
+
+Opt-in physics phase instrumentation records calls, total and maximum elapsed
+time, including terrain, wind, forces and collision processing. Nested timings
+are inclusive; do not sum all phases as mutually exclusive CPU costs. RF
+near-field expiry and superseded results request a bounded urgent follow-up
+without changing spatial/temporal validity limits or terrain sampling precision.
+Use `adaptive-rendering-v5` for the existing four cases. The coverage summary
+adds distinct population hashes, matched renderer/admission revisions and known
+near physical/visual readiness. Strict coverage is a separate flag from the
+legacy infrastructure check, and only covers known candidates from the source,
+not real-world completeness. Compare identical routes, obstacle settings and
+profiles. Verify new Quality coverage, rotation, long-range landmarks, startup
+fallbacks and manual RF continuity on physical devices.

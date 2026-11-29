@@ -89,7 +89,21 @@
         if(templatesPrepared)return;
         for(const asset of Object.keys(catalog??{})){
             if(!valid())return;
-            const t=template(asset);if(t){physicalTemplate(t);visualTemplate(t,3);}
+            const t=template(asset);if(!t)continue;
+            physicalTemplate(t);await yieldWork();if(!valid())return;
+            if(!lodTemplates.has(t)){
+                const medium=reduced(t,.018);await yieldWork();if(!valid())return;
+                const far=reduced(t,.045);await yieldWork();if(!valid())return;
+                if(!lodTemplates.has(t))lodTemplates.set(t,[t,medium,far.indices.length<medium.indices.length?far:medium]);
+            }
+            const variants=lodTemplates.get(t);
+            if(!variants[3]){
+                let ultra=variants[2];for(const step of [.09,.16,.25]){
+                    const candidate=reduced(t,step);if(candidate.indices.length<ultra.indices.length)ultra=candidate;
+                    await yieldWork();if(!valid())return;
+                }
+                variants[3]??=ultra;
+            }
             await yieldWork();
         }
         if(valid())templatesPrepared=true;
@@ -101,13 +115,26 @@
         const arr=p=>[p.x,p.y,p.z];
         function replace(items){if(!hitTriangle)return;
             if(items.length===records.size&&items.every(item=>records.get(item.id)?.sig===(item.physicalSignature??item.signature)))return;
-            const start=metrics?performance.now():0,next=new Map(),index=new Map();let changed=false;
+            const start=metrics?performance.now():0,next=new Map();let changed=false;
+            // Prepare new transforms first; unchanged world-space records and
+            // their cell membership are retained even while visuals rebuild.
             for(const item of items){const sig=item.physicalSignature??item.signature;let r=records.get(item.id);
                 if(r?.sig!==sig){const mesh=physicalTemplate(item.t),radius=mesh.extent*item.entry.agl;
-                    r={sig,mesh,scale:item.entry.agl,entity:item.entity,position:arr(item.position),radius,inverse:C.Matrix4.inverse(modelMatrix(C,item.position,item.entry.agl),new C.Matrix4())};changed=true;if(metrics)metrics.builds++;}
-                next.set(item.id,r);cells(r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),key=>{if(!index.has(key))index.set(key,[]);index.get(key).push(r);});}
-            if(changed||records.size!==next.size||[...records.keys()].some(id=>!next.has(id)))revision++;
-            records=next;grid=index;if(metrics)metrics.buildMs+=performance.now()-start;
+                    r={sig,mesh,scale:item.entry.agl,entity:item.entity,position:arr(item.position),radius,inverse:C.Matrix4.inverse(modelMatrix(C,item.position,item.entry.agl),new C.Matrix4()),cells:[]};
+                    cells(r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),key=>r.cells.push(key));
+                    changed=true;if(metrics)metrics.builds++;
+                }else if(metrics)metrics.reusedRecords++;
+                next.set(item.id,r);
+            }
+            for(const [id,old] of records)if(next.get(id)!==old){
+                changed=true;for(const key of old.cells){const bucket=grid.get(key);bucket?.delete(old);if(!bucket?.size)grid.delete(key);}
+                if(metrics)metrics.removedRecords++;
+            }
+            for(const [id,r] of next)if(records.get(id)!==r){
+                for(const key of r.cells){if(!grid.has(key))grid.set(key,new Set());grid.get(key).add(r);}
+            }
+            if(changed)revision++;
+            records=next;if(metrics)metrics.buildMs+=performance.now()-start;
         }
         function collision(from,to,radius=.25){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
             const start=metrics?performance.now():0;if(metrics)metrics.queries++;
@@ -125,8 +152,8 @@
                 }return false;
             }finally{if(metrics)metrics.queryMs+=performance.now()-start;}
         }
-        return {replace,collision,available:!!hitTriangle,revision:()=>revision,entities:()=>[...records.values()].map(r=>r.entity),
-            setDiagnosticsEnabled(v){if(v)metrics??={builds:0,buildMs:0,queries:0,queryMs:0,candidates:0,triangleTests:0,contacts:0};else metrics=null;},
+        return {replace,collision,available:!!hitTriangle,has:id=>records.has(id),revision:()=>revision,entities:()=>[...records.values()].map(r=>r.entity),
+            setDiagnosticsEnabled(v){if(v)metrics??={builds:0,buildMs:0,reusedRecords:0,removedRecords:0,queries:0,queryMs:0,candidates:0,triangleTests:0,contacts:0};else metrics=null;},
             diagnostics(){return metrics?{...metrics,available:!!hitTriangle,objects:records.size,cells:grid.size,triangles:[...records.values()].reduce((n,r)=>n+r.mesh.triangles,0)}:null;}};
     }
     function supports(C,viewer){return !!(catalog&&C.Primitive&&C.Geometry&&C.GeometryInstance&&C.PerInstanceColorAppearance&&
@@ -161,10 +188,32 @@
         return {id:entity.id,key,entity,positions,width,color,cell:cell(first),vertices:positions.length,
             signature:JSON.stringify([width,color.red,color.green,color.blue,color.alpha,positions.map(v=>[v.x,v.y,v.z])])};
     }
-    function partition(items,limit=MAX_VERTICES){
+    function partition(items,limit=MAX_VERTICES,previous=null){
         const cells=new Map(),result=new Map();
         for(const item of items){if(!cells.has(item.cell))cells.set(item.cell,[]);cells.get(item.cell).push(item);}
         for(const [key,members] of cells){members.sort((a,b)=>a.key.localeCompare(b.key)||a.id.localeCompare(b.id));
+            if(previous){
+                const byId=new Map(members.map(i=>[i.id,i])),assigned=new Set(),slots=new Map();
+                // Keep surviving members in their old slot; removing the first
+                // object must not shift all following chunks in a dense cell.
+                for(const [oldKey,oldItems] of previous){
+                    if(!oldKey.startsWith(`${key}/`))continue;
+                    const index=Number(oldKey.slice(key.length+1));
+                    if(!Number.isSafeInteger(index)||index<0)continue;
+                    const slot={items:[],vertices:0};
+                    for(const old of oldItems){const item=byId.get(old.id),n=item?.partitionVertices??item?.vertices;
+                        if(!item||assigned.has(item.id)||slot.items.length>=MAX_INSTANCES||slot.vertices+n>limit)continue;
+                        slot.items.push(item);slot.vertices+=n;assigned.add(item.id);}
+                    if(slot.items.length)slots.set(index,slot);
+                }
+                for(const item of members){if(assigned.has(item.id))continue;const n=item.partitionVertices??item.vertices;
+                    let index=[...slots.keys()].sort((a,b)=>a-b).find(i=>slots.get(i).items.length<MAX_INSTANCES&&slots.get(i).vertices+n<=limit);
+                    if(index===undefined){index=0;while(slots.has(index))index++;slots.set(index,{items:[],vertices:0});}
+                    const slot=slots.get(index);slot.items.push(item);slot.vertices+=n;
+                }
+                for(const [index,slot] of slots){slot.items.sort((a,b)=>a.key.localeCompare(b.key)||a.id.localeCompare(b.id));result.set(`${key}/${index}`,slot.items);}
+                continue;
+            }
             let part=[],vertices=0,index=0;
             const flush=()=>{if(part.length){result.set(`${key}/${index++}`,part);part=[];vertices=0;}};
             for(const item of members){if(part.length>=MAX_INSTANCES||vertices+(item.partitionVertices??item.vertices)>limit)flush();part.push(item);vertices+=item.partitionVertices??item.vertices;}
@@ -224,7 +273,11 @@
         const matches=(batch,items)=>!!batch&&!batch.hidden.size&&same(batch.items,items);
         function reconcile(items){
             if(!enabled||disposed)return;
-            desired=partition(items,kind==='line'?MAX_LINE_VERTICES:MAX_VERTICES);
+            desired=partition(items,kind==='line'?MAX_LINE_VERTICES:MAX_VERTICES,kind==='model'?desired:null);
+            if(kind==='model'){
+                const nearest=part=>part.reduce((n,i)=>Math.min(n,i.distance??Infinity),Infinity);
+                desired=new Map([...desired].sort((a,b)=>nearest(a[1])-nearest(b[1])||a[0].localeCompare(b[0])));
+            }
             // Sparse lines already benefit from Cesium's Entity batching. Do
             // not split them into extra single-purpose collections.
             if(kind==='line')for(const [key,part] of desired)if(part.length<4)desired.delete(key);
