@@ -219,6 +219,7 @@
             navigation(point){const next=point&&[point.latitude,point.longitude,point.agl].every(Number.isFinite)?point:null;
                 if(!next&&navigation||next&&!navigation)dirty=true;navigation=next;},
             terrainChanged(){terrain.clear();environment.configure(data,environmentSettings);dirty=true;},
+            benchmarkConfiguration(){return {affectFlight,environment:environmentSettings,field:data};},
             environmentStats(){return environment.stats();},
             performance(value){if(!Object.hasOwn(density,value))throw Error('Invalid wind graphics profile');
                 if(profile!==value){profile=value;dirty=true;}},

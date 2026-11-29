@@ -728,14 +728,33 @@ current-pose RF profiles earlier. It never publishes a predicted result or
 relaxes spatial/temporal freshness. Existing exact sample and terrain tile reuse
 remain subject to provider and resolution checks.
 
-The **Acro: physics / collision diagnostics** matrix (`active-acro-physics-v1`)
-runs the four profiling/collision combinations plus terrain-drop, model-approach
-and ridge-passage scripts. The route determines initial pose, heading and
-duration, not the flown trajectory. Use a suitable start and heading for the
-intended obstacle or ridge, and inspect actual contact counters and sampled
-clear-to-obstructed RF transitions. A completed script is not proof of contact:
-`scenarioValidation: not-exercised` means the target event was not observed.
-Protected obstacle IDs are exported at the beginning and end with the associated
-position and renderer report information; compare equal poses and matching
-source/category settings, not unrelated moving snapshots. Each case has a
-warmup and measured flight; start with one repetition (seven measured flights).
+The **Acro: physics / collision diagnostics** matrix (`active-acro-physics-v2`)
+uses eight cases: four profiling/collision comparisons, terrain drop, targeted
+model approach, real ridge passage and controlled RF regression. The route
+supplies the initial location, not the flown path. One repetition uses 60 s per
+pass; multiple repetitions use 50 s, sampled every 1.5 s. The first four cases
+start at at least 100 m AGL and climb toward 180 m AGL (or 30 m above a higher
+spawn) before rolling, flipping, diving and changing direction. Each maneuver
+has a recovery phase; insufficient clearance prevents continued maneuvering.
+The model scenario approaches a triangle on a ready physical obstacle from a
+lower spawn and validates a sweep against that same feature and transform. No
+suitable target or no contact is not-exercised. Controlled RF uses fixed
+synthetic clear/obstructed terrain assessments through the RF estimator and
+real failsafe controller; it does not verify geographic terrain sampling.
+The separate ridge case uses live RF. Exported effective settings, wind fields,
+initial/final states and bounded events support comparison across devices.
+
+Compatible Structures working sets are retained across physics cases, unlike
+fresh-tileset Structures tuning benchmarks. Compatible obstacle admission is
+retained between benchmark passes and briefly across ordinary flight exits.
+Terrain shader warmup reuse is conditional on matching context and shader
+options and already compiled programs. Bridge hints group validated supports
+by section; all heights continue to require existing source validation.
+Canonical generated KML IDs use SHA-256 over exact IEEE-754 coordinates, ordered
+geometry parts and sorted relevant attributes. Explicit source IDs remain
+unchanged. Identical generated features retain duplicate ordinals. The cache
+migration stages a replacement generation and publishes it only on success;
+legacy snapshots remain usable if migration fails. Dataset fingerprints and
+per-feature geometry/content hashes are exported with acknowledged protected
+reports. Compare matching datasets and poses; pending revisions are not evidence
+of missing geometry. Raw source IDs or changed geometry can still differ.

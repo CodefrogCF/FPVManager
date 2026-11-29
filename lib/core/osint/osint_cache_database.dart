@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:crypto/crypto.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -241,6 +242,83 @@ class OsintCacheDatabase extends GeneratedDatabase {
           ]);
         }
       });
+
+  /// Rewrite a staging or legacy generation without altering the published
+  /// snapshot until the complete replacement has been checked. No network needed.
+  Future<ObstacleSnapshot> canonicalObstacleSnapshot(
+    ObstacleSnapshot source,
+  ) async {
+    if (source.metadata['identityVersion'] == '1') return source;
+    final target = '${source.key}-canonical-v1';
+    await discardObstacles(target);
+    try {
+      String? after;
+      final fingerprints = <String>[];
+      var count = 0;
+      final duplicates = <String, int>{};
+      while (true) {
+        final rows = await customSelect(
+          'SELECT id, payload FROM obstacles WHERE snapshot=? '
+          '${after == null ? "" : "AND id>? "}ORDER BY id LIMIT 250',
+          variables: [Variable(source.key), if (after != null) Variable(after)],
+        ).get();
+        if (rows.isEmpty) break;
+        final batch = <ObstacleFeature>[];
+        for (final row in rows) {
+          var feature = ObstacleFeature.fromJson(
+            jsonDecode(row.read<String>('payload')) as Map<String, dynamic>,
+          ).canonicalized();
+          if (feature.id.startsWith('obstacle-v1-')) {
+            final occurrence = duplicates.update(
+              feature.id,
+              (v) => v + 1,
+              ifAbsent: () => 0,
+            );
+            if (occurrence > 0) {
+              feature = ObstacleFeature(
+                id: '${feature.id}-dup$occurrence',
+                name: feature.name,
+                attributes: feature.attributes,
+                parts: feature.parts,
+              );
+            }
+          }
+          fingerprints.add('${feature.id}:${feature.contentSha256}');
+          batch.add(feature);
+        }
+        await stageObstacles(target, batch);
+        count += batch.length;
+        after = rows.last.read<String>('id');
+        await Future<void>.delayed(Duration.zero);
+      }
+      if (count != source.count) {
+        throw StateError('Incomplete obstacle identity migration');
+      }
+      fingerprints.sort();
+      final digest = sha256
+          .convert(utf8.encode(fingerprints.join('\n')))
+          .toString();
+      return ObstacleSnapshot(
+        key: target,
+        assetUrl: source.assetUrl,
+        checksum: source.checksum,
+        sourceUpdated: source.sourceUpdated,
+        fetchedAt: source.fetchedAt,
+        checkedAt: source.checkedAt,
+        count: count,
+        skipped: source.skipped,
+        metadata: {
+          ...source.metadata,
+          'identityVersion': '1',
+          'datasetSha256': digest,
+        },
+      );
+    } catch (_) {
+      await discardObstacles(target);
+      rethrow;
+    }
+  }
+
   Future<void> discardObstacles(String key) =>
       customStatement('DELETE FROM obstacles WHERE snapshot=?', [key]);
   Future<void> publishObstacles(ObstacleSnapshot snapshot) =>

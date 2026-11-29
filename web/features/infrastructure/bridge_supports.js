@@ -338,7 +338,26 @@
                 Math.abs(confirmed.heights[1]-(record.support.top+.1))<=.25;
         };
         const usableRecord=record=>record&&(now()-record.at<FLIGHT_DECK_TTL||sessionValidated(record));
-        const retainedPool=()=>sessionReuse?[...supports,...[...validatedSupports.values()].filter(sessionValidated).map(r=>r.support).filter(p=>!supports.some(q=>q.id===p.id))]:supports;
+        const retainedPool=()=>{
+            if(!sessionReuse)return supports;
+            const seen=new Set(supports.map(p=>p.id)),pool=supports.slice();
+            for(const r of validatedSupports.values())if(sessionValidated(r)&&!seen.has(r.support.id)){seen.add(r.support.id);pool.push(r.support);}
+            return pool;
+        };
+        // Prioritize section endpoints and midpoint, not dozens of piers on
+        // the same validated bridge. Coordinates are hints, not new evidence.
+        function sectionHints(center,priority){
+            const sections=new Map();
+            for(const record of validatedSupports.values())if(sessionValidated(record)&&distance(record.support,center)<=RADIUS+100){
+                const key=record.support.sourceId??record.support.id;
+                if(!sections.has(key))sections.set(key,[]);sections.get(key).push(record.support);
+            }
+            const hints=[];for(const members of sections.values()){
+                members.sort((a,b)=>a.longitude-b.longitude||a.latitude-b.latitude);
+                for(const index of new Set([0,Math.floor(members.length/2),members.length-1]))hints.push(members[index]);
+            }
+            return hints.sort((a,b)=>priority(a)-priority(b)).slice(0,12);
+        }
         function storeObservation(key,entry){observations.delete(key);observations.set(key,entry);while(observations.size>DECK_LIMIT)observations.delete(observations.keys().next().value);}
         function storeConfirmed(key,entry){confirmedDecks.delete(key);confirmedDecks.set(key,entry);
             while(confirmedDecks.size>DECK_LIMIT)confirmedDecks.delete(confirmedDecks.keys().next().value);}
@@ -909,7 +928,7 @@
                     if(structuresEnabled&&discoverBridges&&(!getDeckTileset||getDeckTileset())){
                         try{
                             const hintBridges=discoveryV2?[...local.bridges,...(cache&&distance(center,cache.center)<250?cache.data.bridges:[])].filter(b=>!mappedOnlyBridge(b)):[];
-                            const hints=hintBridges.flatMap(b=>b.coordinates.filter((_,i)=>i===0||i===Math.floor(b.coordinates.length/2)||i===b.coordinates.length-1))
+                            const hints=[...sectionHints(center,priority),...hintBridges.flatMap(b=>b.coordinates.filter((_,i)=>i===0||i===Math.floor(b.coordinates.length/2)||i===b.coordinates.length-1))]
                                 .filter(p=>distance(p,center)<=RADIUS+100).sort((a,b)=>priority(a)-priority(b)).slice(0,24);
                             native=await discoverBridges(center,signal,{ahead,hints})||native;
                         }
@@ -1048,7 +1067,7 @@
                     const canPublish=()=>reuseFlightDeck&&token===revision&&!signal.aborted&&!disposed&&enabled&&!frozen&&ready()&&
                         progressEpoch===deckEpoch&&getDeckTileset?.()===selected;
                     const flushProgress=(force=false)=>{
-                        if(!canPublish()||!dirty||(!force&&now()-lastPublish<250))return;
+                        if(!canPublish()||!dirty||(!force&&now()-lastPublish<(discoveryV2&&supports.length?1000:250)))return;
                         const merged=mergeRetained([...partial.values()],[...unobserved,...previous]);
                         draw(merged.sort((a,b)=>priority(a)-priority(b)).slice(0,BUDGETS[profile]));
                         lastPublish=now();dirty=false;if(metrics)metrics.progressPublishes++;
@@ -1194,7 +1213,7 @@
                 const hash=items=>idHash([...items].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius])).join(''));
                 const readyById=new Map(shown.map(p=>[p.id,signature(p)]));const current=supports.filter(p=>readyById.get(p.id)===signature(p)).length;
                 const resident=batches.reduce((n,b)=>n+b.items.length,0);
-                return {...metrics,supportTransformHash:hash(supports),publishedTransformHash:hash(shown),sessionSupportEntries:validatedSupports.size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:shown.length,computedSupports:supports.length,primitives:batches.length,instances:shown.length,
+                return {...metrics,supportTransformHash:hash(supports),publishedTransformHash:hash(shown),sessionSupportEntries:validatedSupports.size,sessionSections:new Set([...validatedSupports.values()].filter(sessionValidated).map(r=>r.support.sourceId??r.support.id)).size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:shown.length,computedSupports:supports.length,primitives:batches.length,instances:shown.length,
                 spatialChunks:active.length,desiredChunks:desired.size,pendingChunks:batches.length-active.length,
                 queuedChunks:[...desired].filter(([k,items])=>!same(groups.get(k)?.active,items)&&!same(groups.get(k)?.pending,items)).length,
                 currentSupports:current,unpublishedSupports:supports.length-current,geometryReady:hidden()||(current===supports.length&&[...desired].every(([k,items])=>same(groups.get(k)?.active,items))),

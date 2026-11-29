@@ -386,7 +386,7 @@
                 for(const key of Object.keys(layers))mapLayers[key]=key==='structures'?(command.structures??mapLayers.structures):command[key];
                 applyLayers(command.retry);return {};
             },
-            benchmark(command,tuning=null){
+            benchmark(command,tuning=null,preserveCompatible=false){
                 if(disposed)return {};
                 if(command!==null&&Object.keys(layers).some(key=>typeof command[key]!=='boolean'))throw Error('Invalid benchmark layers');
                 const next=validateStructureTuning(tuning);
@@ -394,7 +394,10 @@
                 // Each tuning case starts with its own tileset working set. The
                 // normal layer A/B benchmark still retains its resident cache.
                 // HTTP/browser caches are not flushed. Warmup follows this call.
-                if(next||benchmarkStructureTuning){
+                const compatible=preserveCompatible&&next&&benchmarkStructureTuning&&
+                    JSON.stringify(next)===JSON.stringify(benchmarkStructureTuning)&&
+                    Object.keys(layers).every(key=>command?.[key]===benchmarkLayers?.[key]);
+                if(!compatible&&(next||benchmarkStructureTuning)){
                     release(layers.structures);layers.structures.phase='hidden';layers.structures.failed=false;
                 }
                 benchmarkLayers=command===null?null:{...command};

@@ -705,8 +705,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                   Text(
                     matrixSelection == 6
                         ? (german
-                              ? 'Sieben Acro-Varianten: Profiling/Kollisionen, Terrain-Drop, Modellanflug und Geländekante. Kontakte und RF-Unterbrechungen hängen von Startposition und Ausrichtung ab.'
-                              : 'Seven Acro cases: profiling/collisions, terrain drop, model approach and ridge passage. Contacts and RF interruptions depend on spawn and heading.')
+                              ? 'Acht Acro-Varianten: Höhengewinn und Manöver, Terrain-Drop, gezielter Modellanflug, Geländekante und kontrollierter RF-Test. 50–60 s je Flug; Zielereignisse werden separat verifiziert.'
+                              : 'Eight Acro cases: climb and maneuvers, terrain drop, targeted model approach, ridge passage and controlled RF test. 50–60 s per flight; target events are verified separately.')
                         : matrixSelection == 5
                         ? (german
                               ? 'Vier Varianten mit echter Advanced Physics im GPS-Modus: Detail-Profiling an/aus, Modellkollisionen an/aus. Die Route bestimmt Start und Ausrichtung; feste Steuerinputs bestimmen den Flug. Kein Kamerarotationstest.'

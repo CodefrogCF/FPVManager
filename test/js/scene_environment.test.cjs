@@ -408,6 +408,8 @@ test('structure tuning overrides only structures, recreates working set per case
     assert.equal(tuned.maximumScreenSpaceError,40);assert.equal(tuned.cacheBytes,16*1024*1024);assert.equal(tuned.maximumCacheOverflowBytes,4*1024*1024);
     assert.equal(tuned.dynamicScreenSpaceErrorFactor,24);assert.equal(tuned.foveatedConeSize,.1);
     assert.equal(f.manager.buildingsTileset(),building);
+    f.manager.benchmark(layers,tuning,true);await flush();
+    assert.equal(f.manager.structuresTileset(),tuned);assert.equal(tuned.isDestroyed(),false);
     for(const invalid of [{...tuning,sse:1},{...tuning,cacheMiB:999},{...tuning,bridgeSupports:'false'},{...tuning,extra:true}]){
         assert.throws(()=>f.manager.benchmark(layers,invalid),/Invalid benchmark structure tuning/);
         assert.equal(f.manager.structuresTileset(),tuned);

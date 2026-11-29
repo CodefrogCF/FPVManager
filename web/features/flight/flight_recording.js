@@ -226,7 +226,7 @@
         async function prepareBenchmark(command,signal){
             if(loading||flight||benchmarkAbort)throw Error('Stop replay before preparing benchmark');
             const limit=command.benchmarkLimitSeconds;
-            if(![35,60].includes(limit))throw Error('Invalid benchmark duration limit');
+            if(![35,50,60].includes(limit))throw Error('Invalid benchmark duration limit');
             benchmarkFlight=null;
             const pending=new AbortController();benchmarkAbort=pending;
             const cancel=()=>pending.abort();
@@ -242,7 +242,7 @@
                 // Freeze terrain-relative waypoint heights and use the same prefix
                 // of the trajectory for every warmup and measured pass.
                 next.points=next.points.map(p=>({...p,agl:null}));
-                next.duration=Math.min(limit,sourceDuration);
+                next.duration=command.activeAcroBenchmark===true?limit:Math.min(limit,sourceDuration);
                 benchmarkFlight=next;return {duration:next.duration,sourceDuration,recorded:next.recorded};
             }finally{signal?.removeEventListener('abort',cancel);if(benchmarkAbort===pending)benchmarkAbort=null;}
         }
@@ -281,11 +281,14 @@
                 // each pass must start from exactly the same terrain/altitude.
                 const usePhysics=command.benchmark===true&&command.activePhysics===true;
                 if(command.activePhysics===true&&!usePhysics)throw Error('Active physics requires benchmark');
-                const acro=usePhysics&&command.physicsInputScript==='acro-stick-six-phases-v1';
+                const targeted=usePhysics&&command.physicsInputScript==='acro-targeted-v2';
+                const acro=targeted||usePhysics&&command.physicsInputScript==='acro-stick-six-phases-v1';
                 const scenario=acro?(command.physicsScenario??'maneuvers'):'maneuvers';
-                if(!['maneuvers','terrain-drop','model-approach','ridge-passage'].includes(scenario))throw Error('Invalid active flight scenario');
-                const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl,flightMode:acro?'acro':'gps'};
-                const controls=usePhysics?{script:acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
+                if(!['maneuvers','terrain-drop','model-approach','ridge-passage',...(targeted?['rf-regression']:[])].includes(scenario))throw Error('Invalid active flight scenario');
+                const spawnAgl=targeted?(scenario==='maneuvers'?Math.max(100,agl):scenario==='model-approach'?Math.min(35,agl):scenario==='rf-regression'?Math.max(100,agl):agl):agl;
+                const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl:spawnAgl,flightMode:acro?'acro':'gps'};
+                if(targeted&&scenario==='rf-regression')settings.failsafe={...settings.failsafe,enabled:true,mode:'hold',lossThreshold:.2,recoveryThreshold:.45,activationDelaySeconds:.6,recoveryDelaySeconds:.6,autoRecover:true};
+                const controls=usePhysics?{script:targeted?'acro-targeted-v2':acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
                 if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}
                 const options=command.benchmark===true?{benchmarkGround:terrain,...(controls?{benchmarkControls:controls}:{})}:undefined;
                 const started=await simulator.start(settings,pending.signal,options);

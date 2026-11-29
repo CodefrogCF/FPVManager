@@ -40,7 +40,17 @@ class ObstacleMapController extends ChangeNotifier {
   ObstacleFocus? _focus;
   List<ObstacleFeature> _landmarks = [];
   ObstacleViewport? _landmarkCoverage;
-  Timer? _debounce;
+  Timer? _debounce, _residencyExpiry;
+  bool _keepFlightResidency = false;
+  bool get _compatibleResidency {
+    final key = provider.status.dataset?.data.key;
+    final names = categories.map((c) => c.name).toList()..sort();
+    return key != null &&
+        _admissionKey == jsonEncode([key, names, vectorsVisible]) &&
+        _rendered.isNotEmpty &&
+        vectorsVisible;
+  }
+
   int? _runningViewport;
   bool _queuedFocus = false;
   int _revision = 0, _query = 0;
@@ -111,6 +121,29 @@ class ObstacleMapController extends ChangeNotifier {
           'reportPending': _pendingReportId == null ? 0 : 1,
           'nearObstaclePopulationHash': ?_reportedNearHash,
         };
+  Map<String, Object?> get datasetIdentity {
+    final snapshot = provider.status.dataset?.data;
+    return {
+      'identityVersion': snapshot?.metadata['identityVersion'],
+      'datasetSha256': snapshot?.metadata['datasetSha256'],
+      'sourceChecksum': snapshot?.checksum,
+      'sourceUpdated': snapshot?.sourceUpdated?.toIso8601String(),
+      'featureCount': snapshot?.count,
+    };
+  }
+
+  List<Map<String, Object?>> protectedFeatureFingerprints(
+    Iterable<String> ids,
+  ) => [
+    for (final id in ids)
+      if (_rendered[id] case final ObstacleFeature feature)
+        {
+          'id': id,
+          'geometrySha256': feature.geometrySha256,
+          'contentSha256': feature.contentSha256,
+          'bounds': [feature.west, feature.south, feature.east, feature.north],
+        },
+  ];
   bool get wmsVisible =>
       _benchmarkExtrasOverride == null && preferences().obstacleWmsVisible;
   double get wmsOpacity => preferences().obstacleWmsOpacity;
@@ -273,8 +306,22 @@ class ObstacleMapController extends ChangeNotifier {
         _benchmarkModelsOverride == modelsEnabled) {
       return;
     }
+    final compatible =
+        vectorsVisible &&
+        (value ?? preferences().obstacleVectorsVisible) &&
+        modelsVisible ==
+            (modelsEnabled ?? value ?? preferences().obstacleModelsVisible);
     _benchmarkExtrasOverride = value;
     _benchmarkModelsOverride = modelsEnabled;
+    if (compatible && _ready && !_disposed) {
+      await restoreWms();
+      if (!hazardsVisible) await _clearHazards();
+      if (value == null) {
+        _keepFlightResidency = false;
+        await updateViewport();
+      }
+      return;
+    }
     _admissionKey = null;
     _preparationSignature = null;
     _query++;
@@ -309,6 +356,8 @@ class ObstacleMapController extends ChangeNotifier {
       setBenchmarkExtras(value ? false : null);
 
   void rendererLost() {
+    _residencyExpiry?.cancel();
+    _keepFlightResidency = false;
     setDiagnosticsEnabled(false);
     _ready = false;
     _query++;
@@ -416,6 +465,29 @@ class ObstacleMapController extends ChangeNotifier {
             oldFocus?.velocityEast != focus?.velocityEast ||
             oldFocus?.velocityNorth != focus?.velocityNorth;
         _focus = focus;
+        // A benchmark exit/restore camera event must not replace the resident
+        // flight selection with the generic 1200-feature globe selection.
+        // Still invalidate any outstanding flight query/report.
+        if (focus != null) {
+          _residencyExpiry?.cancel();
+          _keepFlightResidency = false;
+        } else if (oldFocus != null && _compatibleResidency) {
+          _keepFlightResidency = true;
+          _residencyExpiry?.cancel();
+          _residencyExpiry = Timer(const Duration(seconds: 3), () {
+            _keepFlightResidency = false;
+            if (!_disposed && _focus == null) unawaited(updateViewport());
+          });
+        }
+        if (focus == null &&
+            (_benchmarkExtrasOverride == true || _keepFlightResidency) &&
+            _compatibleResidency) {
+          _query++;
+          _debounce?.cancel();
+          _debounce = null;
+          _viewport = viewport;
+          return true;
+        }
         if (!focusChanged &&
             previous != null &&
             previous.west == viewport.west &&
@@ -578,6 +650,11 @@ class ObstacleMapController extends ChangeNotifier {
     _debounce = null;
     final operation = ++_query;
     bool current() => !_disposed && _ready && _needsData && operation == _query;
+    if (_focus == null &&
+        (_benchmarkExtrasOverride == true || _keepFlightResidency) &&
+        _compatibleResidency) {
+      return;
+    }
     final snapshot = provider.status.dataset?.data;
     final viewport = _viewport;
     final flightId = _focusFlightId;
@@ -1179,6 +1256,7 @@ class ObstacleMapController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _residencyExpiry?.cancel();
     _disposed = true;
     _query++;
     _debounce?.cancel();

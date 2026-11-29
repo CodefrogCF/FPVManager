@@ -30,6 +30,12 @@
         if(!set||typeof set.getShaderProgram!=='function'||!C.DerivedCommand?.createLogDepthCommand||!C.DrawCommand)return noop;
         const original=set.getShaderProgram;
         let seed=null,completed=0,total=0,preparing=false,elapsed=0;
+        let cachedTerrain=null,reusedTerrain=0;
+        function shaderKey(options){
+            const scalar=Object.keys(options).sort().filter(k=>!['enableFog','showUndergroundColor','numberOfDayTextures'].includes(k)&&['boolean','number','string'].includes(typeof options[k]));
+            const enc=options.surfaceTile.renderedMesh.encoding;
+            return JSON.stringify([scalar.map(k=>[k,options[k]]),Object.keys(enc??{}).sort().filter(k=>k!=='quantization'&&typeof enc[k]==='boolean').map(k=>[k,enc[k]]),scene.logarithmicDepthBuffer,scene.highDynamicRange]);
+        }
         function environmentPrograms(programs){
             const environment=scene._environmentState;
             if(!environment)return;
@@ -102,7 +108,11 @@
                 }
                 if(!check())return;
                 environmentPrograms(programs);
-                for(const quantization of [C.TerrainQuantization.NONE,C.TerrainQuantization.BITS12])
+                const key=shaderKey(options),terrainPrograms=new Set();
+                if(cachedTerrain?.context===context&&cachedTerrain.material===set.material&&cachedTerrain.vertex===set.baseVertexShaderSource&&cachedTerrain.fragment===set.baseFragmentShaderSource&&cachedTerrain.key===key&&cachedTerrain.programs.every(shader=>shader?._program&&!shader.isDestroyed?.())){
+                    for(const shader of cachedTerrain.programs)programs.add(shader);
+                    reusedTerrain++;
+                }else for(const quantization of [C.TerrainQuantization.NONE,C.TerrainQuantization.BITS12])
                     for(const enableFog of [false,true])for(const showUndergroundColor of [false,true])
                         for(let textures=0;textures<=4;textures++){
                             if(!check())return;
@@ -110,8 +120,9 @@
                             const surfaceTile={...options.surfaceTile,renderedMesh:{encoding:variant},surfaceShader:undefined};
                             const base=original.call(set,{...options,surfaceTile,enableFog,showUndergroundColor,numberOfDayTextures:textures});
                             const command=new C.DrawCommand({shaderProgram:base});
-                            programs.add(scene.logarithmicDepthBuffer
-                                ?C.DerivedCommand.createLogDepthCommand(command,context).command.shaderProgram:base);
+                            const shader=scene.logarithmicDepthBuffer
+                                ?C.DerivedCommand.createLogDepthCommand(command,context).command.shaderProgram:base;
+                            programs.add(shader);terrainPrograms.add(shader);
                             if(textures===4)await pause(0);
                         }
                 const extension=gl.getExtension('KHR_parallel_shader_compile');
@@ -155,6 +166,8 @@
                 }
                 await Promise.allSettled([worker(),worker()]);
                 signal?.throwIfAborted();
+                if(check()&&terrainPrograms.size&&[...terrainPrograms].every(shader=>shader?._program&&!shader.isDestroyed?.()))
+                    cachedTerrain={key,context,material:set.material,vertex:set.baseVertexShaderSource,fragment:set.baseFragmentShaderSource,programs:[...terrainPrograms]};
                 if(check()){
                     const sunTexture=scene._environmentState?.sunComputeCommand;
                     if(sunTexture&&sunTexture.owner?._commands?.computeCommand===sunTexture&&scene._computeEngine?.execute){
@@ -172,7 +185,7 @@
                 preparing=false;elapsed=now()-start;
             }
         }
-        return {prepare,status:()=>({supported:true,preparing,completed,total,elapsed})};
+        return {prepare,status:()=>({supported:true,preparing,completed,total,elapsed,reusedTerrain})};
     }
     const terrainPickerOwners=new WeakMap();
     let sweepLimit=Infinity;

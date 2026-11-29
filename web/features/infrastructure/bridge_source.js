@@ -166,13 +166,13 @@
         const scene=viewer.scene;let disposed=false,cache=null,nativeCache=null,pending=null,controller=null,retryAt=-Infinity;
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
-        const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
+        const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),axisMisses=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
         let sweep=0,residencySerial=0,lastReadyCount=null,lastResidencyChange=-Infinity;
         const bounded=(map,key,value,limit=PROBE_LIMIT)=>{map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);};
         // Unloaded/unknown and rejected heights are retryable, never classified roads.
         function deferPoint(key,state){const old=retryPoints.get(key),attempts=Math.min(4,(old?.attempts??0)+1);
             bounded(retryPoints,key,{state,attempts,residencySerial,until:now()+Math.min(8000,2000*2**attempts)});}
-        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();sweep=0;lastReadyCount=null;residencySerial=0;lastResidencyChange=-Infinity;}
+        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();axisMisses.clear();sweep=0;lastReadyCount=null;residencySerial=0;lastResidencyChange=-Infinity;}
         let probeSource=null,metrics=null,epoch=0,firstProfilePublished=false;
         // Session-local source-axis index. Positions are independent of the
         // camera and native tile LOD. Only contiguous same-ID hits form spans.
@@ -198,7 +198,7 @@
         }
         function invalidate(){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
         function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0,nativeResidencyDeferred:0,nativeResidentAxisHints:0};else metrics=null;}
-        function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
+        function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeAxisMissEntries:axisMisses.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
         function exclusions(selected){
             const result=[],collection=scene.primitives;
             for(let i=0;i<(collection?.length||0);i++){
@@ -407,8 +407,13 @@
                 const lead=hint??(discoveryV2&&upcoming&&upcoming.gap+40<near.gap?upcoming:near);
                 const key=discoveryV2?route.id:axisKey(route),last=axisAttempts.get(key)??-Infinity;
                 const resident=residency?.(tools.at(lead.along))===true;if(resident&&metrics)metrics.nativeResidentAxisHints++;
-                const score=Math.min(near.gap,(upcoming?.gap??Infinity)+40)-(resident?100:0);
-                return {route,tools,near,lead,key,priority:score-(hint?180:0)-(discoveryV2?Math.min(240,Math.max(0,(now()-last)/100)):0)};})
+                const misses=axisMisses.get(key);
+                // A transient, local miss penalty is a scheduling hint only.
+                // Changed residency, new station locality or positive bridge
+                // evidence removes it; never classify the road as absent.
+                const penalty=discoveryV2&&!hint&&misses?.residencySerial===residencySerial&&now()-misses.at<6000&&Math.abs(misses.along-lead.along)<144?Math.min(240,misses.count*60):0;
+                const score=Math.min(near.gap,(upcoming?.gap??Infinity)+40)-(resident?100:0)+penalty;
+                return {route,tools,near,lead,key,priority:score-(hint?420:0)-(discoveryV2?Math.min(240,Math.max(0,(now()-last)/100)):0)};})
                 .filter(p=>p.near.gap<=RADIUS+100&&p.tools.total>=24&&p.tools.total<=20000)
                 .sort((a,b)=>a.priority-b.priority).slice(0,32);
             
@@ -448,6 +453,10 @@
                 if(discoveryV2){if(observation?.nonBridge||measured)retryPoints.delete(key);
                     else{deferPoint(key,observation?.rejected?'rejected':'unavailable');if(d){if(observation?.rejected)d.nativeRejected++;else d.nativeUnavailable++;}}}
                 const result=measured?{...measured,observedAt:now()}:null;
+                if(discoveryV2){
+                    if(result||observation?.nonBridge)axisMisses.delete(routeId);
+                    else if(!observation?.rejected){const old=axisMisses.get(routeId);bounded(axisMisses,routeId,{at:now(),along,residencySerial,count:old?.residencySerial===residencySerial&&now()-old.at<6000&&Math.abs(old.along-along)<144?Math.min(4,old.count+1):1},256);}
+                }
                 if(sessionReuse&&!result)batchMisses.add(key);
                 const cost=Math.max(0,now()-start);if(d)d.nativePickMs+=cost;pickBudget?.record(cost);
                 // Missing geometry may become resident on the very next frame.

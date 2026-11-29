@@ -195,6 +195,32 @@
         }
         return {
             setAdaptivePressure(value){if(adaptivePressure!==value){adaptivePressure=value;lodPressureDirty=true;viewer.scene.requestRender?.();}},
+            benchmarkTarget(point){
+                if(!physical?.available||!point||![point.longitude,point.latitude,point.height].every(Number.isFinite))return null;
+                const origin=C.Cartesian3.fromDegrees(point.longitude,point.latitude,point.height);
+                const candidates=physicalItems.filter(i=>physical.has(i.id)).map(i=>({i,gap:C.Cartesian3.distance(origin,i.position)}))
+                    .filter(v=>v.gap<420).sort((a,b)=>a.gap-b.gap||a.i.key.localeCompare(b.i.key)).slice(0,32);
+                let best=null;
+                for(const {i} of candidates){
+                    const base=C.Cartographic.fromCartesian(i.position),matrix=Batches.modelMatrix(C,i.position,i.entry.agl),t=i.t;
+                    if(!base)continue;
+                    for(let n=0;n<t.indices.length;n+=3){
+                        const a=t.indices[n]*3,b=t.indices[n+1]*3,c=t.indices[n+2]*3;
+                        const p=C.Matrix4.multiplyByPoint(matrix,new C.Cartesian3(...[0,1,2].map(k=>(t.positions[a+k]+t.positions[b+k]+t.positions[c+k])/3)),new C.Cartesian3());
+                        const geo=C.Cartographic.fromCartesian(p),rise=geo&&geo.height-base.height;
+                        if(!geo||rise<Math.max(1,i.entry.agl*.25)||rise>i.entry.agl*.85)continue;
+                        const horizontal=C.Cartesian3.distance(C.Cartesian3.fromDegrees(point.longitude,point.latitude,geo.height),p);
+                        if(horizontal<8||horizontal>180)continue;
+                        const score=horizontal+Math.abs(point.height-geo.height)*.5;
+                        if(!best||score<best.score)best={score,featureId:i.key,triangle:n/3,longitude:geo.longitude*180/Math.PI,latitude:geo.latitude*180/Math.PI,height:geo.height,baseHeight:base.height,geometrySignature:i.physicalSignature};
+                    }
+                }
+                if(!best)return null;const {score,...target}=best;return target;
+            },
+            benchmarkTargetCollision(from,to,target){
+                const item=physicalItems.find(i=>i.key===target?.featureId&&i.physicalSignature===target.geometrySignature);
+                return !!item&&physical?.collision(from,to,.25,item.id)===true;
+            },
             setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,setPriority:ids=>batches?.setPriority(ids),
             preparationStatus(entity){const e=entries.get(entity.id);if(!e)return {visual:false,physical:false};
                 return {visual:!!(e.batchedReady||e.primitive?.ready),physical:!!(entity.show&&(physical?.available?physical.has(entity.id):e.primitive?.ready))};},collisionRevision:()=>physical?.revision()??0,

@@ -328,6 +328,18 @@ class BenchmarkCase {
         collisions: true,
       ),
     ),
+    BenchmarkCase(
+      'acro-rf-regression',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'rf-regression',
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
   ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
@@ -505,7 +517,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             ? BenchmarkCase.structureMatrix.length
             : BenchmarkCase.matrix.length) *
         repetitions;
-    final limitSeconds = repetitions == 1 ? 60 : 35;
+    final limitSeconds = repetitions == 1
+        ? 60
+        : acroPhysics
+        ? 50
+        : 35;
     progress = 0;
     runs.clear();
     recording.clear();
@@ -522,11 +538,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               discoveryTuning ||
               adaptiveTuning ||
               physicsTuning
-          ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
+          ? (physicsTuning
+                ? 'compatible-resident-structures-per-physics-matrix'
+                : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': physicsTuning
           ? (acroPhysics
-                ? 'active-acro-physics-v1'
+                ? 'active-acro-physics-v2'
                 : 'active-flight-physics-v1')
           : adaptiveTuning
           ? 'adaptive-rendering-v6'
@@ -543,6 +561,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'applicationVersion': sceneryApplicationVersion,
       'graphicsProfile': fixed.graphicsProfile.name,
       'physicsHz': fixed.physicsStepHz,
+      if (physicsTuning) 'simulationConfiguration': fixed.toJson(),
+      if (physicsTuning)
+        'simulationConfigurationSha256': sha256
+            .convert(utf8.encode(jsonEncode(fixed.toJson())))
+            .toString(),
       'renderScale': fixed.renderScale,
       'adaptiveTargetFps': fixed.adaptiveTargetFps,
       'adaptiveMaxStructuresSse': fixed.adaptiveMaxStructuresSse,
@@ -554,7 +577,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'rotationTestRequested': rotationTest && !physicsTuning,
       if (physicsTuning)
         'physicsInputScript': acroPhysics
-            ? 'acro-stick-six-phases-v1'
+            ? 'acro-targeted-v2'
             : 'gps-stick-six-phases-v1',
       if (physicsTuning) 'physicsFlightMode': acroPhysics ? 'acro' : 'gps',
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
@@ -568,6 +591,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
       'rfPolicy': 'same-profile-spawn-station',
+      if (physicsTuning) 'rfProfiles': originalRadio.rfProfiles.toJson(),
       'rfProfileSha256': sha256
           .convert(utf8.encode(jsonEncode(originalRadio.rfProfiles.toJson())))
           .toString(),
@@ -581,10 +605,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           infrastructureTuning || adaptiveTuning || physicsTuning
               ? false
               : tunnelsEnabled,
-          obstaclesEnabled:
-              infrastructureTuning || adaptiveTuning || physicsTuning
+          obstaclesEnabled: physicsTuning
+              ? true
+              : infrastructureTuning || adaptiveTuning
               ? false
               : obstaclesEnabled,
+          obstacleModelsEnabled: physicsTuning ? true : null,
         );
       }
       check();
@@ -594,6 +620,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         route,
         fixed,
         limitSeconds: limitSeconds,
+        acroPhysics: acroPhysics,
       );
       check();
       final duration = (prepared['duration'] as num).toDouble();
@@ -666,6 +693,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             variant.layers,
             structureTuning: variant.structureTuning,
             adaptive: variant.adaptive,
+            preserveStructures: physicsTuning,
           );
           check();
           await globe.liveRadio.configure(
@@ -717,6 +745,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           await _waitPass(
             duration,
             allowInitialPaused: physicsTuning,
+            sampleIntervalMs: acroPhysics ? 1500 : 1000,
             sample: () async {
               final scene = await globe.scenePerformance();
               check();
@@ -840,6 +869,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             if (acroPhysics) {
               result['protectedObstacleIdsStart'] =
                   startup['protectedObstacleIds'];
+              result['activeFlightStart'] = startup['activeFlightBenchmark'];
+              result['windConfigurationStart'] =
+                  startup['benchmarkWindConfiguration'];
             }
             result['measuredStartup'] = {
               'wallMs': startupClock.elapsedMilliseconds,
@@ -908,6 +940,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           await _waitPass(
             duration,
             allowInitialPaused: physicsTuning,
+            sampleIntervalMs: acroPhysics ? 1500 : 1000,
             sample: () async {
               final scene = await globe.scenePerformance();
               check();
@@ -961,8 +994,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                         nearCoverageSnapshots++;
                       }
                     }
-                    if (vectors is Map &&
-                        vectors['nearGeometryReady'] == true) {
+                    if (vectors is Map && vectors['nearGeometryReady'] == true) {
                       nearGeometrySnapshots++;
                     }
                     if (vectors is Map && vectors['nearVisualReady'] == true) {
@@ -1256,6 +1288,41 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             if (acroPhysics) {
               result['protectedObstacleIdsEnd'] =
                   finalScene['protectedObstacleIds'];
+              result['windConfigurationEnd'] =
+                  finalScene['benchmarkWindConfiguration'];
+              if (endpoint is Map &&
+                  endpoint['simulationConfiguration'] is Map) {
+                result['effectiveSimulationConfigurationSha256'] = sha256
+                    .convert(
+                      utf8.encode(
+                        jsonEncode(endpoint['simulationConfiguration']),
+                      ),
+                    )
+                    .toString();
+                final dynamics =
+                    Map<String, dynamic>.from(
+                      endpoint['simulationConfiguration'] as Map,
+                    )..removeWhere(
+                      (key, _) => const {
+                        'graphicsProfile',
+                        'renderScale',
+                        'cameraTiltDegrees',
+                        'cameraFovDegrees',
+                        'hudStyle',
+                        'showCoordinates',
+                        'showBatteryVoltage',
+                        'showBatteryCellVoltage',
+                        'adaptiveRendering',
+                        'adaptiveTargetFps',
+                        'adaptiveMaxStructuresSse',
+                        'adaptiveMinRenderScale',
+                        'controller',
+                      }.contains(key),
+                    );
+                result['effectiveDynamicsSha256'] = sha256
+                    .convert(utf8.encode(jsonEncode(dynamics)))
+                    .toString();
+              }
             }
             result['physicsStep'] = steps;
             result['physicsPhases'] = finalScene['physicsPhases'];
@@ -1269,7 +1336,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 endpoint['steps'] == endpoint['targetSteps'] &&
                 endpoint['steps'] > 0 &&
                 (!acroPhysics ||
-                    (endpoint['script'] == 'acro-stick-six-phases-v1' &&
+                    (endpoint['script'] == 'acro-targeted-v2' &&
                         endpoint['scenario'] == variant.physicsScenario)) &&
                 steps is Map &&
                 steps['count'] == endpoint['targetSteps'] &&
@@ -1293,9 +1360,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 'terrain-drop' =>
                   (endpoint['terrainContactSteps'] as num? ?? 0) > 0,
                 'model-approach' =>
-                  (endpoint['modelContactSteps'] as num? ?? 0) > 0,
+                  (endpoint['targetContactSteps'] as num? ?? 0) > 0,
                 'ridge-passage' => rfClearToObstructed > 0,
-                _ => result['activePhysicsVerified'] == true,
+                'rf-regression' => endpoint['controlledRfVerified'] == true,
+                _ => endpoint['maneuversVerified'] == true,
               };
             }
             result['scenarioValidation'] = exercised
@@ -1623,9 +1691,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     double duration, {
     Future<void> Function()? sample,
     bool allowInitialPaused = false,
+    int sampleIntervalMs = 1000,
   }) async {
     final clock = Stopwatch()..start();
-    var nextSampleMs = 1000;
+    var nextSampleMs = sampleIntervalMs;
     var seenPlaying = false;
     // Monotonic watchdog: low FPS, hidden window or stalled renderer cannot
     // leave the developer benchmark running indefinitely.
@@ -1658,7 +1727,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (sample != null && clock.elapsedMilliseconds >= nextSampleMs) {
         await sample();
-        nextSampleMs = clock.elapsedMilliseconds + 1000;
+        nextSampleMs = clock.elapsedMilliseconds + sampleIntervalMs;
       }
       await Future<void>.delayed(const Duration(milliseconds: 150));
     }

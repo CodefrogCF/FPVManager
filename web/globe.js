@@ -849,7 +849,7 @@ function postToFlutter(message) {
                 const snapshot=scenePerformance.snapshot();
                 if(command.protectedObstacleIds===true){
                     if(!benchmarkSession||command.action!=='snapshot')throw Error('Obstacle IDs require benchmark snapshot');
-                    return {...snapshot,protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
+                    return {...snapshot,benchmarkWindConfiguration:windLayer?.benchmarkConfiguration(),activeFlightBenchmark:flyer.benchmarkStatus(true),protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
                 }
                 return snapshot;
             }
@@ -933,7 +933,7 @@ function postToFlutter(message) {
                 if(command.adaptive!==undefined&&typeof command.adaptive!=='boolean')throw Error('Invalid benchmark adaptive flag');
                 benchmarkAdaptiveAllowed=benchmarkSession&&command.adaptive===true;
                 if(!benchmarkAdaptiveAllowed)adaptiveReset?.();
-                return sceneEnvironment.benchmark(command.layers,command.structureTuning??null);
+                return sceneEnvironment.benchmark(command.layers,command.structureTuning??null,command.preserveStructures===true);
             }
             case 'benchmark-rotation-pose': {
                 if(!benchmarkSession)throw Error('Benchmark inactive');
@@ -1538,7 +1538,7 @@ function postToFlutter(message) {
                 const environmentStarted=performance.now();sceneEnvironment.prepareGraphics();
                 const environmentPrepareMs=performance.now()-environmentStarted;
                 await new Promise(resolve=>setTimeout(resolve,0));signal.throwIfAborted();
-                const shaderStarted=performance.now();
+                const shaderStarted=performance.now(),shaderReusesBefore=flightRenderer.shaderWarmupStatus().reusedTerrain??0;
                 await flightRenderer.prepareGraphics(signal,({completed,total})=>{
                     if(signal.aborted||!flyer.status().pending)return;
                     info.hidden=false;
@@ -1570,7 +1570,7 @@ function postToFlutter(message) {
                     await new Promise(resolve=>setTimeout(resolve,50));
                 }
                 signal.throwIfAborted();
-                flightStartup={state,waitMs:performance.now()-started,environmentPrepareMs,shaderPrepareMs,geometryWaitMs:performance.now()-geometryStarted,terrainWarmupQueries,terrainWarmupMs,...obstacleVectors?.nearStatus()};
+                flightStartup={state,waitMs:performance.now()-started,environmentPrepareMs,shaderPrepareMs,shaderTerrainReuses:(flightRenderer.shaderWarmupStatus().reusedTerrain??0)-shaderReusesBefore,geometryWaitMs:performance.now()-geometryStarted,terrainWarmupQueries,terrainWarmupMs,...obstacleVectors?.nearStatus()};
                 void bridgeSupports?.refresh();
             },
             captureCamera: () => {
@@ -1662,6 +1662,8 @@ function postToFlutter(message) {
                     (deviceMessage?` | ${translate(deviceMessage)}`:'');
             },onState:state=>modeState('ground',state)});
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
+            benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
+            benchmarkTargetCollision:(from,to,target)=>obstacleVectors?.benchmarkTargetCollision(from,to,target)===true,
             renderedHeight:point=>tunnelVolumes?.floorAt(point)??sceneryManager?.replacementHeight(point,poly=>sceneryReplacement?.terrainMaskActive(poly)===true||regional3D?.terrainMaskActive(poly)===true)??flightRenderer.renderedHeight(point),
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),
             measurePhysicsPhase:(name,call)=>scenePerformance.measurePhysicsPhase(name,call),

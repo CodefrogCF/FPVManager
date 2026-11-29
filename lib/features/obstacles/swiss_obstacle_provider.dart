@@ -111,8 +111,19 @@ class SwissObstacleProvider extends ChangeNotifier
   }
 
   Future<void> _readCache() async {
-    final snapshot = await cache.obstacleSnapshot();
+    var snapshot = await cache.obstacleSnapshot();
     await cache.cleanObstacleStaging();
+    if (snapshot != null && snapshot.metadata['identityVersion'] != '1') {
+      try {
+        final migrated = await cache.canonicalObstacleSnapshot(snapshot);
+        if (_disposed) return;
+        await cache.publishObstacles(migrated);
+        snapshot = migrated;
+      } catch (_) {
+        // Keep the usable legacy snapshot if migration cannot be completed.
+        await cache.cleanObstacleStaging();
+      }
+    }
     if (_disposed) return;
     if (snapshot != null) _dataset = _wrap(snapshot);
     _loaded = true;
@@ -172,6 +183,7 @@ class SwissObstacleProvider extends ChangeNotifier
       final asset = await _discover();
       final old = _dataset?.data;
       if (old != null &&
+          old.metadata['identityVersion'] == '1' &&
           old.assetUrl == asset.url.toString() &&
           (asset.checksum.isNotEmpty
               ? old.checksum == asset.checksum
@@ -217,7 +229,7 @@ class SwissObstacleProvider extends ChangeNotifier
           onBatch: (batch) => cache.stageObstacles(staging!, batch),
         );
         if (_disposed) throw StateError('Obstacle provider disposed');
-        final snapshot = ObstacleSnapshot(
+        final rawSnapshot = ObstacleSnapshot(
           key: staging,
           assetUrl: asset.url.toString(),
           checksum: asset.checksum,
@@ -228,6 +240,8 @@ class SwissObstacleProvider extends ChangeNotifier
           skipped: result.skipped,
           metadata: result.metadata,
         );
+        final snapshot = await cache.canonicalObstacleSnapshot(rawSnapshot);
+        if (_disposed) throw StateError('Obstacle provider disposed');
         final wrapped = _wrap(
           snapshot,
         ); // Validate metadata before publication.
@@ -242,6 +256,7 @@ class SwissObstacleProvider extends ChangeNotifier
       if (staging != null) {
         try {
           await cache.discardObstacles(staging);
+          await cache.discardObstacles('$staging-canonical-v1');
         } catch (_) {
           /* Cleaned on next open. */
         }

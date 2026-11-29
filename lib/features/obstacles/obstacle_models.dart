@@ -1,4 +1,8 @@
 import 'dart:math' as math;
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 
 enum ObstacleCategory { powerLines, cableways, masts, other, unknown }
 
@@ -64,6 +68,63 @@ class ObstacleFeature {
   final Map<String, String> attributes;
   final List<ObstaclePart> parts;
   late final double west, east, south, north;
+  // KML exporter-generated group numbers are not stable source identities.
+  // Exact coordinates, modes, part order and sorted source attributes retain
+  // the physical meaning; no geographic rounding is performed.
+  static String _coordinateBits(double value) {
+    final bytes = ByteData(8)
+      ..setFloat64(0, value == 0 ? 0.0 : value, Endian.big);
+    return '${bytes.getUint32(0, Endian.big).toRadixString(16).padLeft(8, '0')}${bytes.getUint32(4, Endian.big).toRadixString(16).padLeft(8, '0')}';
+  }
+
+  late final String geometrySha256 = sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([
+            for (final p in parts)
+              [
+                p.kind,
+                p.mode,
+                [
+                  for (final c in p.coordinates)
+                    c.map(_coordinateBits).toList(),
+                ],
+              ],
+          ]),
+        ),
+      )
+      .toString();
+  late final String contentSha256 = _contentFingerprint();
+  String _contentFingerprint() {
+    final keys =
+        attributes.keys
+            .where((k) => !{'id', 'uuid'}.contains(k.toLowerCase()))
+            .toList()
+          ..sort();
+    return sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([
+              geometrySha256,
+              {for (final key in keys) key: attributes[key]},
+            ]),
+          ),
+        )
+        .toString();
+  }
+
+  ObstacleFeature canonicalized() {
+    final generated = RegExp(r'^kml-\d+-\d+-[A-Za-z]+$').hasMatch(id);
+    if (!generated) return this;
+    final stable = 'obstacle-v1-$contentSha256';
+    return ObstacleFeature(
+      id: stable,
+      name: name == id ? stable : name,
+      attributes: attributes,
+      parts: parts,
+    );
+  }
+
   String get sourceType => attributes['obstacleType'] ?? '';
   ObstacleCategory get category => classifyObstacle(sourceType);
   bool get approximate => parts.any((p) => p.kind != 'Point');

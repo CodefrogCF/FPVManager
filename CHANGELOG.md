@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.20.32] - unreleased
+
+### Targeted Acro, collision and RF regression benchmarks
+
+- Replace the original timed Acro sequence with a state-driven maneuver controller.
+- Introduce elevated benchmark spawn positions and an active climb before freestyle maneuvers.
+- Execute full rolls, flips, dives and directional changes with intermediate recovery phases.
+- Interrupt maneuvers when insufficient terrain clearance is detected.
+- Select model approach targets from available physical collision triangles.
+- Verify targeted model contacts against the selected obstacle identity and physical transform.
+- Introduce a controlled RF estimation and failsafe regression scenario using synthetic terrain assessments.
+- Preserve independent real-world ridge-passage RF validation.
+- Export effective simulation configurations, dynamics fingerprints, wind settings, initial and final aircraft states and bounded event traces.
+- Extend the Acro matrix to eight cases with 50–60-second active simulation passes.
+- Add deterministic maneuver, collision and failsafe regression coverage.
+
+## [0.20.31] - unreleased
+
+### Bridge section residency and targeted discovery
+
+- Group validated bridge supports into source-associated discovery hints.
+- Prioritize known bridge section endpoints and representative intermediate positions.
+- Introduce bounded, temporary priority penalties for repeatedly unavailable native observations.
+- Reconsider discovery priorities when native source residency changes.
+- Coalesce incremental bridge geometry publications while preserving initial discovery responsiveness.
+- Preserve compatible validated support geometry and existing source invalidation rules.
+- Extend bridge section and discovery diagnostics.
+
+## [0.20.30] - unreleased
+
+### Scene residency across flight transitions
+
+- Preserve compatible obstacle populations across flight and benchmark transitions.
+- Prevent temporary globe view transitions from reducing Quality obstacle admission budgets.
+- Introduce bounded obstacle retention across ordinary flight restarts.
+- Reuse compatible Structures tilesets across active physics benchmark cases.
+- Reuse previously compiled terrain shader programs when rendering configurations remain compatible.
+- Preserve explicit source, category and visibility invalidation.
+- Extend startup diagnostics with shader reuse statistics.
+
+## [0.20.29] - unreleased
+
+### Canonical obstacle identities and dataset fingerprints
+
+- Introduce deterministic SHA-256 identities for generated KML obstacle identifiers.
+- Preserve exact source coordinates, altitude modes and geometry structure.
+- Introduce canonical geometry and content fingerprints.
+- Preserve explicitly identified source features and duplicate feature multiplicity.
+- Introduce staged migration of existing local obstacle datasets.
+- Preserve the previous usable dataset when migration fails.
+- Export dataset fingerprints and revision-consistent protected feature geometry metadata.
+- Add regression coverage for identity stability and dataset migration.
+
 ## [0.20.28] - unreleased
 
 ### Deterministic Acro and collision validation benchmarks

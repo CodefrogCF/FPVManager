@@ -21,6 +21,51 @@ ObstacleFeature point(
 );
 
 void main() {
+  test('canonical snapshot migration preserves duplicate geometry and ignores generated group numbers', () async {
+    final db = OsintCacheDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final now = DateTime.utc(2026, 11, 29);
+    ObstacleSnapshot snapshot(String key) => ObstacleSnapshot(
+      key: key,
+      assetUrl: 'fixture',
+      checksum: '',
+      sourceUpdated: null,
+      fetchedAt: now,
+      checkedAt: now,
+      count: 3,
+      skipped: 0,
+      metadata: const {},
+    );
+    final a = point('kml-11-1-C', 8.4, 46.7);
+    final b = point('kml-92-1-C', 8.4, 46.7);
+    expect(a.canonicalized().id, b.canonicalized().id);
+    expect(
+      a.geometrySha256,
+      isNot(point('kml-11-1-C', 8.41, 46.7).geometrySha256),
+    );
+    await db.stageObstacles('old', [a, b, point('source-stable', 8.41, 46.7)]);
+    await db.publishObstacles(snapshot('old'));
+    final first = await db.canonicalObstacleSnapshot(snapshot('old'));
+    expect((await db.obstacleSnapshot())!.key, 'old');
+    await db.stageObstacles('other', [
+      point('source-stable', 8.41, 46.7),
+      point('kml-700-8-C', 8.4, 46.7),
+      point('kml-2-3-C', 8.4, 46.7),
+    ]);
+    final second = await db.canonicalObstacleSnapshot(snapshot('other'));
+    expect(first.metadata['datasetSha256'], second.metadata['datasetSha256']);
+    final features = await db.queryObstacles(
+      second.key,
+      const ObstacleViewport(8, 46, 9, 47),
+      {...ObstacleCategory.values},
+      localViewOnly: false,
+    );
+    expect(features.length, 3);
+    expect(features.map((f) => f.id).toSet().length, 3);
+    expect(features.any((f) => f.id == 'source-stable'), isTrue);
+    await db.publishObstacles(second);
+    expect((await db.obstacleSnapshot())!.key, second.key);
+  });
   test(
     'focused database query ranks before limiting and finds tall landmarks',
     () async {

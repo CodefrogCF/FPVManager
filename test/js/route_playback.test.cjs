@@ -350,3 +350,33 @@ test('active Acro scripts are deterministic and the terrain-drop scenario observ
     const drop=await run(60,'terrain-drop');assert.ok(drop.terrainContactSteps>0);assert.equal(drop.modelContactSteps,0);
     const approach=await run(60,'model-approach',true);assert.ok(approach.modelContactSteps>0);
 });
+
+test('targeted Acro climbs before performing real roll and flip, independent of rendering cadence',async()=>{
+    async function run(fps,scenario='maneuvers',target=null,limit=50){
+        const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:limit,benchmark:true,activePhysics:true,activeAcroBenchmark:true,
+            physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
+        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+            benchmarkModelTarget:()=>target,benchmarkTargetCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6,
+            modeledCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6?'obstacle':false,
+            terrainCollision:()=>false,captureCamera:()=>({heading:2}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+        sim.playbackPose=()=>{throw Error('Active physics must not teleport');};
+        const replay=create({simulator:sim,sampleGround:async points=>points.map(()=>1000)});
+        await replay.prepareBenchmark(route,signal());await replay.start(route,signal());
+        replay.control({action:'resume'});
+        for(let i=0;i<(limit+5)*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
+        assert.equal(replay.status().phase,'finished');const result=sim.benchmarkStatus(true);
+        assert.equal(result.steps,limit*120);replay.control({action:'stop'});return result;
+    }
+    const r=await run(30);const faster=await run(120);
+    assert.deepEqual(r.completedManeuvers,['roll','flip','dive','direction-change']);
+    assert.ok(r.events.find(e=>e.stage==='roll').height>=1177);
+    assert.ok(r.minimumAgl>=65);
+    assert.deepEqual(r,faster);
+    assert.ok(r.peakAgl>=177);assert.equal(r.contacts,0);
+    assert.ok(r.completedManeuvers.includes('roll'));assert.ok(r.completedManeuvers.includes('flip'));
+    assert.equal(r.maneuversVerified,true);
+    const target={latitude:a.latitude+.00015,longitude:a.longitude,height:1015,featureId:'fixture-mast'};
+    const approach=await run(60,'model-approach',target);assert.ok(approach.targetContactSteps>0);
+    const missing=await run(60,'model-approach');assert.equal(missing.stage,'no-target');assert.equal(missing.targetContactSteps,0);
+    const rf=await run(60,'rf-regression');assert.ok(rf.rfFixture.clearLink.quality>.45);assert.equal(rf.rfFixture.obstructedLink.quality,0);assert.equal(rf.controlledRfVerified,true);assert.ok(rf.failsafeSteps>0);
+});

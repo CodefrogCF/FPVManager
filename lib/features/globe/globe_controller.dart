@@ -1393,6 +1393,7 @@ class GlobeController extends ChangeNotifier {
     FlightRoute route,
     SimulationSettings settings, {
     required int limitSeconds,
+    bool acroPhysics = false,
   }) {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1401,6 +1402,7 @@ class GlobeController extends ChangeNotifier {
       ...RoutePlaybackRequest(route, settings).command,
       'type': 'benchmark-prepare',
       'benchmarkLimitSeconds': limitSeconds,
+      if (acroPhysics) 'activeAcroBenchmark': true,
     }, timeout: _bridge.options.terrainTimeout);
   }
 
@@ -1408,6 +1410,7 @@ class GlobeController extends ChangeNotifier {
     Map<String, bool> layers, {
     Map<String, Object>? structureTuning,
     bool adaptive = false,
+    bool preserveStructures = false,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1416,6 +1419,7 @@ class GlobeController extends ChangeNotifier {
       'type': 'benchmark-layers',
       'layers': layers,
       if (adaptive) 'adaptive': true,
+      if (preserveStructures) 'preserveStructures': true,
       'structureTuning': ?structureTuning,
     });
   }
@@ -1435,7 +1439,7 @@ class GlobeController extends ChangeNotifier {
       'benchmark': true,
       if (activePhysics) 'activePhysics': true,
       if (activePhysics && acroPhysics)
-        'physicsInputScript': 'acro-stick-six-phases-v1',
+        'physicsInputScript': 'acro-targeted-v2',
       if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
     }, timeout: _bridge.options.terrainTimeout);
   }
@@ -2691,6 +2695,28 @@ class GlobeController extends ChangeNotifier {
     });
     if (action == 'start' && response['running'] == true) {
       obstacles.setDiagnosticsEnabled(true);
+    }
+    if (protectedObstacleIds && response['protectedObstacleIds'] is Map) {
+      final report = Map<String, dynamic>.from(
+        response['protectedObstacleIds'] as Map,
+      );
+      final ids = (report['ids'] as List? ?? const []).whereType<String>();
+      final local = obstacles.performanceDiagnostics;
+      final matches =
+          local != null &&
+          local['localRevision'] == report['publishedRevision'] &&
+          local['reportedRevision'] == report['protectedRevision'] &&
+          local['reportedReportId'] == report['protectedReportId'] &&
+          local['reportPending'] == 0;
+      response['protectedObstacleIds'] = {
+        ...report,
+        'dataset': obstacles.datasetIdentity,
+        'features': matches
+            ? obstacles.protectedFeatureFingerprints(ids)
+            : <Object>[],
+        'localRevision': local?['localRevision'],
+        'revisionMatches': matches,
+      };
     }
     final local = obstacles.performanceDiagnostics;
     if (response['running'] == true && local != null) {
