@@ -84,7 +84,9 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             if (infra.isNotEmpty) ...[
               'Obs: ${_number(vectors['admittedFeatures'])} · models ready ${_number(models['ready'])}/${_number(models['requested'])}',
               'Obs build/update ${_number(vectors['buildMs'], 1)}/${_number(vectors['updateMs'], 1)} ms',
-              'Obs LOD ${_number(models['lodFull'])}/${_number(models['lodMedium'])}/${_number(models['lodFar'])} · Δ ${_number(models['triangles'])}/${_number(models['sourceTriangles'])}',
+              'Obs LOD ${_number(models['lodFull'])}/${_number(models['lodMedium'])}/${_number(models['lodFar'])}/${_number(models['lodUltraFar'])} · Δ ${_number(models['triangles'])}/${_number(models['sourceTriangles'])}',
+              if (infra['scheduler'] is Map)
+                'Scheduler · RF ${_number(_map(infra['scheduler'])['radioActive'])} · waiting ${_number(_map(infra['scheduler'])['waitingLanes'])}',
               'Obs collision ${_number(physical['objects'])} · queries ${_number(physical['queries'])} · ${_number(physical['queryMs'], 1)} ms',
               'Tunnel ${_number(tunnels['admitted'])} · builds ${_number(tunnels['builds'])}',
               'Bridge ${_number(supports['instances'])}/${_number(supports['computedSupports'])} · chunks ${_number(supports['spatialChunks'])} · queued ${_number(supports['queuedChunks'])}',

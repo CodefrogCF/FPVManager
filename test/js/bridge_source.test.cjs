@@ -357,3 +357,25 @@ test('a tentative source-identified station is reused for discovery but not comm
         clock+=10000;first=false;const later=await f.manager.discover(center);assert.ok(later.bridges.length);const d=f.manager.diagnostics();assert.ok(d.nativeTentativeAnchors>0);assert.equal(d.nativeSessionCommitted,0);assert.equal(d.nativeSessionHits,0);}
     finally{f.manager.dispose();}
 });
+
+test('native residency distinguishes explicitly empty source from unavailable statistics',()=>{
+ const {nativeAvailability}=require('../../web/features/infrastructure/bridge_source.js');
+ assert.equal(nativeAvailability({statistics:{numberOfTilesWithContentReady:0}}),'empty');
+ assert.equal(nativeAvailability({statistics:{numberOfTilesWithContentReady:1}}),'unknown');
+ assert.equal(nativeAvailability({}),'unknown');
+});
+
+test('empty native tileset defers picks without caching absence; resident geometry can recover',async()=>{
+ const f=setup({discoveryV2:true,sessionReuse:true,isNavigationActive:()=>true});f.manager.setDiagnosticsEnabled(true);
+ try{f.selected.statistics={numberOfTilesWithContentReady:0};const empty=await f.manager.discover(center);assert.equal(empty.bridges.length,0);assert.equal(f.rays.length,0);
+ assert.ok(f.manager.diagnostics().nativeResidencyDeferred>0);assert.equal(f.manager.diagnostics().nativeRetryEntries,0);
+ f.selected.statistics.numberOfTilesWithContentReady=1;f.setHeight(1450);assert.ok((await f.manager.discover(center)).bridges.length>0);assert.ok(f.rays.length>0);}
+ finally{f.manager.dispose();}
+});
+
+test('resident tile bounds only rank potentially available axes',()=>{
+ const C=require('../../web/cesium/index.cjs'),p=C.Cartesian3.fromDegrees(8.4,46.7,500);
+ const hint=B.residentHint(C,{_selectedTiles:[{contentReady:true,boundingSphere:{center:p,radius:100}}]});
+ assert.equal(hint({longitude:8.4,latitude:46.7}),true);assert.equal(hint({longitude:9,latitude:46.7}),false);
+ assert.equal(B.residentHint(C,{}),null);
+});

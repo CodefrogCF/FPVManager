@@ -49,6 +49,8 @@
     }
     function visualTemplate(t,level){if(!level)return t;let variants=lodTemplates.get(t);
         if(!variants){const medium=reduced(t,.018),far=reduced(t,.045);variants=[t,medium,far.indices.length<medium.indices.length?far:medium];lodTemplates.set(t,variants);}
+        if(level===3&&!variants[3]){let ultra=variants[2];for(const step of [.09,.16,.25]){const candidate=reduced(t,step);if(candidate.indices.length<ultra.indices.length)ultra=candidate;}
+            variants[3]=ultra;}
         return variants[level]??t;}
     function selectLod(distance,pixels,previous=0){
         if(!Number.isFinite(distance)||!Number.isFinite(pixels)||distance<=300)return 0;
@@ -57,6 +59,15 @@
         if(previous!==2&&(distance<1500||pixels>=9))return 1;
         if(distance<1000||pixels>=14)return 1;
         return 2;
+    }
+    // Ultra-far is an adaptive visual budget, never a physical admission rule.
+    // Use real projected size, not the already pressure-adjusted pixel count.
+    const extents=new WeakMap();
+    function visualExtent(t){if(!extents.has(t)){let radius=0;for(let i=0;i<t.positions.length;i+=3)radius=Math.max(radius,Math.hypot(t.positions[i],t.positions[i+1],t.positions[i+2]));extents.set(t,Math.max(1,2*radius));}return extents.get(t);}
+    function selectUltraLod(distance,pixels,previous,pressure){
+        if(!Number.isFinite(distance)||!Number.isFinite(pixels)||pressure<=0)return false;
+        const limit=pressure>=2?5:3;
+        return previous===3?distance>=2200&&pixels<=limit*1.4:distance>=3000&&pixels<=limit;
     }
     // CPU-only authoritative obstacle meshes. The broad phase is geographic
     // ECEF cells; each original unit-height template owns one reusable BVH.
@@ -150,7 +161,7 @@
             flush();
         }return result;
     }
-    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0}={}){
+    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null}={}){
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
         let enabled=supports(C,viewer)&&(kind==='model'||!!(C.PolylineCollection&&C.Material));
         const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v.id===b[i].id&&v.signature===b[i].signature);
@@ -229,7 +240,9 @@
             for(const [key,items] of desired){
                 let g=groups.get(key);if(!g){g={active:null,pending:null,failed:null};groups.set(key,g);}
                 if(matches(g.active,items)||same(g.failed,items))continue;
+                if(scheduler&&!scheduler.admit('obstacleGeometry')){dirty=true;scene.requestRender?.();return;}
                 lastBuild=now();try{g.pending=build(items);}catch(_){remove(g.active);g.active=null;g.failed=items;if(metrics)metrics.chunkFailures++;for(const i of items)onFallback(i,true);}
+                finally{scheduler?.record('obstacleGeometry',now()-lastBuild);}
                 dirty=true;scene.requestRender?.();break;
             }
         }
@@ -244,10 +257,10 @@
                 pendingChunks:pending.length,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
                 vertices:admitted.reduce((n,i)=>n+i.vertices,0),triangles:kind==='model'?admitted.reduce((n,i)=>n+i.triangles,0):null,
                 estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched,
-                lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null};
+                lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null,lodUltraFar:kind==='model'?admitted.filter(i=>i.lod===3).length:null};
         }
         return {enabled,reconcile,diagnostics,setDiagnosticsEnabled,settled:()=>!dirty&&![...groups.values()].some(g=>g.pending),
             exclusions:()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean).flatMap(b=>[b.primitive,b.wrapper])),dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();desired.clear();metrics=null;}};
     }
-    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,visualTemplate,createPhysicalIndex};
+    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,selectUltraLod,visualExtent,visualTemplate,createPhysicalIndex};
 });

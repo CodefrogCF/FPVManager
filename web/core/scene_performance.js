@@ -270,5 +270,37 @@
             structuresSse:depthCollision||level<3?baselineSse:Math.min(maxSse,baselineSse*(level===3?1.5:2)),
             renderScale:depthCollision||terrainCollision||level<4?baselineScale:Math.max(minScale,baselineScale-.1),depthCollisionLocked:depthCollision,renderScaleLocked:!canScale};
     }
-    return {create,percentile,gpuTimer,createAdaptive,adaptiveConfiguration,adaptiveOverrides};
+    // Cooperative admission for optional infrastructure work. Critical work
+    // is never queued here: its measured cost reduces the next optional budget.
+    // Network/RF reservations are bounded, and each optional lane ages so
+    // continuous radio work cannot permanently prevent initial discovery.
+    function createInfrastructureScheduler({now=()=>performance.now(),active=()=>true,
+        frameMs=()=>16.7,pressure=()=>0,hasBridgeGeometry=()=>true,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+        const lanes=['bridgePick','bridgeGeometry','obstacleGeometry','terrainRefinement','bridgeTerrain'];
+        const waiting=new Map(), costs=new Map();let used=0,admitted=false,rf=0,rfSince=0,criticalAt=-Infinity,metrics=null;
+        function beginFrame(){used=0;admitted=false;}
+        function count(key,n=1){if(metrics)metrics[key]=(metrics[key]??0)+n;}
+        function reserveRadio(){if(!rf)rfSince=now();rf++;count('radioReservations');let released=false;
+            return ()=>{if(released)return;released=true;rf=Math.max(0,rf-1);};}
+        function critical(cost){criticalAt=now();used+=Math.max(0,cost||0);count('criticalCalls');count('criticalMs',Math.max(0,cost||0));}
+        function admit(lane){if(!lanes.includes(lane))throw Error('Unknown infrastructure lane');
+            if(!active()){waiting.delete(lane);return true;}
+            const time=now();for(const [key,w] of waiting)if(time-w.last>500)waiting.delete(key);
+            const w=waiting.get(lane)??{since:time,last:time};w.last=time;waiting.set(lane,w);
+            const age=time-w.since,oldest=Math.min(...[...waiting.values()].map(x=>x.since));
+            const budget=Math.max(1,Math.min(6,16.7-Math.min(15.7,Math.max(0,frameMs()-8))))/(1+Math.max(0,pressure())*.5);
+            const predicted=costs.get(lane)??1;
+            const deadline=lane==='bridgePick'&&!hasBridgeGeometry()?100:250;
+            const reserved=rf>0&&time-rfSince<250&&age<deadline;
+            const recentCritical=time-criticalAt<8&&age<deadline;
+            if(admitted||reserved||recentCritical||w.since>oldest||(used+predicted>budget&&age<deadline)){
+                count(lane+'Deferred');return false;}
+            waiting.delete(lane);admitted=true;count(lane+'Admitted');count(lane+'WaitMs',age);return true;
+        }
+        function record(lane,cost){cost=Math.max(0,Number.isFinite(cost)?cost:0);used+=cost;costs.set(lane,(costs.get(lane)??cost)*.75+cost*.25);count(lane+'Ms',cost);}
+        async function wait(lane,signal){const start=now();try{while(true){signal?.throwIfAborted?.();if(admit(lane))return Math.max(0,now()-start);await sleep(12);}}finally{if(signal?.aborted)waiting.delete(lane);}}
+        return {beginFrame,admit,record,wait,critical,anticipateCritical(){criticalAt=now();},reserveRadio,setDiagnosticsEnabled(v){if(v)metrics??=Object.fromEntries(['radioReservations','criticalCalls','criticalMs',...lanes.flatMap(l=>['Admitted','Deferred','WaitMs','Ms'].map(k=>l+k))].map(k=>[k,0]));else metrics=null;},
+            diagnostics(){return metrics?{...metrics,radioActive:rf,waitingLanes:waiting.size}:null;}};
+    }
+    return {create,percentile,gpuTimer,createAdaptive,adaptiveConfiguration,adaptiveOverrides,createInfrastructureScheduler};
 });

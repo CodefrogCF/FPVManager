@@ -1,0 +1,30 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createInfrastructureScheduler:create}=require('../../web/core/scene_performance.js');
+test('shared optional work has one admission per frame and oldest lane gets next turn',()=>{
+ let t=0;const s=create({now:()=>t});s.setDiagnosticsEnabled(true);s.beginFrame();
+ assert.equal(s.admit('bridgePick'),true);s.record('bridgePick',12);
+ assert.equal(s.admit('obstacleGeometry'),false);t+=17;s.beginFrame();
+ assert.equal(s.admit('terrainRefinement'),false);assert.equal(s.admit('obstacleGeometry'),true);
+ t+=17;s.beginFrame();assert.equal(s.admit('terrainRefinement'),true);
+ assert.equal(s.diagnostics().bridgePickMs,12);assert.equal(s.diagnostics().obstacleGeometryAdmitted,1);
+});
+test('RF and collision reservations defer optional work but cannot starve it indefinitely',()=>{
+ let t=0;const s=create({now:()=>t,frameMs:()=>70});s.setDiagnosticsEnabled(true);
+ const release=s.reserveRadio();s.beginFrame();assert.equal(s.admit('bridgePick'),false);
+ t=100;s.beginFrame();s.critical(30);assert.equal(s.admit('bridgePick'),false);
+ t=250;s.beginFrame();s.critical(30);assert.equal(s.admit('bridgePick'),true);
+ release();release();assert.equal(s.diagnostics().radioActive,0);
+ assert.equal(s.diagnostics().criticalCalls,2);s.setDiagnosticsEnabled(false);assert.equal(s.diagnostics(),null);
+});
+test('asynchronous optional work respects abort and bypasses gate outside continuous flight',async()=>{
+ let t=0,active=true;const c=new AbortController(),s=create({now:()=>t,active:()=>active,sleep:async()=>{t+=12;c.abort();}});
+ s.beginFrame();assert.equal(s.admit('bridgeGeometry'),true);
+ await assert.rejects(s.wait('bridgePick',c.signal),{name:'AbortError'});
+ active=false;assert.equal(await s.wait('bridgePick'),0);
+});
+
+test('initial bridge discovery receives a shorter deadline even during active RF',()=>{
+ let t=0;const s=create({now:()=>t,frameMs:()=>80,hasBridgeGeometry:()=>false});const release=s.reserveRadio();
+ s.beginFrame();assert.equal(s.admit('bridgePick'),false);t=100;s.beginFrame();assert.equal(s.admit('bridgePick'),true);release();
+});

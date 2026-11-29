@@ -183,3 +183,22 @@ test('adaptive obstacle LOD recovers at a stationary camera without changing phy
     models.setAdaptivePressure(0);clock+=2500;h.settle();d=models.diagnostics();assert.equal(d.lodMedium,1);assert.equal(d.triangles,initial.triangles);assert.equal(models.collisionRevision(),revision);assert.equal(d.physical.builds,initial.physical.builds);
     models.dispose();
 });
+
+test('ultra-far templates retain source bounds, reduce geometry and never alter physical input',()=>{
+ const files=fs.readdirSync(path.join(__dirname,'../../web/models/obstacles')).filter(n=>n.endsWith('.glb'));
+ let far=0,ultra=0;const bounds=t=>[0,1,2].flatMap(k=>{const values=Array.from(t.positions).filter((_,i)=>i%3===k);return [Math.min(...values),Math.max(...values)];});
+ for(const f of files){const t=B.template('models/obstacles/'+f),original=Buffer.from(t.positions.buffer).toString('base64');
+  const v=B.visualTemplate(t,3);assert.ok(v.indices.length<=B.visualTemplate(t,2).indices.length);assert.deepEqual(bounds(v),bounds(t));assert.equal(Buffer.from(t.positions.buffer).toString('base64'),original);far+=B.visualTemplate(t,2).indices.length;ultra+=v.indices.length;}
+ assert.ok(ultra<far);assert.equal(B.selectUltraLod(2999,1,2,2),false);assert.equal(B.selectUltraLod(3000,5,2,2),true);assert.equal(B.selectUltraLod(2300,6,3,2),true);assert.equal(B.selectUltraLod(2300,6,3,0),false);
+});
+
+test('adaptive ultra-far publication and recovery leave original collision index unchanged',()=>{
+ const h=harness(),C=h.C;let clock=0;h.viewer.camera={positionWC:C.Cartesian3.fromDegrees(8.47,46.7,600),frustum:{fovy:1.5}};h.scene.drawingBufferHeight=369;
+ const models=Models.create(C,h.viewer,{now:()=>clock});models.setDiagnosticsEnabled(true);
+ const a=h.add(models,'ultra'),ids=new Set([a.entity.id]),t=B.template('models/obstacles/power-pylon.glb');
+ const base=a.entity.position.getValue(C.JulianDate.now()),local=new C.Cartesian3(...t.positions.subarray(0,3)),point=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(B.modelMatrix(C,base,20),local,new C.Cartesian3()));
+ const contact={longitude:C.Math.toDegrees(point.longitude),latitude:C.Math.toDegrees(point.latitude),height:point.height};
+ models.sync(ids);h.settle();const rev=models.collisionRevision(),initial=models.diagnostics();assert.equal(initial.lodFar,1);assert.equal(models.collision(contact,contact),true);
+ models.setAdaptivePressure(2);clock+=2500;h.settle();assert.equal(models.diagnostics().lodUltraFar,1);assert.ok(models.diagnostics().triangles<initial.triangles);assert.equal(models.collisionRevision(),rev);assert.equal(models.collision(contact,contact),true);
+ models.setAdaptivePressure(0);clock+=2500;h.settle();assert.equal(models.diagnostics().lodFar,1);assert.equal(models.diagnostics().triangles,initial.triangles);assert.equal(models.collisionRevision(),rev);models.dispose();
+});

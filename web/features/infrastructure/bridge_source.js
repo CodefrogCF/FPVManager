@@ -119,9 +119,10 @@
         return document;
     }
     function createPickBudget({now=()=>globalThis.performance?.now?.()??Date.now(),mobile=false,
-        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7,initialRecovery=false,adaptivePressure=()=>0}={}){
+        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7,initialRecovery=false,adaptivePressure=()=>0,scheduler=null}={}){
         let next=0,average=0;
         return {record(cost){
+            scheduler?.record('bridgePick',cost);
             if(!active()||(!hasGeometry()&&!initialRecovery)){next=0;return;}
             average=average?average*.75+cost*.25:cost;
             // Bound recovery to avoid starvation. More expensive picks and
@@ -136,8 +137,28 @@
                 const finish=()=>{clearTimeout(timer);signal?.removeEventListener('abort',finish);resolve();};
                 const timer=setTimeout(finish,delay);signal?.addEventListener('abort',finish,{once:true});if(signal?.aborted)finish();
             });
-            signal?.throwIfAborted?.();return Math.max(0,now()-start);
+            signal?.throwIfAborted?.();await scheduler?.wait('bridgePick',signal);return Math.max(0,now()-start);
         }};
+    }
+    function nativeAvailability(selected){
+        const stats=selected?.statistics;
+        return Number.isFinite(stats?.numberOfTilesWithContentReady)&&stats.numberOfTilesWithContentReady===0?'empty':'unknown';
+    }
+    // Loaded, selected tile bounds are a soft ranking hint only. Offscreen
+    // resident content can still be valid, so an absent hint never rejects a
+    // road or changes its height-validation requirements.
+    function residentHint(C,selected){
+        const tiles=selected?._selectedTiles;
+        if(!Array.isArray(tiles)||tiles.length>256||!C.Cartesian3?.fromDegrees)return null;
+        const bounds=[];
+        for(const tile of tiles){const s=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere;
+            if(tile?.contentReady!==true||!s?.center||![s.center.x,s.center.y,s.center.z,s.radius].every(finite)||s.radius<0)continue;
+            bounds.push(s);}
+        if(!bounds.length)return null;
+        return point=>{const p=C.Cartesian3.fromDegrees(point.longitude,point.latitude,0),n=Math.hypot(p.x,p.y,p.z);
+            if(!finite(n)||n<=0)return false;
+            return bounds.some(({center:c,radius:r})=>{const x=c.x-p.x,y=c.y-p.y,z=c.z-p.z,along=(x*p.x+y*p.y+z*p.z)/n;
+                return Math.hypot(x-along*p.x/n,y-along*p.y/n,z-along*p.z/n)<=r+10;});};
     }
     function create(C,viewer,{getDeckTileset,fetcher=(...args)=>fetch(...args),cachedOnly=false,
         isOnline=()=>globalThis.navigator?.onLine!==false,now=()=>Date.now(),
@@ -176,7 +197,7 @@
             }
         }
         function invalidate(){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0};else metrics=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0,nativeResidencyDeferred:0,nativeResidentAxisHints:0};else metrics=null;}
         function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
         function exclusions(selected){
             const result=[],collection=scene.primitives;
@@ -375,12 +396,14 @@
             // A caller may start discovery from preUpdate. Cesium ray picking
             // renders an offscreen pass and must run after that frame unwinds.
             await yieldBatch(signal);signal?.throwIfAborted?.();
+            const residency=discoveryV2?residentHint(C,selected):null;
             const candidates=routeList.map(route=>{const tools=lineTools(route.coordinates);const near=tools.nearest(center);
                 const upcoming=ahead.map(p=>tools.nearest(p)).sort((a,b)=>a.gap-b.gap)[0];
                 const hint=hints.filter(tools.nearBounds).map(p=>tools.nearest(p)).filter(p=>p.gap<=20).sort((a,b)=>a.gap-b.gap)[0];
                 const lead=hint??(discoveryV2&&upcoming&&upcoming.gap+40<near.gap?upcoming:near);
                 const key=discoveryV2?route.id:axisKey(route),last=axisAttempts.get(key)??-Infinity;
-                const score=Math.min(near.gap,(upcoming?.gap??Infinity)+40);
+                const resident=residency?.(tools.at(lead.along))===true;if(resident&&metrics)metrics.nativeResidentAxisHints++;
+                const score=Math.min(near.gap,(upcoming?.gap??Infinity)+40)-(resident?100:0);
                 return {route,tools,near,lead,key,priority:score-(hint?180:0)-(discoveryV2?Math.min(240,Math.max(0,(now()-last)/100)):0)};})
                 .filter(p=>p.near.gap<=RADIUS+100&&p.tools.total>=24&&p.tools.total<=20000)
                 .sort((a,b)=>a.priority-b.priority).slice(0,32);
@@ -405,12 +428,14 @@
                 const negative=negativeCache.get(key);
                 if(sessionReuse&&negative!==undefined&&now()-negative<15000){if(metrics)metrics.nativeClassifiedRoadHits++;return null;}
                 if(discoveryV2){const retry=retryPoints.get(key);if(retry&&now()<retry.until){if(metrics)metrics.nativeRetryDeferred++;return null;}}
+                if(discoveryV2&&nativeAvailability(selected)==='empty'){if(metrics)metrics.nativeResidencyDeferred++;return null;}
                 if(probes>=budget)return null;
                 if(sessionReuse)probes++;
                 const d=metrics;
                 if(pickBudget){const waited=await pickBudget.wait(signal);if(d)d.nativeAdaptiveWaitMs+=waited;}
                 signal?.throwIfAborted?.();
                 if(generation!==epoch||getDeckTileset?.()!==selected)throw Error('Bridge source changed');
+                if(discoveryV2&&nativeAvailability(selected)==='empty'){if(d)d.nativeResidencyDeferred++;return null;}
                 const start=now();if(d){d.nativePicks++;d.nativeMisses++;}
                 const observation=pick(point,selected,exclusions(selected),sessionReuse);
                 if(sessionReuse&&observation?.nonBridge){negativeCache.delete(key);negativeCache.set(key,now());
@@ -648,5 +673,5 @@
         }
         return {discover,prepareRoute,commitValidated,invalidate,setDiagnosticsEnabled,diagnostics,dispose(){disposed=true;invalidate();cache=null;roadAreas.length=0;metrics=null;}};
     }
-    return {create,createPickBudget,parseIdentify,urlFor,BRIDGE_CODES};
+    return {create,createPickBudget,parseIdentify,urlFor,BRIDGE_CODES,nativeAvailability,residentHint};
 });

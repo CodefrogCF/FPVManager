@@ -4664,7 +4664,7 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
@@ -4707,7 +4707,7 @@
                     Math.max(MIN_INTERVAL_MS,lastSampleMs*12));
                 cached=Number.isFinite(top)&&Number.isFinite(ground)?
                     {...target,top,ground,at:sampled}:null;
-            }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{if(d)d.pickMs+=Math.max(0,now()-time);}
+            }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{const cost=Math.max(0,now()-time);if(d)d.pickMs+=cost;scheduler?.critical(cost);}
         }
         // Depth reads can force an offscreen scene render and a GPU readback.
         // The simulation only consumes a nearby, recent result. Coalesce all
@@ -4715,7 +4715,7 @@
         // frame has completed and control/input has had a chance to run.
         function schedule(){
             if(timer!==null||!requested||!supported()||now()<nextSampleAt)return;
-            timer=setTimer(sample,0);
+            scheduler?.anticipateCritical();timer=setTimer(sample,0);
         }
         const removePost=scene.postRender?.addEventListener?.(schedule);
         function setEnabled(value){

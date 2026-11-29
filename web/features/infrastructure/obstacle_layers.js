@@ -170,11 +170,11 @@
 
     function createVectors(C, viewer, {yieldBatch = () => new Promise(r => setTimeout(r,0)),
         isTerrainReady = () => true, now = () => performance.now(), terrainBatchSize = 128,
-        onFeatures = () => {}, batchLines = false} = {}) {
+        onFeatures = () => {}, batchLines = false,scheduler=null} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
         let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
-        const lineBatches=batchLines?Batches?.create(C,viewer,{kind:'line',onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}}):null;
+        const lineBatches=batchLines?Batches?.create(C,viewer,{kind:'line',scheduler,onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}}):null;
         function syncBatches(){
             if(disposed)return;
             const ids=new Set(),lines=[];
@@ -188,7 +188,7 @@
         function setDiagnosticsEnabled(value){
             if(value)metrics??={batches:0,fullRebuilds:0,incrementalUpdates:0,reusedFeatures:0,
                 createdFeatures:0,removedFeatures:0,buildMs:0,updateMs:0,disposeMs:0,
-                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,terrainLocationsSampled:0,terrainRefinementScans:0,cancelledBatches:0};
+                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,terrainLocationsSampled:0,terrainRefinementScans:0,terrainAnchorReuses:0,terrainAnchorTileChanges:0,cancelledBatches:0};
             else metrics=null;
             models.setDiagnosticsEnabled(value);lineBatches?.setDiagnosticsEnabled(value);
         }
@@ -216,9 +216,9 @@
         }
         const heightCache = new Map(), pendingRecords = new Set();
         let terrainProvider = viewer.terrainProvider, heightGeneration = 0, terrainReady=isTerrainReady();
-        const models = Models.create(C,viewer);
+        const models = Models.create(C,viewer,{now,scheduler});
         if (!Number.isInteger(terrainBatchSize) || terrainBatchSize < 1 || terrainBatchSize > 512) throw new Error('Invalid terrain batch size');
-        let terrain = null, terrainEpoch = 0, refinementDelay=200, lastTileEvent=-Infinity, lastTileCount=null, cameraAnchor=null,lastUnknownMotion=-Infinity;
+        let terrain = null, terrainEpoch = 0, forceTerrainEpoch=0, refinementDelay=200, lastTileEvent=-Infinity, lastTileCount=null, cameraAnchor=null,lastUnknownMotion=-Infinity;
         let selection = new Map();
         const credit = new C.Credit('<a href="https://www.bazl.admin.ch/de/luftfahrthindernisdaten-schweiz" target="_blank" rel="noopener">BAZL / Skyguide · Luftfahrthindernisse</a>', false);
         let credited = false;
@@ -232,9 +232,23 @@
         // One sample per distinct support location, independent of the number
         // of attached cables/graphics. Publish a complete scan atomically so
         // cable attachments and mast tops always use the same height snapshot.
+        // Optional Cesium implementation detail: a rendered terrain mesh is
+        // a useful refinement hint, not authoritative height or coverage data.
+        // If this API is missing, use the original conservative scan path.
+        const meshTokens=new WeakMap();let nextMeshToken=0;
+        function terrainMeshLookup(){
+            const tiles=viewer.scene.globe?._surface?._tilesToRender;
+            const scheme=viewer.terrainProvider?.tilingScheme;
+            if(!Array.isArray(tiles)||!tiles.length||tiles.length>512||typeof scheme?.positionToTileXY!=='function')return null;
+            const levels=new Map();for(const tile of tiles){const mesh=tile?.data?.renderedMesh;
+                if(!mesh||typeof mesh!=='object'||!Number.isInteger(tile.level)||!Number.isInteger(tile.x)||!Number.isInteger(tile.y))continue;
+                if(!levels.has(tile.level))levels.set(tile.level,new Map());if(!meshTokens.has(mesh))meshTokens.set(mesh,++nextMeshToken);levels.get(tile.level).set(`${tile.x}:${tile.y}`,meshTokens.get(mesh));}
+            const ordered=[...levels.keys()].sort((a,b)=>b-a);if(!ordered.length)return null;
+            return location=>{for(const level of ordered){let xy;try{xy=scheme.positionToTileXY(location,level);}catch(_){return null;}const mesh=xy&&levels.get(level).get(`${xy.x}:${xy.y}`);if(mesh)return mesh;}return null;};
+        }
         function terrainBindings(entities) {
             const locations = new Map(), bindings = new Set();
-            let scan = null, scannedEpoch = -1, scannedAt = -Infinity, unresolved=0;
+            let scan = null, scannedEpoch = -1, scannedForce=-1, scannedAt = -Infinity, unresolved=0;
             function watch(coordinates, apply, force = false) {
                 const points = coordinates.map(([lon,lat]) => {
                     const key = `${lon},${lat}`;
@@ -247,7 +261,20 @@
                 bindings.add(binding);
                 for (const point of points) point.bindings.add(binding);
             }
-            function begin() { scan = {points:[...locations.values()], index:0, epoch:terrainEpoch}; }
+            function begin(force=false) {
+                const lookup=terrainMeshLookup(),time=now(),forced=force||scannedForce!==forceTerrainEpoch;
+                const points=[];
+                for(const point of locations.values()){
+                    const mesh=lookup?.(point.location)??null;
+                    if(!forced&&point.height!=null&&point.generation===heightGeneration&&mesh&&point.mesh===mesh&&time-point.sampledAt<30000){if(metrics)metrics.terrainAnchorReuses++;continue;}
+                    if(metrics&&mesh&&point.mesh&&mesh!==point.mesh)metrics.terrainAnchorTileChanges++;
+                    points.push(point);
+                }
+                // Unknown anchors first; preserve atomic application to all
+                // dependent mast and cable bindings after the bounded scan.
+                points.sort((a,b)=>Number(a.height!=null)-Number(b.height!=null));
+                scan={points,index:0,epoch:terrainEpoch,force:forceTerrainEpoch,lookup};
+            }
             function batch() {
                 const d=metrics,start=d?now():0;
                 const end = Math.min(scan.index + terrainBatchSize, scan.points.length), ready = isTerrainReady();
@@ -256,6 +283,7 @@
                     const point = scan.points[scan.index];
                     if (point.generation !== heightGeneration) { point.height=undefined; point.generation=heightGeneration; }
                     const height = ready ? viewer.scene.globe.getHeight(point.location) : undefined;
+                    point.nextMesh=Number.isFinite(height)?scan.lookup?.(point.location)??null:null;point.sampledAt=now();
                     point.next = !ready ? null : Number.isFinite(height) && height >= -1500 && height <= 16000
                         ? height : point.height ?? heightCache.get(point.key) ?? null;
                 }
@@ -270,6 +298,7 @@
                     if (!ready || point.generation !== heightGeneration) {
                         point.next = null; point.generation=heightGeneration;
                     }
+                    point.mesh=point.nextMesh;
                     if (point.next != null) {
                         heightCache.delete(point.key); heightCache.set(point.key,point.next);
                         if (heightCache.size > 40000) heightCache.delete(heightCache.keys().next().value);
@@ -283,8 +312,8 @@
                 entities.suspendEvents?.();
                 try { for (const binding of changed) { binding.apply(binding.points); binding.force=false; } }
                 finally { entities.resumeEvents?.(); }
-                unresolved=scan.points.filter(p=>p.height==null).length;
-                scannedEpoch = scan.epoch; scannedAt = now(); scan = null;
+                unresolved=[...locations.values()].filter(p=>p.height==null).length;
+                scannedForce=scan.force;scannedEpoch = scan.epoch; scannedAt = now(); scan = null;
                 if(d){d.terrainRefinementScans++;d.terrainBindingsUpdated+=changed.size;d.terrainUpdateMs+=Math.max(0,now()-start);}
                 if (changed.size) viewer.scene.requestRender?.();
                 return changed.size;
@@ -293,7 +322,7 @@
                 watch,
                 unresolved:()=>unresolved,
                 async prime(current) {
-                    begin();
+                    begin(true);
                     while (!batch()) { await yieldBatch(); if (!current()) return; }
                     // Reconciliation publishes heights and entities together.
                 },
@@ -304,7 +333,11 @@
                         if (scannedEpoch === terrainEpoch || now() - scannedAt < (unresolved?Math.min(400,refinementDelay):refinementDelay)) return;
                         begin();
                     }
-                    if (batch()&&commit()) syncBatches();
+                    if(!scan.points.length){scannedEpoch=scan.epoch;scannedForce=scan.force;scannedAt=now();scan=null;return;}
+                    const unresolvedBatch=scan.points.slice(scan.index,scan.index+terrainBatchSize).some(p=>p.height==null||p.generation!==heightGeneration);
+                    if(scheduler&&!unresolvedBatch&&!scheduler.admit('terrainRefinement')){viewer.scene.requestRender?.();return;}
+                    const started=now();try{if (batch()&&commit()>0) syncBatches();}
+                    finally{if(unresolvedBatch)scheduler?.critical(now()-started);else scheduler?.record('terrainRefinement',now()-started);}
                 },
                 hide() {
                     scan = null;
@@ -314,8 +347,8 @@
                 dispose() { locations.clear(); bindings.clear(); scan = null; }
             };
         }
-        function terrainChanged(delay=200) {
-            terrainEpoch++;refinementDelay=delay;
+        function terrainChanged(delay=200,force=true) {
+            terrainEpoch++;if(force)forceTerrainEpoch++;refinementDelay=delay;
             const ready=isTerrainReady();
             if (ready!==terrainReady || viewer.terrainProvider !== terrainProvider) {
                 terrainProvider=viewer.terrainProvider;terrainReady=ready;
@@ -331,7 +364,7 @@
             // of new terrain. Refine on settlement; while tiles stream, retry
             // unresolved anchors promptly and known heights at a bounded rate.
             if((count===0&&(previous!==0||terrain?.unresolved()&&now()-lastTileEvent>=1000))||(count>0&&now()-lastTileEvent>=(terrain?.unresolved()?1000:8000))){
-                lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000);
+                lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000,false);
             }
         }
         function cameraMoved(){
@@ -340,8 +373,8 @@
             if(!cameraAnchor){cameraAnchor={x:p.x,y:p.y,z:p.z};if(!terrain?.unresolved())return;}
             if(Math.hypot(p.x-cameraAnchor.x,p.y-cameraAnchor.y,p.z-cameraAnchor.z)>=250){
                 cameraAnchor={x:p.x,y:p.y,z:p.z};
-                if(terrain?.unresolved()||now()-lastTileEvent>=8000){lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000);}
-            }else if(terrain?.unresolved()&&now()-lastUnknownMotion>=2000){lastUnknownMotion=now();terrainChanged(2000);}
+                if(terrain?.unresolved()||now()-lastTileEvent>=8000){lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000,false);}
+            }else if(terrain?.unresolved()&&now()-lastUnknownMotion>=2000){lastUnknownMotion=now();terrainChanged(2000,false);}
         }
         const listeners = [
             (viewer.scene.preUpdate ?? viewer.scene.preRender)?.addEventListener(() => terrain?.update()),

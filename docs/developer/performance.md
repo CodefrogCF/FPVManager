@@ -518,4 +518,68 @@ Discovery reuses source-identified tentative stations for expansion within the e
 
 Use `adaptive-rendering-v2` for the same four fixed/adaptive collision-policy pairs as v1 (SSE 24, cache 16 MiB, obstacle vectors/models on, schematic tunnels off). Compare equivalent per-device route and graphics settings, complete model population, bridge publication, P95, interruption ratio, and adaptive level/peak/degradation/recovery counters. A long healthy phase after degradation is needed to demonstrate recovery on devices; unit tests simulate sustained load, intermittent streaming and recovery. Other matrices disable adaptation.
 
-**Measured 0.20.7 baseline:** S22 Balanced at 85% render scale: fixed/adaptive 36.19/35.57 FPS with model collision, 38.33/40.62 without; P95 63.57/65.17 ms with collision. S25 Ultra Quality at 100%: 94.07/94.80 with collision and 102.06/101.49 without. All 24 runs verified their requested configuration, but bridge coverage varies; route hashes and render settings differ across devices. S25 Ultra native unavailable observations were 1,258/1,390 measured picks, with no deck picks. The cause is not established. S22 obstacle terrain sampling examined 25,368 locations without a changed binding. Neither device provides separate GPU timings. No 0.20.8 device results yet.
+**Measured 0.20.7 baseline:** S22 Balanced at 85% render scale: fixed/adaptive 36.19/35.57 FPS with model collision, 38.33/40.62 without; P95 63.57/65.17 ms with collision. S25 Ultra Quality at 100%: 94.07/94.80 with collision and 102.06/101.49 without. All 24 runs verified their requested configuration, but bridge coverage varies; route hashes and render settings differ across devices. S25 Ultra native unavailable observations were 1,258/1,390 measured picks, with no deck picks. The cause is not established. S22 obstacle terrain sampling examined 25,368 locations without a changed binding. Neither device provides separate GPU timings in that series.
+
+### Shared infrastructure scheduling, ultra-far LOD and terrain residency (0.20.9–0.20.11)
+
+The combined patch retains the adaptive v2 controller thresholds and collision locks.
+Both fixed and adaptive cases use a cooperative flight-time infrastructure scheduler.
+RF terrain bridge requests reserve priority until completion (released on success,
+failure or cancellation); physics and collision queries do not enter the optional
+queue. Depth-pick work and unresolved obstacle anchors count as critical work.
+Native/deck picks, synthetic bridge terrain requests, new bridge/obstacle visual
+chunks and already-known obstacle height refinement share admission. At most one
+optional admission per scene update while actively flying; measured launch/work
+costs and frame duration inform the budget (roughly 1–6 ms before pressure).
+Bounded lane aging prevents continuous RF or collision work from starving initial
+bridge discovery; an initial bridge-pick lane can override budget/priority after
+100 ms, other lanes after 250 ms, subject to frame availability and older queued
+lanes. Existing pick recovery pacing still applies. These are admission targets,
+not hard deadlines or preemptive GPU scheduling. No restriction is applied to
+critical calls or initial authoritative obstacle publication. Existing GPU uploads,
+network transfers and Cesium internal work may continue asynchronously.
+
+Ultra-far visual LOD is only selected when adaptive pressure is active: enter at
+least 3 km away with conservative projected bounding size <=3 px (pressure 1)
+or <=5 px (pressure 2); leave below 2.2 km or above 1.4 times the entry pixel
+threshold, and return to baseline when pressure ends. Simplification derives from
+the same mesh templates and preserves their bounding extrema, falling back to Far
+if no valid reduction is available. Power-pylon Far/Ultra-far meshes have 127/37
+triangles; the original physical mesh has 792. Individual model picking IDs,
+source transforms, spatial partitions, near-field policy, distance coverage,
+original collision mesh and RF data path are unchanged. No line thinning or
+removal. Chunk-ready replacement is still asynchronous; a successful lower
+triangle count is not proof of fewer draw calls or higher FPS.
+
+When available, a bounded index of Cesium rendered terrain mesh identities permits
+known obstacle anchors with the same mesh and provider to skip redundant height
+queries for up to 30 s at subsequent refinement events. A different mesh or
+unresolved anchor remains eligible for resampling; explicit terrain changes force
+an audit. Weakly keyed mesh tokens avoid retaining evicted terrain objects. Missing
+or unsupported renderer internals fall back to the previous conservative scan;
+no height is inferred from the tile identity. All related mast/cable bindings are
+committed together. Native bridge discovery skips GPU picks if the source explicitly
+reports zero resident content tiles, and ranks loaded selected-tile bounding-sphere
+intersections as a soft hint only. Missing hints or missing hits are never evidence
+of absent bridges. Existing validation, source-keyed session reuse and retention
+remain unchanged.
+
+Use `adaptive-rendering-v3` (same four comparison cases) and long manual flights
+with a complex-to-simple scene transition. JSON/CSV include `infrastructure.scheduler`
+with per-lane admitted/deferred/wait/work counters, `lodUltraFar`,
+`terrainAnchorReuses`, `terrainAnchorTileChanges`, `nativeResidencyDeferred` and
+`nativeResidentAxisHints`. Lane counters are cumulative; waiting time is not CPU
+work, and `bridgeTerrainMs` measures synchronous request launch, not network time.
+Compare RF valid/stale/pending samples, P95, complete physical/visual population,
+first bridge publication and rotation continuity. Separate GPU timing and real
+flight collision contacts must be verified on a capable device. A higher FPS
+result with missing geometry is not an improvement.
+
+**Measured 0.20.8 baseline:** S22 Balanced at 85% render scale, fixed/adaptive
+with model collisions 48.73/44.86 FPS and frame P95 51.60/54.90 ms; without model
+collisions 52.45/53.15 FPS. S25 Ultra Quality at 100%: 97.57/97.68 and
+101.38/97.84 FPS respectively. All 24 playback runs verified their configuration;
+geometry coverage varies. The additional S22 manual flight had 25.32 median FPS,
+86.70 ms median frame P95, 78/92 valid RF snapshots (8 stale, 6 pending) and
+120 Hz physics, with 0.177 s dropped simulation time. These reports motivate
+priority and visual-budget changes; no 0.20.11 device results are available yet.

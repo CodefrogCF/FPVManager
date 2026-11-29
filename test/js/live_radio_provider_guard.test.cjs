@@ -26,10 +26,10 @@ test('actual JSON bridge blocks missing and out-of-region BKG heights, converts 
     for(const [regionalTerrain,grid,positions,expected] of [
         [true,null,[point],null],[true,fixture,[{longitude:13.4,latitude:52.52}],null],
         [true,fixture,[point],[538.84]],[false,null,[point],[500]]]){
-        let samples=0;const events=[];
+        let samples=0,reservations=0,releases=0;const events=[];
         const liveRadio={sample:async command=>{samples++;assert.equal(command.generation,7);return {heights:[500],heightReference:'wgs84Ellipsoid'};}};
         const adapter=create(grid),provider={availability:true};
-        const context={regionalTerrain,regionalTerrainRevision:0,regionalTerrainChanging:false,bkgRfHeight:adapter,bkgRfVerifier:verifier(adapter),liveRadio,Error,
+        const context={infrastructureScheduler:{reserveRadio(){reservations++;return ()=>releases++;}},regionalTerrain,regionalTerrainRevision:0,regionalTerrainChanging:false,bkgRfHeight:adapter,bkgRfVerifier:verifier(adapter),liveRadio,Error,
             terrainManager:{provider,sample:fn=>fn(provider)},Cesium:{Cartographic:{fromDegrees:()=>({})},sampleTerrainMostDetailed:async(_p,points)=>points.map(()=>({height:40}))}};
         const execute=vm.runInNewContext(`${helpers}\n(command,signal)=>{${clause[1]}}`,context);
         const bridge=createBridge({sessionId:'provider-guard',execute,send:raw=>events.push(JSON.parse(raw))});
@@ -38,7 +38,7 @@ test('actual JSON bridge blocks missing and out-of-region BKG heights, converts 
             await new Promise(resolve=>setImmediate(resolve));
             const result=events.find(e=>e.type==='command-result');assert.ok(result);
             assert.equal(result.ok,expected!==null);
-            assert.equal(samples,expected===null?0:1);
+            assert.equal(samples,expected===null?0:1);assert.equal(reservations,1);assert.equal(releases,1);
             if(expected)assert.ok(Math.abs(result.result.heights[0]-expected[0])<1e-8);
             else assert.match(result.error,/^TERRAIN_UNAVAILABLE:/);
         }finally{bridge.dispose();}
@@ -46,13 +46,13 @@ test('actual JSON bridge blocks missing and out-of-region BKG heights, converts 
 });
 
 test('provider revision change rejects in-flight profile; telemetry and scenery overlay share the conversion',async()=>{
-    const emissions=[];let resolve;
+    const emissions=[];let resolve,activeRadio=0;
     const adapter=create(fixture),provider={availability:true};
-    const context={regionalTerrain:true,regionalTerrainRevision:0,regionalTerrainChanging:false,bkgRfHeight:adapter,bkgRfVerifier:verifier(adapter),liveRadio:{sample:()=>new Promise(r=>{resolve=r;})},sendToFlutter:(...a)=>emissions.push(a),Error,
+    const context={infrastructureScheduler:{reserveRadio(){activeRadio++;return ()=>activeRadio--;}},regionalTerrain:true,regionalTerrainRevision:0,regionalTerrainChanging:false,bkgRfHeight:adapter,bkgRfVerifier:verifier(adapter),liveRadio:{sample:()=>new Promise(r=>{resolve=r;})},sendToFlutter:(...a)=>emissions.push(a),Error,
         terrainManager:{provider,sample:fn=>fn(provider)},Cesium:{Cartographic:{fromDegrees:()=>({})},sampleTerrainMostDetailed:async(_p,points)=>points.map(()=>({height:40}))}};
     const api=vm.runInNewContext(`${helpers}\n({queryLiveRadioTerrain,emitRadioPosition,rfSceneCommand})`,context);
-    const pending=api.queryLiveRadioTerrain({positions:[point]});await new Promise(r=>setImmediate(r));context.regionalTerrainRevision++;
-    resolve({heights:[500]});await assert.rejects(pending,/regional terrain changed/);
+    const pending=api.queryLiveRadioTerrain({positions:[point]});await new Promise(r=>setImmediate(r));assert.equal(activeRadio,1);context.regionalTerrainRevision++;
+    resolve({heights:[500]});await assert.rejects(pending,/regional terrain changed/);assert.equal(activeRadio,0);
     api.emitRadioPosition('flight-radio-position',{...point,active:true,paused:false,height:100});
     assert.ok(Math.abs(emissions[0][1].height-138.84)<1e-8);
     api.emitRadioPosition('flight-radio-position',{longitude:13.4,latitude:52.52,active:true,paused:false,height:100});

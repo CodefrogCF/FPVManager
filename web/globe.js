@@ -79,16 +79,16 @@ function postToFlutter(message) {
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
     let benchmarkSession = false, benchmarkAdaptiveAllowed=false;
-    let adaptiveSync=null,adaptiveReset=null;
+    let adaptiveSync=null,adaptiveReset=null,infrastructureScheduler=null;
     let flyer = null, routePlayback = null, flightRecording = null, liveRadio = null, scenePerformance = null, sceneEnvironment = null, tunnels = null, tunnelVolumes = null, infrastructureClearance = null, modelCollisions = null, windLayer = null, globePositions = null, applyFlightTime = null, requestedFlightTime = null;
     function setInfrastructureDiagnostics(value){
-        obstacleVectors?.setDiagnosticsEnabled(value);tunnels?.setDiagnosticsEnabled(value);
+        infrastructureScheduler?.setDiagnosticsEnabled(value);obstacleVectors?.setDiagnosticsEnabled(value);tunnels?.setDiagnosticsEnabled(value);
         tunnelVolumes?.setDiagnosticsEnabled(value);modelCollisions?.setDiagnosticsEnabled(value);
     }
     function infrastructurePerformance(){
         if(!scenePerformance?.running)return null;
         const obstacles=obstacleVectors?.diagnostics(),tunnel=tunnelVolumes?.performanceDiagnostics();
-        return {obstacleVectors:obstacles?.vectors??null,obstacleModels:obstacles?.models??null,
+        return {scheduler:infrastructureScheduler?.diagnostics()??null,obstacleVectors:obstacles?.vectors??null,obstacleModels:obstacles?.models??null,
             tunnelDiscovery:tunnels?.performanceDiagnostics()??null,schematicTunnels:tunnel?.visual??null,
             tunnelCollision:tunnel?.collision??null,modelCollision:modelCollisions?.diagnostics()??null};
     }
@@ -118,12 +118,15 @@ function postToFlutter(message) {
     }
     function rfSceneCommand(command){return regionalTerrain&&command.rays?.length?bkgRfHeight.command(command,-1):command;}
     async function queryLiveRadioTerrain(command,signal){
-        const revision=regionalTerrainRevision,offsets=rfOffsets(command.positions);
-        if(offsets)await verifyRegionalRf(signal);
-        const sampled=await liveRadio.sample(command,signal);
-        if(regionalTerrainChanging||revision!==regionalTerrainRevision)throw Error('TERRAIN_UNAVAILABLE: regional terrain changed');
-        if(!offsets)return sampled;
-        return {...sampled,heights:sampled.heights.map((h,i)=>h+offsets[i]),diagnostics:{...sampled.diagnostics,provider:'BKG DHHN2016 / GCG2016 (local test)'}};
+        const release=infrastructureScheduler?.reserveRadio();
+        try{
+            const revision=regionalTerrainRevision,offsets=rfOffsets(command.positions);
+            if(offsets)await verifyRegionalRf(signal);
+            const sampled=await liveRadio.sample(command,signal);
+            if(regionalTerrainChanging||revision!==regionalTerrainRevision)throw Error('TERRAIN_UNAVAILABLE: regional terrain changed');
+            if(!offsets)return sampled;
+            return {...sampled,heights:sampled.heights.map((h,i)=>h+offsets[i]),diagnostics:{...sampled.diagnostics,provider:'BKG DHHN2016 / GCG2016 (local test)'}};
+        }finally{release?.();}
     }
     function emitRadioPosition(type,data){
         if(regionalTerrain&&type==='flight-radio-position'&&data.active&&!data.paused){
@@ -1291,8 +1294,12 @@ function postToFlutter(message) {
             bridgeLastFrame=current;
         });
         let adaptivePressure=0;
+        infrastructureScheduler=FPVScenePerformance.createInfrastructureScheduler({
+            active:()=>flyer?.active===true&&!flyer.paused&&document.visibilityState!=='hidden',
+            frameMs:()=>bridgeFrameMs,pressure:()=>adaptivePressure,hasBridgeGeometry:()=>bridgeSupports?.hasGeometry?.()===true});
+        viewer.scene.preUpdate.addEventListener(()=>infrastructureScheduler.beginFrame());
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
-            initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
+            scheduler:infrastructureScheduler,initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
         bridgeSource=typeof FPVBridgeSource!=='undefined'?FPVBridgeSource.create(Cesium,viewer,{
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
             getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,adaptivePressure:()=>adaptivePressure,hasValidatedGeometry:()=>bridgeSupports?.hasGeometry?.()===true,pickBudget:bridgePickBudget,
@@ -1305,7 +1312,7 @@ function postToFlutter(message) {
                 discoverBridges:bridgeSource?.discover,disposeDiscovery:()=>bridgeSource?.dispose(),
                 invalidateDiscovery:()=>bridgeSource?.invalidate(),discoveryDiagnostics:()=>bridgeSource?.diagnostics(),
                 setDiscoveryDiagnostics:value=>bridgeSource?.setDiagnosticsEnabled(value),
-                reuseFlightDeck:true,sessionReuse:true,discoveryV2:true,allowStandaloneSources:false,pickBudget:bridgePickBudget,commitNative:bridgeSource?.commitValidated,mobile:mobileBridgeBudget,lookahead:()=>routePlayback?.sceneryLookahead()??[]})
+                reuseFlightDeck:true,sessionReuse:true,discoveryV2:true,allowStandaloneSources:false,scheduler:infrastructureScheduler,pickBudget:bridgePickBudget,commitNative:bridgeSource?.commitValidated,mobile:mobileBridgeBudget,lookahead:()=>routePlayback?.sceneryLookahead()??[]})
             :null;
         sceneEnvironment = FPVSceneEnvironment.create(Cesium,viewer,sendToFlutter,{urls:window.FPVSceneSources,
             forestComposition:globalThis.FPVForestComposition?.create(),
@@ -1375,7 +1382,7 @@ function postToFlutter(message) {
         obstacleWms = FPVObstacles.createWms(Cesium,viewer,sendToFlutter);
         hazardAreas = FPVObstacles.createHazards(Cesium,viewer);
         obstacleVectors = FPVObstacles.createVectors(Cesium,viewer,
-            {isTerrainReady:terrainAvailable,onFeatures:features=>bridgeSupports?.setSourceFeatures(features,{
+            {scheduler:infrastructureScheduler,isTerrainReady:terrainAvailable,onFeatures:features=>bridgeSupports?.setSourceFeatures(features,{
                 sourceId:'aviation-obstacles',visible:true,elevationReference:'WGS84_ELLIPSOID',
                 source:'BAZL aviation obstacles'})});
         obstacleViewportTracker = FPVObstacles.createViewportTracker(viewer);
@@ -1391,7 +1398,7 @@ function postToFlutter(message) {
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,hasVisibleModels:()=>flyer?.active===true&&(
+                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;

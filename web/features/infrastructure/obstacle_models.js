@@ -70,7 +70,7 @@
     }
     // Batch publication is driven by committed source/terrain changes. The
     // legacy per-model visualizer remains a fallback for unsupported/failed batches.
-    function create(C,viewer,{now=()=>performance.now(),visualLod=true}={}) {
+    function create(C,viewer,{now=()=>performance.now(),visualLod=true,scheduler=null}={}) {
         const entries = new Map();
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
         const physical=Batches?.createPhysicalIndex(C,C.Matrix4?.inverse&&C.Cartesian3?.fromDegrees?collisionKernel?.():null);
@@ -90,8 +90,11 @@
                 baselineLods.set(item.id,baseline);
                 // Keep the manual-policy hysteresis independent. Recovery
                 // returns to the baseline even with a stationary camera.
-                const lod=available&&adaptivePressure&&distance>375?
-                    Math.max(baseline,Batches.selectLod(distance,pixels/(1+adaptivePressure*1.5),old)):baseline;
+                let lod=available&&adaptivePressure&&distance>375?
+                    Math.max(baseline,Batches.selectLod(distance,pixels/(1+adaptivePressure*1.5),Math.min(2,old))):baseline;
+                if(available&&lod===2&&adaptivePressure){const extent=Batches.visualExtent(item.t),size=item.entry.agl*extent;
+                    const conservativeDistance=Math.max(1,C.Cartesian3.distance(v.p,item.position)-size);
+                    if(Batches.selectUltraLod(conservativeDistance,size*v.projection/conservativeDistance,old,adaptivePressure)&&Batches.visualTemplate(item.t,3)!==Batches.visualTemplate(item.t,2))lod=3;}
                 const t=Batches.visualTemplate(item.t,lod);const effective=t===item.t?0:lod;
                 if(old!==effective){changed=true;if(metrics&&!initial)metrics.lodTransitions++;}lods.set(item.id,effective);
                 items.push({...item,t,lod:effective,distance,partitionVertices:item.vertices,vertices:t.positions.length/3,triangles:t.indices.length/3,
@@ -102,7 +105,7 @@
             return {items,changed};
         }
         let activeIds=new Set();
-        const batches=Batches?.create(C,viewer,{now,buildInterval:()=>adaptivePressure>1?120:adaptivePressure?80:0,onReady(item){
+        const batches=Batches?.create(C,viewer,{now,scheduler,buildInterval:()=>adaptivePressure>1?120:adaptivePressure?80:0,onReady(item){
             const e=entries.get(item.id);if(e!==item.entry)return;
             e.batchedReady=true;e.failed=false;e.entity.model.show=false;
             e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);

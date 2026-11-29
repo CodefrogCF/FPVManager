@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.20.11]
+
+### Terrain refinement and bridge availability
+
+- Introduce terrain mesh-aware obstacle anchor refinement to avoid redundant height sampling for unchanged resident terrain.
+- Preserve prompt sampling of unresolved anchors and force revalidation on explicit terrain or provider changes.
+- Retain conservative terrain refinement fallbacks when renderer mesh identity information is unavailable.
+- Avoid unnecessary physical obstacle index synchronization when terrain bindings remain unchanged.
+- Defer native bridge picks when the Structures tileset explicitly reports no resident content.
+- Prioritize potential bridge axes using bounded resident tile availability hints without treating missing geometry as confirmed negative evidence.
+- Preserve existing bridge validation, session caches, world-space continuity and incremental geometry publication.
+- Extend Developer diagnostics and regression coverage for terrain anchor reuse and native geometry availability.
+
+## [0.20.10]
+
+### Ultra-far obstacle rendering
+
+- Introduce an adaptive ultra-far visual LOD for suitable infrastructure obstacle models.
+- Generate additional simplified mesh variants while preserving original model bounds, geographic placement and surveyed heights.
+- Select ultra-far detail using conservative projected model size, distance thresholds and hysteresis.
+- Preserve original physical collision meshes, individual picking identities, existing spatial chunks and RF data.
+- Retain the previous visual representation until replacement geometry is ready.
+- Preserve power-line and cableway geometry without automatic thinning or removal.
+- Extend performance diagnostics with ultra-far model counts and add regression coverage for mesh fidelity, collision invariance and quality recovery.
+
+## [0.20.9]
+
+### Shared infrastructure scheduling and RF priority
+
+- Introduce a cooperative frame-time scheduler for optional infrastructure processing during active flight.
+- Coordinate native and deck-height picks, bridge terrain requests, visual geometry preparation and known-anchor terrain refinement.
+- Prioritize live RF terrain requests without reducing radio sampling precision.
+- Preserve existing collision processing and fixed-step physics behavior independently of optional scheduling budgets.
+- Adapt optional work admission using observed frame duration, measured processing costs and adaptive rendering pressure.
+- Prevent prolonged background-task starvation through bounded priority aging and initial bridge discovery safeguards.
+- Extend Developer diagnostics with per-lane admission, deferral, waiting and processing statistics.
+- Add regression coverage for scheduling fairness, cancellation, RF reservations and provider transitions.
+
 ## [0.20.8]
 
 ### Adaptive rendering and infrastructure scheduling

@@ -253,7 +253,7 @@
         isOnline=()=>globalThis.navigator?.onLine!==false,isNavigationActive=()=>false,
         getDeckTileset=null,discoverBridges=null,disposeDiscovery=()=>{},
         fetcher=(...args)=>fetch(...args),now=()=>Date.now(),yieldBatch=afterFrame,terrainIdentity=()=>null,
-        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false}={}){
+        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false,scheduler=null}={}){
         const scene=viewer.scene;
         let enabled=false,structuresEnabled=false,benchmarkSuppressed=false,disposed=false,profile='balanced',opacity=1,revision=0,controller=null;
         const sourceSets=new Map();
@@ -368,7 +368,10 @@
             }
             if(missing.size){
                 const started=now(),d=metrics;if(d){d.groundBatches++;d.groundPoints+=missing.size;}
-                let values;try{values=await sampleTerrain([...missing.values()].map(x=>x.point),signal);}
+                let values;try{await scheduler?.wait('bridgeTerrain',signal);const launch=now();let operation;
+                    try{operation=sampleTerrain([...missing.values()].map(x=>x.point),signal);}
+                    finally{scheduler?.record('bridgeTerrain',now()-launch);}
+                    values=await operation;}
                 finally{if(d)d.groundWallMs+=Math.max(0,now()-started);}
                 signal.throwIfAborted?.();
                 if(syncGroundIdentity()!==identity||!ready())throw Error('Bridge terrain changed during sampling');
@@ -487,8 +490,11 @@
                 let g=groups.get(key);if(!g){g={active:null,pending:null,failure:null};groups.set(key,g);}
                 if(same(g.active,items))continue;
                 if(g.failure&&g.failure.opacity===opacity&&g.failure.items.length===items.length&&g.failure.items.every((p,i)=>signature(p)===signature(items[i]))&&now()-g.failure.at<5000)continue;
+                if(staged&&scheduler&&!scheduler.admit('bridgeGeometry')){dirty=true;scene.requestRender?.();return;}
+                const started=now();
                 try{const batch=buildChunk(items);if(staged){g.pending=batch;dirty=true;scene.requestRender?.();return;}publish(g,batch);}
                 catch(_){g.failure={items:items.slice(),opacity,at:now()};if(metrics)metrics.chunkFailures++;}
+                finally{scheduler?.record('bridgeGeometry',now()-started);}
             }
         }
         function reconcile(next){

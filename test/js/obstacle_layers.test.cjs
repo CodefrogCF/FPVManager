@@ -685,3 +685,15 @@ test('noisy repeated zero tile events and minor camera movement do not resample 
     assert.ok(p.heightCalls>calls);assert.equal(p.sources[0].entities.values[0].position[2],670);
     p.vectors.dispose();
 });
+
+test('terrain mesh hints skip unchanged anchors and recheck only changed meshes',async()=>{
+ const p=setup({groundHeight:point=>point.lon===8?600:620});
+ const a={data:{renderedMesh:{}},level:1,x:0,y:0},b={data:{renderedMesh:{}},level:1,x:1,y:0};
+ p.viewer.terrainProvider={tilingScheme:{positionToTileXY:point=>({x:point.lon===8?0:1,y:0})}};
+ p.viewer.scene.globe._surface={_tilesToRender:[a,b]};p.vectors.terrainChanged();p.vectors.setDiagnosticsEnabled(true);
+ await p.vectors.replace({revision:1,features:[8,9].map((lon,i)=>({id:`a${i}`,category:'masts',parts:[{kind:'Point',elevated:true,heightAgl:20,coordinates:[[lon,46,650]]}]}))});
+ const before=p.heightCalls;p.tiles.fire(0);p.frame(2100);assert.equal(p.heightCalls,before);
+ b.data.renderedMesh={};p.tiles.fire(1);p.frame(100);p.tiles.fire(0);p.frame(2100);
+ assert.equal(p.heightCalls,before+1);assert.ok(p.vectors.diagnostics().vectors.terrainAnchorReuses>=3);
+ assert.equal(p.vectors.diagnostics().vectors.terrainAnchorTileChanges,1);p.vectors.dispose();
+});
