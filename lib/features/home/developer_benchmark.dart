@@ -413,7 +413,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': adaptiveTuning
-          ? 'adaptive-rendering-v1'
+          ? 'adaptive-rendering-v2'
           : discoveryTuning
           ? 'bridge-discovery-v1'
           : infrastructureTuning
@@ -631,6 +631,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     'nativeUnavailable',
                     'nativeRejected',
                     'nativeCachedAnchors',
+                    'nativeTentativeAnchors',
+                    'nativeNoFeature',
+                    'nativeWrongSource',
+                    'nativeUnknownClass',
+                    'nativePickErrors',
                     'nativeAnchorSweeps',
                     'nativeRoadAreaHits',
                     'nativeSessionCommitted',

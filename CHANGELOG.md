@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.20.8]
+
+### Adaptive rendering and infrastructure scheduling
+
+- Improve adaptive rendering responsiveness using rolling three-second frame-time windows, one-second evaluations and asymmetric degradation/recovery thresholds.
+- Prevent intermittent terrain and tileset streaming from indefinitely suppressing adaptive quality adjustments.
+- Improve animation cadence detection under irregular rendering load and share cadence observations with Developer performance diagnostics.
+- Apply independent distant-obstacle visual LOD adjustments from the first adaptive quality level while preserving original physical geometry.
+- Refine native bridge discovery budgets and visual chunk scheduling under sustained rendering load.
+- Reuse tentative source-identified bridge observations for subsequent discovery without bypassing independent height validation.
+- Distinguish missing native features, incorrect source hits, unknown classifications and GPU-pick failures.
+- Reduce redundant obstacle terrain refinement through coalesced settlement events and bounded known-anchor rechecks.
+- Preserve collision-dependent Structures and render-scale restrictions, RF sampling precision, fixed-step physics and validated infrastructure geometry.
+- Extend adaptive benchmark diagnostics with peak quality levels, degradation/recovery counts and loading-state statistics.
+- Add regression coverage for intermittent streaming, cadence detection, quality recovery, terrain refinement and bridge discovery.
+- Update the performance guide with measured v0.20.7 results and current adaptive rendering behavior.
+
 ## [0.20.7]
 
 ### Adaptive rendering

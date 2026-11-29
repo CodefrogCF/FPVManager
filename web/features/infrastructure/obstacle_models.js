@@ -102,7 +102,7 @@
             return {items,changed};
         }
         let activeIds=new Set();
-        const batches=Batches?.create(C,viewer,{now,buildInterval:()=>adaptivePressure?80:0,onReady(item){
+        const batches=Batches?.create(C,viewer,{now,buildInterval:()=>adaptivePressure>1?120:adaptivePressure?80:0,onReady(item){
             const e=entries.get(item.id);if(e!==item.entry)return;
             e.batchedReady=true;e.failed=false;e.entity.model.show=false;
             e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);

@@ -10,18 +10,19 @@ function harness(config={}){
         while(clock+ms<=end){clock+=ms;policy.observe(clock,options);}
     },skip(ms){clock+=ms;}};
 }
-test('three slow windows degrade one level; five fast windows recover without oscillation',()=>{
-    const f=harness();f.advance(40,5900);assert.equal(f.policy.level(),0);
+test('rolling slow windows degrade within five seconds; sustained recovery restores quality without oscillation',()=>{
+    const f=harness();f.advance(40,4900);assert.equal(f.policy.level(),0);
     f.advance(40,400);assert.equal(f.policy.level(),1);assert.equal(f.policy.snapshot().lastAdjustment,'sustained-load');
-    f.advance(40,6300);assert.equal(f.policy.level(),2);
-    f.advance(8.33,8000);assert.equal(f.policy.level(),2);
-    f.advance(8.33,4400);assert.equal(f.policy.level(),1);assert.equal(f.policy.snapshot().lastAdjustment,'recovery');
-    f.advance(8.33,10300);assert.equal(f.policy.level(),0);
+    f.advance(40,5100);assert.equal(f.policy.level(),2);
+    f.advance(8.33,14000);assert.equal(f.policy.level(),2);
+    f.advance(8.33,4500);assert.equal(f.policy.level(),1);assert.equal(f.policy.snapshot().lastAdjustment,'recovery');
+    f.advance(8.33,16000);assert.equal(f.policy.level(),0);
     assert.deepEqual(f.changes.map(c=>c.level),[0,1,2,1,0]);
-    for(let i=1;i<f.changes.length;i++)assert.ok(f.changes[i].clock-f.changes[i-1].clock>=6000);
+    assert.equal(f.policy.snapshot().degradations,2);assert.equal(f.policy.snapshot().recoveries,2);assert.equal(f.policy.snapshot().peakLevel,2);
+    for(let i=1;i<f.changes.length;i++)assert.ok(f.changes[i].clock-f.changes[i-1].clock>=5000);
 });
 test('short loading spikes and pauses do not degrade; persistent loading still permits adjustment',()=>{
-    const f=harness();f.advance(50,4000,{loading:true});assert.equal(f.policy.level(),0);
+    const f=harness();f.advance(50,2000,{loading:true});assert.equal(f.policy.level(),0);
     f.advance(8.33,8000);assert.equal(f.policy.level(),0);
     f.policy.suspend();f.skip(100000);f.advance(8.33,4000);assert.equal(f.policy.level(),0);
     f.advance(50,16000,{loading:true});assert.ok(f.policy.level()>=1);
@@ -56,4 +57,27 @@ test('collision locks protect native SSE and terrain-dependent resolution; user 
     r=adaptiveOverrides(4,cfg,{...baseline,depthCollision:false,terrainCollision:false});assert.equal(r.structuresSse,40);assert.equal(r.renderScale,.45);assert.equal(r.maxLevel,4);
     r=adaptiveOverrides(0,cfg,{...baseline,depthCollision:false,terrainCollision:false});assert.equal(r.structuresSse,24);assert.equal(r.renderScale,.5);assert.equal(r.discoveryPressure,0);assert.equal(r.obstaclePressure,0);
     r=adaptiveOverrides(4,cfg,{baselineSse:52,baselineScale:.4,depthCollision:false,terrainCollision:false});assert.equal(r.structuresSse,52);assert.equal(r.renderScale,.4);assert.equal(r.maxLevel,2);
+});
+
+test('intermittent streaming cannot continually restart the loading grace',()=>{
+    const f=harness();for(let i=0;i<8;i++){f.advance(40,800,{loading:true});f.advance(40,240,{loading:false});}
+    assert.ok(f.policy.level()>=1);assert.equal(f.policy.snapshot().loadingGrace,false);
+    assert.ok(f.policy.snapshot().loadingRatio>0);
+});
+test('mixed missed animation slots still retain repeated fast cadence evidence',()=>{
+    const f=harness({adaptiveTargetFps:120});
+    for(let i=0;i<64;i++)f.policy.noteCadence([8.33,33.33,8.34,16.66][i%4]);
+    assert.ok(f.policy.snapshot().cadenceHz>115);assert.equal(f.policy.snapshot().cadenceSamples,64);
+    for(let i=0;i<64;i++)f.policy.noteCadence(40);assert.ok(f.policy.snapshot().cadenceHz>115);
+    f.advance(40,6000);assert.equal(f.policy.snapshot().effectiveTargetFps,120);
+});
+test('first response adapts independently indexed obstacle visuals with both collision locks engaged',()=>{
+    const cfg=adaptiveConfiguration({adaptiveRendering:true,adaptiveMinRenderScale:.4});
+    const base={baselineSse:24,baselineScale:.85};
+    for(const level of [1,2]){const r=adaptiveOverrides(level,cfg,base);assert.equal(r.structuresSse,24);assert.equal(r.renderScale,.85);assert.equal(r.obstaclePressure,level);assert.equal(r.discoveryPressure,level);}
+});
+
+test('tightening collision quality locks clamps an already elevated level immediately',()=>{
+    const f=harness();f.advance(40,25000);assert.equal(f.policy.level(),4);
+    f.advance(40,100,{maxLevel:2});assert.equal(f.policy.level(),2);assert.equal(f.policy.snapshot().lastAdjustment,'quality-limit-changed');
 });

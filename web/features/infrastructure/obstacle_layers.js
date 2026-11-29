@@ -218,7 +218,7 @@
         let terrainProvider = viewer.terrainProvider, heightGeneration = 0, terrainReady=isTerrainReady();
         const models = Models.create(C,viewer);
         if (!Number.isInteger(terrainBatchSize) || terrainBatchSize < 1 || terrainBatchSize > 512) throw new Error('Invalid terrain batch size');
-        let terrain = null, terrainEpoch = 0, refinementDelay=200, lastTileEvent=-Infinity, cameraAnchor=null,lastUnknownMotion=-Infinity;
+        let terrain = null, terrainEpoch = 0, refinementDelay=200, lastTileEvent=-Infinity, lastTileCount=null, cameraAnchor=null,lastUnknownMotion=-Infinity;
         let selection = new Map();
         const credit = new C.Credit('<a href="https://www.bazl.admin.ch/de/luftfahrthindernisdaten-schweiz" target="_blank" rel="noopener">BAZL / Skyguide · Luftfahrthindernisse</a>', false);
         let credited = false;
@@ -326,13 +326,21 @@
             if(typeof count!=='number'){terrainChanged();return;}
             // Tile load counts are noisy. Refine after settlement, or at a
             // bounded rate while streaming so newly loaded anchors appear.
-            if(count===0||now()-lastTileEvent>=1000){lastTileEvent=now();terrainChanged(2000);}
+            const previous=lastTileCount;lastTileCount=count;
+            // A repeated zero notification and camera rotation are not evidence
+            // of new terrain. Refine on settlement; while tiles stream, retry
+            // unresolved anchors promptly and known heights at a bounded rate.
+            if((count===0&&(previous!==0||terrain?.unresolved()&&now()-lastTileEvent>=1000))||(count>0&&now()-lastTileEvent>=(terrain?.unresolved()?1000:8000))){
+                lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000);
+            }
         }
         function cameraMoved(){
             const p=viewer.camera?.positionWC;
             if(!p||![p.x,p.y,p.z].every(Number.isFinite))return;
-            if(!cameraAnchor||Math.hypot(p.x-cameraAnchor.x,p.y-cameraAnchor.y,p.z-cameraAnchor.z)>=250){
-                cameraAnchor={x:p.x,y:p.y,z:p.z};terrainChanged(2000);
+            if(!cameraAnchor){cameraAnchor={x:p.x,y:p.y,z:p.z};if(!terrain?.unresolved())return;}
+            if(Math.hypot(p.x-cameraAnchor.x,p.y-cameraAnchor.y,p.z-cameraAnchor.z)>=250){
+                cameraAnchor={x:p.x,y:p.y,z:p.z};
+                if(terrain?.unresolved()||now()-lastTileEvent>=8000){lastTileEvent=now();terrainChanged(terrain?.unresolved()?400:2000);}
             }else if(terrain?.unresolved()&&now()-lastUnknownMotion>=2000){lastUnknownMotion=now();terrainChanged(2000);}
         }
         const listeners = [

@@ -341,3 +341,19 @@ test('discovery v2 initial sweep finds a later road without exhausting picks on 
         assert.equal(new Set(picked.slice(0,25)).size,25);assert.ok(picked.length<=48);}
     finally{f.manager.dispose();}
 });
+
+test('native discovery distinguishes missing features, wrong source, unknown classification and errors',async()=>{
+    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true});let n=0;
+    f.manager.setDiagnosticsEnabled(true);
+    f.viewer.scene.pickFromRay=()=>{switch(n++%4){case 0:return undefined;case 1:return {object:{tileset:f.roof,getProperty:()=>200}};case 2:return {object:{tileset:f.selected,getProperty:()=>undefined}};default:throw Error('pick error');}};
+    try{const r=await f.manager.discover(center);const d=f.manager.diagnostics();assert.equal(r.bridges.length,0);for(const k of ['nativeNoFeature','nativeWrongSource','nativeUnknownClass','nativePickErrors'])assert.ok(d[k]>0,k);assert.equal(d.nativeNoFeature+d.nativeWrongSource+d.nativeUnknownClass+d.nativePickErrors,d.nativeUnavailable);}
+    finally{f.manager.dispose();}
+});
+test('a tentative source-identified station is reused for discovery but not committed without validation',async()=>{
+    let clock=10000;const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true,now:()=>clock});let first=true,anchor;
+    f.manager.setDiagnosticsEnabled(true);
+    f.viewer.scene.pickFromRay=ray=>{if(first){if(anchor)return;anchor=ray.origin;}return {object:{tileset:f.selected,getProperty:k=>({KUNSTBAUTE:200,UUID:'candidate'})[k]},position:{height:1450}};};
+    try{const initial=await f.manager.discover(center);assert.equal(initial.bridges.length,0);assert.equal(f.manager.diagnostics().nativeSessionCommitted,0);
+        clock+=10000;first=false;const later=await f.manager.discover(center);assert.ok(later.bridges.length);const d=f.manager.diagnostics();assert.ok(d.nativeTentativeAnchors>0);assert.equal(d.nativeSessionCommitted,0);assert.equal(d.nativeSessionHits,0);}
+    finally{f.manager.dispose();}
+});

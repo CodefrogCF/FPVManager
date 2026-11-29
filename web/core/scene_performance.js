@@ -61,7 +61,7 @@
     function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),
         isContinuous=()=>false,isForeground=()=>globalThis.document?.visibilityState!=='hidden',gpuContext=()=>viewer.scene.context?._gl,
         Observer=globalThis.PerformanceObserver,
-        requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis)}={}){
+        requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{}}={}){
         if(!Number.isSafeInteger(capacity)||capacity<16||capacity>MAX_SAMPLES)throw Error('Invalid frame sample limit');
         const scene=viewer.scene;
         const render=new Float64Array(capacity),interval=new Float64Array(capacity),physics=new Float64Array(capacity),gpu=new Float64Array(capacity);
@@ -95,7 +95,7 @@
                 rafHandle=null;
                 if(isForeground()&&Number.isFinite(timestamp)){
                     const gap=lastRaf===null?null:timestamp-lastRaf;
-                    if(gap!==null&&gap>=1&&gap<=250)record(raf,rafCount++,gap);
+                    if(gap!==null&&gap>=1&&gap<=250){record(raf,rafCount++,gap);onAnimationGap(gap);}
                     lastRaf=timestamp;
                 }else lastRaf=null;
                 watchRaf(generation);
@@ -212,51 +212,52 @@
         return {enabled,targetFps,maxSse,minScale};
     }
     function createAdaptive({now=()=>performance.now(),apply=()=>{}}={}){
-        let cfg=adaptiveConfiguration(),level=0,reason='disabled',lastAdjustment=null,changes=0,frames=[],cadence=[],last=null,start=null,
-            bad=0,good=0,lastChange=-Infinity,loadingSince=null,busyFrames=0,fastHz=null,p50=null,p95=null,interruptions=null,effectiveTarget=60;
-        function resetWindow(){frames=[];cadence=[];last=null;start=null;bad=good=busyFrames=0;loadingSince=null;}
-        function configure(value){cfg=adaptiveConfiguration(value);level=0;changes=0;lastAdjustment=null;lastChange=now();fastHz=p50=p95=interruptions=null;
+        let cfg=adaptiveConfiguration(),level=0,reason='disabled',lastAdjustment=null,changes=0,frames=[],cadence=[],last=null,start=null,evaluated=null,
+            bad=0,good=0,lastChange=-Infinity,loadingSince=null,lastLoading=null,fastHz=null,p50=null,p95=null,interruptions=null,effectiveTarget=60,
+            cadenceSamples=0,loadingGrace=false,loadingRatio=null,peakLevel=0,degradations=0,recoveries=0;
+        function resetWindow(){frames=[];cadence=[];last=start=evaluated=null;bad=good=0;loadingSince=lastLoading=null;loadingGrace=false;loadingRatio=null;}
+        function configure(value){cfg=adaptiveConfiguration(value);level=0;changes=0;lastAdjustment=null;lastChange=now();fastHz=p50=p95=interruptions=null;cadenceSamples=peakLevel=degradations=recoveries=0;
             effectiveTarget=cfg.targetFps;reason=cfg.enabled?'baseline':'disabled';resetWindow();apply(level,cfg);}
         function suspend(){if(last!==null){resetWindow();if(cfg.enabled)reason='paused';}}
         function noteCadence(gap){
-            if(!cfg.enabled||!Number.isFinite(gap)||gap<4||gap>100)return;
-            cadence.push(gap);
-            if(cadence.length<32)return;
-            const low=percentile(cadence,.1),high=percentile(cadence,.9);
-            if(high<=low*1.25&&low<=20)fastHz=Math.max(fastHz??0,1000/low);
-            cadence=[];
+            if(!cfg.enabled||!Number.isFinite(gap)||gap<4||gap>250)return;
+            cadence.push(gap);cadenceSamples++;if(cadence.length>96)cadence.shift();
+            if(cadence.length<32||cadenceSamples%16!==0)return;
+            // A busy device skips rAF slots. Require repeated fast intervals,
+            // not a uniformly fast window, and never lower established evidence.
+            const low=percentile(cadence,.1),cluster=cadence.filter(v=>v>=low*.85&&v<=low*1.15);
+            if(low<=20&&cluster.length>=8){const hz=1000/percentile(cluster,.5);fastHz=Math.max(fastHz??0,hz);cadence=cadence.slice(-16);}
         }
         function observe(timestamp,{active=true,loading=false,cadenceMs=null,frameCap=null,maxLevel=4}={}){
             if(!cfg.enabled||!active){if(last!==null)suspend();return;}
             if(!Number.isFinite(timestamp))return;
-            if(loading){loadingSince??=timestamp;busyFrames++;}
+            if(level>maxLevel){level=maxLevel;changes++;reason=lastAdjustment='quality-limit-changed';lastChange=timestamp;bad=good=0;apply(level,cfg);}
+            if(loading){if(lastLoading===null||timestamp-lastLoading>=10000)loadingSince=timestamp;lastLoading=timestamp;}
             noteCadence(cadenceMs);
-            if(last===null){last=start=timestamp;return;}
+            if(last===null){last=start=evaluated=timestamp;return;}
             const gap=timestamp-last;if(gap<1)return;last=timestamp;
-            frames.push(Math.min(gap,60000));if(frames.length>512)frames.shift();
-            if(timestamp-start<2000||frames.length<8)return;
-            // rAF is an observed scheduling cadence, not a physical display measurement.
-            // Never lower an already observed ceiling when a scene becomes slower.
+            frames.push({at:timestamp,gap:Math.min(gap,60000),loading});
+            while(frames.length>600||(frames.length>1&&frames[0].at<timestamp-3000))frames.shift();
+            if(timestamp-start<3000||timestamp-evaluated<1000||frames.length<2)return;
+            evaluated=timestamp;
             effectiveTarget=Math.min(cfg.targetFps,Number.isFinite(frameCap)&&frameCap>0?frameCap:Infinity,
                 fastHz===null?Infinity:Math.max(1,Math.round(fastHz/5)*5));
-            const budget=1000/effectiveTarget;p50=percentile(frames,.5);p95=percentile(frames,.95);
-            interruptions=frames.filter(v=>v>Math.max(33.34,budget*2)).length/frames.length;
-            const busy=busyFrames/frames.length>.15;
-            const transient=busy&&loadingSince!==null&&timestamp-loadingSince<8000;
-            if(!busy)loadingSince=null;
+            const budget=1000/effectiveTarget,values=frames.map(f=>f.gap);p50=percentile(values,.5);p95=percentile(values,.95);
+            interruptions=values.filter(v=>v>Math.max(33.34,budget*2)).length/values.length;
+            loadingRatio=frames.filter(f=>f.loading).length/frames.length;
+            loadingGrace=loadingRatio>.15&&loadingSince!==null&&timestamp-loadingSince<3000;
             const overloaded=p50>budget*1.15||p95>budget*1.8||interruptions>.08;
             const recovering=p50<=budget*1.05&&p95<=budget*1.25&&interruptions<=.02;
-            frames=[];busyFrames=0;start=timestamp;
-            if(transient){bad=good=0;reason='loading';return;}
-            bad=overloaded?bad+1:0;good=recovering&&!busy?good+1:0;
-            if(bad>=3&&level<maxLevel&&timestamp-lastChange>=6000){level++;reason='sustained-load';}
-            else if(good>=5&&level>0&&timestamp-lastChange>=10000){level--;reason='recovery';}
+            if(loadingGrace){bad=good=0;reason='loading-grace';return;}
+            bad=overloaded?bad+1:0;good=recovering?good+1:0;
+            if(bad>=3&&level<maxLevel&&timestamp-lastChange>=5000){level++;reason='sustained-load';}
+            else if(good>=15&&level>0&&timestamp-lastChange>=10000){level--;reason='recovery';}
             else {reason=overloaded?(level>=maxLevel?'quality-limit':'load-observed'):recovering?'headroom':'stable';return;}
-            changes++;lastAdjustment=reason;lastChange=timestamp;bad=good=0;apply(level,cfg);
+            changes++;if(reason==='sustained-load')degradations++;else recoveries++;peakLevel=Math.max(peakLevel,level);lastAdjustment=reason;lastChange=timestamp;bad=good=0;apply(level,cfg);
         }
         return {configure,suspend,observe,noteCadence,settings:()=>cfg,level:()=>level,
-            snapshot:()=>({enabled:cfg.enabled,level,reason,lastAdjustment,changes,targetFps:cfg.targetFps,effectiveTargetFps:effectiveTarget,
-                cadenceHz:fastHz,p50Ms:p50,p95Ms:p95,interruptionRatio:interruptions,overloadWindows:bad,recoveryWindows:good,
+            snapshot:()=>({policyVersion:2,enabled:cfg.enabled,level,peakLevel,reason,lastAdjustment,changes,degradations,recoveries,targetFps:cfg.targetFps,effectiveTargetFps:effectiveTarget,
+                cadenceHz:fastHz,cadenceSamples,loadingGrace,loadingRatio,p50Ms:p50,p95Ms:p95,interruptionRatio:interruptions,overloadWindows:bad,recoveryWindows:good,
                 maxStructuresSse:cfg.maxSse,minRenderScale:cfg.minScale})};
     }
     // Pure policy. Native depth-pick collision consumes rendered source geometry.
@@ -265,7 +266,7 @@
         const maxSse=Math.max(baselineSse,cfg.maxSse),minScale=Math.min(baselineScale,cfg.minScale??baselineScale);
         const canScale=!depthCollision&&!terrainCollision&&minScale<baselineScale;
         const canSse=!depthCollision&&maxSse>baselineSse;
-        return {maxLevel:canScale?4:canSse?3:2,discoveryPressure:level>=1?Math.min(2,level):0,obstaclePressure:level>=2?1:0,
+        return {maxLevel:canScale?4:canSse?3:2,discoveryPressure:level>=1?Math.min(2,level):0,obstaclePressure:level>=1?Math.min(2,level):0,
             structuresSse:depthCollision||level<3?baselineSse:Math.min(maxSse,baselineSse*(level===3?1.5:2)),
             renderScale:depthCollision||terrainCollision||level<4?baselineScale:Math.max(minScale,baselineScale-.1),depthCollisionLocked:depthCollision,renderScaleLocked:!canScale};
     }

@@ -673,3 +673,15 @@ test('orientation-only camera events do not resample validated obstacle heights;
     assert.equal(p.sources[0].entities.values[0].position[2],670);
     p.vectors.dispose();
 });
+
+test('noisy repeated zero tile events and minor camera movement do not resample known anchors',async()=>{
+    let ground=600;const p=setup({groundHeight:()=>ground});
+    await p.vectors.replace({revision:1,features:[{id:'refine',category:'masts',parts:[{kind:'Point',elevated:true,heightAgl:50,coordinates:[[8,46,650]]}]}]});
+    p.viewer.camera.positionWC={x:1000,y:1000,z:1000};p.camera.fire();
+    p.tiles.fire(0);p.frame(2100);const calls=p.heightCalls;
+    for(let i=0;i<20;i++){p.tiles.fire(0);p.viewer.camera.positionWC.x+=5;p.camera.fire();p.frame(500);}
+    assert.equal(p.heightCalls,calls);
+    ground=620;p.tiles.fire(5);p.frame(2100);p.tiles.fire(0);p.frame(2100);
+    assert.ok(p.heightCalls>calls);assert.equal(p.sources[0].entities.values[0].position[2],670);
+    p.vectors.dispose();
+});

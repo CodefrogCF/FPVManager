@@ -1328,7 +1328,7 @@ function postToFlutter(message) {
         adaptiveSync=()=>{if(adaptive.settings().enabled)applyAdaptive(adaptive.level(),adaptive.settings());};
         function watchAdaptiveRaf(timestamp){
             if(!adaptive.settings().enabled){rafId=null;return;}
-            if(document.visibilityState!=='hidden'&&rafLast!==null)adaptive.noteCadence(timestamp-rafLast);rafLast=timestamp;
+            if(!scenePerformance?.running&&document.visibilityState!=='hidden'&&rafLast!==null)adaptive.noteCadence(timestamp-rafLast);rafLast=timestamp;
             rafId=requestAnimationFrame(watchAdaptiveRaf);
         }
         function configureAdaptive(settings={}){
@@ -1349,6 +1349,7 @@ function postToFlutter(message) {
         });
         document.addEventListener('visibilitychange',()=>{adaptive.suspend();rafLast=null;});
         scenePerformance = FPVScenePerformance.create(viewer,{
+            onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective},infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null})
         });

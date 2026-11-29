@@ -112,7 +112,8 @@ test('extended diagnostics separate observed update, render and animation cadenc
         getParameter:n=>({1:'Test GPU vendor',2:'Test GPU renderer',3:'WebGL 2.0'})[n],VERSION:3,drawingBufferWidth:1920,drawingBufferHeight:1080};
     const scene={preUpdate,postUpdate,preRender,postRender,canvas:{width:1920,height:1080,clientWidth:960,clientHeight:540}};
     const viewer={scene,resolutionScale:1};
-    const p=create(viewer,{capacity:16,now:()=>time,gpuContext:()=>gl,isForeground:()=>foreground,
+    const observedGaps=[];
+    const p=create(viewer,{capacity:16,now:()=>time,gpuContext:()=>gl,isForeground:()=>foreground,onAnimationGap:gap=>observedGaps.push(gap),
         requestFrame:cb=>{callbacks.set(++id,cb);return id;},cancelFrame:key=>callbacks.delete(key),
         resources:()=>({terrainProvider:'BKG DGM5'})});
     const frame=stamp=>{const [key,cb]=callbacks.entries().next().value;callbacks.delete(key);cb(stamp);};
@@ -123,9 +124,9 @@ test('extended diagnostics separate observed update, render and animation cadenc
     const s=p.snapshot();
     assert.equal(s.cpuUpdateMs.p95,6);assert.equal(s.cpuRenderMs.p95,4);assert.equal(s.cpuSceneMs.p95,12);
     assert.equal(s.canvas.bufferWidth,1920);assert.equal(s.canvas.cssWidth,960);assert.equal(s.renderer.renderer,'Test GPU renderer');assert.equal(s.renderer.unmasked,true);
-    assert.ok(Math.abs(s.animationCadence.medianHz-60)<.1);assert.equal(s.animationCadence.samples,16);
+    assert.ok(Math.abs(s.animationCadence.medianHz-60)<.1);assert.equal(s.animationCadence.samples,16);assert.equal(observedGaps.length,19);assert.ok(observedGaps.every(g=>Math.abs(g-16.6667)<.001));
     assert.equal(s.terrainProvider,'BKG DGM5');assert.deepEqual(s.terrainStreaming,{pending:0,peak:7,activeMs:null,lastBatchMs:30,batches:1});
-    foreground=false;frame(10000);foreground=true;frame(11000);assert.ok(Math.abs(p.snapshot().animationCadence.medianHz-60)<.1);
+    foreground=false;frame(10000);foreground=true;frame(11000);assert.equal(observedGaps.length,19);assert.ok(Math.abs(p.snapshot().animationCadence.medianHz-60)<.1);
     p.stop();assert.equal(callbacks.size,0);assert.equal(preUpdate.listeners.size,0);assert.equal(postUpdate.listeners.size,0);
     p.start();assert.equal(p.snapshot().cpuSceneMs.samples,0);assert.equal(p.snapshot().terrainStreaming.batches,0);p.dispose();assert.equal(callbacks.size,0);
 });

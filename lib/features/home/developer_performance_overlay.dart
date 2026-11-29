@@ -56,6 +56,8 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             'FPS $fps · P95 ${_number(pacing['p95'], 1)} ms',
             if (adaptive['enabled'] == true)
               'Adaptive L${_number(adaptive['level'])} · ${_number(adaptive['effectiveTargetFps'])} FPS · ${adaptive['reason']} · SSE ${_number(adaptive['structuresSse'])}${adaptive['depthCollisionLocked'] == true ? ' (locked)' : ''}',
+            if (adaptive['enabled'] == true)
+              'Adaptive cadence ${_number(adaptive['cadenceHz'], 1)} Hz · ↓${_number(adaptive['degradations'])} ↑${_number(adaptive['recoveries'])}',
             'CPU ${_number(cpu['p50'], 1)}/${_number(cpu['p95'], 1)} ms',
             'GPU ${_number(gpu['p50'], 1)}/${_number(gpu['p95'], 1)} ms',
             'Update / scene P95 ${_number(update['p95'], 1)}/${_number(scene['p95'], 1)} ms',
