@@ -1441,6 +1441,8 @@ class GlobeController extends ChangeNotifier {
       if (activePhysics && acroPhysics)
         'physicsInputScript': 'acro-targeted-v2',
       if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
+      if (activePhysics && acroPhysics)
+        'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
     }, timeout: _bridge.options.terrainTimeout);
   }
 

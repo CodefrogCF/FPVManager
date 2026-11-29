@@ -167,12 +167,26 @@
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
         const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),axisMisses=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
-        let sweep=0,residencySerial=0,lastReadyCount=null,lastResidencyChange=-Infinity;
+        let sweep=0,residencySerial=0,lastReadyCount=null,lastResidencySignature=null;
+        const residentIds=new WeakMap();let residentIdCounter=0;
+        const residentId=value=>{if(!value||typeof value!=='object')return null;if(!residentIds.has(value))residentIds.set(value,++residentIdCounter);return residentIds.get(value);};
+        function refreshResidency(selected){
+            const tiles=selected?._selectedTiles,readyCount=selected?.statistics?.numberOfTilesWithContentReady;
+            let signature=null;
+            if(Array.isArray(tiles)&&tiles.length<=256){
+                signature=tiles.map(tile=>`${residentId(tile)}:${tile?.contentReady===true?residentId(tile.content):'pending'}`).sort().join(',');
+            }
+            if(signature!==lastResidencySignature||readyCount!==lastReadyCount){
+                residencySerial++;lastResidencySignature=signature;lastReadyCount=readyCount;
+                if(metrics)metrics.nativeResidencyChanges++;
+            }
+            return signature;
+        }
         const bounded=(map,key,value,limit=PROBE_LIMIT)=>{map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);};
         // Unloaded/unknown and rejected heights are retryable, never classified roads.
-        function deferPoint(key,state){const old=retryPoints.get(key),attempts=Math.min(4,(old?.attempts??0)+1);
+        function deferPoint(key,state){const old=retryPoints.get(key),attempts=Math.min(4,(old?.residencySerial===residencySerial?old.attempts:0)+1);
             bounded(retryPoints,key,{state,attempts,residencySerial,until:now()+Math.min(8000,2000*2**attempts)});}
-        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();axisMisses.clear();sweep=0;lastReadyCount=null;residencySerial=0;lastResidencyChange=-Infinity;}
+        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();axisMisses.clear();sweep=0;lastReadyCount=null;lastResidencySignature=null;residencySerial=0;}
         let probeSource=null,metrics=null,epoch=0,firstProfilePublished=false;
         // Session-local source-axis index. Positions are independent of the
         // camera and native tile LOD. Only contiguous same-ID hits form spans.
@@ -197,7 +211,7 @@
             }
         }
         function invalidate(){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0,nativeResidencyDeferred:0,nativeResidentAxisHints:0};else metrics=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0,nativeResidencyDeferred:0,nativeResidentAxisHints:0,nativeResidencyChanges:0,nativeCoherentRayReuses:0};else metrics=null;}
         function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeAxisMissEntries:axisMisses.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
         function exclusions(selected){
             const result=[],collection=scene.primitives;
@@ -378,9 +392,7 @@
                 return {bridges:[],piers:[]};
             if(probeSource!==selected){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;axes.clear();invalidatedIndex.clear();probeSource=selected;firstProfilePublished=false;}
             if(incremental)return runIndexed(center,signal,selected);
-            const readyCount=selected?.statistics?.numberOfTilesWithContentReady;
-            if(Number.isFinite(readyCount)&&readyCount>0&&readyCount!==lastReadyCount&&(lastReadyCount===0||now()-lastResidencyChange>=750)){residencySerial++;lastResidencyChange=now();}
-            lastReadyCount=readyCount;
+            refreshResidency(selected);
             const generation=epoch,flight=isNavigationActive();
             if(nativeCache?.selected===selected&&distance(center,nativeCache.center)<80&&
                 (nativeCache.result.bridges.length||nativeCache.residencySerial===residencySerial)&&
@@ -418,7 +430,7 @@
                 .sort((a,b)=>a.priority-b.priority).slice(0,32);
             
             let probes=0,visits=0;
-            const batchMisses=new Set();
+            const batchMisses=new Set(),confirmedRays=new Map();
             const baseBudget=discoveryV2?(mobile?48:64):sessionReuse&&flight&&nativeCache?.result.bridges.length?(mobile?48:64):96;
             const pressure=discoveryV2&&flight&&hasValidatedGeometry()&&nativeCache?.selected===selected&&distance(center,nativeCache.center)<180&&nativeCache.result.bridges.length?Math.max(0,Math.min(2,adaptivePressure())):0;
             const budget=baseBudget-pressure*12;
@@ -427,13 +439,25 @@
                 signal?.throwIfAborted?.();
                 if(visits>=192||(!discoveryV2&&exhausted()))return null;visits++;if(!sessionReuse)probes++;
                 if(generation!==epoch||getDeckTileset?.()!==selected)throw Error('Bridge source changed');
+                // Reconsider backoff when content changes even if its count
+                // stays constant. No missing observation becomes a negative.
+                const signature=discoveryV2?refreshResidency(selected):null;
+                const rayKey=JSON.stringify([point.longitude,point.latitude]);
+                const rayHit=signature!==null&&signature!==''?confirmedRays.get(rayKey):null;
                 const key=JSON.stringify([routeId,point.longitude,point.latitude]),hit=probeCache.get(key);
                 if((flight||sessionReuse)&&hit?.value&&(hit.committed||now()-hit.at<PROBE_TTL)){
                     probeCache.delete(key);probeCache.set(key,hit);
                     if(metrics){metrics.nativeHits++;if(hit.committed)metrics.nativeSessionHits++;}
                     return hit.value;
                 }
-                if(sessionReuse&&batchMisses.has(key)){if(metrics)metrics.nativeBatchMissHits++;return null;}
+                if(rayHit?.serial===residencySerial&&rayHit.value.nativeId){
+                    const result={...rayHit.value};
+                    bounded(probeCache,key,{value:result,at:result.observedAt,routeId,along});
+                    if(metrics)metrics.nativeCoherentRayReuses++;return result;
+                }
+                // A miss during a previous residency must be retryable.
+                const missKey=JSON.stringify([key,residencySerial]);
+                if(sessionReuse&&batchMisses.has(missKey)){if(metrics)metrics.nativeBatchMissHits++;return null;}
                 const negative=negativeCache.get(key);
                 if(sessionReuse&&negative!==undefined&&now()-negative<15000){if(metrics)metrics.nativeClassifiedRoadHits++;return null;}
                 if(discoveryV2){const retry=retryPoints.get(key);if(retry&&now()<retry.until&&(retry.state!=='unavailable'||retry.residencySerial===residencySerial)){if(metrics)metrics.nativeRetryDeferred++;return null;}}
@@ -445,6 +469,7 @@
                 signal?.throwIfAborted?.();
                 if(generation!==epoch||getDeckTileset?.()!==selected)throw Error('Bridge source changed');
                 if(discoveryV2&&nativeAvailability(selected)==='empty'){if(d)d.nativeResidencyDeferred++;return null;}
+                const sampledSignature=discoveryV2?refreshResidency(selected):null;
                 const start=now();if(d){d.nativePicks++;d.nativeMisses++;}
                 const observation=pick(point,selected,exclusions(selected),sessionReuse);
                 if(sessionReuse&&observation?.nonBridge){negativeCache.delete(key);negativeCache.set(key,now());
@@ -457,11 +482,13 @@
                     if(result||observation?.nonBridge)axisMisses.delete(routeId);
                     else if(!observation?.rejected){const old=axisMisses.get(routeId);bounded(axisMisses,routeId,{at:now(),along,residencySerial,count:old?.residencySerial===residencySerial&&now()-old.at<6000&&Math.abs(old.along-along)<144?Math.min(4,old.count+1):1},256);}
                 }
-                if(sessionReuse&&!result)batchMisses.add(key);
+                if(sessionReuse&&!result)batchMisses.add(JSON.stringify([key,residencySerial]));
                 const cost=Math.max(0,now()-start);if(d)d.nativePickMs+=cost;pickBudget?.record(cost);
                 // Missing geometry may become resident on the very next frame.
                 // Only source-identified positive observations are reusable.
                 if(result?.nativeId){
+                    if(sampledSignature&&refreshResidency(selected)===sampledSignature)
+                        bounded(confirmedRays,rayKey,{serial:residencySerial,value:result},192);
                     probeCache.set(key,{value:result,at:now(),routeId,along});
                     while(probeCache.size>PROBE_LIMIT)probeCache.delete(probeCache.keys().next().value);
                 }

@@ -352,10 +352,11 @@ test('active Acro scripts are deterministic and the terrain-drop scenario observ
 });
 
 test('targeted Acro climbs before performing real roll and flip, independent of rendering cadence',async()=>{
-    async function run(fps,scenario='maneuvers',target=null,limit=50){
+    async function run(fps,scenario='maneuvers',target=null,limit=50,options={}){
+        const ground=options.ground??(()=>1000);
         const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:limit,benchmark:true,activePhysics:true,activeAcroBenchmark:true,
-            physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
-        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+            physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,benchmarkAntennaHeight:2,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
+        const sim=createSimulator({sampleHeight:async p=>ground(p),renderedHeight:ground,benchmarkTerrainProfile:options.profile??(async points=>points.map(ground)),
             benchmarkModelTarget:()=>target,benchmarkTargetCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6,
             modeledCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6?'obstacle':false,
             terrainCollision:()=>false,captureCamera:()=>({heading:2}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
@@ -365,7 +366,7 @@ test('targeted Acro climbs before performing real roll and flip, independent of 
         replay.control({action:'resume'});
         for(let i=0;i<(limit+5)*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
         assert.equal(replay.status().phase,'finished');const result=sim.benchmarkStatus(true);
-        assert.equal(result.steps,limit*120);replay.control({action:'stop'});return result;
+        if(result.terminalStep!=null){assert.equal(result.steps,result.terminalStep);assert.ok(result.steps<limit*120);}else assert.equal(result.steps,limit*120);replay.control({action:'stop'});return result;
     }
     const r=await run(30);const faster=await run(120);
     assert.deepEqual(r.completedManeuvers,['roll','flip','dive','direction-change']);
@@ -376,7 +377,13 @@ test('targeted Acro climbs before performing real roll and flip, independent of 
     assert.ok(r.completedManeuvers.includes('roll'));assert.ok(r.completedManeuvers.includes('flip'));
     assert.equal(r.maneuversVerified,true);
     const target={latitude:a.latitude+.00015,longitude:a.longitude,height:1015,featureId:'fixture-mast'};
-    const approach=await run(60,'model-approach',target);assert.ok(approach.targetContactSteps>0);
+    const approach=await run(60,'model-approach',target);assert.ok(approach.targetContactSteps>0);assert.equal(approach.terminalReason,'target-contact');assert.equal(approach.terminalStep,approach.steps);
+    const low={...target,latitude:a.latitude+.0005,height:995};
+    const lower=await run(60,'model-approach',low,50,{ground:p=>1000-Math.min(20,distance(p,a)*.36)});
+    assert.equal(lower.terminalReason,'target-contact');assert.ok(lower.events.some(e=>e.stage==='target-transit'));
+    const unsafe=await run(60,'model-approach',target,50,{profile:async()=>[]});assert.equal(unsafe.stage,'no-safe-approach');assert.equal(unsafe.targetContactSteps,0);
+    const flatRf=await run(60,'ridge-passage');assert.equal(flatRf.stage,'no-rf-corridor');
+    const ridge=await run(60,'ridge-passage',null,50,{ground:p=>1000+12*Math.max(0,1-Math.abs(distance(p,a)-30)/10)});assert.ok(ridge.geographicRfPlan);assert.ok(ridge.events.some(e=>e.stage==='rf-blocked-dwell'));
     const missing=await run(60,'model-approach');assert.equal(missing.stage,'no-target');assert.equal(missing.targetContactSteps,0);
     const rf=await run(60,'rf-regression');assert.ok(rf.rfFixture.clearLink.quality>.45);assert.equal(rf.rfFixture.obstructedLink.quality,0);assert.equal(rf.controlledRfVerified,true);assert.ok(rf.failsafeSteps>0);
 });

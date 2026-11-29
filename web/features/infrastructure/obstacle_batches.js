@@ -136,14 +136,14 @@
             if(changed)revision++;
             records=next;if(metrics)metrics.buildMs+=performance.now()-start;
         }
-        function collision(from,to,radius=.25,onlyId=null){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
+        function collision(from,to,radius=.25,onlyId=null,excludeId=null){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
             const start=metrics?performance.now():0;if(metrics)metrics.queries++;
             try{const a=C.Cartesian3.fromDegrees(from.longitude,from.latitude,from.height),b=C.Cartesian3.fromDegrees(to.longitude,to.latitude,to.height),p=arr(a),q=arr(b);
                 // Existing simulator sweeps are short; very long requests can
                 // otherwise traverse an unbounded Cartesian volume.
                 if(C.Cartesian3.distance(a,b)>15)return false;
                 const candidates=new Set();cells(p.map((v,i)=>Math.min(v,q[i])-radius),p.map((v,i)=>Math.max(v,q[i])+radius),key=>{for(const r of grid.get(key)??[])candidates.add(r);});
-                for(const r of candidates){if(onlyId!==null&&r!==records.get(onlyId))continue;if(!overlaps(p,q,r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),radius))continue;
+                for(const r of candidates){if((onlyId!==null&&r!==records.get(onlyId))||(excludeId!==null&&r===records.get(excludeId)))continue;if(!overlaps(p,q,r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),radius))continue;
                     if(metrics)metrics.candidates++;
                     const local=v=>arr(C.Matrix4.multiplyByPoint(r.inverse,v,new C.Cartesian3())),u=local(a),v=local(b),rr=radius/r.scale,stack=[r.mesh.root];
                     while(stack.length){const n=stack.pop();if(!overlaps(u,v,n.min,n.max,rr))continue;

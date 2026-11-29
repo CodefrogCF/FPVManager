@@ -112,17 +112,19 @@ class SwissObstacleProvider extends ChangeNotifier
 
   Future<void> _readCache() async {
     var snapshot = await cache.obstacleSnapshot();
-    await cache.cleanObstacleStaging();
-    if (snapshot != null && snapshot.metadata['identityVersion'] != '1') {
-      try {
+    try {
+      await cache.cleanObstacleStaging();
+      if (snapshot != null && snapshot.metadata['identityVersion'] != '1') {
         final migrated = await cache.canonicalObstacleSnapshot(snapshot);
         if (_disposed) return;
         await cache.publishObstacles(migrated);
         snapshot = migrated;
-      } catch (_) {
-        // Keep the usable legacy snapshot if migration cannot be completed.
-        await cache.cleanObstacleStaging();
       }
+    } catch (error) {
+      // Maintenance must not hide an already published, readable snapshot.
+      // Any incomplete staging generation is cleaned on the next startup.
+      // Do not immediately repeat a DELETE that may still be blocked.
+      debugPrint('Obstacle cache maintenance deferred: $error');
     }
     if (_disposed) return;
     if (snapshot != null) _dataset = _wrap(snapshot);

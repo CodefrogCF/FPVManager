@@ -387,3 +387,12 @@ test('new native content bypasses a recent empty profile without relaxing classi
  assert.ok((await f.manager.discover(center)).bridges.length>0);assert.ok(f.rays.length>0);}
  finally{f.manager.dispose();}
 });
+
+ test('native content replacement with the same ready count invalidates residency',async()=>{
+ let clock=10000;const f=setup({discoveryV2:true,sessionReuse:true,isNavigationActive:()=>true,now:()=>clock});f.manager.setDiagnosticsEnabled(true);
+ try{f.selected.statistics={numberOfTilesWithContentReady:1};const tile={contentReady:true,content:{}};f.selected._selectedTiles=[tile];
+ await f.manager.discover(center);const old=f.manager.diagnostics().nativeResidencyChanges;
+ tile.content={};clock+=100;await f.manager.discover(center);
+ assert.ok(f.manager.diagnostics().nativeResidencyChanges>old);}
+ finally{f.manager.dispose();}
+});

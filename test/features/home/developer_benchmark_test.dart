@@ -6,6 +6,38 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test(
+    'dynamics fingerprint ignores presentation but preserves physical settings',
+    () {
+      String hash(Map<String, dynamic> config, {bool collisions = true}) =>
+          benchmarkDynamicsHash(
+            benchmarkDynamicsProjection(
+              config,
+              rfProfiles: {'a': 1},
+              antennaHeight: 2,
+              collisionEnabled: collisions,
+            ),
+          );
+      final original = <String, dynamic>{
+        'physicsStepHz': 120,
+        'rotation': {'roll': 1, 'pitch': 2},
+        'graphicsProfile': 'quality',
+        'signalHud': {'analogNoise': true},
+      };
+      expect(
+        hash(original),
+        hash({
+          ...original,
+          'graphicsProfile': 'balanced',
+          'rotation': {'pitch': 2, 'roll': 1},
+          'signalHud': {'analogNoise': false},
+        }),
+      );
+      expect(hash(original), isNot(hash({...original, 'physicsStepHz': 60})));
+      expect(hash(original), isNot(hash(original, collisions: false)));
+    },
+  );
+
   test('Acro matrix adds four explicit validation scenarios', () {
     expect(BenchmarkCase.acroMatrix.length, 8);
     expect(BenchmarkCase.acroMatrix.skip(4).map((c) => c.physicsScenario), [

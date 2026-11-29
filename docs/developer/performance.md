@@ -728,7 +728,7 @@ current-pose RF profiles earlier. It never publishes a predicted result or
 relaxes spatial/temporal freshness. Existing exact sample and terrain tile reuse
 remain subject to provider and resolution checks.
 
-The **Acro: physics / collision diagnostics** matrix (`active-acro-physics-v2`)
+The **Acro: physics / collision diagnostics** matrix (`active-acro-physics-v3`)
 uses eight cases: four profiling/collision comparisons, terrain drop, targeted
 model approach, real ridge passage and controlled RF regression. The route
 supplies the initial location, not the flown path. One repetition uses 60 s per
@@ -736,13 +736,27 @@ pass; multiple repetitions use 50 s, sampled every 1.5 s. The first four cases
 start at at least 100 m AGL and climb toward 180 m AGL (or 30 m above a higher
 spawn) before rolling, flipping, diving and changing direction. Each maneuver
 has a recovery phase; insufficient clearance prevents continued maneuvering.
-The model scenario approaches a triangle on a ready physical obstacle from a
-lower spawn and validates a sweep against that same feature and transform. No
-suitable target or no contact is not-exercised. Controlled RF uses fixed
+The model scenario checks a bounded provider terrain profile and known physical
+geometry before climbing, transiting, descending at a standoff point, and
+approaching the selected triangle. No safe candidate or no verified target
+contact is not-exercised. Terrain drop and model approach stop at the first
+contact event and export collisionEventMetrics separately from sustained-flight
+FPS summaries. Technical completion does not imply scenario validation. Controlled RF uses fixed
 synthetic clear/obstructed terrain assessments through the RF estimator and
 real failsafe controller; it does not verify geographic terrain sampling.
-The separate ridge case uses live RF. Exported effective settings, wind fields,
+The separate ridge case searches eight radial provider terrain profiles up to
+300 m, then attempts clear, blocked and recovery phases at a selected point.
+Live RF samples must confirm these phases; planning alone is not evidence.
+Geographic RF disables failsafe actuation for that case only; the independent
+controlled RF regression retains its failsafe controller. Missing profiles or
+missing live evidence are not-exercised. Exported effective settings, wind fields,
 initial/final states and bounded events support comparison across devices.
+Dynamics schema 2 explicitly projects physical settings and hashes recursively
+sorted keys, excluding visual HUD and graphics settings. Native collision probes
+can reuse an exact stationary observation within its original freshness bound
+when verified resident identities agree. Bridge retry observations are scoped
+to native content residency; identical successful deck rays may be reused within
+a batch, excluding independent validation probes.
 
 Compatible Structures working sets are retained across physics cases, unlike
 fresh-tileset Structures tuning benchmarks. Compatible obstacle admission is

@@ -544,7 +544,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': physicsTuning
           ? (acroPhysics
-                ? 'active-acro-physics-v2'
+                ? 'active-acro-physics-v3'
                 : 'active-flight-physics-v1')
           : adaptiveTuning
           ? 'adaptive-rendering-v6'
@@ -900,6 +900,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               rfObstructed = 0,
               rfClear = 0,
               rfClearToObstructed = 0;
+          final geographicRfEvidence = <Map<String, Object?>>[];
+          int geographicRfPhase = 0;
+          DateTime? lastGeographicObservation;
           String? previousValidLos;
           final fps = <double>[];
           final p95 = <double>[];
@@ -1046,6 +1049,79 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   if (previousValidLos == 'clear') rfClearToObstructed++;
                 }
                 if (los is String) previousValidLos = los;
+              }
+              // Validate only actual, current terrain profiles at the planned
+              // test location/altitude. Scenery-only obstruction and synthetic
+              // failsafe inputs cannot satisfy this geographic test.
+              if (acroPhysics && variant.physicsScenario == 'ridge-passage') {
+                final endpoint = scene['activeFlightBenchmark'];
+                final plan = endpoint is Map
+                    ? endpoint['geographicRfPlan']
+                    : null;
+                final stage = endpoint is Map ? endpoint['stage'] : null;
+                final observation = globe.liveRadio.assessment;
+                final path = globe.liveRadio.result;
+                final point = plan is Map ? plan['point'] : null;
+                final expectedStage = [
+                  'rf-clear-dwell',
+                  'rf-blocked-dwell',
+                  'rf-recover',
+                ][geographicRfPhase < 3 ? geographicRfPhase : 2];
+                final expectedHeight = plan is Map
+                    ? plan[geographicRfPhase == 1
+                          ? 'blockedHeight'
+                          : 'clearHeight']
+                    : null;
+                final clearance = observation.minimumClearanceMeters;
+                if (geographicRfPhase < 3 &&
+                    stage == expectedStage &&
+                    globe.liveRadio.current &&
+                    rf['quality'] == 'valid' &&
+                    rf['ageMs'] is num &&
+                    (rf['ageMs'] as num) < 5000 &&
+                    observation.sampledAt != null &&
+                    observation.sampledAt != lastGeographicObservation &&
+                    observation.source.name == 'sampledTerrain' &&
+                    observation.confidence.name == 'approximate' &&
+                    path != null &&
+                    path.profile.length >= 3 &&
+                    point is Map &&
+                    expectedHeight is num &&
+                    point['latitude'] is num &&
+                    point['longitude'] is num &&
+                    path.altitude != null &&
+                    (path.altitude! - expectedHeight).abs() <= 3 &&
+                    (path.target.latitude - (point['latitude'] as num)).abs() <=
+                        .000035 &&
+                    (path.target.longitude - (point['longitude'] as num))
+                            .abs() <=
+                        .00005 &&
+                    clearance != null &&
+                    (geographicRfPhase == 1
+                        ? observation.visibility.name == 'obstructed' &&
+                              clearance < -1 &&
+                              path.profile.any(
+                                (sample) =>
+                                    sample.lineHeight < sample.ground - 1,
+                              )
+                        : observation.visibility.name == 'clear' &&
+                              clearance > 0)) {
+                  lastGeographicObservation = observation.sampledAt;
+                  geographicRfEvidence.add({
+                    'stage': stage,
+                    'sampledAt': observation.sampledAt!
+                        .toUtc()
+                        .toIso8601String(),
+                    'clearanceMeters': clearance,
+                    'latitude': path.target.latitude,
+                    'longitude': path.target.longitude,
+                    'height': path.altitude,
+                    'samples': observation.sampleCount,
+                    'maximumSampleGapMeters':
+                        observation.maximumSampleGapMeters,
+                  });
+                  geographicRfPhase++;
+                }
               }
               final frameRate = scene['renderFps'];
               if (frameRate is num && frameRate.isFinite) {
@@ -1300,29 +1376,37 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       ),
                     )
                     .toString();
-                final dynamics =
-                    Map<String, dynamic>.from(
-                      endpoint['simulationConfiguration'] as Map,
-                    )..removeWhere(
-                      (key, _) => const {
-                        'graphicsProfile',
-                        'renderScale',
-                        'cameraTiltDegrees',
-                        'cameraFovDegrees',
-                        'hudStyle',
-                        'showCoordinates',
-                        'showBatteryVoltage',
-                        'showBatteryCellVoltage',
-                        'adaptiveRendering',
-                        'adaptiveTargetFps',
-                        'adaptiveMaxStructuresSse',
-                        'adaptiveMinRenderScale',
-                        'controller',
-                      }.contains(key),
-                    );
-                result['effectiveDynamicsSha256'] = sha256
-                    .convert(utf8.encode(jsonEncode(dynamics)))
-                    .toString();
+                final dynamics = benchmarkDynamicsProjection(
+                  Map<String, dynamic>.from(
+                    endpoint['simulationConfiguration'] as Map,
+                  ),
+                  rfProfiles:
+                      variant.physicsScenario == 'rf-regression' &&
+                          endpoint['rfFixture'] is Map
+                      ? (endpoint['rfFixture'] as Map)['settings']
+                      : originalRadio.rfProfiles.toJson(),
+                  antennaHeight: originalRadio.signal.antennaHeight,
+                  collisionEnabled:
+                      globe.benchmarkMapSettings['modelCollisions'] == true,
+                  wind: result['windConfigurationStart'],
+                  signal: originalRadio.signal.toJson(),
+                  collisionContext: {
+                    for (final key in const [
+                      'schematicTunnels',
+                      'obstacleVectors',
+                      'obstacleModels',
+                      'obstacleCategories',
+                      'obstacleBufferMeters',
+                    ])
+                      key: effectiveMapSettings[key],
+                    'sceneLayers': variant.layers,
+                  },
+                );
+                result['effectiveDynamicsSchema'] = 2;
+                result['effectiveDynamicsConfiguration'] = dynamics;
+                result['effectiveDynamicsSha256'] = benchmarkDynamicsHash(
+                  dynamics,
+                );
               }
             }
             result['physicsStep'] = steps;
@@ -1334,13 +1418,18 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             result['activePhysicsVerified'] =
                 endpoint is Map &&
                 endpoint['steps'] is num &&
-                endpoint['steps'] == endpoint['targetSteps'] &&
+                (endpoint['steps'] == endpoint['targetSteps'] ||
+                    (acroPhysics &&
+                        endpoint['measurementKind'] == 'collision-event' &&
+                        endpoint['terminalStep'] == endpoint['steps'] &&
+                        (endpoint['steps'] as num) <=
+                            (endpoint['targetSteps'] as num))) &&
                 endpoint['steps'] > 0 &&
                 (!acroPhysics ||
                     (endpoint['script'] == 'acro-targeted-v2' &&
                         endpoint['scenario'] == variant.physicsScenario)) &&
                 steps is Map &&
-                steps['count'] == endpoint['targetSteps'] &&
+                steps['count'] == endpoint['steps'] &&
                 physics is Map &&
                 physics['model'] == 'advanced' &&
                 physics['stepHz'] == fixed.physicsStepHz &&
@@ -1359,21 +1448,40 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             if (endpoint is Map) {
               exercised = switch (variant.physicsScenario) {
                 'terrain-drop' =>
-                  (endpoint['terrainContactSteps'] as num? ?? 0) > 0,
+                  endpoint['terminalReason'] == 'terrain-contact',
                 'model-approach' =>
-                  (endpoint['targetContactSteps'] as num? ?? 0) > 0,
-                'ridge-passage' => rfClearToObstructed > 0,
+                  endpoint['terminalReason'] == 'target-contact',
+                'ridge-passage' => geographicRfPhase == 3,
                 'rf-regression' => endpoint['controlledRfVerified'] == true,
                 _ => endpoint['maneuversVerified'] == true,
               };
             }
+            result['geographicRfEvidence'] = geographicRfEvidence;
+            result['measurementKind'] = endpoint is Map
+                ? endpoint['measurementKind']
+                : null;
+            result['technicalCompletion'] =
+                result['activePhysicsVerified'] == true;
             result['scenarioValidation'] = exercised
                 ? 'observed'
                 : 'not-exercised';
           }
-          result['medianFps'] = benchmarkPercentile(fps, .5);
-          result['fpsP10'] = benchmarkPercentile(fps, .1);
-          result['medianFrameP95Ms'] = benchmarkPercentile(p95, .5);
+          if (result['measurementKind'] == 'collision-event') {
+            final endpoint = result['activeFlight'] as Map;
+            result['collisionEventMetrics'] = {
+              'steps': endpoint['steps'],
+              'seconds': (endpoint['steps'] as num) / fixed.physicsStepHz,
+              'terminalReason': endpoint['terminalReason'],
+              'renderSamples': fps.length,
+              'medianFps': benchmarkPercentile(fps, .5),
+              'fpsP10': benchmarkPercentile(fps, .1),
+              'medianFrameP95Ms': benchmarkPercentile(p95, .5),
+            };
+          } else {
+            result['medianFps'] = benchmarkPercentile(fps, .5);
+            result['fpsP10'] = benchmarkPercentile(fps, .1);
+            result['medianFrameP95Ms'] = benchmarkPercentile(p95, .5);
+          }
           if (variant.structures) {
             result['structureReadySnapshots'] = structureReady;
             result['structureLoadingSnapshots'] = structureLoading;
@@ -1759,6 +1867,81 @@ String? benchmarkStartFailureStage(Object failure) {
   }
   return null;
 }
+
+/// Versioned, explicit effective physics projection. HUD rendering and
+/// manual controller mapping do not affect scripted physics inputs.
+Map<String, Object?> benchmarkDynamicsProjection(
+  Map<String, dynamic> configuration, {
+  required Object? rfProfiles,
+  required double antennaHeight,
+  required bool collisionEnabled,
+  Object? wind,
+  Map<String, Object>? signal,
+  Map<String, Object?>? collisionContext,
+}) => {
+  for (final key in const [
+    'agl',
+    'maxSpeed',
+    'climbSpeed',
+    'acceleration',
+    'deceleration',
+    'flightMode',
+    'physicsModel',
+    'physicsStepHz',
+    'failsafe',
+    'batterySagResistanceOhmsPerCell',
+    'batteryProfile',
+    'propulsionProfile',
+    'acroThrustToWeight',
+    'acroThrustCurve',
+    'acroMotorTimeConstant',
+    'acroTerminalVelocity',
+    'aerodynamics',
+    'rotation',
+    'descentAerodynamics',
+    'collisionResponse',
+    'acroRollRate',
+    'acroPitchRate',
+    'acroYawRate',
+    'acroRateExpo',
+    'controller',
+    'lowBatteryCellVoltage',
+    'criticalBatteryCellVoltage',
+    'batteryUseChemistryThresholds',
+  ])
+    key: configuration[key],
+  'rfProfiles': rfProfiles,
+  'antennaHeight': antennaHeight,
+  'modelCollisions': collisionEnabled,
+  'collisionContext': collisionContext,
+  'wind': wind is Map && wind['affectFlight'] == false
+      ? const {'affectFlight': false}
+      : wind,
+  'signal': signal == null
+      ? null
+      : {
+          for (final key in const [
+            'frequencyMhz',
+            'clearanceFraction',
+            'useSurfaces',
+            'surfaces',
+          ])
+            key: signal[key],
+        },
+};
+
+Object? _canonicalDynamicsValue(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.cast<String>().toList()..sort();
+    return {for (final key in keys) key: _canonicalDynamicsValue(value[key])};
+  }
+  if (value is List) return value.map(_canonicalDynamicsValue).toList();
+  return value;
+}
+
+String benchmarkDynamicsHash(Map<String, Object?> value) => sha256
+    .convert(utf8.encode(jsonEncode(_canonicalDynamicsValue(value))))
+    .toString();
 
 double? benchmarkPercentile(List<double> values, double fraction) {
   if (values.isEmpty) return null;

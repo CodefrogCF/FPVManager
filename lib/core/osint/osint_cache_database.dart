@@ -28,9 +28,17 @@ class OsintCacheDatabase extends GeneratedDatabase {
   factory OsintCacheDatabase.open() => OsintCacheDatabase(
     driftDatabase(
       name: 'fpvmanager_osint_cache',
-      native: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-          ? DriftNativeOptions(databasePath: _iosCachePath)
-          : null,
+      native: kIsWeb
+          ? null
+          : DriftNativeOptions(
+              // All OSINT services use the same native database server instead
+              // of independent writers competing for the same SQLite file.
+              shareAcrossIsolates: true,
+              databasePath: defaultTargetPlatform == TargetPlatform.iOS
+                  ? _iosCachePath
+                  : null,
+              setup: (db) => db.execute('PRAGMA busy_timeout = 5000'),
+            ),
       web: DriftWebOptions(
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),
@@ -331,12 +339,13 @@ class OsintCacheDatabase extends GeneratedDatabase {
           snapshot.key,
         ]);
       });
-  Future<void> cleanObstacleStaging() async {
-    final active = await obstacleSnapshot();
-    await customStatement('DELETE FROM obstacles WHERE snapshot<>?', [
-      active?.key ?? '',
-    ]);
-  }
+  Future<void> cleanObstacleStaging() => customStatement(
+    // Resolve the published generation inside the DELETE, not in a separate
+    // read that could become stale before the write acquires its lock.
+    "DELETE FROM obstacles WHERE snapshot<>COALESCE((SELECT "
+    "json_extract(payload, '\$.key') FROM datasets "
+    "WHERE provider='swiss-obstacles'), '')",
+  );
 
   Future<List<ObstacleFeature>> queryObstacles(
     String key,

@@ -682,7 +682,7 @@
             supports=next;reconcile(next);credits(true);
         }
         async function deckSamples(candidates,ground,excluded,signal,onProgress=()=>{}){
-            const groups=candidates.map(()=>[]),reused=new Map(),suspectIndices=new Set(),selected=getDeckTileset?.();
+            const groups=candidates.map(()=>[]),reused=new Map(),suspectIndices=new Set(),selected=getDeckTileset?.(),coherentProbes=new Map();
             const flight=reuseFlightDeck&&isNavigationActive()&&!!selected;
             // Sync the identity before consulting the long-lived visual cache.
             if(selected!==deckTileset){deckTileset=selected;invalidateDeckCache(false);}
@@ -731,6 +731,11 @@
                     if(disposed||!enabled||!ready())return groups;
                     if(generation!==deckEpoch||(getDeckTileset&&getDeckTileset()!==selected))throw Error('Bridge deck changed during sampling');
                     if(stable&&deckSignature(p,ground[i])!==signature)stable=false;
+                    const probeKey=stable&&!verifyAgain?JSON.stringify([signature,q.longitude,q.latitude]):null;
+                    const reusedHeight=probeKey===null?null:coherentProbes.get(probeKey);
+                    if(finite(reusedHeight)){
+                        groups[i].push(reusedHeight);if(metrics)metrics.deckCoherentProbeReuses++;continue;
+                    }
                     const d=metrics;if(pickBudget){const waited=await pickBudget.wait(signal);if(d)d.deckAdaptiveWaitMs+=waited;}
                     signal.throwIfAborted?.();if(generation!==deckEpoch||(getDeckTileset&&getDeckTileset()!==selected))throw Error('Bridge deck changed during sampling');
                     if(disposed||!enabled||!ready())return groups;
@@ -739,6 +744,11 @@
                     try{groups[i].push(scene.sampleHeight(C.Cartographic.fromDegrees(q.longitude,q.latitude),getDeckTileset?exclusions():excluded,.7));}
                     catch(_){groups[i].push(null);}
                     const cost=Math.max(0,now()-started);if(d)d.deckPickMs+=cost;pickBudget?.record(cost);
+                    const sampledHeight=groups[i].at(-1);
+                    if(probeKey!==null&&stable&&finite(sampledHeight)&&deckSignature(p,ground[i])===signature){
+                        coherentProbes.set(probeKey,sampledHeight);
+                        if(coherentProbes.size>512)coherentProbes.delete(coherentProbes.keys().next().value);
+                    }
                     // At most one synchronous pick per frame (already the
                     // existing limit). Expensive picks get an extra frame of
                     // recovery rather than saturating every animation frame.
@@ -1208,7 +1218,7 @@
             for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
         return {hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
-            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0,sessionReadmitted:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
+            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0,deckCoherentProbeReuses:0,sessionReadmitted:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
             diagnostics(){if(!metrics)return null;const shown=published(),batches=allBatches(),owners=new Set(batches.map(b=>b.primitive)),active=[...groups.values()].filter(g=>g.active);
                 const hash=items=>idHash([...items].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius])).join(''));
                 const readyById=new Map(shown.map(p=>[p.id,signature(p)]));const current=supports.filter(p=>readyById.get(p.id)===signature(p)).length;

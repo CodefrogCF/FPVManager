@@ -2,14 +2,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {FPVSceneModelCollision}=require('../../web/features/scene/scene_environment.js');
-function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true}={}){
+function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null}={}){
     let calls=0,time=1000,job=0,lastPoint=null;
     const timers=new Map(),listeners=new Set();
     const C={Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},SceneMode:{SCENE3D:3}};
     const viewer={scene:{mode:3,sampleHeightSupported:supported,
         sampleHeight:point=>{calls++;time+=cost;lastPoint=point;return top;},globe:{getHeight:()=>ground}}};
     if(postRender)viewer.scene.postRender={addEventListener:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
-    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,
+    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     const a={latitude:46.8,longitude:8.2,height:130},b={...a,longitude:8.200001};
     const render=()=>{for(const listener of listeners)listener();};
@@ -131,4 +131,13 @@ test('collision profiler counts actual scheduled depth reads and resets without 
         f.probe.setDiagnosticsEnabled(false);assert.equal(f.probe.diagnostics(),null);
         f.probe.setDiagnosticsEnabled(true);assert.equal(f.probe.diagnostics().pickAttempts,0);assert.equal(f.probe.diagnostics().cached,true);
     }finally{f.probe.dispose();}
+});
+
+ test('exact stationary reuse stays within original freshness and invalidates on changed content',()=>{
+    let signature='tile-a';const f=fixture({top:140,residencySignature:()=>signature});f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+    const below={...f.a,height:113};f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),1);
+    f.advance(351);f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),1);
+    assert.equal(f.probe.diagnostics().coherentProbeReuses,1);
+    f.advance(150);signature='tile-b';f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),2);
+    assert.equal(f.probe.diagnostics().residencyInvalidations,1);f.probe.dispose();
 });

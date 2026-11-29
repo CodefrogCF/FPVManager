@@ -50,7 +50,7 @@
         function diagnostics(){return {model:config.mode,stepHz:config.mode==='advanced'?config.hz:null,
             simulatedSeconds:simulated,queuedSeconds:queued,droppedSeconds:dropped,
             lastSubsteps:steps,interpolationAlpha:config.mode==='advanced'?Math.max(0,Math.min(1,queued/step)):1};}
-        function advance(frameSeconds,stepLimit=Infinity){
+        function advance(frameSeconds,stepLimit=Infinity,continueStepping=()=>true){
             if(!Number.isFinite(frameSeconds)||frameSeconds<=0)return diagnostics();
             if(config.mode==='legacy'){
                 // Keep the existing frame-stall behaviour unchanged in legacy.
@@ -65,7 +65,7 @@
             queued=Math.min(maxBacklog,requested);
             dropped+=Math.max(0,requested-maxBacklog);
             steps=0;
-            while(queued+1e-10>=step&&steps<maxSteps&&steps<stepLimit){
+            while(queued+1e-10>=step&&steps<maxSteps&&steps<stepLimit&&continueStepping()){
                 previous=steps===0?options.snapshot():current;
                 options.integrate(step);
                 if(options.isActive&&!options.isActive()){reset();break;}
@@ -73,7 +73,7 @@
                 queued=Math.max(0,queued-step);
                 simulated+=step;steps++;
             }
-            if(steps===stepLimit)queued=0;
+            if(steps===stepLimit||!continueStepping())queued=0;
             if(!options.isActive||options.isActive())options.present(previous,current,Math.max(0,Math.min(1,queued/step)));
             return diagnostics();
         }

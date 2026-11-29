@@ -1335,7 +1335,7 @@ function postToFlutter(message) {
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',bridgeSupports,
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],
             getTunnelApertureRevision:()=>tunnelVolumes?.apertureRevision?.()??0});
-        let pendingTerrainTiles=null;
+        let pendingTerrainTiles=null,collisionTerrainRevision=0;
         let adaptiveBaseScale=viewer.resolutionScale,adaptiveEffective=null,rafId=null,rafLast=null,adaptiveTerrainLock=true;
         const adaptive=FPVScenePerformance.createAdaptive({apply:(level,cfg)=>applyAdaptive(level,cfg)});
         function applyAdaptive(level,cfg){
@@ -1415,13 +1415,13 @@ function postToFlutter(message) {
         // as tiles arrive even when the camera no longer moves. The publisher
         // coalesces identical regions; unrelated pending tiles need not finish.
         viewer.scene.globe.tileLoadProgressEvent?.addEventListener(pending => {
-            pendingTerrainTiles=Number.isFinite(pending)?pending:null;
+            pendingTerrainTiles=Number.isFinite(pending)?pending:null;collisionTerrainRevision++;
             scenePerformance?.recordTerrainProgress?.(pendingTerrainTiles);
             publishObstacleViewport();
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,hasVisibleModels:()=>flyer?.active===true&&(
+                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}:${collisionTerrainRevision}`,residencySignature:()=>sceneEnvironment?.collisionResidencySignature()??null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
@@ -1662,7 +1662,12 @@ function postToFlutter(message) {
                     (deviceMessage?` | ${translate(deviceMessage)}`:'');
             },onState:state=>modeState('ground',state)});
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
+            benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
+            benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
+            benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||
+                tunnelVolumes?.intersects(from,to)===true||infrastructureClearance?.collision(from,to)===true||
+                obstacleVectors?.benchmarkCorridorBlocked(from,to,allowed)===true||!!sceneryManager?.collision(from,to),
             benchmarkTargetCollision:(from,to,target)=>obstacleVectors?.benchmarkTargetCollision(from,to,target)===true,
             renderedHeight:point=>tunnelVolumes?.floorAt(point)??sceneryManager?.replacementHeight(point,poly=>sceneryReplacement?.terrainMaskActive(poly)===true||regional3D?.terrainMaskActive(poly)===true)??flightRenderer.renderedHeight(point),
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),

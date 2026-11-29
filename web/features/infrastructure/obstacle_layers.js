@@ -674,7 +674,7 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,protectedFeatureIds:()=>[...protectedIds].sort(),benchmarkTarget:point=>models.benchmarkTarget?.(point)??null,benchmarkTargetCollision:(from,to,target)=>models.benchmarkTargetCollision?.(from,to,target)===true,
+        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,protectedFeatureIds:()=>[...protectedIds].sort(),benchmarkTarget:point=>models.benchmarkTarget?.(point)??null,benchmarkTargets:point=>models.benchmarkTargets?.(point)??[],benchmarkCorridorBlocked:(from,to,target)=>models.benchmarkCorridorBlocked?.(from,to,target)===true,benchmarkTargetCollision:(from,to,target)=>models.benchmarkTargetCollision?.(from,to,target)===true,
             setProtected(ids,state,reportedRevision=publishedRevision,reportId=0){
                 if(state!=='unknown'&&reportId<protectedReportId)return false;
                 if(['committed','partial'].includes(state)&&reportedRevision!==publishedRevision)return false;

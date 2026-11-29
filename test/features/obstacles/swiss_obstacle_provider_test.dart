@@ -15,8 +15,94 @@ import 'package:fpvmanager/features/obstacles/swiss_obstacle_provider.dart';
 
 import '../../helpers/obstacle_fixture.dart';
 
+class _MaintenanceFailureCache extends OsintCacheDatabase {
+  _MaintenanceFailureCache() : super(NativeDatabase.memory());
+
+  bool failCleanup = false;
+  bool failPublication = false;
+
+  @override
+  Future<void> cleanObstacleStaging() async {
+    if (failCleanup) throw StateError('Simulated database lock');
+    await super.cleanObstacleStaging();
+  }
+
+  @override
+  Future<void> publishObstacles(ObstacleSnapshot snapshot) async {
+    if (failPublication) throw StateError('Simulated publication lock');
+    await super.publishObstacles(snapshot);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('legacy cache remains readable when maintenance fails and migrates on reopen', () async {
+    final cache = _MaintenanceFailureCache();
+    addTearDown(cache.close);
+    final now = DateTime.utc(2026, 11, 29);
+    final legacy = ObstacleSnapshot(
+      key: 'legacy',
+      assetUrl: 'fixture',
+      checksum: '',
+      sourceUpdated: null,
+      fetchedAt: now,
+      checkedAt: now,
+      count: 1,
+      skipped: 0,
+      metadata: const {},
+    );
+    await cache.stageObstacles(legacy.key, [
+      ObstacleFeature(
+        id: 'kml-11-1-C',
+        name: 'fixture',
+        attributes: const {'obstacleType': 'TOWER'},
+        parts: [
+          ObstaclePart('Point', 'absolute', [
+            [8.4, 46.7, 1000],
+          ]),
+        ],
+      ),
+    ]);
+    await cache.publishObstacles(legacy);
+    final client = MockClient((_) async => throw StateError('Offline'));
+    addTearDown(client.close);
+    for (final cleanupFails in [true, false]) {
+      cache.failCleanup = cleanupFails;
+      cache.failPublication = !cleanupFails;
+      final provider = SwissObstacleProvider(cache: cache, client: client);
+      try {
+        await provider.loadCached();
+        expect(provider.status.dataset!.data.key, legacy.key);
+        expect((await cache.obstacleSnapshot())!.key, legacy.key);
+        expect(
+          await cache.queryObstacles(
+            legacy.key,
+            const ObstacleViewport(8.3, 46.6, 8.5, 46.8),
+            {...ObstacleCategory.values},
+          ),
+          hasLength(1),
+        );
+      } finally {
+        provider.dispose();
+      }
+    }
+    cache.failCleanup = false;
+    cache.failPublication = false;
+    final reopened = SwissObstacleProvider(cache: cache, client: client);
+    addTearDown(reopened.dispose);
+    await reopened.loadCached();
+    final migrated = reopened.status.dataset!.data;
+    expect(migrated.metadata['identityVersion'], '1');
+    expect(migrated.count, 1);
+    expect((await cache.obstacleSnapshot())!.key, migrated.key);
+    expect(
+      (await cache
+              .customSelect('SELECT count(*) AS n FROM obstacles')
+              .getSingle())
+          .read<int>('n'),
+      1,
+    );
+  });
   test(
     'LN02 conversion matches independent official REFRAME Bern control point',
     () async {

@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.20.39] - unreleased
+
+### Native bridge discovery and deck query optimization
+
+- Track native tileset residency using tile and content identities.
+- Detect content replacements even when ready-tile counts remain unchanged.
+- Scope unavailable observations and discovery backoff to source residency.
+- Reuse identical successful native ray queries within discovery batches.
+- Reduce redundant deck probes under compatible source conditions.
+- Preserve independent bridge height validation.
+- Extend bridge query and residency diagnostics.
+
+## [0.20.38] - unreleased
+
+### Spatially and temporally coherent native collision queries
+
+- Introduce residency-aware native collision probe reuse.
+- Reuse exact stationary observations within existing freshness limits.
+- Invalidate observations when source content or exclusions change.
+- Preserve adaptive query scheduling and contact consumption rules.
+- Preserve existing physical collision meshes and collision tolerances.
+- Export coherent probe reuse and residency invalidation counters.
+
+## [0.20.37] - unreleased
+
+### Dynamics fingerprints and configuration equivalence
+
+- Introduce an explicit dynamics configuration projection.
+- Separate physical simulation settings from visual presentation.
+- Canonicalize nested configuration keys before hashing.
+- Include effective RF, wind and collision configuration.
+- Export versioned dynamics configurations and SHA-256 fingerprints.
+- Add regression coverage for configuration equivalence.
+
+## [0.20.36] - unreleased
+
+### Collision event benchmark measurements
+
+- Separate collision event benchmarks from sustained-flight measurements.
+- Stop fixed-step benchmark execution at the first collision event.
+- Prevent post-collision ground residence from contaminating flight metrics.
+- Export terminal steps, terminal reasons and collision event statistics.
+- Distinguish technical completion from scenario validation.
+
+## [0.20.35] - unreleased
+
+### Validated geographic RF occlusion scenarios
+
+- Search bounded radial terrain profiles for geographic RF test corridors.
+- Introduce controlled clear, obstructed and recovery flight phases.
+- Validate geographic scenarios against current live terrain assessments.
+- Reject stale, unavailable or insufficient terrain evidence.
+- Isolate geographic RF validation from autonomous failsafe intervention.
+- Preserve independent controlled RF and failsafe regression tests.
+- Export geographic scenario plans and observed RF evidence.
+
+## [0.20.34] - unreleased
+
+### Terrain-aware targeted model approach
+
+- Evaluate multiple physical collision target candidates.
+- Sample terrain along candidate approach corridors.
+- Check available physical geometry before executing an approach.
+- Introduce climb, transit, standoff descent and final approach phases.
+- Support targets located below the initial spawn terrain.
+- Verify targeted contacts against canonical obstacle identities.
+- Reject unavailable or unsafe approach plans.
+- Extend targeted collision regression coverage.
+
+## [0.20.33] - unreleased
+
+### Obstacle cache concurrency and migration reliability
+
+- Share the native OSINT database server across database
+  clients to reduce concurrent SQLite write conflicts.
+- Introduce a bounded SQLite busy timeout.
+- Resolve the active obstacle snapshot atomically during
+  staging cleanup.
+- Preserve readable obstacle snapshots when maintenance
+  or canonical identity migration fails.
+- Defer incomplete staging cleanup until the next startup.
+- Add regression coverage for failed cache maintenance
+  and subsequent offline migration recovery.
+
 ## [0.20.32] - unreleased
 
 ### Targeted Acro, collision and RF regression benchmarks
