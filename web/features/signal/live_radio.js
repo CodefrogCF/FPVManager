@@ -136,8 +136,8 @@
             const values=new Map(),missing=[];
             for(const [key,i] of unique){const entry=cache.get(key);
                 const availability=sampledProvider?.availability;
-                const sameDetail=!entry||entry.level===null||typeof availability?.computeMaximumLevelAtPosition!=='function'||
-                    availability.computeMaximumLevelAtPosition(entry.position)===entry.level;
+                const sameDetail=!entry||typeof availability?.computeMaximumLevelAtPosition!=='function'||
+                    (Number.isInteger(entry.level)&&availability.computeMaximumLevelAtPosition(entry.position)===entry.level);
                 if(entry&&sameDetail&&started-entry.at<30000){values.set(key,entry.height);cache.delete(key);cache.set(key,entry);}
                 else{if(entry)cache.delete(key);missing.push(i);}
             }

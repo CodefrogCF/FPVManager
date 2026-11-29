@@ -167,12 +167,12 @@
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
         const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
-        let sweep=0;
+        let sweep=0,residencySerial=0,lastReadyCount=null,lastResidencyChange=-Infinity;
         const bounded=(map,key,value,limit=PROBE_LIMIT)=>{map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);};
         // Unloaded/unknown and rejected heights are retryable, never classified roads.
         function deferPoint(key,state){const old=retryPoints.get(key),attempts=Math.min(4,(old?.attempts??0)+1);
-            bounded(retryPoints,key,{state,attempts,until:now()+Math.min(8000,2000*2**attempts)});}
-        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();sweep=0;}
+            bounded(retryPoints,key,{state,attempts,residencySerial,until:now()+Math.min(8000,2000*2**attempts)});}
+        function resetRetry(){retryPoints.clear();axisAttempts.clear();previewBackoff.clear();sweep=0;lastReadyCount=null;residencySerial=0;lastResidencyChange=-Infinity;}
         let probeSource=null,metrics=null,epoch=0,firstProfilePublished=false;
         // Session-local source-axis index. Positions are independent of the
         // camera and native tile LOD. Only contiguous same-ID hits form spans.
@@ -378,8 +378,12 @@
                 return {bridges:[],piers:[]};
             if(probeSource!==selected){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;axes.clear();invalidatedIndex.clear();probeSource=selected;firstProfilePublished=false;}
             if(incremental)return runIndexed(center,signal,selected);
+            const readyCount=selected?.statistics?.numberOfTilesWithContentReady;
+            if(Number.isFinite(readyCount)&&readyCount>0&&readyCount!==lastReadyCount&&(lastReadyCount===0||now()-lastResidencyChange>=750)){residencySerial++;lastResidencyChange=now();}
+            lastReadyCount=readyCount;
             const generation=epoch,flight=isNavigationActive();
             if(nativeCache?.selected===selected&&distance(center,nativeCache.center)<80&&
+                (nativeCache.result.bridges.length||nativeCache.residencySerial===residencySerial)&&
                 now()-nativeCache.time<(nativeCache.result.bridges.length&&!nativeCache.result.partial?(discoveryV2&&!hasValidatedGeometry()?2000:30000):2000)){
                 if(metrics)metrics.nativeProfileHits++;return nativeCache.result;
             }
@@ -427,7 +431,7 @@
                 if(sessionReuse&&batchMisses.has(key)){if(metrics)metrics.nativeBatchMissHits++;return null;}
                 const negative=negativeCache.get(key);
                 if(sessionReuse&&negative!==undefined&&now()-negative<15000){if(metrics)metrics.nativeClassifiedRoadHits++;return null;}
-                if(discoveryV2){const retry=retryPoints.get(key);if(retry&&now()<retry.until){if(metrics)metrics.nativeRetryDeferred++;return null;}}
+                if(discoveryV2){const retry=retryPoints.get(key);if(retry&&now()<retry.until&&(retry.state!=='unavailable'||retry.residencySerial===residencySerial)){if(metrics)metrics.nativeRetryDeferred++;return null;}}
                 if(discoveryV2&&nativeAvailability(selected)==='empty'){if(metrics)metrics.nativeResidencyDeferred++;return null;}
                 if(probes>=budget)return null;
                 if(sessionReuse)probes++;
@@ -629,7 +633,7 @@
             if(initial&&generation===epoch&&result.bridges.some(b=>b.nativeStations?.length)){
                 result.partial=true;firstProfilePublished=true;if(metrics)metrics.nativeEarlyProfiles++;
             }
-            if(!disposed&&generation===epoch&&getDeckTileset?.()===selected)nativeCache={center:{...center},selected,time:now(),result};
+            if(!disposed&&generation===epoch&&getDeckTileset?.()===selected)nativeCache={center:{...center},selected,residencySerial,time:now(),result};
             return result;
         }
         // Promote sampled points only once a source-identified station also

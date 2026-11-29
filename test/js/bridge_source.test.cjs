@@ -379,3 +379,11 @@ test('resident tile bounds only rank potentially available axes',()=>{
  assert.equal(hint({longitude:8.4,latitude:46.7}),true);assert.equal(hint({longitude:9,latitude:46.7}),false);
  assert.equal(B.residentHint(C,{}),null);
 });
+
+test('new native content bypasses a recent empty profile without relaxing classification',async()=>{
+ let clock=10000;const f=setup({discoveryV2:true,sessionReuse:true,isNavigationActive:()=>true,now:()=>clock});
+ try{f.selected.statistics={numberOfTilesWithContentReady:0};assert.equal((await f.manager.discover(center)).bridges.length,0);
+ f.selected.statistics.numberOfTilesWithContentReady=1;clock+=100;
+ assert.ok((await f.manager.discover(center)).bridges.length>0);assert.ok(f.rays.length>0);}
+ finally{f.manager.dispose();}
+});

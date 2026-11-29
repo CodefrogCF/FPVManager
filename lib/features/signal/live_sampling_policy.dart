@@ -95,6 +95,29 @@ class LiveSamplingPolicy {
     );
   }
 
+  /// Start the next exact current-pose query before expected motion consumes
+  /// the established freshness allowance. Never change the allowance itself.
+  static Duration motionInterval(
+    double speed,
+    double distance,
+    double latencyMs,
+  ) {
+    final normal = interval(speed, distance);
+    if (!speed.isFinite ||
+        speed < 12 ||
+        !distance.isFinite ||
+        distance < 1 ||
+        distance > 6000 ||
+        !latencyMs.isFinite) {
+      return normal;
+    }
+    final available =
+        maximumStaleness(speed, distance) / speed * 1000 - latencyMs;
+    return Duration(
+      milliseconds: available.round().clamp(120, normal.inMilliseconds).toInt(),
+    );
+  }
+
   /// Only the regular route planner creates candidate positions. Their actual
   /// terrain heights can be sampled much more sparsely, within a fixed budget.
   static double spacing(double distanceMeters) => distanceMeters <= 6000

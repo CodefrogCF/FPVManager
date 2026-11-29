@@ -98,18 +98,21 @@
                     const draw=scene.highDynamicRange&&C.DerivedCommand.createHdrCommand
                         ?C.DerivedCommand.createHdrCommand(logDepth,context).command:logDepth;
                     programs.add(draw.shaderProgram);
+                    await pause(0);if(!check())return;
                 }
                 if(!check())return;
                 environmentPrograms(programs);
                 for(const quantization of [C.TerrainQuantization.NONE,C.TerrainQuantization.BITS12])
                     for(const enableFog of [false,true])for(const showUndergroundColor of [false,true])
                         for(let textures=0;textures<=4;textures++){
+                            if(!check())return;
                             const variant=Object.assign(Object.create(encoding),{quantization});
                             const surfaceTile={...options.surfaceTile,renderedMesh:{encoding:variant},surfaceShader:undefined};
                             const base=original.call(set,{...options,surfaceTile,enableFog,showUndergroundColor,numberOfDayTextures:textures});
                             const command=new C.DrawCommand({shaderProgram:base});
                             programs.add(scene.logarithmicDepthBuffer
                                 ?C.DerivedCommand.createLogDepthCommand(command,context).command.shaderProgram:base);
+                            if(textures===4)await pause(0);
                         }
                 const extension=gl.getExtension('KHR_parallel_shader_compile');
                 const queue=[...programs];total=queue.length;onProgress({completed,total});

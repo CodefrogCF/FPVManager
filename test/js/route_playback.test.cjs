@@ -330,3 +330,23 @@ test('active benchmark runs exact fixed-step inputs, not playback poses, and hol
     const a30=await run(30),a120=await run(120);
     assert.deepEqual(a30,a120,'same scripted steps yield the same state with profiling on/off and different frame cadence');
 });
+
+test('active Acro scripts are deterministic and the terrain-drop scenario observes real terrain contact',async()=>{
+    async function run(fps,scenario,wall=false){
+        const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:35,benchmark:true,activePhysics:true,
+            physicsInputScript:'acro-stick-six-phases-v1',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
+        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+            modeledCollision:(_from,to)=>wall&&distance(a,to)>1?'model':false,terrainCollision:()=>false,
+            captureCamera:()=>({heading:2}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+        sim.playbackPose=()=>{throw Error('Acro must not teleport');};
+        const replay=create({simulator:sim,sampleGround:async points=>points.map(()=>1000)});
+        await replay.prepareBenchmark(route,signal());await replay.start(route,signal());
+        assert.equal(sim.status().mode,'acro');replay.control({action:'resume'});
+        for(let i=0;i<40*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
+        assert.equal(replay.status().phase,'finished');const result=sim.benchmarkStatus();
+        assert.equal(result.steps,result.targetSteps);assert.equal(result.scenario,scenario);replay.control({action:'stop'});return result;
+    }
+    assert.deepEqual(await run(30,'maneuvers'),await run(120,'maneuvers'));
+    const drop=await run(60,'terrain-drop');assert.ok(drop.terrainContactSteps>0);assert.equal(drop.modelContactSteps,0);
+    const approach=await run(60,'model-approach',true);assert.ok(approach.modelContactSteps>0);
+});

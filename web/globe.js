@@ -76,7 +76,7 @@ function postToFlutter(message) {
     });
     let rendererReady = false;
     let obstacleWms = null, obstacleVectors = null, hazardAreas = null, bridgeSupports = null, bridgeSource = null, obstacleViewportTracker = null, obstacleViewportKey = null;
-    let obstaclePreparation=null,preparingFlightId=null,flightStartup={state:'idle',waitMs:0};
+    let obstaclePreparation=null,preparingFlightId=null,preparingViewport=null,flightStartup={state:'idle',waitMs:0};
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
     let benchmarkSession = false, benchmarkAdaptiveAllowed=false;
@@ -119,7 +119,7 @@ function postToFlutter(message) {
     }
     function rfSceneCommand(command){return regionalTerrain&&command.rays?.length?bkgRfHeight.command(command,-1):command;}
     async function queryLiveRadioTerrain(command,signal){
-        const release=infrastructureScheduler?.reserveRadio();
+        const release=infrastructureScheduler?.reserveRadio(command.motionPriority===true);
         try{
             const revision=regionalTerrainRevision,offsets=rfOffsets(command.positions);
             if(offsets)await verifyRegionalRf(signal);
@@ -846,7 +846,12 @@ function postToFlutter(message) {
                 }
                 else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false};}
                 else if(command.action!=='snapshot')throw Error('Invalid scene diagnostics action');
-                return scenePerformance.snapshot();
+                const snapshot=scenePerformance.snapshot();
+                if(command.protectedObstacleIds===true){
+                    if(!benchmarkSession||command.action!=='snapshot')throw Error('Obstacle IDs require benchmark snapshot');
+                    return {...snapshot,protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
+                }
+                return snapshot;
             }
             case 'set-capture-mode': {
                 if(typeof command.enabled!=='boolean')throw Error('Invalid capture mode');
@@ -890,7 +895,7 @@ function postToFlutter(message) {
                     !Array.isArray(command.nearIds)||command.nearIds.length>2400||command.nearIds.some(id=>typeof id!=='string'||id.length>160))throw Error('Invalid obstacle preparation');
                 if((flyer?.active||flyer?.pending)&&flyer.status().flightId===command.flightId){
                     if(!obstacleVectors.setProtected(command.nearIds,command.state,command.revision,command.reportId))throw Error('Obstacle publication superseded');
-                    obstaclePreparation={flightId:command.flightId,state:command.state};
+                    obstaclePreparation={flightId:command.flightId,state:command.state,revision:command.revision,reportId:command.reportId};
                 }else throw Error('Obstacle preparation belongs to an old flight');
                 return {};
             }
@@ -1522,15 +1527,18 @@ function postToFlutter(message) {
             prepareGraphics:async signal=>{
                 applyFlightTime(requestedFlightTime??undefined);
                 signal.throwIfAborted();
-                sceneEnvironment.prepareGraphics();
                 const flightId=flyer.status().flightId,started=performance.now();
                 flightStartup={state:'preparing',waitMs:0};preparingFlightId=flightId;
-                obstaclePreparation=null;obstacleVectors?.setProtected([],'unknown');
+                obstaclePreparation=null;preparingViewport=null;obstacleVectors?.setProtected([],'unknown');
                 publishObstacleViewport(true);
                 // The spawn pose is installed before graphics preparation.
-                // Start bridge preparation concurrently with shader warmup;
-                // never delay flight controls awaiting optional bridge data.
-                void bridgeSupports?.refresh();
+                // Prioritize spawn preparation before the optional bridge refresh.
+                // Never delay flight controls awaiting optional bridge data.
+                await new Promise(resolve=>setTimeout(resolve,0));signal.throwIfAborted();
+                const environmentStarted=performance.now();sceneEnvironment.prepareGraphics();
+                const environmentPrepareMs=performance.now()-environmentStarted;
+                await new Promise(resolve=>setTimeout(resolve,0));signal.throwIfAborted();
+                const shaderStarted=performance.now();
                 await flightRenderer.prepareGraphics(signal,({completed,total})=>{
                     if(signal.aborted||!flyer.status().pending)return;
                     info.hidden=false;
@@ -1542,10 +1550,12 @@ function postToFlutter(message) {
                 // enter-flight command. Await the current spawn's committed
                 // nearby records, not all distant visual LOD work. Bounded
                 // fallback keeps unavailable/offline datasets from deadlocking.
+                const shaderPrepareMs=performance.now()-shaderStarted;
                 const terrainWarmupStarted=performance.now();
                 const terrainWarmupQueries=await flightRenderer.preparePhysicsTerrain(flyer.position,signal);
                 const terrainWarmupMs=performance.now()-terrainWarmupStarted;
-                const deadline=performance.now()+4000;
+                const geometryStarted=performance.now(),deadline=geometryStarted+4000;
+                let lastRequest=geometryStarted;
                 let state='timeout';
                 while(performance.now()<deadline){
                     signal.throwIfAborted();
@@ -1553,13 +1563,15 @@ function postToFlutter(message) {
                     if(report?.flightId===flightId){
                         if(['disabled','unavailable','partial'].includes(report.state)){state=report.state;break;}
                         const near=obstacleVectors.nearStatus();
-                        if(near.nearGeometryReady){state=near.nearVisualReady?'ready':'physical-ready';break;}
+                        if(near.nearGeometryReady&&near.protectedRevision===report.revision&&near.protectedReportId===report.reportId){state=near.nearVisualReady?'ready':'physical-ready';break;}
                     }
+                    if(performance.now()-lastRequest>=750){lastRequest=performance.now();publishObstacleViewport(true);}
                     viewer.scene.requestRender?.();
                     await new Promise(resolve=>setTimeout(resolve,50));
                 }
                 signal.throwIfAborted();
-                flightStartup={state,waitMs:performance.now()-started,terrainWarmupQueries,terrainWarmupMs,...obstacleVectors?.nearStatus()};
+                flightStartup={state,waitMs:performance.now()-started,environmentPrepareMs,shaderPrepareMs,geometryWaitMs:performance.now()-geometryStarted,terrainWarmupQueries,terrainWarmupMs,...obstacleVectors?.nearStatus()};
+                void bridgeSupports?.refresh();
             },
             captureCamera: () => {
                 viewer.camera.cancelFlight();
@@ -2058,7 +2070,9 @@ function postToFlutter(message) {
         if (!rendererReady || !activeViewer) return;
         const flight=flyer?.active===true||flyer?.pending===true;
         if(flyer?.pending&&preparingFlightId!==flyer.flightId)return;
-        if(!flight){preparingFlightId=null;if(obstaclePreparation){obstaclePreparation=null;obstacleVectors?.setProtected([],'unknown');}}
+        if(!flight){preparingFlightId=null;preparingViewport=null;if(obstaclePreparation){obstaclePreparation=null;obstacleVectors?.setProtected([],'unknown');}}
+        if(flyer?.pending&&preparingViewport){if(force)sendToFlutter('obstacle-viewport',preparingViewport);return;}
+        if(!flyer?.pending)preparingViewport=null;
         const bounds = obstacleViewportTracker?.(flight||navigationActive());
         if(bounds&&flight){const camera=activeViewer.camera,p=camera.positionCartographic;
             if(p&&Number.isFinite(camera.heading))Object.assign(bounds,{
@@ -2068,6 +2082,7 @@ function postToFlutter(message) {
                 velocityEast:Math.round(flyer.horizontalVelocity.east/10)*10,velocityNorth:Math.round(flyer.horizontalVelocity.north/10)*10});
         }
         if (bounds) {
+            if(flyer?.pending&&bounds.flightId===preparingFlightId&&Number.isFinite(bounds.focusLongitude)&&Number.isFinite(bounds.focusLatitude))preparingViewport={...bounds};
             // Coalesce camera events on coarse spatial bins, but send the
             // actual aircraft position when refreshing the protected area.
             const key = JSON.stringify(flight?{...bounds,focusLongitude:Math.round(bounds.focusLongitude*250)/250,

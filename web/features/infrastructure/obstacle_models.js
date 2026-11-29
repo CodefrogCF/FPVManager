@@ -123,6 +123,9 @@
             const time=C.JulianDate.now(),items=[];
             for(const id of ids){const e=entries.get(id);if(!e)continue;
                 const item=Batches.modelItem(C,e,time);if(item)items.push({...item,physicalSignature:item.signature});}
+            const prior=new Map(physicalItems.map(item=>[item.id,item]));
+            const unchanged=items.length===physicalItems.length&&items.every(item=>{const old=prior.get(item.id);return old?.entity===item.entity&&old.physicalSignature===item.physicalSignature;});
+            if(unchanged&&physicalItems.length){if(metrics)metrics.unchangedModelSyncs++;return;}
             physicalItems=items;physical?.replace(items);
             for(const id of lods.keys())if(!ids.has(id)){lods.delete(id);baselineLods.delete(id);}
             if(batches?.enabled)batches.reconcile(visualItems(view(),true).items);
@@ -142,7 +145,7 @@
             return result;
         }
         function collision(from,to){return physical?.collision(from,to)===true;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0,lodTransitions:0,lodEvaluations:0};else metrics=null;batches?.setDiagnosticsEnabled(value);physical?.setDiagnosticsEnabled(value);}
+        function setDiagnosticsEnabled(value){if(value)metrics??={created:0,removed:0,primitiveAdded:0,primitiveRemoved:0,readyEvents:0,errorEvents:0,readyWallMs:0,buildMs:0,disposeMs:0,lodTransitions:0,lodEvaluations:0,unchangedModelSyncs:0};else metrics=null;batches?.setDiagnosticsEnabled(value);physical?.setDiagnosticsEnabled(value);}
         function diagnostics(ids){
             if(!metrics)return null;
             let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0,eligible=0,readyEligible=0,legacyRequested=0,legacyReady=0;

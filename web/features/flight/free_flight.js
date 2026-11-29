@@ -18,6 +18,8 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(controller,batterySimulation,signalHud,failsafeModule,rescueVelocity,flightPhysics,motorPropeller,electricalPropulsion,bodyAxisAerodynamics,rotationalDynamics,autonomousControl,descentAerodynamics,collisionResponse){
     'use strict';
     const R=6378137,rad=Math.PI/180,g=9.80665;
+    // throttle, yaw, pitch, roll; scripted by physics time, not render time.
+    const acroBenchmarkInputs=[[.65,0,.15,0],[.55,.25,0,.8],[.5,0,.85,0],[.12,0,.4,0],[.6,-.4,-.45,0],[.35,0,0,-.7]];
     const benchmarkInputs=[[.7,0,.25],[.5,.6,0],[0,.8,-.15],[-.5,0,0],[0,-.8,.2],[.65,0,0]];
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const valid=p=>p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<89.9&&Math.abs(p.longitude)<=180;
@@ -150,12 +152,12 @@
             const output={...status(),...interpolated};
             applyPose({...interpolated.position,...output,...(config.flightMode==='gps'&&config.physicsModel==='legacy'?{}:orientation(interpolated.attitude))});
         }
-        let runtime=null,benchmarkScript=null,benchmarkSteps=0,benchmarkContacts=0,benchmarkBlocked=0,benchmarkFailsafe=0;
+        let runtime=null,benchmarkScript=null,benchmarkSteps=0,benchmarkContacts=0,benchmarkBlocked=0,benchmarkFailsafe=0,benchmarkTerrainContacts=0,benchmarkModelContacts=0;
         function buildRuntime(){return flightPhysics.createRuntime({mode:config.physicsModel,hz:config.physicsStepHz,
             integrate:measurePhysicsStep?dt=>measurePhysicsStep(stepCore,dt):stepCore,snapshot:physicsSnapshot,present:renderPhysics,isActive:()=>active});}
         function stop(message=null){
             const running=active||pending;
-            ++operation;abort?.abort();abort=null;benchmarkScript=null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=0;clearKeys();brake();motorThrust=0;runtime?.reset();active=pending=paused=playback=false;reason=message;
+            ++operation;abort?.abort();abort=null;benchmarkScript=null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=benchmarkTerrainContacts=benchmarkModelContacts=0;clearKeys();brake();motorThrust=0;runtime?.reset();active=pending=paused=playback=false;reason=message;
             windInfo=null;wind={north:0,east:0,up:0};flightElapsedSeconds=0;battery=null;propulsion=null;propulsionState=null;propulsionElectrical=null;propulsionHoverCommand=0;lastReplaySeconds=null;failsafe.reset();linkAssessment=null;wasFailsafeControlled=false;flightControl=null;aeroFloor=null;descentEffects=null;lastCollision=null;groundContact=false;
             terrainVerification={state:'complete',samples:0,missingSamples:0,unverifiedDistanceMeters:0};
             if(saved)restoreCamera(saved);saved=null;
@@ -178,7 +180,7 @@
                 if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
                 if(!Number.isFinite(sampled))throw new Error('No terrain height at spawn');
                 stage='initialization';
-                config=next;benchmarkScript=benchmarkControls??null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=0;runtime=buildRuntime();failsafe.setConfiguration(next.failsafe);lastReplaySeconds=null;battery=batterySimulation.create(config.batteryProfile,
+                config=next;benchmarkScript=benchmarkControls??null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=benchmarkTerrainContacts=benchmarkModelContacts=0;runtime=buildRuntime();failsafe.setConfiguration(next.failsafe);lastReplaySeconds=null;battery=batterySimulation.create(config.batteryProfile,
                     {resistanceOhmsPerCell:config.batterySagResistanceOhmsPerCell});
                 stage='camera';
                 saved=captureCamera();
@@ -663,7 +665,7 @@
                     samples,missingSamples,unverifiedDistanceMeters:terrainVerification.unverifiedDistanceMeters+unverifiedMeters};
                 return {contact,message};
             }
-            function stopAt(message){groundContact=false;brake();lastCollision={mode:'hard-stop',reason:message};return result(true,message);}
+            function stopAt(message,kind=null){groundContact=false;brake();lastCollision={mode:'hard-stop',reason:message};return {...result(true,message),contactKind:kind};}
             function applyImpact(normal,kind,fraction,contactHeight){
                 const resolved=collisionResponse.resolve(velocity,normal,config.collisionResponse,
                     {allowRest:kind==='terrain'});
@@ -739,7 +741,7 @@
                 const knownNormal=collisionResponse.unitNormal(hitModel?.normal);
                 if(!knownNormal||config.collisionResponse.mode==='hard-stop')
                     return stopAt(kind==='model'?'Approximate rendered 3D surface contact: movement stopped (not surveyed)':
-                        `Simulated ${kind} surface contact: movement stopped`);
+                        `Simulated ${kind} surface contact: movement stopped`,kind);
                 // Optional future geometric contact provider can supply a
                 // trustworthy first-hit fraction. Otherwise conservatively
                 // bisect existing swept collision to a safe pre-contact pose.
@@ -792,7 +794,7 @@
                 }
                 previousTerrain=h;lastSafe=t;
             }
-            if(hitTerrain)return stopAt('Terrain contact: movement stopped (normal unavailable)');
+            if(hitTerrain)return stopAt('Terrain contact: movement stopped (normal unavailable)','terrain');
             position={latitude:target.latitude,longitude:target.longitude};height=destination.height;
             ground=previousTerrain;lastCollision=null;groundContact=false;
             return result(false,missingSamples?'Terrain collision unverified: tiles still loading':null);
@@ -806,7 +808,17 @@
             if(!isTerrainReady()){stop('Terrain unavailable; returned to globe view');return;}
             if(benchmarkScript&&Number.isFinite(seconds)&&seconds>0&&!paused){
                 const t=benchmarkSteps++/config.physicsStepHz,section=Math.floor(t/4)%6;
-                const controls=benchmarkInputs[section];forward=controls[0];right=controls[1];vertical=controls[2];
+                if(benchmarkScript.script==='acro-stick-six-phases-v1'){
+                    let controls=acroBenchmarkInputs[section];
+                    // Scenarios use real dynamics, no teleported or injected contact.
+                    // The terrain drop deliberately removes lift; the other two
+                    // are route-heading approaches, with actual contacts/LoS
+                    // reported separately from deterministic step completion.
+                    if(benchmarkScript.scenario==='terrain-drop')controls=[0,0,0,0];
+                    else if(benchmarkScript.scenario==='model-approach')controls=t<.45?[.55,0,.20,0]:[.58,0,0,0];
+                    else if(benchmarkScript.scenario==='ridge-passage')controls=t<.65?[.7,0,.20,0]:t<12?[.65,0,0,0]:[.18,0,0,0];
+                    [input.throttle,input.yaw,input.pitch,input.roll]=controls;forward=right=vertical=0;
+                }else{const controls=benchmarkInputs[section];forward=controls[0];right=controls[1];vertical=controls[2];}
             }
             const previousGround=ground;
             const floor=renderedHeight({...position,height});
@@ -858,7 +870,7 @@
             // Consume simulated energy only after collision/terrain checks below.
             if(config.physicsModel==='advanced'){
                 const outcome=detailedPhysics?measurePhysicsPhase('advancedCollisionTravel',()=>advancedCollisionTravel(travel,dt,floor,proposed)):advancedCollisionTravel(travel,dt,floor,proposed);
-                if(benchmarkScript&&outcome.contact)benchmarkContacts++;
+                if(benchmarkScript&&outcome.contact){benchmarkContacts++;const kind=outcome.contactKind??lastCollision?.type;if(kind==='terrain')benchmarkTerrainContacts++;else if(kind)benchmarkModelContacts++;}
                 reason=outcome.message;
             }else{
             let horizontal=Math.hypot(travel.north,travel.east);
@@ -951,7 +963,7 @@
             if(!active||!spawn)return {};
             return start({...spawn,...config},signal??new AbortController().signal);
         }
-        return {start,stop,reset,tick,status,benchmarkStatus:()=>benchmarkScript?{steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
+        return {start,stop,reset,tick,status,benchmarkStatus:()=>benchmarkScript?{script:benchmarkScript.script??'gps-stick-six-phases-v1',scenario:benchmarkScript.scenario??'maneuvers',steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,terrainContactSteps:benchmarkTerrainContacts,modelContactSteps:benchmarkModelContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},
             controllerSettings(value){
                 config={...config,controller:controller.configuration(value)};clearKeys();

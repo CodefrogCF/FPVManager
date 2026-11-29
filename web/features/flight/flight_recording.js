@@ -281,8 +281,11 @@
                 // each pass must start from exactly the same terrain/altitude.
                 const usePhysics=command.benchmark===true&&command.activePhysics===true;
                 if(command.activePhysics===true&&!usePhysics)throw Error('Active physics requires benchmark');
-                const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl,flightMode:'gps'};
-                const controls=usePhysics?{heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
+                const acro=usePhysics&&command.physicsInputScript==='acro-stick-six-phases-v1';
+                const scenario=acro?(command.physicsScenario??'maneuvers'):'maneuvers';
+                if(!['maneuvers','terrain-drop','model-approach','ridge-passage'].includes(scenario))throw Error('Invalid active flight scenario');
+                const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl,flightMode:acro?'acro':'gps'};
+                const controls=usePhysics?{script:acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
                 if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}
                 const options=command.benchmark===true?{benchmarkGround:terrain,...(controls?{benchmarkControls:controls}:{})}:undefined;
                 const started=await simulator.start(settings,pending.signal,options);

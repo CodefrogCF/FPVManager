@@ -275,6 +275,7 @@ class GlobeController extends ChangeNotifier {
       'type': 'query-live-radio-terrain',
       'generation': liveRadio.generation,
       'analysisRequestId': liveRadio.requestId,
+      'motionPriority': liveRadio.motionPriority,
       'positions': [
         for (final p in positions)
           {'latitude': p.latitude, 'longitude': p.longitude},
@@ -1423,6 +1424,8 @@ class GlobeController extends ChangeNotifier {
     FlightRoute route,
     SimulationSettings settings, {
     bool activePhysics = false,
+    bool acroPhysics = false,
+    String physicsScenario = 'maneuvers',
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1431,6 +1434,9 @@ class GlobeController extends ChangeNotifier {
       ...RoutePlaybackRequest(route, settings).command,
       'benchmark': true,
       if (activePhysics) 'activePhysics': true,
+      if (activePhysics && acroPhysics)
+        'physicsInputScript': 'acro-stick-six-phases-v1',
+      if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
     }, timeout: _bridge.options.terrainTimeout);
   }
 
@@ -2668,6 +2674,7 @@ class GlobeController extends ChangeNotifier {
     bool gpuTiming = true,
     bool benchmarkWarmup = false,
     bool physicsPhases = true,
+    bool protectedObstacleIds = false,
   }) async {
     if (!{'start', 'stop', 'snapshot'}.contains(action)) {
       throw ArgumentError.value(action, 'action');
@@ -2676,6 +2683,8 @@ class GlobeController extends ChangeNotifier {
     final response = await _request({
       'type': 'scene-performance',
       'action': action,
+      if (action == 'snapshot' && protectedObstacleIds)
+        'protectedObstacleIds': true,
       if (action == 'start' && !gpuTiming) 'gpuTiming': false,
       if (action == 'start' && !physicsPhases) 'physicsPhases': false,
       if (action == 'start' && benchmarkWarmup) 'benchmarkWarmup': true,

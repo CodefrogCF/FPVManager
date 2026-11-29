@@ -39,3 +39,11 @@ test('sustained measured headroom admits additional independent lanes; slow fram
  assert.equal(s.admit('terrainRefinement'),false,'one admission per lane');
  frame=40;t+=40;s.beginFrame();assert.equal(s.diagnostics().admissionLimit,1);
 });
+
+test('motion RF reservations are bounded and release idempotently',()=>{
+ let t=0;const s=create({now:()=>t,frameMs:()=>70});s.setDiagnosticsEnabled(true);
+ const release=s.reserveRadio(true);s.beginFrame();assert.equal(s.admit('terrainRefinement'),false);
+ t=250;s.beginFrame();assert.equal(s.admit('terrainRefinement'),false);
+ t=350;s.beginFrame();assert.equal(s.admit('terrainRefinement'),true);
+ release();release();assert.equal(s.diagnostics().urgentRadioActive,0);assert.equal(s.diagnostics().radioActive,0);
+});

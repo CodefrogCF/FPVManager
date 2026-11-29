@@ -33,11 +33,13 @@ class BenchmarkCase {
     this.infrastructure,
     this.adaptive = false,
     this.physicsPhases = true,
+    this.physicsScenario = 'maneuvers',
   }) : assert((sse == null) == (cacheMiB == null));
   final String id;
   final bool buildings, structures, vegetation, rf, bridgeSupports, gpuTiming;
   final int? sse, cacheMiB;
   final bool adaptive, physicsPhases;
+  final String physicsScenario;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
   final int bridgeMode;
   final ({bool tunnels, bool vectors, bool models, bool collisions})?
@@ -288,6 +290,45 @@ class BenchmarkCase {
       ),
     ),
   ];
+  static const acroMatrix = [
+    ...physicsMatrix,
+    BenchmarkCase(
+      'acro-terrain-drop',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'terrain-drop',
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-model-approach',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'model-approach',
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-ridge-passage',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'ridge-passage',
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -295,8 +336,11 @@ class BenchmarkCase {
     bool discovery = false,
     bool adaptive = false,
     bool physics = false,
+    bool acro = false,
   }) {
-    final cases = physics
+    final cases = acro
+        ? acroMatrix
+        : physics
         ? physicsMatrix
         : adaptive
         ? adaptiveMatrix
@@ -370,6 +414,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool discoveryTuning = false,
     bool adaptiveTuning = false,
     bool physicsTuning = false,
+    bool acroPhysics = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -378,7 +423,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
-    if (active || repetitions < 1 || repetitions > 3) {
+    if (active ||
+        repetitions < 1 ||
+        repetitions > 3 ||
+        (acroPhysics && !physicsTuning)) {
       throw StateError('Invalid benchmark request');
     }
     if ([
@@ -443,7 +491,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (physicsTuning
+        (acroPhysics
+            ? BenchmarkCase.acroMatrix.length
+            : physicsTuning
             ? BenchmarkCase.physicsMatrix.length
             : adaptiveTuning
             ? BenchmarkCase.adaptiveMatrix.length
@@ -475,7 +525,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': physicsTuning
-          ? 'active-flight-physics-v1'
+          ? (acroPhysics
+                ? 'active-acro-physics-v1'
+                : 'active-flight-physics-v1')
           : adaptiveTuning
           ? 'adaptive-rendering-v6'
           : discoveryTuning
@@ -500,8 +552,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'standardizeExtras': standardized,
       'extrasProfile': extrasProfile,
       'rotationTestRequested': rotationTest && !physicsTuning,
-      if (physicsTuning) 'physicsInputScript': 'gps-stick-six-phases-v1',
-      if (physicsTuning) 'physicsFlightMode': 'gps',
+      if (physicsTuning)
+        'physicsInputScript': acroPhysics
+            ? 'acro-stick-six-phases-v1'
+            : 'gps-stick-six-phases-v1',
+      if (physicsTuning) 'physicsFlightMode': acroPhysics ? 'acro' : 'gps',
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
       'infrastructureDiagnosticsVersion': 2,
       'bridgeGeometryPolicy': 'spatial-chunks-v1',
@@ -558,6 +613,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           discovery: discoveryTuning,
           adaptive: adaptiveTuning,
           physics: physicsTuning,
+          acro: acroPhysics,
         )) {
           check();
           runIndex++;
@@ -572,6 +628,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'gpuTiming': variant.gpuTiming,
             'adaptiveRequested': variant.adaptive,
             if (physicsTuning) 'physicsPhasesRequested': variant.physicsPhases,
+            if (acroPhysics) 'physicsScenario': variant.physicsScenario,
             if (variant.structureTuning != null)
               'structureTuning': variant.structureTuning,
           };
@@ -639,6 +696,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             route,
             passSettings,
             activePhysics: physicsTuning,
+            acroPhysics: acroPhysics,
+            physicsScenario: variant.physicsScenario,
           );
           check();
           if (physicsTuning) {
@@ -771,9 +830,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               route,
               passSettings,
               activePhysics: true,
+              acroPhysics: acroPhysics,
+              physicsScenario: variant.physicsScenario,
             );
             check();
-            final startup = await globe.scenePerformance();
+            final startup = await globe.scenePerformance(
+              protectedObstacleIds: acroPhysics,
+            );
+            if (acroPhysics) {
+              result['protectedObstacleIdsStart'] =
+                  startup['protectedObstacleIds'];
+            }
             result['measuredStartup'] = {
               'wallMs': startupClock.elapsedMilliseconds,
               'flightStartup': startup['flightStartup'],
@@ -797,7 +864,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           );
           check();
           final clock = Stopwatch()..start();
-          var rfValid = 0;
+          var rfValid = 0,
+              rfObstructed = 0,
+              rfClear = 0,
+              rfClearToObstructed = 0;
+          String? previousValidLos;
           final fps = <double>[];
           final p95 = <double>[];
           final visibleLayers = <String>{};
@@ -932,7 +1003,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 }
               }
               final rf = globe.liveRadio.diagnostics;
-              if (rf['quality'] == 'valid') rfValid++;
+              if (rf['quality'] == 'valid') {
+                rfValid++;
+                final los = rf['los'];
+                if (los == 'clear') rfClear++;
+                if (los == 'obstructed') {
+                  rfObstructed++;
+                  if (previousValidLos == 'clear') rfClearToObstructed++;
+                }
+                if (los is String) previousValidLos = los;
+              }
               final frameRate = scene['renderFps'];
               if (frameRate is num && frameRate.isFinite) {
                 fps.add(frameRate.toDouble());
@@ -1099,9 +1179,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'expiredByMovement',
                       'expiredByAge',
                       'urgentStarts',
+                      'motionStarts',
+                      'exactProfileReuses',
+                      'terrainLatencyEstimateMs',
                       'transientRetries',
                       'lastAttemptError',
                       'movementMeters',
+                      'los',
                       'attempts',
                       'successes',
                       'queued',
@@ -1161,11 +1245,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             },
           );
           if (physicsTuning) {
-            final finalScene = await globe.scenePerformance();
+            final finalScene = await globe.scenePerformance(
+              protectedObstacleIds: acroPhysics,
+            );
             final endpoint = finalScene['activeFlightBenchmark'];
             final physics = finalScene['flightPhysics'];
             final steps = finalScene['physicsStep'];
             result['activeFlight'] = endpoint;
+            if (acroPhysics) {
+              result['protectedObstacleIdsEnd'] =
+                  finalScene['protectedObstacleIds'];
+            }
             result['physicsStep'] = steps;
             result['physicsPhases'] = finalScene['physicsPhases'];
             result['physicsPhaseTiming'] = finalScene['physicsPhaseTiming'];
@@ -1177,6 +1267,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 endpoint['steps'] is num &&
                 endpoint['steps'] == endpoint['targetSteps'] &&
                 endpoint['steps'] > 0 &&
+                (!acroPhysics ||
+                    (endpoint['script'] == 'acro-stick-six-phases-v1' &&
+                        endpoint['scenario'] == variant.physicsScenario)) &&
                 steps is Map &&
                 steps['count'] == endpoint['targetSteps'] &&
                 physics is Map &&
@@ -1188,6 +1281,26 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               recording.count - (result['firstSample'] as int);
           result['wallMs'] = clock.elapsedMilliseconds;
           result['rfValidSnapshots'] = rfValid;
+          if (acroPhysics) {
+            result['rfClearSnapshots'] = rfClear;
+            result['rfObstructedSnapshots'] = rfObstructed;
+            result['rfClearToObstructed'] = rfClearToObstructed;
+            final endpoint = result['activeFlight'];
+            bool exercised = false;
+            if (endpoint is Map) {
+              exercised = switch (variant.physicsScenario) {
+                'terrain-drop' =>
+                  (endpoint['terrainContactSteps'] as num? ?? 0) > 0,
+                'model-approach' =>
+                  (endpoint['modelContactSteps'] as num? ?? 0) > 0,
+                'ridge-passage' => rfClearToObstructed > 0,
+                _ => result['activePhysicsVerified'] == true,
+              };
+            }
+            result['scenarioValidation'] = exercised
+                ? 'observed'
+                : 'not-exercised';
+          }
           result['medianFps'] = benchmarkPercentile(fps, .5);
           result['fpsP10'] = benchmarkPercentile(fps, .1);
           result['medianFrameP95Ms'] = benchmarkPercentile(p95, .5);

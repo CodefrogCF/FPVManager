@@ -749,8 +749,9 @@ test('session retention uses a bounded hysteresis and a frustum-aware outer limi
         assert.deepEqual(p.manager.status().supports,initial,'hysteresis prevents flickering at the discovery boundary');
         visible=true;p.setClock(30000);await p.manager.refresh(center(1000));
         assert.deepEqual(p.manager.status().supports,initial,'in-frustum support retained outside the hysteresis radius');
-        p.setClock(40000);await p.manager.refresh(center(1300));assert.equal(p.manager.status().count,0);
-        p.setClock(50000);await p.manager.refresh(center(1000));assert.equal(p.manager.status().count,0,'outer ring never admits inactive geometry');
+        p.setClock(40000);await p.manager.refresh(center(1300));assert.deepEqual(p.manager.status().supports,initial,'tall validated visible pier retained');
+        p.setClock(45000);await p.manager.refresh(center(6500));assert.equal(p.manager.status().count,0,'hard outer cap');
+        p.setClock(50000);await p.manager.refresh(center(1000));assert.deepEqual(p.manager.status().supports,initial,'validated tall visible pier readmitted');
         p.setClock(60000);await p.manager.refresh(ORIGIN);assert.deepEqual(p.manager.status().supports,initial);
         visible=false;p.setClock(70000);await p.manager.refresh(center(1000));assert.equal(p.manager.status().count,0);
     }finally{p.manager.dispose();}

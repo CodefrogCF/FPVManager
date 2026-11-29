@@ -273,10 +273,10 @@
                 const points = coordinates.map(([lon,lat]) => {
                     const key = `${lon},${lat}`;
                     if (!locations.has(key)) {
-                        const old=previous?.known(key),reuse=old?.generation===heightGeneration;
+                        const old=previous?.known(key)??heightCache.get(key),reuse=old?.generation===heightGeneration;
                         locations.set(key,{key,location:C.Cartographic.fromDegrees(lon,lat),
-                            height:reuse?old.height:heightCache.get(key),mesh:reuse?old.mesh:null,
-                            sampledAt:reuse?old.sampledAt:-Infinity,generation:heightGeneration,bindings:new Set()});
+                            height:reuse?old.height:undefined,mesh:reuse&&old.force===forceTerrainEpoch?old.mesh:null,
+                            sampledAt:reuse?old.sampledAt:-Infinity,force:reuse?old.force:-1,generation:heightGeneration,bindings:new Set()});
                     }
                     return locations.get(key);
                 });
@@ -291,7 +291,7 @@
                     const mesh=lookup?.(point.location)??null;
                     if(!forced&&point.height!=null&&point.generation===heightGeneration&&mesh&&point.mesh===mesh&&time-point.sampledAt<30000){if(metrics)metrics.terrainAnchorReuses++;continue;}
                     if(metrics&&mesh&&point.mesh&&mesh!==point.mesh)metrics.terrainAnchorTileChanges++;
-                    points.push(point);
+                    point.scanMesh=mesh;points.push(point);
                 }
                 // Unknown anchors first; preserve atomic application to all
                 // dependent mast and cable bindings after the bounded scan.
@@ -307,9 +307,11 @@
                     const point = scan.points[scan.index];
                     if (point.generation !== heightGeneration) { point.height=undefined; point.generation=heightGeneration; }
                     const height = ready ? viewer.scene.globe.getHeight(point.location) : undefined;
-                    point.nextMesh=Number.isFinite(height)?scan.lookup?.(point.location)??null:null;point.sampledAt=now();
-                    point.next = !ready ? null : Number.isFinite(height) && height >= -1500 && height <= 16000
-                        ? height : point.height ?? heightCache.get(point.key) ?? null;
+                    const validHeight=Number.isFinite(height)&&height>=-1500&&height<=16000;
+                    point.nextMesh=validHeight?point.scanMesh:point.mesh;
+                    if(validHeight){point.sampledAt=now();point.force=scan.force;}
+                    point.next = !ready ? null : validHeight
+                        ? height : point.height ?? heightCache.get(point.key)?.height ?? null;
                 }
                 if(d){d.terrainBatches++;d.terrainSampleMs+=Math.max(0,now()-start);}
                 return scan.index === scan.points.length;
@@ -324,7 +326,7 @@
                     }
                     point.mesh=point.nextMesh;
                     if (point.next != null) {
-                        heightCache.delete(point.key); heightCache.set(point.key,point.next);
+                        heightCache.delete(point.key); heightCache.set(point.key,{height:point.next,mesh:point.mesh,sampledAt:point.sampledAt,generation:heightGeneration,force:scan.force});
                         if (heightCache.size > 40000) heightCache.delete(heightCache.keys().next().value);
                     }
                     if (point.height !== point.next) {
@@ -634,10 +636,10 @@
                 if (!current()) return;
                 await heights.prime(current);
                 if (!current()) return;
-                const updateStart=d?now():0;
+                const updateStart=d?now():0;let heightChanges=0;
                 source.entities.suspendEvents?.();
                 try {
-                    heights.commit();
+                    heightChanges=heights.commit();
                     for (const [id,old] of records) if (nextRecords.get(id) !== old) {
                         const disposeStart=d?now():0;
                         forget(old);removed++;
@@ -657,7 +659,7 @@
                     committed = true;
                 } finally { source.entities.resumeEvents?.(); }
                 if(d)d.publicationMs+=Math.max(0,now()-updateStart);
-                syncBatches();
+                if(heightChanges||created.length||removed||!hadRecords)syncBatches();
                 setCredit(command.features.length > 0);
                 // Consumers see only the atomically committed source batch,
                 // never cancelled or superseded staging data.
@@ -672,7 +674,7 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,
+        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,protectedFeatureIds:()=>[...protectedIds].sort(),
             setProtected(ids,state,reportedRevision=publishedRevision,reportId=0){
                 if(state!=='unknown'&&reportId<protectedReportId)return false;
                 if(['committed','partial'].includes(state)&&reportedRevision!==publishedRevision)return false;

@@ -560,9 +560,13 @@
         function retainInArea(p,center){
             const gap=distance(p,center);
             if(gap<=RADIUS+100)return true;
-            if(!sessionReuse||!supports.some(q=>q.id===p.id))return false;
-            if(gap<=900)return true;
-            if(gap>1200)return false;
+            if(!sessionReuse)return false;
+            const admitted=supports.some(q=>q.id===p.id),validated=sessionValidated(validatedSupports.get(p.id));
+            const extent=p.top-p.bottom,tall=validated&&finite(extent)&&extent>=12;
+            if(!admitted&&!tall)return false;
+            if(admitted&&gap<=900)return true;
+            const maxRange=tall?Math.min(6000,Math.max(1200,extent*100)):1200;
+            if(gap>maxRange)return false;
             try{
                 const camera=viewer.camera,frustum=camera.frustum;
                 const volume=frustum?.computeCullingVolume?.(camera.positionWC,camera.directionWC,camera.upWC);

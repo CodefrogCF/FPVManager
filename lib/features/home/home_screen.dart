@@ -674,6 +674,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 6,
+                        child: Text(
+                          german
+                              ? 'Acro: Physik / Kollisionsdiagnostik'
+                              : 'Acro: physics / collision diagnostics',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -694,7 +703,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 5
+                    matrixSelection == 6
+                        ? (german
+                              ? 'Sieben Acro-Varianten: Profiling/Kollisionen, Terrain-Drop, Modellanflug und Geländekante. Kontakte und RF-Unterbrechungen hängen von Startposition und Ausrichtung ab.'
+                              : 'Seven Acro cases: profiling/collisions, terrain drop, model approach and ridge passage. Contacts and RF interruptions depend on spawn and heading.')
+                        : matrixSelection == 5
                         ? (german
                               ? 'Vier Varianten mit echter Advanced Physics im GPS-Modus: Detail-Profiling an/aus, Modellkollisionen an/aus. Die Route bestimmt Start und Ausrichtung; feste Steuerinputs bestimmen den Flug. Kein Kamerarotationstest.'
                               : 'Four cases with real Advanced Physics in GPS mode: detailed profiling on/off, model collisions on/off. Route provides spawn and heading; scripted controls determine the flight. No rotation test.')
@@ -771,7 +784,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           refresh(() => extrasProfile = value ?? 0),
                     ),
                   ],
-                  if (matrixSelection != 5)
+                  if (matrixSelection < 5)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: rotationTest,
@@ -885,7 +898,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         infrastructureTuning: choice.$3 == 2,
         discoveryTuning: choice.$3 == 3,
         adaptiveTuning: choice.$3 == 4,
-        physicsTuning: choice.$3 == 5,
+        physicsTuning: choice.$3 >= 5,
+        acroPhysics: choice.$3 == 6,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
@@ -1128,6 +1142,9 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
               'expiredByMovement',
               'expiredByAge',
               'urgentStarts',
+              'motionStarts',
+              'exactProfileReuses',
+              'terrainLatencyEstimateMs',
               'transientRetries',
               'lastAttemptError',
               'movementMeters',

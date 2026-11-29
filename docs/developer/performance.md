@@ -707,3 +707,35 @@ increasing report identifier. The benchmark distinguishes pending revision/repor
 transitions from hash discrepancies on matching revisions, without counting
 pending observations as verified. This checks known admitted data, not missing
 source data or independent physical coverage beyond admission limits.
+
+### Staged flight preparation and Acro validation (0.20.28)
+
+Flight preparation retries the frozen spawn viewport while waiting for a matching
+flight, revision and coverage report acknowledgment. Shader work yields between
+small groups; environment, shader, terrain and geometry wait timings are recorded
+separately. Individual renderer calls can still block; the bounded fallback
+remains available when required data cannot be prepared.
+
+Exact obstacle anchors retain terrain mesh identity and sample age across
+re-admission; mesh changes, forced refinement and the existing age fallback still
+trigger sampling. Unchanged model synchronization is skipped. Existing LOD cache
+and physical admission limits are preserved. Validated tall bridge supports can
+remain resident or be readmitted within a bounded height-dependent frustum range
+(up to 6 km), without treating unavailable native picks as negative evidence.
+
+Near-field motion scheduling uses estimated terrain latency and speed to request
+current-pose RF profiles earlier. It never publishes a predicted result or
+relaxes spatial/temporal freshness. Existing exact sample and terrain tile reuse
+remain subject to provider and resolution checks.
+
+The **Acro: physics / collision diagnostics** matrix (`active-acro-physics-v1`)
+runs the four profiling/collision combinations plus terrain-drop, model-approach
+and ridge-passage scripts. The route determines initial pose, heading and
+duration, not the flown trajectory. Use a suitable start and heading for the
+intended obstacle or ridge, and inspect actual contact counters and sampled
+clear-to-obstructed RF transitions. A completed script is not proof of contact:
+`scenarioValidation: not-exercised` means the target event was not observed.
+Protected obstacle IDs are exported at the beginning and end with the associated
+position and renderer report information; compare equal poses and matching
+source/category settings, not unrelated moving snapshots. Each case has a
+warmup and measured flight; start with one repetition (seven measured flights).

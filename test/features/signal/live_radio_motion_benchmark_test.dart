@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/core/geo/geo_coordinate_service.dart';
 import 'package:fpvmanager/features/routes/analysis/route_analysis.dart';
 import 'package:fpvmanager/features/signal/live_radio_controller.dart';
+import 'package:fpvmanager/features/signal/live_sampling_policy.dart';
 
 const _pilot = Wgs84Coordinate(latitude: 47, longitude: 8);
 const _earthRadius = 6371008.8;
@@ -40,6 +41,22 @@ double? _percentile(List<double> values, double p) {
 }
 
 void main() {
+  test('motion scheduling remains bounded and preserves long-range policy', () {
+    final urgent = LiveSamplingPolicy.motionInterval(65, 900, 250);
+    expect(urgent.inMilliseconds, greaterThanOrEqualTo(120));
+    expect(
+      urgent.inMilliseconds,
+      lessThanOrEqualTo(LiveSamplingPolicy.interval(65, 900).inMilliseconds),
+    );
+    expect(
+      LiveSamplingPolicy.motionInterval(65, 12000, 250),
+      LiveSamplingPolicy.interval(65, 12000),
+    );
+    expect(
+      LiveSamplingPolicy.motionInterval(0, 900, 250),
+      LiveSamplingPolicy.interval(0, 900),
+    );
+  });
   final results = <Map<String, Object?>>[];
   for (final distance in [1000.0, 3000.0, 5000.0, 5990.0]) {
     for (final speedKmh in [100.0, 140.0]) {

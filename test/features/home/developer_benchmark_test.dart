@@ -6,6 +6,19 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('Acro matrix adds three explicit validation scenarios', () {
+    expect(BenchmarkCase.acroMatrix.length, 7);
+    expect(BenchmarkCase.acroMatrix.skip(4).map((c) => c.physicsScenario), [
+      'terrain-drop',
+      'model-approach',
+      'ridge-passage',
+    ]);
+    expect(BenchmarkCase.acroMatrix.every((c) => c.rf && !c.adaptive), isTrue);
+    expect(
+      BenchmarkCase.order(2, acro: true).first,
+      BenchmarkCase.acroMatrix.last,
+    );
+  });
   test(
     'physics matrix isolates detail instrumentation and collision policy',
     () {

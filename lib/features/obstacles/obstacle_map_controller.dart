@@ -422,6 +422,13 @@ class ObstacleMapController extends ChangeNotifier {
             previous.south == viewport.south &&
             previous.east == viewport.east &&
             previous.north == viewport.north) {
+          if (_focusFlightId != null &&
+              _reportedRevision != _revision &&
+              _runningViewport == null &&
+              _pendingReportId == null &&
+              _debounce == null) {
+            _debounce = Timer(Duration.zero, () => unawaited(updateViewport()));
+          }
           return true;
         }
         _viewport = viewport;
@@ -437,7 +444,9 @@ class ObstacleMapController extends ChangeNotifier {
         _query++;
         _debounce?.cancel();
         _debounce = Timer(
-          const Duration(milliseconds: 250),
+          oldFlightId != _focusFlightId && _focusFlightId != null
+              ? Duration.zero
+              : const Duration(milliseconds: 250),
           () => unawaited(updateViewport()),
         );
       }
@@ -479,14 +488,29 @@ class ObstacleMapController extends ChangeNotifier {
     final reportId = ++_reportSequence;
     _pendingReportId = reportId;
     try {
-      await send({
-        'type': 'obstacle-preparation-status',
-        'flightId': flightId,
-        'state': state,
-        'revision': revision,
-        'nearIds': nearIds,
-        'reportId': reportId,
-      });
+      for (var attempt = 0; ; attempt++) {
+        if (_disposed ||
+            !_ready ||
+            flightId != _focusFlightId ||
+            revision != _revision ||
+            _pendingReportId != reportId) {
+          return;
+        }
+        try {
+          await send({
+            'type': 'obstacle-preparation-status',
+            'flightId': flightId,
+            'state': state,
+            'revision': revision,
+            'nearIds': nearIds,
+            'reportId': reportId,
+          });
+          break;
+        } catch (_) {
+          if (attempt >= 2) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        }
+      }
       if (!_disposed &&
           flightId == _focusFlightId &&
           revision == _revision &&

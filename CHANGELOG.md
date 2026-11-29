@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.20.28]
+
+### Deterministic Acro and collision validation benchmarks
+
+- Introduce a dedicated active Acro physics benchmark matrix.
+- Execute deterministic roll, pitch, yaw and throttle inputs using fixed-step simulation time.
+- Preserve the existing GPS physics benchmark.
+- Add terrain-drop, model-approach and ridge-passage validation scenarios.
+- Record actual terrain contacts, model contacts and failsafe activity.
+- Distinguish completed scenarios from observed validation events.
+- Track sampled clear-to-obstructed RF transitions.
+- Export protected obstacle IDs with aircraft positions and renderer revision metadata.
+- Add regression coverage for deterministic Acro behavior across rendering frame rates.
+
+## [0.20.27]
+
+### Bridge discovery and session coverage
+
+- Reconsider temporarily unavailable native bridge observations when additional source geometry becomes resident.
+- Invalidate outdated empty discovery results following relevant source availability changes.
+- Preserve confirmed negative classifications and existing height validation.
+- Extend validated tall bridge support retention using height-dependent viewing ranges of up to 6 km.
+- Reuse compatible validated session geometry when previously discovered bridges return to view.
+- Preserve existing source invalidation and bounded resource limits.
+
+## [0.20.26]
+
+### Motion-aware RF scheduling
+
+- Adapt near-field RF query intervals to aircraft speed and observed terrain sampling latency.
+- Request current-pose follow-up profiles before expected movement exceeds established freshness limits.
+- Introduce bounded motion-priority RF reservations under rendering load.
+- Reuse validated terrain samples through existing provider-aware and resolution-aware caches.
+- Reject insufficiently validated exact cache entries.
+- Extend RF diagnostics with motion-triggered requests, exact sample reuse and estimated terrain latency.
+- Preserve RF sampling precision, result validity and failsafe behavior.
+
+## [0.20.25]
+
+### Obstacle terrain refinement and geometry residency
+
+- Preserve terrain anchor validation metadata across obstacle re-admission.
+- Reuse compatible terrain mesh identities and valid sample timestamps.
+- Preserve conservative refinement after terrain changes and cache expiration.
+- Prevent invalid terrain observations from renewing confirmed sample timestamps.
+- Skip redundant geometry synchronization when membership and physical transformations remain unchanged.
+- Preserve existing spatial chunks, LOD cache limits and protected obstacle admission.
+
+## [0.20.24]
+
+### Flight startup synchronization
+
+- Stabilize the initial obstacle viewport during flight preparation.
+- Prioritize initial obstacle admission without the regular viewport debounce.
+- Introduce bounded retries for missing or unsuccessful obstacle preparation reports.
+- Require matching flight identity, publication revision and coverage report identifiers.
+- Split shader preparation into cooperative work stages.
+- Separate environment, shader, terrain and geometry preparation diagnostics.
+- Defer optional bridge refresh until critical flight preparation is complete.
+- Preserve bounded fallback behavior for incomplete or unavailable infrastructure.
+
 ## [0.20.23]
 
 ### Flight readiness and obstacle coverage verification

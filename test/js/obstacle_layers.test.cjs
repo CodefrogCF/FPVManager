@@ -727,3 +727,16 @@ test('older same-revision coverage reports cannot overwrite newer reports',async
  assert.equal(p.vectors.nearStatus().protectedReportId,2);
  assert.equal(p.vectors.nearStatus().nearGeometryReady,true);p.vectors.dispose();
 });
+
+test('readmitted exact terrain anchor reuses its resident mesh evidence and protected IDs are sorted',async()=>{
+ const p=setup({groundHeight:()=>600});const tile={data:{renderedMesh:{}},level:1,x:0,y:0};
+ p.viewer.terrainProvider={tilingScheme:{positionToTileXY:()=>({x:0,y:0})}};
+ p.viewer.scene.globe._surface={_tilesToRender:[tile]};p.vectors.terrainChanged();p.vectors.setDiagnosticsEnabled(true);
+ const feature=id=>({id,category:'masts',parts:[{kind:'Point',elevated:true,heightAgl:20,coordinates:[[8,46,650]]}]});
+ await p.vectors.replace({revision:1,features:[feature('z'),feature('a')]});const calls=p.heightCalls;
+ await p.vectors.replace({revision:2,features:[]});
+ await p.vectors.replace({revision:3,features:[feature('z'),feature('a')]});
+ assert.equal(p.heightCalls,calls);assert.equal(p.vectors.setProtected(['z','a'],'committed',3,1),true);
+ assert.deepEqual(p.vectors.protectedFeatureIds(),['a','z']);assert.equal(p.vectors.nearStatus().nearGeometryReady,true);
+ p.vectors.dispose();
+});
