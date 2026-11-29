@@ -53,13 +53,16 @@ class DeveloperPerformanceRecording {
         }
       } else if (value == null &&
           (prefix.startsWith('infrastructure.') ||
-              prefix.startsWith('bridgeSupports.'))) {
+              prefix.startsWith('bridgeSupports.') ||
+              prefix.startsWith('adaptiveRendering.'))) {
         // Explicitly unavailable; null in JSON and blank in CSV.
         row[prefix] = null;
       } else if (value is num && value.isFinite || value is bool) {
         row[prefix] = value;
       } else if (value is String &&
           const {
+            'adaptiveRendering.reason',
+            'adaptiveRendering.lastAdjustment',
             'renderer.vendor',
             'renderer.renderer',
             'renderer.chromiumVersion',
@@ -87,6 +90,7 @@ class DeveloperPerformanceRecording {
       'continuous',
       'frames',
       'framePacingMs',
+      'adaptiveRendering',
       'cpuRenderMs',
       'gpuRenderMs',
       'cpuUpdateMs',

@@ -38,6 +38,10 @@ class SimulationSettings {
     this.cameraFovDegrees = 90,
     this.graphicsProfile = SimulationGraphicsProfile.balanced,
     this.renderScale,
+    this.adaptiveRendering = false,
+    this.adaptiveTargetFps = 60,
+    this.adaptiveMaxStructuresSse = 48,
+    this.adaptiveMinRenderScale,
     this.hudStyle = SimulationHudStyle.goggles,
     this.showCoordinates = false,
     this.signalHud = const SignalHudSettings(),
@@ -78,6 +82,9 @@ class SimulationSettings {
 
   /// Null retains the selected graphics profile’s default resolution.
   final double? renderScale;
+  final bool adaptiveRendering;
+  final int adaptiveTargetFps, adaptiveMaxStructuresSse;
+  final double? adaptiveMinRenderScale;
   final SimulationHudStyle hudStyle;
   final bool showCoordinates;
   final SignalHudSettings signalHud;
@@ -100,6 +107,7 @@ class SimulationSettings {
     double degrees, {
     double? cameraFovDegrees,
     SimulationGraphicsProfile? graphicsProfile,
+    bool? adaptiveRendering,
     SimulationHudStyle? hudStyle,
     bool? showCoordinates,
     SignalHudSettings? signalHud,
@@ -132,6 +140,10 @@ class SimulationSettings {
     cameraFovDegrees: cameraFovDegrees ?? this.cameraFovDegrees,
     graphicsProfile: graphicsProfile ?? this.graphicsProfile,
     renderScale: renderScale,
+    adaptiveRendering: adaptiveRendering ?? this.adaptiveRendering,
+    adaptiveTargetFps: adaptiveTargetFps,
+    adaptiveMaxStructuresSse: adaptiveMaxStructuresSse,
+    adaptiveMinRenderScale: adaptiveMinRenderScale,
     hudStyle: hudStyle ?? this.hudStyle,
     showCoordinates: showCoordinates ?? this.showCoordinates,
     signalHud: signalHud ?? this.signalHud,
@@ -191,6 +203,13 @@ class SimulationSettings {
   }
 
   void validate() {
+    final minScale = adaptiveMinRenderScale;
+    if (![30, 60, 90, 120].contains(adaptiveTargetFps) ||
+        ![24, 32, 40, 48, 64].contains(adaptiveMaxStructuresSse) ||
+        (minScale != null &&
+            (!minScale.isFinite || minScale < .4 || minScale > 1))) {
+      throw ArgumentError('Invalid adaptive rendering settings');
+    }
     final scale = renderScale;
     if (scale != null && (!scale.isFinite || scale < .4 || scale > 1)) {
       throw ArgumentError('Invalid render scale');
@@ -265,6 +284,10 @@ class SimulationSettings {
       'cameraFovDegrees': cameraFovDegrees,
       'graphicsProfile': graphicsProfile.name,
       'renderScale': renderScale,
+      'adaptiveRendering': adaptiveRendering,
+      'adaptiveTargetFps': adaptiveTargetFps,
+      'adaptiveMaxStructuresSse': adaptiveMaxStructuresSse,
+      'adaptiveMinRenderScale': adaptiveMinRenderScale,
       'hudStyle': hudStyle.name,
       'showCoordinates': showCoordinates,
       'signalHud': signalHud.toJson(),

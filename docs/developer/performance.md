@@ -508,3 +508,11 @@ limit direct performance comparisons. Re-run the paired discovery matrix
 and the Structures matrix after the discovery changes; do not accept a
 latency/FPS improvement produced by missing geometry. No v0.20.6 device
 measurements yet.
+
+### Adaptive rendering (0.20.7)
+
+Opt in under simulation graphics settings. The manual graphics profile and render scale remain the baseline. Targets are 30/60/90/120 FPS, limited by observed stable animation cadence and explicit renderer frame caps. Two-second frame windows use median, P95 and interruption frequency; three overloaded windows permit one degradation, five healthy windows permit one recovery. Loading transients receive up to eight seconds of grace; adjustments have six/ten-second minimum cooldowns.
+
+Levels first pace optional bridge discovery (only reduce native budgets near existing validated geometry), then reduce distant obstacle visual LOD and pace visual chunk builds. Physical obstacle meshes and collision indices remain unchanged. Structures SSE can increase only when native model collisions are disabled; it never exceeds the user limit or worsens an already coarser manual baseline. Render scale reduction is experimental and restricted to benchmark route playback with model collisions disabled, because manual flight uses rendered terrain heights. Cache budgets, RF sampling and physics frequency remain unchanged. Visual LOD changes do not invalidate validated bridge geometry.
+
+Use the adaptive-rendering-v1 matrix to compare fixed/adaptive with identical settings in each collision-policy pair. All other benchmark matrices disable adaptation. The four cases use SSE 24, 16 MiB cache, obstacle vectors/models enabled and schematic tunnels disabled. Compare frame P95, interruption ratio, geometry readiness, effective quality levels and RF validity. A short route may not contain enough healthy windows to demonstrate recovery. The S22 0.20.6 discovery report had 410 initial and 268 revisit native picks; first publication was absent in one initial pass and observed at 6.705/7.783 seconds in the others. Revisit geometry was already resident in two passes. This is not evidence of complete cold discovery or of adaptive performance.

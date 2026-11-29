@@ -119,7 +119,7 @@
         return document;
     }
     function createPickBudget({now=()=>globalThis.performance?.now?.()??Date.now(),mobile=false,
-        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7,initialRecovery=false}={}){
+        active=()=>true,hasGeometry=()=>true,frameMs=()=>16.7,initialRecovery=false,adaptivePressure=()=>0}={}){
         let next=0,average=0;
         return {record(cost){
             if(!active()||(!hasGeometry()&&!initialRecovery)){next=0;return;}
@@ -128,7 +128,7 @@
             // slow frames leave more time for ordinary visible rendering.
             const recovery=Math.min(120,Math.max(0,average*(mobile?2:1)-8,
                 Math.min(60,Math.max(0,frameMs()-16.7))));
-            next=now()+(hasGeometry()?recovery:Math.min(16,recovery));
+            next=now()+(hasGeometry()?Math.min(120,recovery+Math.max(0,Math.min(2,adaptivePressure()))*20):Math.min(16,recovery));
         },async wait(signal){
             signal?.throwIfAborted?.();if(!active()||(!hasGeometry()&&!initialRecovery))return 0;
             const start=now(),delay=Math.min(120,Math.max(0,next-start));
@@ -141,7 +141,7 @@
     }
     function create(C,viewer,{getDeckTileset,fetcher=(...args)=>fetch(...args),cachedOnly=false,
         isOnline=()=>globalThis.navigator?.onLine!==false,now=()=>Date.now(),
-        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false}={}){
+        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false,adaptivePressure=()=>0,hasValidatedGeometry=()=>false}={}){
         const scene=viewer.scene;let disposed=false,cache=null,nativeCache=null,pending=null,controller=null,retryAt=-Infinity;
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
@@ -386,7 +386,9 @@
             
             let probes=0,visits=0;
             const batchMisses=new Set();
-            const budget=discoveryV2?(mobile?48:64):sessionReuse&&flight&&nativeCache?.result.bridges.length?(mobile?48:64):96;
+            const baseBudget=discoveryV2?(mobile?48:64):sessionReuse&&flight&&nativeCache?.result.bridges.length?(mobile?48:64):96;
+            const pressure=discoveryV2&&flight&&hasValidatedGeometry()&&nativeCache?.selected===selected&&distance(center,nativeCache.center)<180&&nativeCache.result.bridges.length?Math.max(0,Math.min(2,adaptivePressure())):0;
+            const budget=baseBudget-pressure*8;
             const exhausted=()=>probes>=budget||visits>=192;
             const probe=async (point,routeId,along)=>{
                 signal?.throwIfAborted?.();
@@ -461,7 +463,7 @@
                 const offsets=[0,-48,48,-120,120],phase=sweep++%4;
                 const order=[0,...offsets.slice(1+phase),...offsets.slice(1,1+phase)];
                 if(metrics)metrics.nativeAnchorSweeps++;
-                const anchorBudget=cachedAnchors.size?Math.min(budget-16,mobile?12:20):Math.max(1,budget-16);
+                const anchorBudget=cachedAnchors.size?Math.min(budget-16,Math.max(8,(mobile?12:20)-pressure*4)):Math.max(1,budget-16);
                 outer:for(const offset of order)for(const c of candidates){
                     if(exhausted()||probes>=anchorBudget)break outer;
                     if(cachedAnchors.has(c)||sweptAnchors.has(c))continue;

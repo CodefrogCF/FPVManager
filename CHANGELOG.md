@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.7]
+
+### Adaptive rendering
+
+- Add opt-in frame-time-based rendering adaptation with configurable targets, quality limits, loading grace periods and asymmetric recovery hysteresis.
+- Pace optional bridge discovery and distant obstacle visual updates without changing physical meshes, RF sampling or physics frequency.
+- Bound Structures SSE overrides and protect depth-dependent collision detail. Restrict experimental dynamic resolution to benchmark playback without model collisions.
+- Add an adaptive A/B benchmark and Developer diagnostics; preserve fixed benchmark configurations and persisted manual preferences.
+
 ## [0.20.6] - unreleased
 
 ### Performance and scene reliability

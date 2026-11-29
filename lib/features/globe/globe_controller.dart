@@ -1406,6 +1406,7 @@ class GlobeController extends ChangeNotifier {
   Future<void> setBenchmarkLayers(
     Map<String, bool> layers, {
     Map<String, Object>? structureTuning,
+    bool adaptive = false,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1413,6 +1414,7 @@ class GlobeController extends ChangeNotifier {
     await _request({
       'type': 'benchmark-layers',
       'layers': layers,
+      if (adaptive) 'adaptive': true,
       'structureTuning': ?structureTuning,
     });
   }

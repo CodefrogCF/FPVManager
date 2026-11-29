@@ -37,6 +37,7 @@
     function parameters(c){
         const p={agl:c.agl??20,maxSpeed:c.maxSpeed??15,climbSpeed:c.climbSpeed??5,
             acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',renderScale:c.renderScale??null,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
+            adaptiveRendering:c.adaptiveRendering??false,adaptiveTargetFps:c.adaptiveTargetFps??60,adaptiveMaxStructuresSse:c.adaptiveMaxStructuresSse??48,adaptiveMinRenderScale:c.adaptiveMinRenderScale??null,
             showBatteryVoltage:c.showBatteryVoltage??false,showBatteryCellVoltage:c.showBatteryCellVoltage??false,
             signalHud:signalHud.settings(c.signalHud??{}),failsafe:failsafeModule.configuration(c.failsafe??{}),
             lowBatteryCellVoltage:c.lowBatteryCellVoltage??3.5,criticalBatteryCellVoltage:c.criticalBatteryCellVoltage??3.3,
@@ -60,6 +61,7 @@
         flightPhysics.configuration({mode:p.physicsModel,hz:p.physicsStepHz});
         if(!['quality','balanced','performance','compatibility'].includes(p.graphicsProfile))throw new Error('Unknown flight graphics profile');
         if(p.renderScale!==null&&(!Number.isFinite(p.renderScale)||p.renderScale<.4||p.renderScale>1))throw Error('Invalid render scale');
+        if(typeof p.adaptiveRendering!=='boolean'||![30,60,90,120].includes(p.adaptiveTargetFps)||![24,32,40,48,64].includes(p.adaptiveMaxStructuresSse)||(p.adaptiveMinRenderScale!==null&&(!Number.isFinite(p.adaptiveMinRenderScale)||p.adaptiveMinRenderScale<.4||p.adaptiveMinRenderScale>1)))throw Error('Invalid adaptive rendering settings');
         if(!['goggles','betaflight'].includes(p.hudStyle))throw new Error('Unknown flight HUD style');
         if(typeof p.showCoordinates!=='boolean')throw new Error('Invalid HUD coordinate visibility');
         if(typeof p.showBatteryVoltage!=='boolean'||typeof p.showBatteryCellVoltage!=='boolean')throw new Error('Invalid battery HUD visibility');
@@ -176,7 +178,7 @@
                 stage='camera';
                 saved=captureCamera();
                 stage='graphics';
-                applyGraphics?.(config.graphicsProfile,config.renderScale);
+                applyGraphics?.(config.graphicsProfile,config.renderScale,config);
                 stage='initialization';
                 spawn={latitude:command.latitude,longitude:command.longitude};
                 position={...spawn};height=sampled+config.agl;ground=homeHeight=sampled;heading=saved.heading||0;gpsHeadingTarget=heading;pitch=roll=0;q=euler(heading,0,0);
@@ -964,7 +966,7 @@
             },
             graphicsProfile(profile){
                 if(!['quality','balanced','performance','compatibility'].includes(profile))throw new Error('Unknown flight graphics profile');
-                if(active)applyGraphics?.(profile,config.renderScale);
+                if(active)applyGraphics?.(profile,config.renderScale,config);
                 config={...config,graphicsProfile:profile};if(active)publish();
             },
             cameraFov(degrees){

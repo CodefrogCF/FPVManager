@@ -241,6 +241,10 @@ class _SettingsState extends State<_Settings> {
       widget.initial.aerodynamics.propellerDragEnabled;
   late SimulationGraphicsProfile _graphics = widget.initial.graphicsProfile;
   late double? _renderScale = widget.initial.renderScale;
+  late bool _adaptive = widget.initial.adaptiveRendering;
+  late int _adaptiveFps = widget.initial.adaptiveTargetFps;
+  late int _adaptiveSse = widget.initial.adaptiveMaxStructuresSse;
+  late double? _adaptiveScale = widget.initial.adaptiveMinRenderScale;
   late SimulationHudStyle _hud = widget.initial.hudStyle;
   late bool _showCoordinates = widget.initial.showCoordinates;
   late ControllerSettings _controller = widget.initial.controller;
@@ -581,6 +585,10 @@ class _SettingsState extends State<_Settings> {
           collisionResponse: _collisionSettings,
           graphicsProfile: _graphics,
           renderScale: _renderScale,
+          adaptiveRendering: _adaptive,
+          adaptiveTargetFps: _adaptiveFps,
+          adaptiveMaxStructuresSse: _adaptiveSse,
+          adaptiveMinRenderScale: _adaptiveScale,
           hudStyle: _hud,
           showCoordinates: _showCoordinates,
           signalHud: _signalHud,
@@ -1751,6 +1759,96 @@ class _SettingsState extends State<_Settings> {
                             },
                           ),
                           const SizedBox(height: 12),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              _aeroLabel(
+                                'Adaptives Rendering',
+                                'Adaptive rendering',
+                              ),
+                            ),
+                            value: _adaptive,
+                            onChanged: (value) =>
+                                setState(() => _adaptive = value),
+                          ),
+                          if (_adaptive) ...[
+                            DropdownButtonFormField<int>(
+                              initialValue: _adaptiveFps,
+                              decoration: InputDecoration(
+                                labelText: _aeroLabel('Ziel-FPS', 'Target FPS'),
+                              ),
+                              items: [
+                                for (final n in [30, 60, 90, 120])
+                                  DropdownMenuItem(
+                                    value: n,
+                                    child: Text('$n FPS'),
+                                  ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _adaptiveFps = value ?? 60),
+                            ),
+                            DropdownButtonFormField<int>(
+                              initialValue: _adaptiveSse,
+                              decoration: InputDecoration(
+                                labelText: _aeroLabel(
+                                  'Maximale Structures-SSE',
+                                  'Maximum Structures SSE',
+                                ),
+                              ),
+                              items: [
+                                for (final n in [24, 32, 40, 48, 64])
+                                  DropdownMenuItem(value: n, child: Text('$n')),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _adaptiveSse = value ?? 48),
+                            ),
+                            DropdownButtonFormField<double>(
+                              initialValue: _adaptiveScale ?? 0.0,
+                              decoration: InputDecoration(
+                                labelText: _aeroLabel(
+                                  'Min. Renderauflösung (Benchmark)',
+                                  'Min. render scale (benchmark)',
+                                ),
+                              ),
+                              items: [
+                                DropdownMenuItem(
+                                  value: 0.0,
+                                  child: Text(_aeroLabel('Fest', 'Fixed')),
+                                ),
+                                for (final n in [.4, .5, .6, .7, .8, .9, 1.0])
+                                  DropdownMenuItem(
+                                    value: n,
+                                    child: Text('${(n * 100).round()} %'),
+                                  ),
+                                if (_adaptiveScale != null &&
+                                    ![
+                                      .4,
+                                      .5,
+                                      .6,
+                                      .7,
+                                      .8,
+                                      .9,
+                                      1.0,
+                                    ].contains(_adaptiveScale))
+                                  DropdownMenuItem(
+                                    value: _adaptiveScale!,
+                                    child: Text(
+                                      '${(_adaptiveScale! * 100).round()} %',
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (value) => setState(
+                                () =>
+                                    _adaptiveScale = value == 0 ? null : value,
+                              ),
+                            ),
+                            Text(
+                              _aeroLabel(
+                                'Modellkollisionen sperren Structures-SSE. Dynamische Auflösung nur im A/B-Benchmark ohne Modellkollisionen.',
+                                'Model collisions lock Structures SSE. Dynamic resolution is limited to the A/B benchmark without model collisions.',
+                              ),
+                            ),
+                          ],
                           SceneTimeControl(
                             value: _sceneTime,
                             onChanged: (value) =>

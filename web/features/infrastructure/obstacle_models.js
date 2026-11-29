@@ -75,7 +75,7 @@
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
         const physical=Batches?.createPhysicalIndex(C,C.Matrix4?.inverse&&C.Cartesian3?.fromDegrees?collisionKernel?.():null);
         let physicalItems=[],lastLodCheck=-Infinity,lastCamera=null,lastProjection=null;
-        const lods=new Map();
+        const lods=new Map(),baselineLods=new Map();let adaptivePressure=0,lodPressureDirty=false;
         function view(){const camera=viewer.camera,p=camera?.positionWC,fovy=camera?.frustum?.fovy,
             height=viewer.scene.drawingBufferHeight??viewer.scene.canvas?.height;
             if(!p||![p.x,p.y,p.z,fovy,height].every(Number.isFinite)||fovy<=0||fovy>=Math.PI||height<=0)return null;
@@ -84,7 +84,14 @@
             for(const item of physicalItems){if(item.entry.legacy)continue;const old=lods.get(item.id)??0;
                 const distance=v?Math.max(1,C.Cartesian3.distance(v.p,item.position)-item.entry.agl):0;
                 // Full detail when no reliable projected size or physical kernel exists.
-                const lod=visualLod&&physical?.available&&v?Batches.selectLod(distance,item.entry.agl*v.projection/distance,old):0;
+                const pixels=v?item.entry.agl*v.projection/distance:0;
+                const available=visualLod&&physical?.available&&v;
+                const baseline=available?Batches.selectLod(distance,pixels,baselineLods.get(item.id)??0):0;
+                baselineLods.set(item.id,baseline);
+                // Keep the manual-policy hysteresis independent. Recovery
+                // returns to the baseline even with a stationary camera.
+                const lod=available&&adaptivePressure&&distance>375?
+                    Math.max(baseline,Batches.selectLod(distance,pixels/(1+adaptivePressure*1.5),old)):baseline;
                 const t=Batches.visualTemplate(item.t,lod);const effective=t===item.t?0:lod;
                 if(old!==effective){changed=true;if(metrics&&!initial)metrics.lodTransitions++;}lods.set(item.id,effective);
                 items.push({...item,t,lod:effective,distance,partitionVertices:item.vertices,vertices:t.positions.length/3,triangles:t.indices.length/3,
@@ -95,7 +102,7 @@
             return {items,changed};
         }
         let activeIds=new Set();
-        const batches=Batches?.create(C,viewer,{onReady(item){
+        const batches=Batches?.create(C,viewer,{now,buildInterval:()=>adaptivePressure?80:0,onReady(item){
             const e=entries.get(item.id);if(e!==item.entry)return;
             e.batchedReady=true;e.failed=false;e.entity.model.show=false;
             e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);
@@ -114,14 +121,14 @@
             for(const id of ids){const e=entries.get(id);if(!e)continue;
                 const item=Batches.modelItem(C,e,time);if(item)items.push({...item,physicalSignature:item.signature});}
             physicalItems=items;physical?.replace(items);
-            for(const id of lods.keys())if(!ids.has(id))lods.delete(id);
+            for(const id of lods.keys())if(!ids.has(id)){lods.delete(id);baselineLods.delete(id);}
             if(batches?.enabled)batches.reconcile(visualItems(view(),true).items);
         }
         const stopLod=viewer.scene.preUpdate?.addEventListener(()=>{
             if(disposed||!visualLod||!batches?.enabled||!physical?.available||!physicalItems.length||now()-lastLodCheck<2000||!batches.settled())return;
             const v=view();lastLodCheck=now();if(!v)return;
-            if(lastCamera&&C.Cartesian3.distance(lastCamera,v.p)<80&&Math.abs(v.projection/lastProjection-1)<.15)return;
-            lastCamera=C.Cartesian3.clone(v.p);lastProjection=v.projection;
+            if(!lodPressureDirty&&lastCamera&&C.Cartesian3.distance(lastCamera,v.p)<80&&Math.abs(v.projection/lastProjection-1)<.15)return;
+            lodPressureDirty=false;lastCamera=C.Cartesian3.clone(v.p);lastProjection=v.projection;
             if(metrics)metrics.lodEvaluations++;
             const result=visualItems(v);if(result.changed)batches.reconcile(result.items);
         });
@@ -181,6 +188,7 @@
         });
         }
         return {
+            setAdaptivePressure(value){if(adaptivePressure!==value){adaptivePressure=value;lodPressureDirty=true;viewer.scene.requestRender?.();}},
             setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,collisionRevision:()=>physical?.revision()??0,
             add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null,key=null) {
                 const asset = uri(sourceType,agl,osmTags,coordinates);
@@ -204,7 +212,7 @@
                 if (!entries.size) { stopAdded?.(); stopRemoved?.(); stopAdded=stopRemoved=null; }
             },
             dispose() {
-                disposed = true; stopLod?.();physical?.replace([]);physicalItems=[];lods.clear();batches?.dispose();stopAdded?.(); stopRemoved?.();
+                disposed = true; stopLod?.();physical?.replace([]);physicalItems=[];lods.clear();baselineLods.clear();batches?.dispose();stopAdded?.(); stopRemoved?.();
                 for (const e of entries.values()) detach(e);
                 entries.clear();metrics=null;
             }

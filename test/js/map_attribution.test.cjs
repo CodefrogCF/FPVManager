@@ -33,7 +33,7 @@ async function renderer({ offline = false, terrainFails = false, configuration, 
         FPVBkgRfHeight: require('../../web/features/terrain/bkg_rf_height.js'),
         document: {
             getElementById: () => info, documentElement: {classList: new Set()},
-            createTreeWalker: () => ({nextNode: () => false}), querySelectorAll: () => []
+            addEventListener() {}, createTreeWalker: () => ({nextNode: () => false}), querySelectorAll: () => []
         },
         console: { error() {}, log() {} }, setTimeout, clearTimeout,
         FPVGlobeBridge: { createBridge }, FPVRendererLanguage,
@@ -43,7 +43,7 @@ async function renderer({ offline = false, terrainFails = false, configuration, 
         FPVRoutePlayback: {create:()=>({interrupt(){},control(){},tick(){},loaded:false,active:false,status:()=>({phase:'idle',loading:false,seconds:0,duration:0,progress:0,speed:1})})},
         FPVFlightRendering: {create:()=>({})},
         FPVSceneEnvironment: {create:()=>({set(){},navigation(){},navigationActive(){},setTime(){},performance(){},dispose(){}}),bindTimeControls:()=>({update(){}})},
-        FPVScenePerformance: {create:()=>({start(){},stop(){},snapshot(){return {};},dispose(){}})},
+        FPVScenePerformance: {...require('../../web/core/scene_performance.js'),create:()=>({start(){},stop(){},snapshot(){return {};},dispose(){}})},
         FPVWindField: {create:()=>({set(){},sample(){return null;},navigation(){},performance(){},terrainChanged(){},dispose(){}})},
         FPVGlobePositions: {create:()=>({location(){},destination(){},dispose(){}})},
         FPVMapLabels: {create:()=>({set(){},navigation(){},networkChanged(){},dispose(){}})},

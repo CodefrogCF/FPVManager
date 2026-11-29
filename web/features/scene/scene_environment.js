@@ -84,7 +84,7 @@
         const layers=Object.fromEntries(Object.keys(sources).map(key=>[key,{requested:false,tileset:null,pending:null,revision:0,
             phase:'hidden',failed:false,removers:[],lastStatus:null,timer:null,appliedOpacity:null,detailShader:null}]));
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
-        let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null;
+        let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null,adaptiveSse=null;
         let portalApertures=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null;
         const mapLayers={buildings:false,vegetation:false,structures:false},navigationLayers={buildings:null,vegetation:null};
         function publish(key){
@@ -105,7 +105,7 @@
             const mode=navigating?'navigation':profile,b=budgets[mode],trees=key==='vegetation',structures=key==='structures',mb=1024*1024;
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
-            const sse=tuning?.sse??defaultSse,cache=tuning?.cacheMiB??defaultCache,overflow=tuning?4:defaultOverflow;
+            const sse=adaptiveSse??tuning?.sse??defaultSse,cache=tuning?.cacheMiB??defaultCache,overflow=tuning?4:defaultOverflow;
             return {show:false,maximumScreenSpaceError:structures?sse:b[trees?1:0],cacheBytes:(structures?cache:b[trees?3:2])*mb,
                 maximumCacheOverflowBytes:(structures?overflow:b[4])*mb,shadows:C.ShadowMode.DISABLED,
                 ...(structures?{dynamicScreenSpaceError:true,dynamicScreenSpaceErrorFactor:24,
@@ -348,6 +348,14 @@
             updatePortalEyeOrigins();
         });
         return {
+            hasPendingVisualTiles(){return Object.values(layers).some(l=>l.requested&&(l.pending||l.tileset?.show===true&&l.tileset.tilesLoaded===false));},
+            baselineStructuresSse(){return benchmarkStructureTuning?.sse??structureBudgets[navigating?'navigation':profile][0];},
+            setAdaptiveSse(value){
+                if(value!==null&&(!Number.isFinite(value)||value<1||value>128))throw Error('Invalid adaptive SSE');
+                if(disposed||adaptiveSse===value)return;adaptiveSse=value;const t=layers.structures.tileset;
+                const next=options('structures').maximumScreenSpaceError;
+                if(t&&t.maximumScreenSpaceError!==next){t.maximumScreenSpaceError=next;bridgeSupports?.invalidateVisualPicking?.();scene.requestRender();}
+            },
             hasVisibleModels(){return Object.values(layers).some(l=>l.tileset?.show===true);},
             prepareGraphics(){
                 if(disposed||!Object.values(layers).some(l=>l.requested))return;

@@ -448,3 +448,15 @@ test('Structures defaults remain 16 MiB across navigation and graphics profiles'
     }
     f.manager.navigationActive(true);assert.equal(f.manager.structuresTileset().cacheBytes,16*1024*1024);f.manager.dispose();
 });
+
+test('adaptive Structures SSE updates only visual traversal, preserving tile identity, cache and confirmed support lifecycle',async()=>{
+    let visual=0,invalidations=0,releases=0;
+    const f=fixture(null,{bridgeSupports:{invalidateVisualPicking:()=>visual++,invalidateLod:()=>invalidations++,invalidateSource:()=>releases++,setEnabled(){},refresh(){},setOpacity(){},dispose(){}}});
+    f.set({structures:true});await flush();const tile=f.manager.structuresTileset(),cache=tile.cacheBytes,initial=invalidations,source=releases;
+    const base=f.manager.baselineStructuresSse();assert.equal(base,24);
+    f.manager.setAdaptiveSse(48);assert.equal(tile.maximumScreenSpaceError,48);assert.equal(f.manager.structuresTileset(),tile);
+    assert.equal(tile.cacheBytes,cache);assert.equal(visual,1);assert.equal(invalidations,initial);assert.equal(releases,source);
+    f.manager.setAdaptiveSse(48);assert.equal(visual,1);
+    f.manager.setAdaptiveSse(null);assert.equal(tile.maximumScreenSpaceError,base);assert.equal(visual,2);assert.equal(f.requests.length,1);
+    f.manager.dispose();
+});

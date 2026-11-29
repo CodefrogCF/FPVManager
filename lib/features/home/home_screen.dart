@@ -656,6 +656,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 4,
+                        child: Text(
+                          german
+                              ? 'Adaptives Rendering: A/B'
+                              : 'Adaptive rendering: A/B',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -676,7 +685,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 3
+                    matrixSelection == 4
+                        ? (german
+                              ? 'Vier Varianten: fest/adaptiv, jeweils mit und ohne Modellkollisionen; Hindernismodelle an. Ziel-FPS und Qualitätsgrenzen aus den Simulationseinstellungen.'
+                              : 'Four cases: fixed/adaptive, with and without model collisions; obstacle models on. Target FPS and quality limits from simulation settings.')
+                        : matrixSelection == 3
                         ? (german
                               ? 'Ein Vergleichspaar pro Wiederholung: frisches Structures-Tileset, Erstüberflug und erneuter Flug mit erhaltenem Session-Cache. Tunnel und Hindernisse aus; HTTP-Cache bleibt erhalten.'
                               : 'One pair per repetition: fresh Structures tileset, first pass and revisit with retained session cache. Tunnels and obstacles off; HTTP cache retained.')
@@ -857,6 +870,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         structureTuning: choice.$3 == 1,
         infrastructureTuning: choice.$3 == 2,
         discoveryTuning: choice.$3 == 3,
+        adaptiveTuning: choice.$3 == 4,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

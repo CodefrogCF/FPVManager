@@ -44,6 +44,7 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
         final tunnels = _map(infra['schematicTunnels']);
         final collision = _map(infra['modelCollision']);
         final supports = _map(s['bridgeSupports']);
+        final adaptive = _map(s['adaptiveRendering']);
         final age = s['frameAgeMs'];
         final fps = age is num && age <= 1500
             ? _number(s['renderFps'], 1)
@@ -53,6 +54,8 @@ class DeveloperPerformanceOverlay extends StatelessWidget {
             german ? 'Warte auf Renderer…' : 'Waiting for renderer…'
           else ...[
             'FPS $fps · P95 ${_number(pacing['p95'], 1)} ms',
+            if (adaptive['enabled'] == true)
+              'Adaptive L${_number(adaptive['level'])} · ${_number(adaptive['effectiveTargetFps'])} FPS · ${adaptive['reason']} · SSE ${_number(adaptive['structuresSse'])}${adaptive['depthCollisionLocked'] == true ? ' (locked)' : ''}',
             'CPU ${_number(cpu['p50'], 1)}/${_number(cpu['p95'], 1)} ms',
             'GPU ${_number(gpu['p50'], 1)}/${_number(gpu['p95'], 1)} ms',
             'Update / scene P95 ${_number(update['p95'], 1)}/${_number(scene['p95'], 1)} ms',

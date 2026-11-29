@@ -170,3 +170,16 @@ test('visual LOD replacement preserves full mesh fallback and physical data on G
     const revision=models.collisionRevision();h.scene.frameState.commandList[0].owner.fail=true;h.frame();h.frame();
     assert.equal(models.diagnostics().physical.objects,1);assert.equal(models.collisionRevision(),revision);assert.equal(a.entity.model.show.getValue(C.JulianDate.now()),true);models.dispose();
 });
+
+test('adaptive obstacle LOD recovers at a stationary camera without changing physical geometry',()=>{
+    const h=harness(),C=h.C;let clock=0;
+    h.viewer.camera={positionWC:C.Cartesian3.fromDegrees(8.423,46.7,560),frustum:{fovy:1}};h.scene.drawingBufferHeight=369;
+    const models=Models.create(C,h.viewer,{now:()=>clock});models.setDiagnosticsEnabled(true);
+    const a=h.add(models,'a',8.4,46.7,60),ids=new Set([a.entity.id]);models.sync(ids);h.settle();
+    const initial=models.diagnostics(),revision=models.collisionRevision();assert.equal(initial.lodMedium,1);
+    models.setAdaptivePressure(1);clock+=2500;h.settle();let d=models.diagnostics();
+    assert.equal(d.lodFar,1);assert.ok(d.triangles<initial.triangles);assert.equal(d.physical.triangles,initial.physical.triangles);assert.equal(models.collisionRevision(),revision);
+    const builds=d.chunkBuilds;models.setAdaptivePressure(1);clock+=2500;h.settle();assert.equal(models.diagnostics().chunkBuilds,builds);
+    models.setAdaptivePressure(0);clock+=2500;h.settle();d=models.diagnostics();assert.equal(d.lodMedium,1);assert.equal(d.triangles,initial.triangles);assert.equal(models.collisionRevision(),revision);assert.equal(d.physical.builds,initial.physical.builds);
+    models.dispose();
+});

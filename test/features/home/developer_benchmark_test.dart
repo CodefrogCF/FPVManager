@@ -6,6 +6,19 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('adaptive matrix isolates opt-in rendering and collision policy', () {
+    final cases = BenchmarkCase.adaptiveMatrix;
+    expect(cases.length, 4);
+    expect(cases.map((c) => c.adaptive), [false, true, false, true]);
+    expect(cases.map((c) => c.infrastructure?.collisions), [
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(cases.every((c) => c.rf && c.sse == 24 && c.cacheMiB == 16), isTrue);
+    expect(BenchmarkCase.structureMatrix.every((c) => !c.adaptive), isTrue);
+  });
   test('obstacle comparison requires all currently eligible models ready', () {
     expect(
       benchmarkObstacleModelsComplete({

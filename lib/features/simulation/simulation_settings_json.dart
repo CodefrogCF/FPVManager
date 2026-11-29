@@ -112,6 +112,16 @@ SimulationSettings _simulationSettingsFromJson(Object? source) {
         d.graphicsProfile,
       ),
       renderScale: j.optionalNumber('renderScale'),
+      adaptiveRendering: j.value<bool>(
+        'adaptiveRendering',
+        d.adaptiveRendering,
+      ),
+      adaptiveTargetFps: j.value<int>('adaptiveTargetFps', d.adaptiveTargetFps),
+      adaptiveMaxStructuresSse: j.value<int>(
+        'adaptiveMaxStructuresSse',
+        d.adaptiveMaxStructuresSse,
+      ),
+      adaptiveMinRenderScale: j.optionalNumber('adaptiveMinRenderScale'),
       hudStyle: j.choice('hudStyle', SimulationHudStyle.values, d.hudStyle),
       droneId: j.optionalInt('droneId'),
       physicsStepHz: j.value<int>('physicsStepHz', d.physicsStepHz),

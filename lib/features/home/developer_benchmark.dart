@@ -31,10 +31,12 @@ class BenchmarkCase {
     this.gpuTiming = true,
     this.bridgeMode = 0,
     this.infrastructure,
+    this.adaptive = false,
   }) : assert((sse == null) == (cacheMiB == null));
   final String id;
   final bool buildings, structures, vegetation, rf, bridgeSupports, gpuTiming;
   final int? sse, cacheMiB;
+  final bool adaptive;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
   final int bridgeMode;
   final ({bool tunnels, bool vectors, bool models, bool collisions})?
@@ -189,13 +191,64 @@ class BenchmarkCase {
   static const discoveryMatrix = [
     BenchmarkCase('bridge-discovery-revisit', sse: 24, cacheMiB: 16),
   ];
+  static const adaptiveMatrix = [
+    BenchmarkCase(
+      'adaptive-fixed',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'adaptive-enabled',
+      sse: 24,
+      cacheMiB: 16,
+      adaptive: true,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'adaptive-fixed-no-model-collisions',
+      sse: 24,
+      cacheMiB: 16,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: false,
+      ),
+    ),
+    BenchmarkCase(
+      'adaptive-enabled-no-model-collisions',
+      sse: 24,
+      cacheMiB: 16,
+      adaptive: true,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: false,
+      ),
+    ),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
     bool infrastructure = false,
     bool discovery = false,
+    bool adaptive = false,
   }) {
-    final cases = discovery
+    final cases = adaptive
+        ? adaptiveMatrix
+        : discovery
         ? discoveryMatrix
         : infrastructure
         ? infrastructureMatrix
@@ -263,6 +316,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool structureTuning = false,
     bool infrastructureTuning = false,
     bool discoveryTuning = false,
+    bool adaptiveTuning = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -278,17 +332,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           structureTuning,
           infrastructureTuning,
           discoveryTuning,
+          adaptiveTuning,
         ].where((v) => v).length >
         1) {
       throw StateError('Choose one benchmark matrix');
     }
     final standardized =
-        standardizeExtras || infrastructureTuning || discoveryTuning;
+        standardizeExtras ||
+        infrastructureTuning ||
+        discoveryTuning ||
+        adaptiveTuning;
     final tunnelsEnabled =
         !discoveryTuning && (benchmarkTunnels ?? enableBenchmarkExtras);
     final obstaclesEnabled =
         !discoveryTuning && (benchmarkObstacles ?? enableBenchmarkExtras);
-    final extrasProfile = infrastructureTuning
+    final extrasProfile = infrastructureTuning || adaptiveTuning
         ? 'per-case'
         : !standardized
         ? 'original'
@@ -301,6 +359,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final fixed = settings.withCameraTilt(
       standardized ? 0.0 : settings.cameraTiltDegrees,
       cameraFovDegrees: standardized ? 100.0 : settings.cameraFovDegrees,
+      adaptiveRendering: false,
       sceneTime: SceneTime(
         enabled: settings.sceneTime.enabled || globe.realisticLighting,
         fixedUtc: settings.sceneTime.fixedUtc ?? DateTime.utc(2026, 6, 21, 12),
@@ -327,7 +386,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (discoveryTuning
+        (adaptiveTuning
+            ? BenchmarkCase.adaptiveMatrix.length
+            : discoveryTuning
             ? BenchmarkCase.discoveryMatrix.length
             : infrastructureTuning
             ? BenchmarkCase.infrastructureMatrix.length
@@ -344,10 +405,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final metadata = <String, Object?>{
       'kind': 'route-playback-benchmark',
       'routeSha256': routeHash,
-      'cachePolicy': structureTuning || infrastructureTuning || discoveryTuning
+      'cachePolicy':
+          structureTuning ||
+              infrastructureTuning ||
+              discoveryTuning ||
+              adaptiveTuning
           ? 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush'
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': discoveryTuning
+      'matrix': adaptiveTuning
+          ? 'adaptive-rendering-v1'
+          : discoveryTuning
           ? 'bridge-discovery-v1'
           : infrastructureTuning
           ? 'infrastructure-v1'
@@ -361,6 +428,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'graphicsProfile': fixed.graphicsProfile.name,
       'physicsHz': fixed.physicsStepHz,
       'renderScale': fixed.renderScale,
+      'adaptiveTargetFps': fixed.adaptiveTargetFps,
+      'adaptiveMaxStructuresSse': fixed.adaptiveMaxStructuresSse,
+      'adaptiveMinRenderScale': fixed.adaptiveMinRenderScale,
       'cameraFovDegrees': fixed.cameraFovDegrees,
       'cameraTiltDegrees': fixed.cameraTiltDegrees,
       'standardizeExtras': standardized,
@@ -386,8 +456,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       check();
       if (standardized) {
         await globe.setBenchmarkExtras(
-          infrastructureTuning ? false : tunnelsEnabled,
-          obstaclesEnabled: infrastructureTuning ? false : obstaclesEnabled,
+          infrastructureTuning || adaptiveTuning ? false : tunnelsEnabled,
+          obstaclesEnabled: infrastructureTuning || adaptiveTuning
+              ? false
+              : obstaclesEnabled,
         );
       }
       check();
@@ -414,6 +486,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           tuning: structureTuning,
           infrastructure: infrastructureTuning,
           discovery: discoveryTuning,
+          adaptive: adaptiveTuning,
         )) {
           check();
           runIndex++;
@@ -426,6 +499,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'layers': variant.layers,
             'rfEnabled': variant.rf,
             'gpuTiming': variant.gpuTiming,
+            'adaptiveRequested': variant.adaptive,
             if (variant.structureTuning != null)
               'structureTuning': variant.structureTuning,
           };
@@ -462,6 +536,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           await globe.setBenchmarkLayers(
             variant.layers,
             structureTuning: variant.structureTuning,
+            adaptive: variant.adaptive,
           );
           check();
           await globe.liveRadio.configure(
@@ -483,7 +558,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             gpuTiming: variant.gpuTiming,
             benchmarkWarmup: true,
           );
-          await globe.startBenchmarkPlayback(route, fixed);
+          await globe.startBenchmarkPlayback(
+            route,
+            fixed.withCameraTilt(
+              fixed.cameraTiltDegrees,
+              adaptiveRendering: variant.adaptive,
+            ),
+          );
           check();
           final warmClock = Stopwatch()..start();
           final warmFps = <double>[];
@@ -491,6 +572,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           int? firstSupportMs, firstComputedMs, firstPublishedMs;
           var warmMaxComputed = 0, warmMaxPublished = 0;
           Map<String, Object?> warmCounters = {};
+          Object? warmAdaptive;
           Object? warmInfrastructure;
           await _waitPass(
             duration,
@@ -499,6 +581,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               check();
               warmSamples++;
               warmInfrastructure = scene['infrastructure'];
+              warmAdaptive = scene['adaptiveRendering'];
               final fps = scene['renderFps'];
               if (fps is num && fps.isFinite) warmFps.add(fps.toDouble());
               final supports = scene['bridgeSupports'];
@@ -578,6 +661,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'initialInfrastructure': initialWarmup['infrastructure'],
             'initialBridgeSupports': initialWarmup['bridgeSupports'],
             'infrastructure': warmInfrastructure,
+            'adaptiveRendering': warmAdaptive,
             'phase': 'discovery-warmup-resident-caches-not-flushed',
           };
           check();
@@ -603,6 +687,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final visibleLayers = <String>{};
           final incompleteLayers = <String>{};
           var tuningVerified = true;
+          Object? measuredAdaptive;
+          var adaptiveVerified = true;
           var supportGeometrySnapshots = 0, completeSupportSnapshots = 0;
           var maxUnpublishedSupports = 0, maxSupportChunks = 0;
           Object? measuredBridgeSupports;
@@ -698,6 +784,18 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               if (frameP95 is num && frameP95.isFinite) {
                 p95.add(frameP95.toDouble());
               }
+              measuredAdaptive = scene['adaptiveRendering'];
+              if (adaptiveTuning) {
+                final state = measuredAdaptive;
+                adaptiveVerified =
+                    adaptiveVerified &&
+                    state is Map &&
+                    state['enabled'] == variant.adaptive &&
+                    (variant.adaptive || state['level'] == 0) &&
+                    (state['depthCollisionLocked'] == infra?.collisions) &&
+                    (infra?.collisions != true ||
+                        state['structuresSse'] == variant.sse);
+              }
               final layerStats = scene['layerStats'];
               final structures = layerStats is Map
                   ? layerStats['structures']
@@ -780,7 +878,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 tuningVerified =
                     tuningVerified &&
                     structures is Map &&
-                    structures['maximumScreenSpaceError'] == variant.sse &&
+                    (variant.adaptive
+                        ? structures['maximumScreenSpaceError'] is num &&
+                              (structures['maximumScreenSpaceError'] as num) >=
+                                  variant.sse! &&
+                              (structures['maximumScreenSpaceError'] as num) <=
+                                  (fixed.adaptiveMaxStructuresSse < variant.sse!
+                                      ? variant.sse!
+                                      : fixed.adaptiveMaxStructuresSse)
+                        : structures['maximumScreenSpaceError'] ==
+                              variant.sse) &&
                     structures['cacheBytes'] ==
                         variant.cacheMiB! * 1024 * 1024 &&
                     structures['maximumCacheOverflowBytes'] ==
@@ -867,6 +974,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       effectiveMapSettings['obstacleModels'],
                   'benchmarkHazardAreas': effectiveMapSettings['hazardAreas'],
                   'benchmarkGpuTiming': variant.gpuTiming,
+                  'benchmarkAdaptive': variant.adaptive,
                   if (variant.sse != null) ...{
                     'benchmarkStructuresSse': variant.sse,
                     'benchmarkStructuresCacheMiB': variant.cacheMiB,
@@ -930,6 +1038,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 (!variant.bridgeSupports || supportGeometrySnapshots > 0);
           }
           result['measuredInfrastructure'] = measuredInfrastructure;
+          if (adaptiveTuning) {
+            result['adaptiveVerified'] = adaptiveVerified && fps.isNotEmpty;
+          }
+          result['adaptiveRendering'] = measuredAdaptive;
+          result['initialAdaptiveRendering'] =
+              initialRevisit['adaptiveRendering'];
           if (infra != null) {
             result['infrastructureObserved'] = {
               'vectors': vectorObserved,
@@ -956,7 +1070,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 (!infra.models || modelCompleteSnapshots > 0) &&
                 tunnelObserved == infra.tunnels;
           }
-          result['status'] = result['infrastructureVerified'] == false
+          result['status'] = result['adaptiveVerified'] == false
+              ? 'completed-adaptive-unverified'
+              : result['infrastructureVerified'] == false
               ? 'completed-infrastructure-unverified'
               : result['structureTuningVerified'] == false
               ? 'completed-tuning-unverified'
@@ -971,7 +1087,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final rotation = metadata['stationaryRotation'];
           if (rotationTest &&
               variant ==
-                  (discoveryTuning
+                  (adaptiveTuning
+                      ? BenchmarkCase.adaptiveMatrix.first
+                      : discoveryTuning
                       ? BenchmarkCase.discoveryMatrix.first
                       : infrastructureTuning
                       ? BenchmarkCase.infrastructureMatrix.first

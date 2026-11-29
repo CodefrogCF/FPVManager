@@ -333,7 +333,7 @@ test('discovery v2 retains exact committed station identities across reversed of
 test('discovery v2 initial sweep finds a later road without exhausting picks on preceding misses',async()=>{
     const lines=Array.from({length:25},(_,i)=>({featureId:`road-${i}`,geometry:{type:'LineString',coordinates:[
         [center.longitude-.004,center.latitude+i*.00008],[center.longitude+.004,center.latitude+i*.00008]]}}));
-    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,isNavigationActive:()=>true,fetcher:async()=>({ok:true,json:async()=>({results:lines})})});
+    const f=setup({discoveryV2:true,sessionReuse:true,mobile:true,adaptivePressure:()=>2,hasValidatedGeometry:()=>false,isNavigationActive:()=>true,fetcher:async()=>({ok:true,json:async()=>({results:lines})})});
     const picked=[];f.viewer.scene.pickFromRay=ray=>{picked.push(ray.origin.latitude);
         if(Math.abs(ray.origin.latitude-(center.latitude+24*.00008))>1e-7)return undefined;
         return {object:{tileset:f.selected,getProperty:k=>({KUNSTBAUTE:200,UUID:'last-road'})[k]},position:{height:1450}};};

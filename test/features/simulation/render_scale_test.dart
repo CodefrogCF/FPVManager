@@ -2,6 +2,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
+  test('adaptive settings are opt-in, round-trip and preserve baseline', () {
+    expect(SimulationSettings.fromJson({}).adaptiveRendering, isFalse);
+    const settings = SimulationSettings(
+      adaptiveRendering: true,
+      adaptiveTargetFps: 90,
+      adaptiveMaxStructuresSse: 40,
+      adaptiveMinRenderScale: .4,
+      renderScale: .5,
+    );
+    final restored = SimulationSettings.fromJson(settings.toJson());
+    expect(restored.toCommand()['adaptiveTargetFps'], 90);
+    expect(restored.adaptiveMinRenderScale, .4);
+    final fixed = restored.withCameraTilt(0, adaptiveRendering: false);
+    expect(fixed.adaptiveRendering, isFalse);
+    expect(fixed.renderScale, .5);
+    expect(fixed.adaptiveMaxStructuresSse, 40);
+    expect(
+      () => const SimulationSettings(adaptiveTargetFps: 75).validate(),
+      throwsArgumentError,
+    );
+  });
   test('render scale is optional and persists independently of profile', () {
     expect(SimulationSettings.fromJson({}).renderScale, isNull);
     expect(

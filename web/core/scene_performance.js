@@ -184,7 +184,7 @@
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:percentile(rafMs,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
-                infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
+                adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
                 // Command list is an observed Cesium list, not actual GPU draw calls.
                 sceneCommands:{count:finite(scene.frameState?.commandList?.length)},
                 terrainProvider:resource.terrainProvider??null,terrainRequests:resource.terrainRequests??null,layerStats:resource.layerStats??null,terrainStreaming:{pending:pendingTerrain,peak:terrainPeak,activeMs:terrainSince===null?null:Math.max(0,now()-terrainSince),lastBatchMs:terrainLastMs,batches:terrainBatches},
@@ -203,5 +203,71 @@
         }
         return {start,stop,snapshot,measurePhysicsStep,recordTerrainProgress,get running(){return running;},dispose(){if(disposed)return;stop();disposed=true;reset();}};
     }
-    return {create,percentile,gpuTimer};
+    // Independent from Developer recording: bounded, non-overlapping frame windows.
+    function adaptiveConfiguration(value={}){
+        const enabled=value.adaptiveRendering??false,targetFps=value.adaptiveTargetFps??60,
+            maxSse=value.adaptiveMaxStructuresSse??48,minScale=value.adaptiveMinRenderScale??null;
+        if(typeof enabled!=='boolean'||![30,60,90,120].includes(targetFps)||![24,32,40,48,64].includes(maxSse)||
+            (minScale!==null&&(!Number.isFinite(minScale)||minScale<.4||minScale>1)))throw Error('Invalid adaptive rendering settings');
+        return {enabled,targetFps,maxSse,minScale};
+    }
+    function createAdaptive({now=()=>performance.now(),apply=()=>{}}={}){
+        let cfg=adaptiveConfiguration(),level=0,reason='disabled',lastAdjustment=null,changes=0,frames=[],cadence=[],last=null,start=null,
+            bad=0,good=0,lastChange=-Infinity,loadingSince=null,busyFrames=0,fastHz=null,p50=null,p95=null,interruptions=null,effectiveTarget=60;
+        function resetWindow(){frames=[];cadence=[];last=null;start=null;bad=good=busyFrames=0;loadingSince=null;}
+        function configure(value){cfg=adaptiveConfiguration(value);level=0;changes=0;lastAdjustment=null;lastChange=now();fastHz=p50=p95=interruptions=null;
+            effectiveTarget=cfg.targetFps;reason=cfg.enabled?'baseline':'disabled';resetWindow();apply(level,cfg);}
+        function suspend(){if(last!==null){resetWindow();if(cfg.enabled)reason='paused';}}
+        function noteCadence(gap){
+            if(!cfg.enabled||!Number.isFinite(gap)||gap<4||gap>100)return;
+            cadence.push(gap);
+            if(cadence.length<32)return;
+            const low=percentile(cadence,.1),high=percentile(cadence,.9);
+            if(high<=low*1.25&&low<=20)fastHz=Math.max(fastHz??0,1000/low);
+            cadence=[];
+        }
+        function observe(timestamp,{active=true,loading=false,cadenceMs=null,frameCap=null,maxLevel=4}={}){
+            if(!cfg.enabled||!active){if(last!==null)suspend();return;}
+            if(!Number.isFinite(timestamp))return;
+            if(loading){loadingSince??=timestamp;busyFrames++;}
+            noteCadence(cadenceMs);
+            if(last===null){last=start=timestamp;return;}
+            const gap=timestamp-last;if(gap<1)return;last=timestamp;
+            frames.push(Math.min(gap,60000));if(frames.length>512)frames.shift();
+            if(timestamp-start<2000||frames.length<8)return;
+            // rAF is an observed scheduling cadence, not a physical display measurement.
+            // Never lower an already observed ceiling when a scene becomes slower.
+            effectiveTarget=Math.min(cfg.targetFps,Number.isFinite(frameCap)&&frameCap>0?frameCap:Infinity,
+                fastHz===null?Infinity:Math.max(1,Math.round(fastHz/5)*5));
+            const budget=1000/effectiveTarget;p50=percentile(frames,.5);p95=percentile(frames,.95);
+            interruptions=frames.filter(v=>v>Math.max(33.34,budget*2)).length/frames.length;
+            const busy=busyFrames/frames.length>.15;
+            const transient=busy&&loadingSince!==null&&timestamp-loadingSince<8000;
+            if(!busy)loadingSince=null;
+            const overloaded=p50>budget*1.15||p95>budget*1.8||interruptions>.08;
+            const recovering=p50<=budget*1.05&&p95<=budget*1.25&&interruptions<=.02;
+            frames=[];busyFrames=0;start=timestamp;
+            if(transient){bad=good=0;reason='loading';return;}
+            bad=overloaded?bad+1:0;good=recovering&&!busy?good+1:0;
+            if(bad>=3&&level<maxLevel&&timestamp-lastChange>=6000){level++;reason='sustained-load';}
+            else if(good>=5&&level>0&&timestamp-lastChange>=10000){level--;reason='recovery';}
+            else {reason=overloaded?(level>=maxLevel?'quality-limit':'load-observed'):recovering?'headroom':'stable';return;}
+            changes++;lastAdjustment=reason;lastChange=timestamp;bad=good=0;apply(level,cfg);
+        }
+        return {configure,suspend,observe,noteCadence,settings:()=>cfg,level:()=>level,
+            snapshot:()=>({enabled:cfg.enabled,level,reason,lastAdjustment,changes,targetFps:cfg.targetFps,effectiveTargetFps:effectiveTarget,
+                cadenceHz:fastHz,p50Ms:p50,p95Ms:p95,interruptionRatio:interruptions,overloadWindows:bad,recoveryWindows:good,
+                maxStructuresSse:cfg.maxSse,minRenderScale:cfg.minScale})};
+    }
+    // Pure policy. Native depth-pick collision consumes rendered source geometry.
+    // Do not change its tileset detail or framebuffer resolution while enabled.
+    function adaptiveOverrides(level,cfg,{baselineSse,baselineScale,depthCollision=true,terrainCollision=true}){
+        const maxSse=Math.max(baselineSse,cfg.maxSse),minScale=Math.min(baselineScale,cfg.minScale??baselineScale);
+        const canScale=!depthCollision&&!terrainCollision&&minScale<baselineScale;
+        const canSse=!depthCollision&&maxSse>baselineSse;
+        return {maxLevel:canScale?4:canSse?3:2,discoveryPressure:level>=1?Math.min(2,level):0,obstaclePressure:level>=2?1:0,
+            structuresSse:depthCollision||level<3?baselineSse:Math.min(maxSse,baselineSse*(level===3?1.5:2)),
+            renderScale:depthCollision||terrainCollision||level<4?baselineScale:Math.max(minScale,baselineScale-.1),depthCollisionLocked:depthCollision,renderScaleLocked:!canScale};
+    }
+    return {create,percentile,gpuTimer,createAdaptive,adaptiveConfiguration,adaptiveOverrides};
 });

@@ -150,7 +150,7 @@
             flush();
         }return result;
     }
-    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now()}={}){
+    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0}={}){
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
         let enabled=supports(C,viewer)&&(kind==='model'||!!(C.PolylineCollection&&C.Material));
         const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v.id===b[i].id&&v.signature===b[i].signature);
@@ -206,6 +206,7 @@
             }
             dirty=true;scene.requestRender?.();
         }
+        let lastBuild=-Infinity;
         function update(){
             if(disposed||!enabled)return;
             // At most one new chunk in flight. Other chunks retain their last valid geometry.
@@ -223,11 +224,12 @@
             }
             if([...groups.values()].some(g=>g.pending)){scene.requestRender?.();return;}
             if(!dirty)return;
+            if(now()-lastBuild<buildInterval()){scene.requestRender?.();return;}
             dirty=false;
             for(const [key,items] of desired){
                 let g=groups.get(key);if(!g){g={active:null,pending:null,failed:null};groups.set(key,g);}
                 if(matches(g.active,items)||same(g.failed,items))continue;
-                try{g.pending=build(items);}catch(_){remove(g.active);g.active=null;g.failed=items;if(metrics)metrics.chunkFailures++;for(const i of items)onFallback(i,true);}
+                lastBuild=now();try{g.pending=build(items);}catch(_){remove(g.active);g.active=null;g.failed=items;if(metrics)metrics.chunkFailures++;for(const i of items)onFallback(i,true);}
                 dirty=true;scene.requestRender?.();break;
             }
         }

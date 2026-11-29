@@ -78,7 +78,8 @@ function postToFlutter(message) {
     let obstacleWms = null, obstacleVectors = null, hazardAreas = null, bridgeSupports = null, bridgeSource = null, obstacleViewportTracker = null, obstacleViewportKey = null;
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
-    let benchmarkSession = false;
+    let benchmarkSession = false, benchmarkAdaptiveAllowed=false;
+    let adaptiveSync=null,adaptiveReset=null;
     let flyer = null, routePlayback = null, flightRecording = null, liveRadio = null, scenePerformance = null, sceneEnvironment = null, tunnels = null, tunnelVolumes = null, infrastructureClearance = null, modelCollisions = null, windLayer = null, globePositions = null, applyFlightTime = null, requestedFlightTime = null;
     function setInfrastructureDiagnostics(value){
         obstacleVectors?.setDiagnosticsEnabled(value);tunnels?.setDiagnosticsEnabled(value);
@@ -906,10 +907,13 @@ function postToFlutter(message) {
                 if(navigationActive()||flyer?.pending||walker?.status().pending)throw Error('Stop navigation before benchmark');
                 routePlayback.interrupt();
                 const prepared=await routePlayback.prepareBenchmark(command,signal);
-                benchmarkSession=true;return prepared;
+                benchmarkSession=true;benchmarkAdaptiveAllowed=false;return prepared;
             }
             case 'benchmark-layers': {
                 if(command.layers!==null&&(!benchmarkSession||regionalTerrain||regionalTerrainChanging))throw Error('Benchmark requires prepared Swiss terrain');
+                if(command.adaptive!==undefined&&typeof command.adaptive!=='boolean')throw Error('Invalid benchmark adaptive flag');
+                benchmarkAdaptiveAllowed=benchmarkSession&&command.adaptive===true;
+                if(!benchmarkAdaptiveAllowed)adaptiveReset?.();
                 return sceneEnvironment.benchmark(command.layers,command.structureTuning??null);
             }
             case 'benchmark-rotation-pose': {
@@ -917,7 +921,7 @@ function postToFlutter(message) {
                 return routePlayback.rotationPose(command.heading,command.pitch);
             }
             case 'benchmark-clear': {
-                benchmarkSession=false;routePlayback.clearBenchmark();
+                benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;routePlayback.clearBenchmark();
                 return sceneEnvironment.benchmark(null);
             }
             case 'start-route-playback': {
@@ -958,7 +962,7 @@ function postToFlutter(message) {
                 // Native Structures (including bridges) must not activate
                 // automatic schematic tunnel discovery or its mesh workload.
                 if(command.modelCollisions!==undefined){
-                    modelCollisions?.setEnabled(command.modelCollisions);
+                    modelCollisions?.setEnabled(command.modelCollisions);adaptiveSync?.();
                     tunnelVolumes?.setCollisionEnabled(command.modelCollisions);
                     infrastructureClearance?.setCollisionEnabled(command.modelCollisions);
                 }
@@ -1158,7 +1162,7 @@ function postToFlutter(message) {
         hello: () => {
             stopNavigation();
             if(benchmarkSession){
-                benchmarkSession=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
+                benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
                 scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);
             }
             if (rendererReady) {
@@ -1286,11 +1290,12 @@ function postToFlutter(message) {
             }else bridgeFrameMs=16.7;
             bridgeLastFrame=current;
         });
+        let adaptivePressure=0;
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
-            initialRecovery:true,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
+            initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
         bridgeSource=typeof FPVBridgeSource!=='undefined'?FPVBridgeSource.create(Cesium,viewer,{
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
-            getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,pickBudget:bridgePickBudget,
+            getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,adaptivePressure:()=>adaptivePressure,hasValidatedGeometry:()=>bridgeSupports?.hasGeometry?.()===true,pickBudget:bridgePickBudget,
             lookahead:()=>routePlayback?.sceneryLookahead()??[]}):null;
         bridgeSupports=typeof FPVBridgeSupports!=='undefined'
             ?FPVBridgeSupports.create(Cesium,viewer,{sampleTerrain:sampleSceneTerrain,
@@ -1308,9 +1313,44 @@ function postToFlutter(message) {
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],
             getTunnelApertureRevision:()=>tunnelVolumes?.apertureRevision?.()??0});
         let pendingTerrainTiles=null;
+        let adaptiveBaseScale=viewer.resolutionScale,adaptiveEffective=null,rafId=null,rafLast=null,adaptiveTerrainLock=true;
+        const adaptive=FPVScenePerformance.createAdaptive({apply:(level,cfg)=>applyAdaptive(level,cfg)});
+        function applyAdaptive(level,cfg){
+            const base=sceneEnvironment.baselineStructuresSse();
+            const effective=FPVScenePerformance.adaptiveOverrides(level,cfg,{baselineSse:base,baselineScale:adaptiveBaseScale,
+                depthCollision:modelCollisions?.status().enabled!==false,terrainCollision:!benchmarkSession||!routePlayback?.active});
+            adaptivePressure=effective.discoveryPressure;
+            obstacleVectors?.setAdaptivePressure?.(effective.obstaclePressure);
+            sceneEnvironment.setAdaptiveSse(effective.structuresSse===base?null:effective.structuresSse);
+            if(viewer.resolutionScale!==effective.renderScale){viewer.resolutionScale=effective.renderScale;viewer.scene.requestRender();}
+            adaptiveEffective=effective;
+        }
+        adaptiveSync=()=>{if(adaptive.settings().enabled)applyAdaptive(adaptive.level(),adaptive.settings());};
+        function watchAdaptiveRaf(timestamp){
+            if(!adaptive.settings().enabled){rafId=null;return;}
+            if(document.visibilityState!=='hidden'&&rafLast!==null)adaptive.noteCadence(timestamp-rafLast);rafLast=timestamp;
+            rafId=requestAnimationFrame(watchAdaptiveRaf);
+        }
+        function configureAdaptive(settings={}){
+            if(rafId!==null)cancelAnimationFrame(rafId);rafId=rafLast=null;
+            adaptive.configure({...settings,adaptiveRendering:settings.adaptiveRendering===true&&(!benchmarkSession||benchmarkAdaptiveAllowed)});
+            if(adaptive.settings().enabled)rafId=requestAnimationFrame(watchAdaptiveRaf);
+        }
+        adaptiveReset=()=>{if(adaptive.settings().enabled)configureAdaptive();};
+        viewer.scene.postRender.addEventListener(()=>{
+            if(!adaptive.settings().enabled)return;
+            const terrainLock=!benchmarkSession||!routePlayback?.active;
+            if(terrainLock!==adaptiveTerrainLock){adaptiveTerrainLock=terrainLock;adaptiveSync?.();}
+            const active=flyer?.active===true&&!flyer.paused&&document.visibilityState!=='hidden'&&(!routePlayback?.loaded||routePlayback.status().phase==='playing');
+            // Do not sample idle, paused, or background frames.
+            if(!active){adaptive.suspend();return;}
+            adaptive.observe(performance.now(),{active,loading:pendingTerrainTiles>0||sceneEnvironment.hasPendingVisualTiles(),
+                maxLevel:adaptiveEffective?.maxLevel??2,frameCap:viewer.targetFrameRate});
+        });
+        document.addEventListener('visibilitychange',()=>{adaptive.suspend();rafLast=null;});
         scenePerformance = FPVScenePerformance.create(viewer,{
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
-            resources:()=>({...sceneEnvironment?.resourceStats(),infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective},infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
@@ -1448,7 +1488,11 @@ function postToFlutter(message) {
                 Number.isFinite(nextGround)&&height<nextGround+.5&&
                 tunnelVolumes?.artificialBoundaryNear(position)===true,
             sampleWind: point=>windLayer.sample(point),
-            applyGraphics: flightRenderer.applyGraphics,
+            applyGraphics:(profile,scale,settings)=>{
+                // Remove previous session overrides before installing the new baseline.
+                configureAdaptive();flightRenderer.applyGraphics(profile,scale);
+                adaptiveBaseScale=viewer.resolutionScale;configureAdaptive(settings);
+            },
             prepareGraphics:async signal=>{
                 applyFlightTime(requestedFlightTime??undefined);
                 signal.throwIfAborted();
@@ -1483,7 +1527,8 @@ function postToFlutter(message) {
                 viewer.scene.screenSpaceCameraController.enableCollisionDetection = saved.collision;
                 viewer.camera.frustum.near = saved.near;
                 viewer.camera.frustum.fov = saved.fov;
-                flightRenderer.restoreGraphics(saved.graphics);
+                configureAdaptive();flightRenderer.restoreGraphics(saved.graphics);
+                adaptiveBaseScale=viewer.resolutionScale;adaptiveEffective=null;
                 if (saved.mapStyle !== currentMapStyle) {
                     viewer.scene.globe.maximumScreenSpaceError = currentMapStyle === 'topographic' ? 1 : 2;
                 }
@@ -1495,6 +1540,7 @@ function postToFlutter(message) {
             windLayer.navigation(flyer?.active?point:null);
         }
         function modeState(mode,state){
+            if(mode==='flight'&&adaptive.settings().enabled)adaptiveSync?.();
             if(mode==='flight')flightRecording.observe(state);
             if(mode==='flight')liveRadio.observe(state,true);
             const entering=state.active&&!lastModes[mode];lastModes[mode]=state.active;
