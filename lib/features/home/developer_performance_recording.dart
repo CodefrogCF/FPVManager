@@ -67,6 +67,7 @@ class DeveloperPerformanceRecording {
             'terrainState',
             'flightPhysics.model',
             'bridgeSupports.supportTransformHash',
+            'bridgeSupports.publishedTransformHash',
             'bridgeSupports.lastRemovalReason',
             'bridgeSupports.supportAudit',
             'rf.quality',

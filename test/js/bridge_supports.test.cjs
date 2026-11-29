@@ -14,8 +14,16 @@ function fixture(options={}){
         Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},
         Transforms:{eastNorthUpToFixedFrame:position=>({position})},
         Color:{fromBytes:(...v)=>v},ColorGeometryInstanceAttribute:{fromColor:color=>({color})},ShadowMode:{DISABLED:0}};
+    const created=[];
+    if(options.staged){
+        C.Primitive=class extends Value{constructor(o){super(o);this.ready=false;this.destroyed=false;this.attrs=new Map(o.geometryInstances.map(i=>[i.id,{show:[1]}]));created.push(this);}
+            update(frame){if(this.fail)throw Error('GPU failure');if(this.ready)frame.commandList.push({owner:this});}
+            getGeometryInstanceAttributes(id){return this.attrs.get(id);}
+            isDestroyed(){return this.destroyed;}destroy(){this.destroyed=true;}}
+        C.ShowGeometryInstanceAttribute=class{static toValue(v){return [v?1:0];}};
+    }
     const collection={get length(){return primitives.length;},get:i=>primitives[i],
-        add:p=>{primitives.push(p);return p;},remove:p=>{const i=primitives.indexOf(p);if(i>=0)primitives.splice(i,1);}};
+        add:p=>{primitives.push(p);return p;},remove:p=>{const i=primitives.indexOf(p);if(i>=0){primitives.splice(i,1);p.destroy?.();}}};
     let clock=10000,terrainReady=true,deck=532.6;
     const viewer={camera:{positionCartographic:{longitude:ORIGIN.longitude*Math.PI/180,
         latitude:ORIGIN.latitude*Math.PI/180,height:700}},scene:{preUpdate,primitives:collection,globe:{},
@@ -24,7 +32,7 @@ function fixture(options={}){
         yieldBatch:async()=>{},
         fetcher:async(url,args)=>{fetches.push({url,args});return {ok:true,json:async()=>({elements:[way()]})};},
         sampleTerrain:async(points,signal)=>{samples.push({points,signal});return points.map(()=>500);},...options});
-    return {C,viewer,manager,primitives,fetches,samples,excluded,preUpdate,
+    return {C,viewer,manager,primitives,fetches,samples,excluded,preUpdate,created,
         setClock:v=>clock=v,setReady:v=>terrainReady=v,setDeck:v=>deck=v};
 }
 
@@ -827,5 +835,48 @@ test('bridge diagnostics count admitted source geometry and primitive replacemen
         const g=C.CylinderGeometry.createGeometry(new C.CylinderGeometry({length:10,topRadius:1,bottomRadius:1,slices:12,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}));
         assert.equal(g.attributes.position.values.length/3,48);assert.equal(g.indices.length/3,44);
         assert.equal(g.indices.byteLength+Object.values(g.attributes).reduce((n,a)=>n+(a?.values?.byteLength??0),0),1992);
+    }finally{p.manager.dispose();}
+});
+
+// Exercise the actual staged primitive lifecycle, including failure and cancellation.
+test('spatial bridge chunks retain unrelated geometry, publish atomically and bound pending work',async()=>{
+    const selected={show:true};let spans=[];
+    const span=(id,x)=>({id,sourceId:id,source:'swisstopo',profileMethod:'loaded-native-road',stableSection:true,
+        coordinates:[point(x-12.1),point(x+12.1)].map(q=>({longitude:q.lon,latitude:q.lat,height:532.6}))});
+    const a=span('a',-330),b=span('b',330),c=span('c',350);
+    spans=[a,b];
+    const p=fixture({staged:true,cachedOnly:true,reuseFlightDeck:true,isNavigationActive:()=>true,getDeckTileset:()=>selected,
+        discoverBridges:async()=>({bridges:spans,piers:[]})});
+    p.manager.setDiagnosticsEnabled(true);p.manager.setEnabled(true);
+    const frame=()=>{p.preUpdate.fire();const f={commandList:[]};for(const primitive of p.primitives)primitive.update?.(f);return f.commandList;};
+    const settle=()=>{for(let i=0;i<10;i++){frame();for(const x of p.created)if(!x.destroyed)x.ready=true;assert.ok(p.manager.diagnostics().pendingChunks<=1);}};
+    try{
+        await p.manager.refresh(ORIGIN);assert.equal(p.manager.diagnostics().computedSupports,2);assert.equal(p.manager.diagnostics().visibleSupports,0);
+        settle();let d=p.manager.diagnostics();assert.equal(d.spatialChunks,2);assert.equal(d.visibleSupports,2);assert.equal(d.geometryReady,true);
+        const first=p.created.find(x=>x.geometryInstances.some(i=>i.id==='a:1')),second=p.created.find(x=>x.geometryInstances.some(i=>i.id==='b:1'));
+        // Add a member to the second cell only; old primitives remain visible
+        // while the new batch is pending, even when it has prepared commands.
+        spans=[a,b,c];p.setClock(20000);await p.manager.refresh(ORIGIN);frame();
+        d=p.manager.diagnostics();assert.equal(d.visibleSupports,2);assert.equal(d.computedSupports,3);assert.equal(d.pendingChunks,1);
+        const replacement=p.created.at(-1);assert.notEqual(replacement,second);replacement.ready=true;
+        const commands=frame();assert.equal(commands.some(x=>x.owner===second),false);assert.equal(commands.some(x=>x.owner===first),true);
+        assert.equal(commands.some(x=>x.owner===replacement),true);assert.equal(second.destroyed,true);assert.equal(first.destroyed,false);
+        d=p.manager.diagnostics();assert.equal(d.geometryReady,true);assert.equal(d.visibleSupports,3);assert.equal(d.fullRebuilds,0);
+        assert.ok(d.incrementalUpdates>=1);assert.ok(d.chunkReuses>=1);
+        // Opacity requires new appearance; failed preparation must not erase
+        // already validated old geometry. Disable cancels every pending job.
+        p.manager.setOpacity(.8);frame();p.created.at(-1).fail=true;frame();frame();
+        assert.equal(p.manager.diagnostics().visibleSupports,3);assert.ok(p.manager.diagnostics().chunkFailures>=1);
+        p.manager.setEnabled(false);assert.equal(p.primitives.length,0);assert.equal(p.manager.diagnostics().visibleSupports,0);
+        frame();assert.equal(p.primitives.length,0);assert.ok(p.created.every(x=>x.destroyed));
+    }finally{p.manager.dispose();}
+});
+
+test('frozen benchmark flags unpublished chunks and never publishes queued work during measurement',async()=>{
+    const p=fixture({staged:true});p.manager.setDiagnosticsEnabled(true);p.manager.setBenchmarkMode(1);p.manager.setEnabled(true);
+    try{
+        await p.manager.refresh(ORIGIN);p.preUpdate.fire();assert.equal(p.manager.diagnostics().pendingChunks,1);
+        p.manager.beginBenchmarkMeasurement();const before=p.created.length;assert.equal(p.manager.diagnostics().freezeContaminated,true);
+        for(let i=0;i<4;i++)p.preUpdate.fire();assert.equal(p.created.length,before);assert.equal(p.primitives.length,0);
     }finally{p.manager.dispose();}
 });

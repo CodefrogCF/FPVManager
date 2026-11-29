@@ -103,9 +103,19 @@ window.__bridgeSmoke={state:'running'};
     // depth probes and drawing use bundled Cesium, without a mocked renderer.
     const beforeCount=scene.primitives.length;
     const manager=FPVBridgeSupports.create(C,viewer,{sampleTerrain,ready:()=>true,fetcher});
+    const waitForPublication=async manager=>{
+        manager.setDiagnosticsEnabled(true);
+        const deadline=performance.now()+20000;
+        while(performance.now()<deadline){
+            const d=manager.diagnostics();if(d.geometryReady&&d.visibleSupports>0)return;
+            await frame();
+        }
+        throw Error('Bridge publication did not settle: '+JSON.stringify(manager.diagnostics()));
+    };
     window.bridgeSmokeManager=manager;
     manager.setEnabled(true);
     await manager.refresh({longitude,latitude});
+    await waitForPublication(manager);
     const result=manager.status();
     check(result.count>0&&scene.primitives.length>beforeCount,
         'Synthetic tagged bridge produces actual Cesium pillar geometry');
@@ -128,7 +138,7 @@ window.__bridgeSmoke={state:'running'};
     check(scene.primitives.length===beforeCount,
         'Disabling bridge pillars releases their geometry while retaining the original deck and road');
     manager.setEnabled(true);await manager.refresh({longitude,latitude});
-    await frame();await frame();
+    await waitForPublication(manager);
     check(manager.status().count>0,'Pillars can be re-enabled without rebuilding original bridge geometry');
     manager.dispose();scene.primitives.remove(deck);
     // Screenshot regression: the BAZL bridge is an elevated obstacle line,
@@ -144,6 +154,7 @@ window.__bridgeSmoke={state:'running'};
         getDeckTileset:()=>null,fetcher:async()=>{sourceRequests++;throw Error('Unexpected network');}});
     sourceManager.setSourceFeatures([sourceFeature],sourceOptions);
     const sourceResult=await sourceManager.refresh({longitude,latitude});
+    await waitForPublication(sourceManager);
     check(sourceResult.count===5,'Cached BAZL bridge line receives five visible pillars without a deck mesh');
     check(sourceResult.supports.every(p=>p.heightMethod==='source-profile-estimate'&&Math.abs(p.top-(deckTop-.1))<.01),
         'Pillar heads follow the published BAZL height profile, explicitly marked as estimates');
@@ -153,7 +164,7 @@ window.__bridgeSmoke={state:'running'};
     sourceManager.setSourceFeatures([],{...sourceOptions,visible:false});
     check(sourceManager.status().count===0,'Hiding the BAZL source removes its pillars');
     sourceManager.setSourceFeatures([sourceFeature],sourceOptions);await sourceManager.refresh({longitude,latitude});
-    await frame();await frame();const sourceGround=await groundPixels();
+    await waitForPublication(sourceManager);const sourceGround=await groundPixels();
     check(groundBefore.every((before,i)=>before.every((value,k)=>Math.abs(value-sourceGround[i][k])<8)),
         'OSINT-derived pillars preserve the rendered ground and road');
     const toggle=document.getElementById('toggle');let enabled=true;toggle.disabled=false;

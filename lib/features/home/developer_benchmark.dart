@@ -347,6 +347,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'rotationTestRequested': rotationTest,
       'warmupDiagnostics': 'separate-summary-no-http-cache-flush',
       'infrastructureDiagnosticsVersion': 2,
+      'bridgeGeometryPolicy': 'spatial-chunks-v1',
       'obstacleVisualPolicy': 'distance-projected-size-hysteresis',
       'collisionPolicy':
           'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
@@ -494,6 +495,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     'deckPickMs',
                     'nativeSessionHits',
                     'geometryBuilds',
+                    'chunkBuilds',
+                    'chunkPublications',
+                    'chunkReuses',
+                    'builtInstances',
+                    'chunkFailures',
+                    'chunkCancelled',
                     'deckIndependentRechecks',
                     'deckPromotionDeferred',
                     'deckPromotionMisses',
@@ -539,7 +546,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           final visibleLayers = <String>{};
           final incompleteLayers = <String>{};
           var tuningVerified = true;
-          var supportGeometrySnapshots = 0;
+          var supportGeometrySnapshots = 0, completeSupportSnapshots = 0;
+          var maxUnpublishedSupports = 0, maxSupportChunks = 0;
+          Object? measuredBridgeSupports;
           var maxComputedSupports = 0, maxVisibleSupports = 0;
           var structureReady = 0, structureLoading = 0;
           Object? measuredInfrastructure;
@@ -650,6 +659,22 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 if (supports is Map) {
                   final computed = supports['computedSupports'];
                   final visible = supports['visibleSupports'];
+                  measuredBridgeSupports = supports;
+                  if (variant.bridgeSupports &&
+                      variant.bridgeMode != 2 &&
+                      supports['geometryReady'] == true &&
+                      visible is num &&
+                      visible > 0) {
+                    completeSupportSnapshots++;
+                  }
+                  final missing = supports['unpublishedSupports'];
+                  if (missing is int && missing > maxUnpublishedSupports) {
+                    maxUnpublishedSupports = missing;
+                  }
+                  final chunks = supports['spatialChunks'];
+                  if (chunks is int && chunks > maxSupportChunks) {
+                    maxSupportChunks = chunks;
+                  }
                   if (computed is int && computed > maxComputedSupports) {
                     maxComputedSupports = computed;
                   }
@@ -677,6 +702,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                         supports['detailedRequests'] == 0 &&
                         supports['detailedActive'] == 0 &&
                         supports['freezeContaminated'] == false &&
+                        supports['geometryReady'] == true &&
+                        supports['pendingChunks'] == 0 &&
+                        supports['queuedChunks'] == 0 &&
                         supports['geometryBuilds'] == 0;
                   } else if (variant.bridgeMode == 2) {
                     tuningVerified =
@@ -823,6 +851,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             result['bridgeGeometrySnapshots'] = supportGeometrySnapshots;
             result['maxComputedSupports'] = maxComputedSupports;
             result['maxVisibleSupports'] = maxVisibleSupports;
+            result['bridgePublication'] = {
+              'completeSnapshots': completeSupportSnapshots,
+              'maxUnpublishedSupports': maxUnpublishedSupports,
+              'maxSpatialChunks': maxSupportChunks,
+              'lastCounters': measuredBridgeSupports,
+            };
             result['structureTuningVerified'] =
                 tuningVerified &&
                 fps.isNotEmpty &&
@@ -983,10 +1017,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       for (var i = 0; i < 20; i++) {
         check();
         baseline = supportData(await globe.scenePerformance());
-        if ((baseline['visibleSupports'] as num? ?? 0) > 0) break;
+        if ((baseline['visibleSupports'] as num? ?? 0) > 0 &&
+            baseline['geometryReady'] == true) {
+          break;
+        }
         await Future<void>.delayed(const Duration(seconds: 1));
       }
-      if ((baseline['visibleSupports'] as num? ?? 0) == 0) {
+      if ((baseline['visibleSupports'] as num? ?? 0) == 0 ||
+          baseline['geometryReady'] != true) {
         return {
           'status': 'unverified-no-baseline',
           'baselineCount': 0,
@@ -1015,6 +1053,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'supportAdded',
             'lastRemovalReason',
             'supportAudit',
+            'publishedTransformHash',
+            'geometryReady',
+            'pendingChunks',
+            'queuedChunks',
+            'chunkFailures',
           ])
             key: support[key],
         });
@@ -1022,16 +1065,26 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       bool unchanged(String key) =>
           baseline[key] is num && samples.every((s) => s[key] == baseline[key]);
       final hasGeometry = (baseline['visibleSupports'] as num? ?? 0) > 0;
+      final baselineCount = baseline['visibleSupports'] as num? ?? 0;
+      final publishedStable = samples.every((s) {
+        final count = s['visibleSupports'] as num? ?? 0;
+        return count > baselineCount ||
+            (count == baselineCount &&
+                s['publishedTransformHash'] ==
+                    baseline['publishedTransformHash']);
+      });
       return {
         'status': !hasGeometry
             ? 'unverified-no-baseline'
             : [
-                'supportRemovedDuringDraw',
-                'supportCleared',
-                'supportPositionChanged',
-                'supportHeightChanged',
-                'supportRadiusChanged',
-              ].every(unchanged)
+                    'supportRemovedDuringDraw',
+                    'supportCleared',
+                    'supportPositionChanged',
+                    'supportHeightChanged',
+                    'supportRadiusChanged',
+                    'chunkFailures',
+                  ].every(unchanged) &&
+                  publishedStable
             ? 'stable'
             : 'changed',
         'baselineCount': baseline['visibleSupports'],

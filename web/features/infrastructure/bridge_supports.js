@@ -373,10 +373,10 @@
             }
             return result;
         }
-        let supportEpoch=-1,primitive=null,supports=[],cache=null,pending=null,pendingCenter=null,lastCenter=null,lastRefreshAt=-Infinity;
+        let supportEpoch=-1,supports=[],cache=null,pending=null,pendingCenter=null,lastCenter=null,lastRefreshAt=-Infinity;
         let lastFrameAt=-Infinity,error=null,retryAt=-Infinity,credited=false;
         let mapFocus=null;
-        let sourceQuery=null,drawSignature=null,benchmarkMode=0,frozen=false,detailedActive=0,freezeContaminated=false;
+        let sourceQuery=null,benchmarkMode=0,frozen=false,detailedActive=0,freezeContaminated=false;
         // 0 normal, 1 freeze after warmup, 2 compute without drawing.
         const hidden=()=>benchmarkMode===2;
         const creditDisplay=viewer.cesiumWidget?.creditDisplay;
@@ -406,16 +406,113 @@
         const audit=[];
         const idHash=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16).padStart(8,'0');};
         function auditEvent(id,reason){if(!metrics)return;audit.push(`${idHash(id)}:${reason}`);if(audit.length>6)audit.shift();}
-        function removeSupportPrimitive(){
-            if(!primitive)return;
+        // Fixed geographic grid independent of camera/viewport or source order.
+        // Switzerland-only source coverage: local metric grid at 46.8°N.
+        // The global support budget also caps the size of each individual chunk.
+        const CHUNK_METERS=512,groups=new Map();
+        const staged=!!(C.Primitive?.prototype?.update&&C.ShowGeometryInstanceAttribute&&scene.preUpdate?.addEventListener);
+        let desired=new Map(),dirty=false;
+        const signature=p=>JSON.stringify([p.id,p.longitude,p.latitude,p.bottom,p.top,p.radius]);
+        const cell=p=>`${Math.floor((p.longitude-8.4)*DEG*R*Math.cos(46.8*DEG)/CHUNK_METERS+.5)}:${Math.floor((p.latitude-46.8)*DEG*R/CHUNK_METERS+.5)}`;
+        const same=(batch,items)=>!!batch&&batch.opacity===opacity&&batch.items.length===items.length&&
+            batch.items.every((p,i)=>signature(p)===signature(items[i]))&&!batch.hidden.size;
+        const published=()=>[...groups.values()].flatMap(g=>g.active?.items.filter(p=>!g.active.hidden.has(p.id))??[]);
+        const allBatches=()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean));
+        function removeBatch(batch){
+            if(!batch)return;
             const d=metrics,start=d?now():0;
-            scene.primitives.remove(primitive);primitive=null;
+            scene.primitives.remove(batch.wrapper);
             if(d){d.primitiveDisposals++;d.primitiveDisposeMs+=Math.max(0,now()-start);}
+        }
+        function removeSupportPrimitive(){
+            for(const batch of allBatches())removeBatch(batch);
+            groups.clear();desired.clear();dirty=false;
+        }
+        function buildChunk(items){
+            const started=now(),d=metrics,color=C.Color.fromBytes(137,139,133,Math.round(opacity*255));
+            const instances=items.map(p=>new C.GeometryInstance({id:p.id,
+                geometry:new C.CylinderGeometry({length:p.top-p.bottom,topRadius:p.radius,bottomRadius:p.radius,
+                    slices:12,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
+                modelMatrix:C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(p.longitude,p.latitude,(p.top+p.bottom)/2)),
+                attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(color),
+                    ...(staged?{show:new C.ShowGeometryInstanceAttribute(true)}:{})}}));
+            // Small cylinder batches are cheap to construct. Larger batches use
+            // Cesium's worker path; publication is staged in either case.
+            const primitive=new C.Primitive({geometryInstances:instances,asynchronous:staged&&items.length>=16,
+                appearance:new C.PerInstanceColorAppearance({closed:true,translucent:opacity<1}),
+                shadows:C.ShadowMode?.DISABLED});
+            const batch={primitive,wrapper:primitive,items:items.slice(),opacity,hidden:new Set(),started,ready:!staged,failed:false};
+            if(staged){
+                // Execute Cesium's normal update to prepare GPU resources, but
+                // do not submit pending commands before the atomic swap.
+                batch.wrapper={update(frameState){if(batch.failed)return;const start=frameState.commandList.length;
+                    try{primitive.update(frameState);if(!batch.ready)frameState.commandList.length=start;}
+                    catch(_){frameState.commandList.length=start;batch.failed=true;dirty=true;scene.requestRender?.();}},
+                    isDestroyed(){return primitive.isDestroyed();},destroy(){if(!primitive.isDestroyed())primitive.destroy();}};
+            }
+            try{scene.primitives.add(batch.wrapper);}catch(e){if(staged)batch.wrapper.destroy();else primitive.destroy?.();throw e;}
+            if(d){d.geometryBuilds++;d.chunkBuilds++;d.builtInstances+=items.length;d.geometryBuildMs+=Math.max(0,now()-started);}
+            return batch;
+        }
+        function publish(g,batch){
+            if(metrics){
+                const activeCount=[...groups.values()].filter(x=>x.active).length;
+                if(g.active){metrics.primitiveReplacements++;if(activeCount===1&&desired.size===1)metrics.fullRebuilds++;else metrics.incrementalUpdates++;}
+                else if(activeCount)metrics.incrementalUpdates++;
+                metrics.chunkPublications++;metrics.chunkReadyWallMs+=Math.max(0,now()-batch.started);
+            }
+            batch.ready=true;removeBatch(g.active);g.active=batch;g.pending=null;g.failure=null;scene.requestRender?.();
+        }
+        function pumpGeometry(){
+            if(!dirty||disposed||!enabled||hidden()||frozen)return;
+            // At most one pending replacement across the entire support layer.
+            for(const g of groups.values()){
+                const b=g.pending;
+                if(g.active?.failed){removeBatch(g.active);g.active=null;if(metrics)metrics.chunkFailures++;}
+                if(!b)continue;
+                if(now()-b.started>15000&&!b.primitive.ready)b.failed=true;
+                if(b.failed){removeBatch(b);g.pending=null;g.failure={items:b.items,opacity:b.opacity,at:now()};if(metrics)metrics.chunkFailures++;}
+                else if(b.primitive.ready)publish(g,b);
+                else{scene.requestRender?.();return;}
+            }
+            dirty=false;
+            for(const [key,items] of desired){
+                let g=groups.get(key);if(!g){g={active:null,pending:null,failure:null};groups.set(key,g);}
+                if(same(g.active,items))continue;
+                if(g.failure&&g.failure.opacity===opacity&&g.failure.items.length===items.length&&g.failure.items.every((p,i)=>signature(p)===signature(items[i]))&&now()-g.failure.at<5000)continue;
+                try{const batch=buildChunk(items);if(staged){g.pending=batch;dirty=true;scene.requestRender?.();return;}publish(g,batch);}
+                catch(_){g.failure={items:items.slice(),opacity,at:now()};if(metrics)metrics.chunkFailures++;}
+            }
+        }
+        function reconcile(next){
+            const parts=new Map();for(const p of next){const k=cell(p);if(!parts.has(k))parts.set(k,[]);parts.get(k).push(p);}
+            for(const items of parts.values())items.sort((a,b)=>a.id.localeCompare(b.id));
+            // Prioritize the current validated admission order (nearest first),
+            // without making identities or existing groups camera-dependent.
+            desired=parts;
+            for(const [key,g] of groups){
+                const items=desired.get(key),nextById=new Map((items??[]).map(p=>[p.id,p]));
+                if(g.pending&&(g.pending.opacity!==opacity||g.pending.items.some(p=>!nextById.has(p.id)||signature(nextById.get(p.id))!==signature(p)))){
+                    removeBatch(g.pending);g.pending=null;if(metrics)metrics.chunkCancelled++;}
+                if(g.active){if(same(g.active,items??[])){if(metrics){metrics.chunkReuses++;metrics.reusedInstances+=g.active.items.length;}}
+                    else{if(staged&&items){
+                        // Explicit removals are hidden immediately; unchanged and
+                        // corrected members remain until their replacement is ready.
+                        for(const p of g.active.items){const hide=!nextById.has(p.id);if(hide===g.active.hidden.has(p.id))continue;
+                            try{const attr=g.active.primitive.getGeometryInstanceAttributes(p.id);
+                                attr.show=C.ShowGeometryInstanceAttribute.toValue(!hide,attr.show);
+                                if(hide)g.active.hidden.add(p.id);else g.active.hidden.delete(p.id);
+                            }catch(_){removeBatch(g.active);g.active=null;break;}}
+                    }}
+                }
+                if(!items){removeBatch(g.active);removeBatch(g.pending);groups.delete(key);}
+            }
+            dirty=true;scene.requestRender?.();if(!staged)pumpGeometry();
         }
         function clear(preserve=false,reason='reset'){
             if(metrics&&supports.length){metrics.supportCleared+=supports.length;metrics.lastRemovalReason=reason;for(const p of supports)auditEvent(p.id,reason);}
             removeSupportPrimitive();
-            supports=[];if(!preserve)validatedSupports.clear();drawSignature=null;credits(false);scene.requestRender?.();
+            supports=[];if(!preserve)validatedSupports.clear();credits(false);scene.requestRender?.();
         }
         function focus(){
             const canvas=scene.canvas||viewer.canvas,camera=viewer.camera;
@@ -519,7 +616,8 @@
                     if(p&&p!==selected)excluded.push(p);
                 }
             }
-            if(primitive&&!excluded.includes(primitive))excluded.push(primitive);
+            for(const batch of allBatches())if(!excluded.includes(batch.wrapper))excluded.push(batch.wrapper);
+            for(const batch of allBatches())if(batch.primitive!==batch.wrapper&&!excluded.includes(batch.primitive))excluded.push(batch.primitive);
             return excluded;
         }
         function draw(next,reason='refresh'){
@@ -541,26 +639,11 @@
             if(!next.length){clear(sessionReuse,reason);return;}
             if(hidden()){
                 removeSupportPrimitive();
-                supports=next;drawSignature=null;credits(false);scene.requestRender?.();return;
+                supports=next;credits(false);scene.requestRender?.();return;
             }
-            const signature=JSON.stringify([opacity,next.map(p=>[p.id,p.longitude,p.latitude,p.bottom,p.top,p.radius]).sort((a,b)=>a[0].localeCompare(b[0]))]);
-            if(primitive&&signature===drawSignature){supports=next;credits(true);return;}
             if(!C.CylinderGeometry||!C.GeometryInstance||!C.Primitive||!C.Transforms?.eastNorthUpToFixedFrame||
                 !C.PerInstanceColorAppearance||!C.ColorGeometryInstanceAttribute)return;
-            const started=now(),d=metrics;
-            const color=C.Color.fromBytes(137,139,133,Math.round(opacity*255));
-            const instances=next.map(p=>new C.GeometryInstance({id:p.id,
-                geometry:new C.CylinderGeometry({length:p.top-p.bottom,topRadius:p.radius,bottomRadius:p.radius,
-                    slices:12,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
-                modelMatrix:C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(p.longitude,p.latitude,(p.top+p.bottom)/2)),
-                attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(color)}}));
-            const nextPrimitive=new C.Primitive({geometryInstances:instances,asynchronous:false,
-                appearance:new C.PerInstanceColorAppearance({closed:true,translucent:opacity<1}),
-                shadows:C.ShadowMode?.DISABLED});
-            scene.primitives.add(nextPrimitive);
-            if(primitive){if(d)d.primitiveReplacements++;removeSupportPrimitive();}
-            primitive=nextPrimitive;supports=next;drawSignature=signature;credits(true);scene.requestRender?.();
-            if(d){d.geometryBuilds++;d.geometryBuildMs+=Math.max(0,now()-started);}
+            supports=next;reconcile(next);credits(true);
         }
         async function deckSamples(candidates,ground,excluded,signal,onProgress=()=>{}){
             const groups=candidates.map(()=>[]),reused=new Map(),suspectIndices=new Set(),selected=getDeckTileset?.();
@@ -994,6 +1077,9 @@
         const removeFrame=scene.preUpdate?.addEventListener?.(()=>{
             if(disposed||!enabled)return;
             if(!ready()){groundCache.clear();invalidateDeckCache();if(supports.length||pending){++revision;controller?.abort();pending=null;clear(false,'terrain-not-ready');}return;}
+            if(terrainIdentity()!==groundIdentity)syncGroundIdentity();
+            if(getDeckTileset&&getDeckTileset()!==deckTileset&&groups.size&&!frozen){void refresh();return;}
+            if(dirty&&!frozen)pumpGeometry();
             if(now()-lastFrameAt<2000)return;lastFrameAt=now();
             const center=focus();
             if(frozen)return;
@@ -1056,21 +1142,24 @@
         }
         function beginBenchmarkMeasurement(){
             if(benchmarkMode!==1)return;
-            freezeContaminated=detailedActive>0;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
+            freezeContaminated=detailedActive>0||[...desired].some(([key,items])=>!same(groups.get(key)?.active,items));
+            for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
-        return {hasGeometry:()=>supports.length>0,setEnabled,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
-            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
-            diagnostics(){let fingerprint=2166136261;if(metrics)for(const p of [...supports].sort((a,b)=>a.id.localeCompare(b.id))){
-                const value=JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius]);
-                for(let i=0;i<value.length;i++)fingerprint=Math.imul(fingerprint^value.charCodeAt(i),16777619);
-            }return metrics?{...metrics,supportTransformHash:(fingerprint>>>0).toString(16).padStart(8,'0'),sessionSupportEntries:validatedSupports.size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:primitive&&!hidden()?supports.length:0,computedSupports:supports.length,primitives:primitive?1:0,instances:primitive?supports.length:0,
-                fullRebuilds:metrics.primitiveReplacements,incrementalUpdates:0,spatialChunks:primitive?1:0,
-                // Cesium 1.145 cylinder (12 slices, position + normal): 48 vertices, 44 triangles.
-                vertices:primitive?supports.length*48:0,triangles:primitive?supports.length*44:0,
-                estimatedBytes:primitive?supports.length*1992:0,
+        return {hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
+            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
+            diagnostics(){if(!metrics)return null;const shown=published(),batches=allBatches(),owners=new Set(batches.map(b=>b.primitive)),active=[...groups.values()].filter(g=>g.active);
+                const hash=items=>idHash([...items].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius])).join(''));
+                const readyById=new Map(shown.map(p=>[p.id,signature(p)]));const current=supports.filter(p=>readyById.get(p.id)===signature(p)).length;
+                const resident=batches.reduce((n,b)=>n+b.items.length,0);
+                return {...metrics,supportTransformHash:hash(supports),publishedTransformHash:hash(shown),sessionSupportEntries:validatedSupports.size,supportAudit:audit.join(";").slice(-200),groundCacheEntries:groundCache.size,deckCacheEntries:deckCache.size,deckConfirmedEntries:confirmedDecks.size,deckObservations:observations.size,benchmarkSuppressed,benchmarkMode,frozen,freezeContaminated,detailedActive,visibleSupports:shown.length,computedSupports:supports.length,primitives:batches.length,instances:shown.length,
+                spatialChunks:active.length,desiredChunks:desired.size,pendingChunks:batches.length-active.length,
+                queuedChunks:[...desired].filter(([k,items])=>!same(groups.get(k)?.active,items)&&!same(groups.get(k)?.pending,items)).length,
+                currentSupports:current,unpublishedSupports:supports.length-current,geometryReady:hidden()||(current===supports.length&&[...desired].every(([k,items])=>same(groups.get(k)?.active,items))),
+                // Source geometry estimate includes pending and hidden resident instances.
+                vertices:resident*48,triangles:resident*44,estimatedBytes:resident*1992,
                 commands:Array.isArray(scene.frameState?.commandList)&&scene.frameState.commandList.length<=8192?
-                    scene.frameState.commandList.filter(c=>primitive&&c.owner===primitive).length:null,
-                rendered:null,culled:null,gpuMs:null,...discoveryDiagnostics()}:null;},
+                    scene.frameState.commandList.filter(c=>owners.has(c.owner)).length:null,
+                rendered:null,culled:null,gpuMs:null,...discoveryDiagnostics()};},
             dispose(){if(disposed)return;disposed=true;enabled=false;++revision;controller?.abort();pending=null;
                 removeFrame?.();clear();cache=null;groundCache.clear();invalidateDeckCache();deckTileset=null;metrics=null;sourceSets.clear();disposeDiscovery();}};
     }

@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Bridge chunks smoke</title>
+<script>window.CESIUM_BASE_URL='/cesium/';</script>
+<script src="/cesium/Cesium.js"></script>
+<script src="/features/map/map_providers.js"></script>
+<script src="/features/infrastructure/bridge_supports.js"></script>
+<style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
+<script>
+(async()=>{
+const C=Cesium,checks=[];let viewer,manager;
+const check=(v,label)=>{if(!v)throw Error(label);checks.push(label);};
+const finish=(status,error)=>{document.body.dataset.status=status;document.getElementById('result').textContent=JSON.stringify({status,checks,error});};
+try{
+    viewer=new C.Viewer('scene',{baseLayer:false,terrainProvider:new C.EllipsoidTerrainProvider(),animation:false,timeline:false,
+        geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,
+        infoBox:false,selectionIndicator:false,requestRenderMode:true,scene3DOnly:true});
+    const lon=8.4,lat=46.8,center={longitude:lon,latitude:lat};
+    const base=C.Cartesian3.fromDegrees(lon,lat,500),target=C.Cartesian3.fromDegrees(lon,lat,510);
+    const enu=C.Transforms.eastNorthUpToFixedFrame(base),destination=C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(0,-180,80),new C.Cartesian3());
+    const direction=C.Cartesian3.normalize(C.Cartesian3.subtract(target,destination,new C.Cartesian3()),new C.Cartesian3());
+    const up=C.Cartesian3.normalize(base,new C.Cartesian3());
+    viewer.camera.setView({destination,orientation:{direction,up}});
+    manager=FPVBridgeSupports.create(C,viewer,{cachedOnly:true,isNavigationActive:()=>true,sampleTerrain:async points=>points.map(()=>500)});
+    manager.setDiagnosticsEnabled(true);
+    const feature=(id,x)=>({type:'Feature',id,properties:{'bridge:support':'pier',height:'20 m'},geometry:{type:'Point',coordinates:[lon+x/(111319.49*Math.cos(lat*Math.PI/180)),lat]}});
+    const opts={sourceId:'mapped',source:'OpenStreetMap'};
+    const first=feature('first',0),east=Array.from({length:16},(_,i)=>feature('east'+i,330+i*5));
+    const set=async items=>{manager.setSourceFeatures(items,opts);await manager.refresh(center);};
+    const wait=async predicate=>{const end=performance.now()+25000;while(performance.now()<end){if(predicate())return;viewer.scene.requestRender();await new Promise(r=>setTimeout(r,50));}throw Error('bridge publication timeout '+JSON.stringify(manager.diagnostics()));};
+    await set([first,...east]);await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===17);
+    let d=manager.diagnostics();check(d.spatialChunks===2&&d.primitives===2,'two resident geographic chunks');
+    check(d.chunkFailures===0,'both synchronous and asynchronous cylinders prepared');
+    const old=new Set(Array.from({length:viewer.scene.primitives.length},(_,i)=>viewer.scene.primitives.get(i)));
+    const builds=d.chunkBuilds;await set([first,...east,feature('new',425)]);
+    await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===18);
+    d=manager.diagnostics();check(d.chunkBuilds===builds+1&&d.fullRebuilds===0,'only changed cell rebuilt');
+    check(Array.from({length:viewer.scene.primitives.length},(_,i)=>viewer.scene.primitives.get(i)).some(x=>old.has(x)),'unchanged chunk retained');
+    viewer.scene.requestRender();await new Promise(r=>setTimeout(r,150));
+    const pixel=C.SceneTransforms.worldToWindowCoordinates(viewer.scene,target);
+    const hit=viewer.scene.pick(pixel),firstId=manager.status().supports.find(p=>Math.abs(p.longitude-lon)<1e-7)?.id;
+    check(hit?.id===firstId&&!!firstId,'original individual pier picking ID');
+    const hash=d.publishedTransformHash;manager.setOpacity(.8);await wait(()=>manager.diagnostics().geometryReady);
+    d=manager.diagnostics();check(d.publishedTransformHash===hash&&d.visibleSupports===18,'opacity replacement preserves transforms');
+    await set([first]);await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===1);
+    check(manager.diagnostics().spatialChunks===1,'removed chunk disposed');
+    await set([]);check(manager.diagnostics().primitives===0&&manager.diagnostics().pendingChunks===0,'disable source releases all resources');
+    finish('pass');
+}catch(e){finish('fail',String(e?.stack??e));}finally{manager?.dispose();viewer?.destroy();}
+})();
+</script></body></html>

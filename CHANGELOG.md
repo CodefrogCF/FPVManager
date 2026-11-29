@@ -1,6 +1,21 @@
 # Changelog
 
-## [0.20.4]
+## [0.20.5] - unreleased
+
+### Performance and scene reliability
+
+- Replace global synthetic bridge support primitive rebuilds with localized spatial chunk updates.
+- Reuse unchanged bridge geometry using stable geographic chunk membership and exact support transformation comparisons.
+- Coalesce pending geometry changes and bound asynchronous preparation to one replacement chunk at a time.
+- Preserve published geometry until replacement primitives are ready, preventing unnecessary geometry interruptions during updates.
+- Retain valid geometry when replacement preparation fails and release pending resources on source, terrain or layer transitions.
+- Preserve existing bridge support identities, validated heights, dimensions, geometry detail and session-cache behavior.
+- Extend Developer diagnostics and benchmark exports with chunk lifecycle, instance reuse, geometry readiness and published transformation statistics.
+- Strengthen frozen-support and stationary rotation benchmark validation.
+- Add regression coverage for incremental geometry replacement, resource cleanup and failed preparation.
+- Update the performance guide with measured v0.20.4 results and current bridge geometry publication behavior.
+
+## [0.20.4] - unreleased
 
 ### Performance and scene reliability
 
@@ -15,7 +30,7 @@
 - Add regression coverage for mesh simplification, LOD hysteresis, collision invariance, geometry replacement and resource cleanup.
 - Update the performance guide with measured v0.20.3 results and current implementation details.
 
-## [0.20.3]
+## [0.20.3] - unreleased
 
 ### Performance and scene reliability
 
@@ -28,7 +43,7 @@
 - Strengthen benchmark validation to distinguish complete model populations from partially loaded geometry.
 - Add regression tests for mesh fidelity, spatial batching, geographic transformations, picking identities and resource cleanup.
 
-## [0.20.2]
+## [0.20.2] - unreleased
 
 ### Added
 

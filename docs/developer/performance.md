@@ -197,7 +197,7 @@ flattened into JSON/CSV sample columns:
 | `infrastructure.schematicTunnels` | Resident/admitted/ready windows, source surface primitives/instances/vertices/triangles/bytes, window replacement/reuse, construction/disposal and route update timing, aperture count |
 | `infrastructure.tunnelCollision` | Lazy collision mesh builds and time, cache hits and resident mesh triangles, intersection query counts and time |
 | `infrastructure.modelCollision` | Model collision preference, support/availability, actual scheduled depth-pick attempts, failures, wall time and query counts |
-| `bridgeSupports` | Existing discovery and height counters plus primitive instances, 12-slice cylinder source geometry estimates, full primitive replacements/disposals and observed owner-matched commands |
+| `bridgeSupports` | Discovery/height counters, computed/current/published supports, chunk lifecycle, geometry readiness, estimated resident geometry and owner-matched commands |
 
 Counts describe source/admitted or ready geometry, not screen-visible pixels.
 Source buffer bytes exclude Cesium's combined buffers, GPU uploads, textures,
@@ -417,3 +417,47 @@ picks cannot be attributed solely to optional promotions (72/23/42 attempts in
 extras-off measured runs, at most three picks each). V9 subsequently isolated obstacles as the largest additional layer cost;
 0.20.2 further separated the model and vector paths (see baseline above).
 Keep real visual checks, identical route/settings and long-flight tests.
+
+## Bridge geometry publication (0.20.5)
+
+The 0.20.4 S22 infrastructure run used the same Wassen route/RF hashes and
+Balanced/50% render scale as 0.20.3 (546 measured samples, 16/21 verified runs).
+Model-case median resident visual triangles fell from 354,276 to 63,212.
+Mean run-median FPS rose from 36.76 to 43.81 (models) and 58.87 to 72.69
+(models without supports). The latter cases all passed infrastructure validation;
+other cases include missing tunnel geometry or failed model/tuning verification.
+Support-enabled measurement coverage fell from 429/468 to 401/468 samples.
+Full primitive replacements fell from 246 to 59, but reduced discovery coverage
+confounds this comparison. Native/deck pick durations still total 139.26 s
+across measured runs; geometry constructor time totals only 40 ms.
+
+- Stable 512 m geographic cells (fixed Swiss grid approximation), unchanged
+  cylinder geometry, IDs and height validation. Profile support limits still
+  bound all desired instances (maximum 128); at most one additional pending
+  chunk, so resident instance estimates include both old and staged geometry.
+- Reconcile by exact support transform and opacity. Preserve unchanged chunks;
+  coalesce pending additions, cancel stale pending transforms and immediately
+  hide removed members. Prepare at most one new chunk per scene update; use
+  Cesium's asynchronous worker path for 16 or more cylinders. Suppress pending
+  draw commands until readiness, then replace the old primitive before the
+  next scene render. Failed replacement retains the old valid members; retry
+  on a subsequent refresh after a short cooldown. Layer/source/terrain reset
+  removes pending and published resources.
+- `geometryBuilds` / `chunkBuilds` count primitive constructions;
+  `fullRebuilds` counts replacements of the only active and desired chunk,
+  `incrementalUpdates` counts publications alongside other active geometry.
+  These are not directly comparable to old global replacement counters. Use
+  `builtInstances`, `reusedInstances`, `chunkReuses`, `chunkPublications`,
+  `chunkCancelled`, `chunkFailures`, `chunkReadyWallMs`, `primitives` and
+  `commands` alongside the prior metrics. `visibleSupports` counts published
+  instances, not visible pixels; `currentSupports` matches their desired
+  transforms, `unpublishedSupports` is the remaining difference.
+- `geometryReady`, `pendingChunks`, `queuedChunks` and `publishedTransformHash`
+  distinguish publication lag from discovery. Frozen benchmarks flag any
+  unfinished geometry and cancel staged work before measurement. Rotation checks
+  require a ready baseline and compare published hashes/counts in addition to
+  existing transform/removal counters. These checks are sampled, not pixel tests.
+- Keep `infrastructure-v1` for continuity. The existing Structures matrix
+  provides dynamic/frozen/compute-only/disabled support cases at SSE 24 and
+  16 MiB. Compare verified cases with comparable support coverage; no new GPU
+  pick budget, cache policy, RF or collision approximation is introduced.

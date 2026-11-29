@@ -203,6 +203,9 @@ void main() {
           'latitude': 46.7,
           'bridgeSupports': {
             'supportTransformHash': 'abc12345',
+            'publishedTransformHash': '1234abcd',
+            'geometryReady': true,
+            'chunkBuilds': 2,
             'lastRemovalReason': 'outside-area',
             'supportAudit': 'abc12345:outside-area',
             'supportPositionChanged': 0,
@@ -225,6 +228,12 @@ void main() {
         document['samples'][0]['bridgeSupports.supportTransformHash'],
         'abc12345',
       );
+      expect(
+        document['samples'][0]['bridgeSupports.publishedTransformHash'],
+        '1234abcd',
+      );
+      expect(document['samples'][0]['bridgeSupports.geometryReady'], true);
+      expect(document['samples'][0]['bridgeSupports.chunkBuilds'], 2);
       expect(
         document['samples'][0]['bridgeSupports.lastRemovalReason'],
         'outside-area',
