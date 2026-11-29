@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.20.28]
+## [0.20.28] - unreleased
 
 ### Deterministic Acro and collision validation benchmarks
 
@@ -14,7 +14,7 @@
 - Export protected obstacle IDs with aircraft positions and renderer revision metadata.
 - Add regression coverage for deterministic Acro behavior across rendering frame rates.
 
-## [0.20.27]
+## [0.20.27] - unreleased
 
 ### Bridge discovery and session coverage
 
@@ -25,7 +25,7 @@
 - Reuse compatible validated session geometry when previously discovered bridges return to view.
 - Preserve existing source invalidation and bounded resource limits.
 
-## [0.20.26]
+## [0.20.26] - unreleased
 
 ### Motion-aware RF scheduling
 
@@ -37,7 +37,7 @@
 - Extend RF diagnostics with motion-triggered requests, exact sample reuse and estimated terrain latency.
 - Preserve RF sampling precision, result validity and failsafe behavior.
 
-## [0.20.25]
+## [0.20.25] - unreleased
 
 ### Obstacle terrain refinement and geometry residency
 
@@ -48,7 +48,7 @@
 - Skip redundant geometry synchronization when membership and physical transformations remain unchanged.
 - Preserve existing spatial chunks, LOD cache limits and protected obstacle admission.
 
-## [0.20.24]
+## [0.20.24] - unreleased
 
 ### Flight startup synchronization
 
@@ -61,7 +61,7 @@
 - Defer optional bridge refresh until critical flight preparation is complete.
 - Preserve bounded fallback behavior for incomplete or unavailable infrastructure.
 
-## [0.20.23]
+## [0.20.23] - unreleased
 
 ### Flight readiness and obstacle coverage verification
 
@@ -74,7 +74,7 @@
 - Distinguish pending publication transitions from matching-revision population hash discrepancies.
 - Preserve strict obstacle coverage verification and existing protected admission budgets.
 
-## [0.20.22]
+## [0.20.22] - unreleased
 
 ### Active flight physics benchmarks
 
@@ -87,7 +87,7 @@
 - Record final aircraft state, collision outcomes, blocked movement and failsafe activity.
 - Add regression coverage for deterministic flight results across rendering frame rates and profiling configurations.
 
-## [0.20.21]
+## [0.20.21] - unreleased
 
 ### Physics allocation and profiling optimization
 
@@ -98,7 +98,7 @@
 - Extend diagnostics with exact terrain height cache statistics.
 - Preserve flight forces, simulation frequency and physical collision behavior.
 
-## [0.20.20]
+## [0.20.20] - unreleased
 
 ### Terrain and model collision optimization
 
