@@ -17,7 +17,9 @@ test('Säntis stays in a local camera region even when the horizon rectangle spa
     const p=fixture(),bounds=p.track();
     assert.equal(local(bounds),true);assert.equal(contains(bounds,9.342444,47.249464),true);
     assert.equal(p.rectCalls,0,'A nearby camera must not use the orientation-dependent horizon rectangle');
-    assert.equal(Models.maximumRange,Models.rangeFor(123.5));
+    assert.equal(Models.maximumRange,12000);
+    assert.equal(Models.rangeFor(123.5),49400);
+    assert.equal(Models.rangeFor(180),50000);
 });
 
 test('looking away, tile eviction and small camera translations retain the same bounded region',()=>{
@@ -65,7 +67,7 @@ test('the production viewport bridge uses the shared nearby tracker',()=>{
     const globe=readFileSync(require.resolve('../../web/globe.js'),'utf8');
     assert.ok(globe.includes('FPVObstacles.createViewportTracker(viewer)'));
     const publish=globe.slice(globe.indexOf('    function publishObstacleViewport('));
-    assert.match(publish,/obstacleViewportTracker\?\.\(navigationActive\(\)\)/);
+    assert.match(publish,/obstacleViewportTracker\?\.\(flight\|\|navigationActive\(\)\)/);
     assert.match(publish,/sendToFlutter\('obstacle-viewport',bounds\)/);
     assert.doesNotMatch(publish,/computeViewRectangle/);
 });

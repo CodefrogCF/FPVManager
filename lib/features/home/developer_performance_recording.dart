@@ -76,6 +76,7 @@ class DeveloperPerformanceRecording {
             'rf.quality',
             'rf.provider',
             'rf.error',
+            'rf.lastAttemptError',
             'layerStats.buildings.state',
             'layerStats.vegetation.state',
             'layerStats.structures.state',

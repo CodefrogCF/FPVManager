@@ -183,12 +183,12 @@
                 for(const entity of record.entities)if(entity.model)ids.add(entity.id);
                 if(time)for(const [entity,key] of record.batchableLines??[]){const item=Batches.lineItem(entity,time,key);if(item)lines.push(item);}
             }
-            models.sync(ids);lineBatches?.reconcile(lines);
+            const started=metrics?now():0;models.sync(ids);lineBatches?.reconcile(lines);if(metrics)metrics.modelSyncMs+=Math.max(0,now()-started);
         }
         function setDiagnosticsEnabled(value){
             if(value)metrics??={batches:0,fullRebuilds:0,incrementalUpdates:0,reusedFeatures:0,
                 createdFeatures:0,removedFeatures:0,buildMs:0,updateMs:0,disposeMs:0,
-                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,terrainLocationsSampled:0,terrainRefinementScans:0,terrainAnchorReuses:0,terrainAnchorTileChanges:0,cancelledBatches:0};
+                batchWallMs:0,terrainBatches:0,terrainSampleMs:0,terrainUpdateMs:0,terrainBindingsUpdated:0,terrainLocationsSampled:0,terrainRefinementScans:0,terrainAnchorReuses:0,terrainAnchorTileChanges:0,cancelledBatches:0,templatePrepareWallMs:0,publicationMs:0,modelSyncMs:0,terrainAnchorLookupMs:0};
             else metrics=null;
             models.setDiagnosticsEnabled(value);lineBatches?.setDiagnosticsEnabled(value);
         }
@@ -248,13 +248,17 @@
         }
         function terrainBindings(entities) {
             const locations = new Map(), bindings = new Set();
-            let scan = null, scannedEpoch = -1, scannedForce=-1, scannedAt = -Infinity, unresolved=0;
+            let previous=terrain;
+            let scan = null, scannedEpoch = -1, scannedForce=previous?.scannedForce()??-1, scannedAt = -Infinity, unresolved=0;
             function watch(coordinates, apply, force = false) {
                 const points = coordinates.map(([lon,lat]) => {
                     const key = `${lon},${lat}`;
-                    if (!locations.has(key)) locations.set(key, {
-                        key, location:C.Cartographic.fromDegrees(lon,lat), height:heightCache.get(key), generation:heightGeneration, bindings:new Set()
-                    });
+                    if (!locations.has(key)) {
+                        const old=previous?.known(key),reuse=old?.generation===heightGeneration;
+                        locations.set(key,{key,location:C.Cartographic.fromDegrees(lon,lat),
+                            height:reuse?old.height:heightCache.get(key),mesh:reuse?old.mesh:null,
+                            sampledAt:reuse?old.sampledAt:-Infinity,generation:heightGeneration,bindings:new Set()});
+                    }
                     return locations.get(key);
                 });
                 const binding = {points,apply,force};
@@ -262,7 +266,7 @@
                 for (const point of points) point.bindings.add(binding);
             }
             function begin(force=false) {
-                const lookup=terrainMeshLookup(),time=now(),forced=force||scannedForce!==forceTerrainEpoch;
+                const started=metrics?now():0,lookup=terrainMeshLookup(),time=now(),forced=force||scannedForce!==forceTerrainEpoch;
                 const points=[];
                 for(const point of locations.values()){
                     const mesh=lookup?.(point.location)??null;
@@ -274,6 +278,7 @@
                 // dependent mast and cable bindings after the bounded scan.
                 points.sort((a,b)=>Number(a.height!=null)-Number(b.height!=null));
                 scan={points,index:0,epoch:terrainEpoch,force:forceTerrainEpoch,lookup};
+                if(metrics)metrics.terrainAnchorLookupMs+=Math.max(0,now()-started);
             }
             function batch() {
                 const d=metrics,start=d?now():0;
@@ -313,16 +318,17 @@
                 try { for (const binding of changed) { binding.apply(binding.points); binding.force=false; } }
                 finally { entities.resumeEvents?.(); }
                 unresolved=[...locations.values()].filter(p=>p.height==null).length;
-                scannedForce=scan.force;scannedEpoch = scan.epoch; scannedAt = now(); scan = null;
+                scannedForce=scan.force;scannedEpoch = scan.epoch; scannedAt = now(); scan = null;previous=null;
                 if(d){d.terrainRefinementScans++;d.terrainBindingsUpdated+=changed.size;d.terrainUpdateMs+=Math.max(0,now()-start);}
                 if (changed.size) viewer.scene.requestRender?.();
                 return changed.size;
             }
             return {
                 watch,
+                known:key=>locations.get(key),scannedForce:()=>scannedForce,
                 unresolved:()=>unresolved,
                 async prime(current) {
-                    begin(true);
+                    begin(!previous);
                     while (!batch()) { await yieldBatch(); if (!current()) return; }
                     // Reconciliation publishes heights and entities together.
                 },
@@ -412,8 +418,13 @@
             return [marker,stem,...(model ? [model] : [])];
         }
         function validate(command) {
+            const featureLimit=command.featureLimit??1200;
+            if(![1200,2400].includes(featureLimit))throw new Error('Invalid obstacle feature limit');
+            const supportLimit=command.featureLimit==null?0:1200;
             if (!Number.isSafeInteger(command.revision) || !Array.isArray(command.features) ||
-                command.features.length > 1200 ||
+                command.features.length > featureLimit+supportLimit ||
+                command.features.filter(f=>!f?.supportOnly).length>featureLimit ||
+                (command.features.filter(f=>f?.supportOnly).length>supportLimit && command.featureLimit!=null) ||
                 (command.useModels != null && typeof command.useModels !== 'boolean')) throw new Error('Invalid obstacle batch');
             let vertices = 0, parts = 0;
             const ids = new Set();
@@ -446,7 +457,7 @@
                     }
                 }
             }
-            if (parts > 4000 || vertices > 40000) throw new Error('Obstacle rendering limit exceeded');
+            if (parts > (featureLimit===2400?6000:4000) || vertices > (featureLimit===2400?60000:40000)) throw new Error('Obstacle rendering limit exceeded');
             return vertices;
         }
         function supportIndex(features) {
@@ -537,8 +548,14 @@
             try {
                 await sourceReady;
                 if (!current()) return;
+                if(command.useModels&&Batches?.supports(C,viewer)){
+                    const started=now();await Batches.prepareTemplates(yieldBatch,current);
+                    if(d)d.templatePrepareWallMs+=Math.max(0,now()-started);
+                    if(!current())return;
+                }
                 const findSupport=supportIndex(command.features);
-                let index = 0;
+                let index = 0, sliceStarted=now();
+                const shouldYield=()=>++index%24===0||now()-sliceStarted>=4;
                 for (const f of command.features) {
                     if (!current()) return;
                     if(f.supportOnly)continue;
@@ -552,7 +569,7 @@
                         nextRecords.set(f.id,old);reused++;
                         for (const binding of old.bindings) heights.watch(...binding);
                         for (const entity of old.entities) ids.set(entity.id,{id:f.id,revision:command.revision});
-                        if (++index % 80 === 0) await yieldBatch();
+                        if(shouldYield()){await yieldBatch();sliceStarted=now();}
                         continue;
                     }
                     const buildStart=d?now():0;
@@ -593,7 +610,7 @@
                         if(entity.polyline&&p.elevated&&p.kind==='LineString'&&['powerLines','cableways'].includes(f.category))record.batchableLines.push([entity,`${f.id}:${partIndex}`]);
                     }
                     if(d)d.buildMs+=Math.max(0,now()-buildStart);
-                    if (++index % 80 === 0) await yieldBatch();
+                    if(shouldYield()){await yieldBatch();sliceStarted=now();}
                 }
                 if (!current()) return;
                 await heights.prime(current);
@@ -620,6 +637,7 @@
                     hasLoadedModels = [...records.values()].some(record => record.entities.some(entity => !!entity.model));
                     committed = true;
                 } finally { source.entities.resumeEvents?.(); }
+                if(d)d.publicationMs+=Math.max(0,now()-updateStart);
                 syncBatches();
                 setCredit(command.features.length > 0);
                 // Consumers see only the atomically committed source batch,

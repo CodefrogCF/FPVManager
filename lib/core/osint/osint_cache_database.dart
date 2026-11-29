@@ -267,14 +267,20 @@ class OsintCacheDatabase extends GeneratedDatabase {
     int limit = 1201,
     bool localViewOnly = true,
     bool pointsOnly = false,
+    double? focusLongitude,
+    double? focusLatitude,
+    bool landmarksOnly = false,
   }) async {
     if (categories.isEmpty || (localViewOnly && !v.isLocal)) return [];
+    final focused = focusLongitude != null && focusLatitude != null;
     final rows = await customSelect(
       'SELECT payload FROM obstacles WHERE snapshot=? AND '
       'west<=? AND east>=? AND south<=? AND north>=? AND category IN '
       '(${List.filled(categories.length, '?').join(',')}) '
       '${pointsOnly ? "AND json_array_length(payload, '\$.parts')=1 AND json_extract(payload, '\$.parts[0].kind')='Point' " : ""}'
-      'ORDER BY id LIMIT ?',
+      '${landmarksOnly ? "AND json_array_length(payload, '\$.parts')=1 AND json_extract(payload, '\$.parts[0].kind')='Point' AND CAST(json_extract(payload, '\$.attributes.maxHeightAGL') AS REAL)>=80 " : ""}'
+      '${focused ? 'ORDER BY (max(west-?, ?-east, 0)*0.68)*(max(west-?, ?-east, 0)*0.68) + max(south-?, ?-north, 0)*max(south-?, ?-north, 0), id ' : 'ORDER BY id '}'
+      'LIMIT ?',
       variables: [
         Variable(key),
         Variable(v.east),
@@ -282,7 +288,11 @@ class OsintCacheDatabase extends GeneratedDatabase {
         Variable(v.north),
         Variable(v.south),
         ...categories.map((c) => Variable(c.name)),
-        Variable(limit.clamp(1, 1201)),
+        if (focused) ...[
+          for (var i = 0; i < 4; i++) Variable(focusLongitude),
+          for (var i = 0; i < 4; i++) Variable(focusLatitude),
+        ],
+        Variable(limit.clamp(1, focused || landmarksOnly ? 12000 : 1201)),
       ],
     ).get();
     return rows

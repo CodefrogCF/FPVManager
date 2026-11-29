@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/models/user_preferences.dart';
 import '../../core/osint/osint_cache_database.dart';
 import 'obstacle_models.dart';
+import 'obstacle_priority.dart';
 import 'swiss_obstacle_heights.dart';
 import 'swiss_obstacle_provider.dart';
 
@@ -36,7 +37,12 @@ class ObstacleMapController extends ChangeNotifier {
   ObstacleFeature? selected;
   String? _snapshotKey;
   ObstacleViewport? _viewport;
+  ObstacleFocus? _focus;
+  List<ObstacleFeature> _landmarks = [];
+  ObstacleViewport? _landmarkCoverage;
   Timer? _debounce;
+  int? _runningViewport;
+  bool _queuedFocus = false;
   int _revision = 0, _query = 0;
   Map<String, ObstacleFeature> _rendered = {};
   Map<String, ObstacleFeature> _hazardsRendered = {};
@@ -288,6 +294,8 @@ class ObstacleMapController extends ChangeNotifier {
     _query++;
     _debounce?.cancel();
     _viewport = null;
+    _focus = null;
+    _landmarkCoverage = null;
     _rendered = {};
     _hazardsRendered = {};
     _sentVectors = _sentHazards = null;
@@ -341,7 +349,34 @@ class ObstacleMapController extends ChangeNotifier {
         // A turn can publish the same retained camera region repeatedly.
         // Do not cancel/starve an in-flight local query for identical inputs.
         final previous = _viewport;
-        if (previous != null &&
+        final lon = event['focusLongitude'],
+            lat = event['focusLatitude'],
+            heading = event['focusHeading'];
+        final focus =
+            lon is num &&
+                lat is num &&
+                heading is num &&
+                lon.isFinite &&
+                lat.isFinite &&
+                heading.isFinite &&
+                lon.abs() <= 180 &&
+                lat.abs() <= 90
+            ? ObstacleFocus(
+                lon.toDouble(),
+                lat.toDouble(),
+                heading.toDouble(),
+                event['quality'] == true,
+              )
+            : null;
+        final oldFocus = _focus;
+        final focusChanged =
+            oldFocus?.longitude != focus?.longitude ||
+            oldFocus?.latitude != focus?.latitude ||
+            oldFocus?.heading != focus?.heading ||
+            oldFocus?.quality != focus?.quality;
+        _focus = focus;
+        if (!focusChanged &&
+            previous != null &&
             previous.west == viewport.west &&
             previous.south == viewport.south &&
             previous.east == viewport.east &&
@@ -349,6 +384,18 @@ class ObstacleMapController extends ChangeNotifier {
           return true;
         }
         _viewport = viewport;
+        if (focus != null &&
+            oldFocus != null &&
+            _runningViewport == _query &&
+            previous != null &&
+            previous.west == viewport.west &&
+            previous.east == viewport.east &&
+            previous.south == viewport.south &&
+            previous.north == viewport.north &&
+            oldFocus.quality == focus.quality) {
+          _queuedFocus = true;
+          return true;
+        }
         _query++;
         _debounce?.cancel();
         _debounce = Timer(
@@ -437,7 +484,10 @@ class ObstacleMapController extends ChangeNotifier {
     }
 
     count('viewportUpdates', 1);
+    _runningViewport = operation;
     try {
+      final focus = _focus;
+      final featureLimit = focus?.limit ?? 1200;
       final requested = hazardsVisible
           ? _expand(viewport, bufferMeters / 60000, bufferMeters / 100000)
           : viewport;
@@ -446,6 +496,7 @@ class ObstacleMapController extends ChangeNotifier {
         snapshot.key,
         categoryNames,
         vectorsVisible,
+        focus != null,
       ]);
       var features = _cachedFeatures, supports = _cachedSupports;
       if (_coverage == null ||
@@ -464,11 +515,14 @@ class ObstacleMapController extends ChangeNotifier {
             area,
             categories,
             localViewOnly: false,
+            limit: focus == null ? 1201 : 12000,
+            focusLongitude: focus?.longitude,
+            focusLatitude: focus?.latitude,
           );
           if (!current()) return;
           // Dense views retain the original display budget instead of allowing
           // offscreen neighbours to displace relevant visible obstacles.
-          if (features.length > 1200) {
+          if (focus == null && features.length > 1200) {
             area = requested;
             features = await provider.cache.queryObstacles(
               snapshot.key,
@@ -507,9 +561,13 @@ class ObstacleMapController extends ChangeNotifier {
                   },
                   pointsOnly: true,
                   localViewOnly: false,
+                  limit: focus == null ? 1201 : 12000,
+                  focusLongitude: focus?.longitude,
+                  focusLatitude: focus?.latitude,
                 )
               : <ObstacleFeature>[];
           if (!current()) return;
+          _landmarkCoverage = null;
           _coverage = area;
           _coverageKey = cacheKey;
           _cachedFeatures = features;
@@ -522,20 +580,116 @@ class ObstacleMapController extends ChangeNotifier {
       } else {
         count('cacheHits', 1);
       }
+      if (focus != null) {
+        // Separate near query ensures the candidate cap cannot hide a nearby
+        // line when a retained broad window is extremely dense.
+        final focusedClock = metrics == null ? null : (Stopwatch()..start());
+        final near = ObstacleViewport(
+          focus.longitude - .05,
+          focus.latitude - .035,
+          focus.longitude + .05,
+          focus.latitude + .035,
+        );
+        final nearby = features.length >= 12000 || !_contains(_coverage!, near)
+            ? await provider.cache.queryObstacles(
+                snapshot.key,
+                near,
+                categories,
+                limit: 12000,
+                localViewOnly: false,
+                focusLongitude: focus.longitude,
+                focusLatitude: focus.latitude,
+              )
+            : <ObstacleFeature>[];
+        if (!current()) return;
+        final landmarkArea = ObstacleViewport(
+          focus.longitude - .78,
+          focus.latitude - .52,
+          focus.longitude + .78,
+          focus.latitude + .52,
+        );
+        final inner = ObstacleViewport(
+          focus.longitude - .70,
+          focus.latitude - .46,
+          focus.longitude + .70,
+          focus.latitude + .46,
+        );
+        if (_landmarkCoverage == null ||
+            !_contains(_landmarkCoverage!, inner)) {
+          count('queryBatches', 1);
+          final landmarks = await provider.cache.queryObstacles(
+            snapshot.key,
+            landmarkArea,
+            categories,
+            limit: 12000,
+            localViewOnly: false,
+            landmarksOnly: true,
+            focusLongitude: focus.longitude,
+            focusLatitude: focus.latitude,
+          );
+          if (!current()) return;
+          _landmarks = landmarks;
+          _landmarkCoverage = landmarkArea;
+        }
+        if (focusedClock != null) {
+          count('queryWallMs', focusedClock.elapsedMicroseconds / 1000);
+        }
+        features = focus.rank(
+          {
+            for (final f in [...features, ...nearby, ..._landmarks]) f.id: f,
+          }.values,
+          _rendered.keys.toSet(),
+        );
+      }
       final heights = await (_heights ??= SwissObstacleHeights.load());
       if (!current()) return;
       final buildClock = metrics == null ? null : (Stopwatch()..start());
       var vertices = 0, parts = 0, projected = 0;
       final payload = <Map<String, dynamic>>[];
       final rendered = <String, ObstacleFeature>{};
-      for (final f in {
-        for (final f in [...features, ...supports]) f.id: f,
-      }.values) {
+      final emittedIds = <String>{};
+      var supportCount = 0;
+      final anchorCells = <String>{};
+      String cell(double x, double y) =>
+          '${(x * 10000).floor()}:${(y * 10000).floor()}';
+      // Source feature admission and attachment anchors have separate budgets.
+      final Iterable<(ObstacleFeature, bool)> candidates = focus == null
+          ? {
+              for (final f in [...features, ...supports]) f.id: f,
+            }.values.map((f) => (f, !categories.contains(f.category)))
+          : [
+              ...features.map((f) => (f, false)),
+              ...supports.map((f) => (f, true)),
+            ];
+      for (final (f, supportOnly) in candidates) {
+        if (emittedIds.contains(f.id)) continue;
+        if (supportOnly && focus != null) {
+          if (f.parts.length != 1 || f.parts.first.kind != 'Point') continue;
+          final a = f.parts.first.coordinates.first;
+          if (!anchorCells.contains(cell(a[0], a[1]))) continue;
+        }
         final size = f.parts.fold<int>(0, (n, p) => n + p.coordinates.length);
-        if (payload.length >= 1200 ||
-            vertices + size > 40000 ||
-            parts + f.parts.length > 4000) {
+        if ((focus == null && payload.length >= 1200) ||
+            (!supportOnly && rendered.length >= featureLimit) ||
+            (supportOnly && supportCount >= 1200) ||
+            vertices + size > (focus?.quality == true ? 60000 : 40000) ||
+            parts + f.parts.length > (focus?.quality == true ? 6000 : 4000)) {
           continue;
+        }
+        emittedIds.add(f.id);
+        if (supportOnly) supportCount++;
+        if (!supportOnly && focus != null) {
+          for (final p in f.parts.where((p) => p.kind == 'LineString')) {
+            for (final a in p.coordinates) {
+              for (var x = -1; x <= 1; x++) {
+                for (var y = -1; y <= 1; y++) {
+                  anchorCells.add(
+                    '${(a[0] * 10000).floor() + x}:${(a[1] * 10000).floor() + y}',
+                  );
+                }
+              }
+            }
+          }
         }
         vertices += size;
         parts += f.parts.length;
@@ -597,21 +751,101 @@ class ObstacleMapController extends ChangeNotifier {
           'category': f.category.name,
           'sourceType': f.sourceType,
           if (osmTags.isNotEmpty) 'osmTags': osmTags,
-          if (!categories.contains(f.category)) 'supportOnly': true,
+          if (supportOnly) 'supportOnly': true,
           'parts': converted,
         });
-        if (categories.contains(f.category)) rendered[f.id] = f;
+        if (!supportOnly) rendered[f.id] = f;
       }
       if (!current()) return;
-      final signature = jsonEncode([snapshot.key, modelsVisible, payload]);
+      final canonical = [...payload]
+        ..sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+      final signature = jsonEncode([
+        snapshot.key,
+        modelsVisible,
+        featureLimit,
+        canonical,
+      ]);
+      if (metrics != null) {
+        metrics['featureLimit'] = featureLimit;
+        metrics['candidateFeatures'] = features.length;
+        metrics['attachmentAnchors'] = supportCount;
+        metrics['omittedFeatures'] = features.length - rendered.length;
+      }
       if (buildClock != null) {
         count('payloadBuildMs', buildClock.elapsedMicroseconds / 1000);
       }
       if (vectorsVisible && _sentVectors != signature) {
+        if (focus != null && _rendered.isEmpty && rendered.length > 240) {
+          // Publish nearby hazards before preparing distant visual scenery.
+          // Include the independent attachment-only points; for the first
+          // slice also retain source points used as cable anchors.
+          final first = <Map<String, dynamic>>[];
+          final firstIds = <String>{};
+          final firstCells = <String>{};
+          for (final f in payload) {
+            if (f['supportOnly'] == true) continue;
+            final source = rendered[f['id']]!;
+            final distance = focus.proximity(source).distance;
+            final nearCable =
+                (source.category == ObstacleCategory.powerLines ||
+                    source.category == ObstacleCategory.cableways) &&
+                source.parts.any((p) => p.kind == 'LineString') &&
+                distance <= 3000;
+            if (firstIds.length >= 240 && distance > 1500 && !nearCable) {
+              continue;
+            }
+            first.add(f);
+            firstIds.add(f['id'] as String);
+            for (final p in source.parts.where((p) => p.kind == 'LineString')) {
+              for (final a in p.coordinates) {
+                for (var x = -1; x <= 1; x++) {
+                  for (var y = -1; y <= 1; y++) {
+                    firstCells.add(
+                      '${(a[0] * 10000).floor() + x}:${(a[1] * 10000).floor() + y}',
+                    );
+                  }
+                }
+              }
+            }
+          }
+          var anchors = 0;
+          for (final f in payload) {
+            if (firstIds.contains(f['id']) || anchors >= 1200) continue;
+            final ps = f['parts'] as List;
+            if (ps.length != 1 || ps.first['kind'] != 'Point') continue;
+            final a = (ps.first['coordinates'] as List).first as List;
+            if (!firstCells.contains(
+              cell((a[0] as num).toDouble(), (a[1] as num).toDouble()),
+            )) {
+              continue;
+            }
+            first.add({...f, 'supportOnly': true});
+            anchors++;
+          }
+          if (firstIds.length < rendered.length && firstIds.isNotEmpty) {
+            final revision = ++_revision;
+            await send({
+              'type': 'set-obstacle-vectors',
+              'revision': revision,
+              'useModels': modelsVisible,
+              'featureLimit': featureLimit,
+              'features': first,
+            });
+            if (!_disposed && _ready && revision == _revision) {
+              _rendered = {for (final id in firstIds) id: rendered[id]!};
+              _sentVectors = null;
+            }
+            count('nearFirstPublications', 1);
+            if (!current()) return;
+            await Future<void>.delayed(Duration.zero);
+            if (!current()) return;
+          }
+        }
         final revision = ++_revision;
         await send({
           'type': 'set-obstacle-vectors',
           'useModels': modelsVisible,
+          if (focus != null) 'featureLimit': featureLimit,
           'revision': revision,
           'features': payload,
         });
@@ -621,24 +855,51 @@ class ObstacleMapController extends ChangeNotifier {
         }
       }
       if (!current()) return;
-      final hazardSignature = jsonEncode([snapshot.key, bufferMeters, payload]);
+      final hazardPayload = <Map<String, dynamic>>[];
+      var hazardVertices = 0, hazardParts = 0;
+      for (final f in payload) {
+        if (focus != null && f['supportOnly'] == true ||
+            hazardPayload.length >= 1200) {
+          continue;
+        }
+        final ps = f['parts'] as List;
+        final n = ps.fold<int>(
+          0,
+          (n, p) => n + (p['coordinates'] as List).length,
+        );
+        if (hazardVertices + n > 40000 || hazardParts + ps.length > 4000) {
+          continue;
+        }
+        hazardVertices += n;
+        hazardParts += ps.length;
+        hazardPayload.add(f);
+      }
+      final hazardSignature = jsonEncode([
+        snapshot.key,
+        bufferMeters,
+        hazardPayload,
+      ]);
       if (hazardsVisible && _sentHazards != hazardSignature) {
         final revision = ++_hazardRevision;
         await send({
           'type': 'set-hazard-areas',
           'revision': revision,
           'bufferMeters': bufferMeters,
-          'features': payload,
+          'features': hazardPayload,
         });
         if (!_disposed && _ready && revision == _hazardRevision) {
-          _hazardsRendered = rendered;
+          _hazardsRendered = {
+            for (final f in hazardPayload)
+              if (rendered.containsKey(f['id']))
+                f['id'] as String: rendered[f['id']]!,
+          };
           _sentHazards = hazardSignature;
         }
         if (!current()) return;
       }
       final limited = features.length > rendered.length;
       vectorStatus =
-          '${rendered.length} nearby obstacles${limited ? ' · display limit reached; zoom in' : ''}'
+          '${rendered.length} nearby obstacles${limited ? (focus == null ? ' · display limit reached; zoom in' : ' · prioritized display limit reached') : ''}'
           '${projected > 0 ? ' · $projected ground markers (height unavailable/unsupported)' : ''}';
       vectorError = null;
       _notify();
@@ -651,6 +912,18 @@ class ObstacleMapController extends ChangeNotifier {
     } finally {
       if (clock != null) {
         count('viewportWallMs', clock.elapsedMicroseconds / 1000);
+      }
+      if (_runningViewport == operation) {
+        _runningViewport = null;
+        if (_queuedFocus && current()) {
+          _queuedFocus = false;
+          _debounce = Timer(
+            const Duration(milliseconds: 250),
+            () => unawaited(updateViewport()),
+          );
+        } else {
+          _queuedFocus = false;
+        }
       }
     }
   }

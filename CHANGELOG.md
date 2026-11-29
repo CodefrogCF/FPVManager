@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.20.15]
+
+### Obstacle prioritization and LOD geometry reuse
+
+- Introduce bounded reuse of previously prepared obstacle LOD primitives.
+- Preserve compatible cached geometry across visual quality transitions.
+- Invalidate cached primitives when source membership or physical transforms change.
+- Replace ID-based flight obstacle admission with spatial and view-aware prioritization.
+- Prioritize nearby obstacles, power lines and cableways independently of camera orientation.
+- Evaluate line proximity using actual geometry segments rather than endpoint distance.
+- Introduce separate long-range landmark discovery and height-dependent model ranges of up to 50 km.
+- Prefer retained landmarks and relevant forward-facing obstacles.
+- Increase the Quality flight obstacle budget from 1200 to 2400 visible features.
+- Introduce a separate bounded budget for required attachment anchors.
+- Preserve physical mesh accuracy, source attribution, category filtering and picking identities.
+- Extend performance diagnostics and regression coverage.
+
+## [0.20.14]
+
+### Headroom-aware infrastructure scheduling
+
+- Adapt optional infrastructure work admission to measured rendering headroom.
+- Evaluate rolling frame-gap percentiles and sustained healthy frame sequences.
+- Allow multiple bounded work admissions when sufficient capacity is available.
+- Preserve RF reservations, critical collision processing and background-task fairness.
+- Refine bridge discovery pacing on devices with available rendering capacity.
+
+## [0.20.13]
+
+### Live RF continuity
+
+- Improve near-field RF sampling continuity under sustained rendering load.
+- Prioritize follow-up queries for the latest aircraft position.
+- Preserve previous valid observations during transient failures only within existing freshness and spatial validity limits.
+- Extend diagnostics with terrain sampling, pose waiting and result publication timings.
+- Preserve RF sampling precision and existing failsafe behavior.
+
+## [0.20.12]
+
+### Flight startup stability
+
+- Introduce bounded cooperative obstacle preparation batches.
+- Prepare reusable visual mesh templates and physical collision BVHs with intermediate yields.
+- Prioritize nearby obstacle publication during initial flight preparation.
+- Reuse compatible obstacle geometry and terrain anchor metadata.
+- Extend diagnostics for template preparation, geometry publication and synchronization costs.
+- Preserve existing fixed-step flight physics and collision precision.
+
 ## [0.20.11]
 
 ### Terrain refinement and bridge availability

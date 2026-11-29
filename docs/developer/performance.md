@@ -583,3 +583,52 @@ geometry coverage varies. The additional S22 manual flight had 25.32 median FPS,
 86.70 ms median frame P95, 78/92 valid RF snapshots (8 stale, 6 pending) and
 120 Hz physics, with 0.177 s dropped simulation time. These reports motivate
 priority and visual-budget changes; no 0.20.11 device results are available yet.
+
+### 0.20.12–0.20.15: startup, RF continuity, headroom and obstacle admission
+
+During flight, bounded spatial candidates are selected before applying the
+visible feature limit. Ranking uses aircraft position, nearest line segment,
+view heading, height and retained identities, with deterministic ID tie-breaking.
+The near tier covers all obstacles within 1.5 km and power/cable lines within
+3 km. Prominent point obstacles (AGL >=80 m) are queried separately; their
+height-dependent model range is 32–50 km. Local features have a 15 km selection
+radius, and ordinary model ranges remain 6/12 km. This is prioritization, not
+proof of visibility or guaranteed complete coverage. Candidate, feature,
+attachment, part and vertex caps still apply. Quality admits up to 2400 visible
+features during flight; other profiles retain 1200. Up to 1200 additional
+matching support-only anchors are admitted within overall geometry budgets.
+Non-flight map selection retains the previous cap.
+
+Initial empty flight layers can publish a near-first subset before full
+selection. Visual templates and physical BVHs are prepared with yields, and
+feature construction yields after bounded batches; individual operations and
+atomic publication can still exceed the time budget. Existing compatible geometry
+is reused. The terrain path retains prior anchor metadata for unchanged locations
+and records lookup, template preparation, synchronization and publication costs.
+
+Live RF retains one in-flight request and the latest queued pose. Near-field
+profiles can finish their initial sampling pass under slow conditions; an overtaken
+request schedules a bounded urgent follow-up. A transient failure may retain a
+previous valid observation only within existing age, pose and configuration
+constraints. Attempt and publication timing are recorded independently; invalid
+or stale results are not promoted to valid. Physics frequency and RF precision
+are not reduced automatically.
+
+The scheduler uses measured headroom and rolling frame gap P95 with hysteresis
+to allow up to three distinct optional lane admissions per scene update when
+capacity is available. RF reservations, critical collision work and bounded aging
+remain in effect. Ready inactive obstacle LOD primitives can be reused for exact
+matching transforms and membership, with a 32-chunk, 24 MiB estimated geometry
+cache limit. Hidden cached primitives are not counted as active rendering
+commands; memory estimates exclude driver overhead. Changes in source membership
+or transform invalidate incompatible cached primitives.
+
+Use `adaptive-rendering-v4` for the four existing benchmark cases. Compare
+identical profiles and actual loaded populations: the higher Quality admission
+limit makes earlier Quality benchmarks potentially non-equivalent. Check nearby
+line selection, long-range landmarks, RF result age, startup dropped time, LOD
+cache hits and first validated bridge publication. In the measured 0.20.11
+baseline, S22 fixed/adaptive FPS were 55.81/56.31, and S25 Ultra 89.46/90.75.
+The S22 manual flight had 31.52 median FPS, 66.70 ms median frame P95,
+87/102 valid RF snapshots and 2.332 s dropped simulation time. Device validation
+of the new changes remains outstanding.

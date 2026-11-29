@@ -134,7 +134,7 @@ test('BAZL sparse POLE metadata never makes tall structures look wooden; short p
  assert.equal(Models.classify('TRANSMISSION_LINE',105),'power-pylon');
  assert.equal(Models.classify('POLE',null),'utility-pole');
  assert.equal(Models.rangeFor(20),Models.range);
- assert.equal(Models.rangeFor(123.5),12000);
+ assert.equal(Models.rangeFor(123.5),49400);
  assert.equal(Models.rangeFor(Infinity),Models.range);
 });
 

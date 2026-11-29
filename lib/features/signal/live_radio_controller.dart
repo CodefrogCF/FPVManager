@@ -87,7 +87,16 @@ class LiveRadioController extends ChangeNotifier {
   bool diagnosticsEnabled = false;
   int get generation => _terrainGeneration;
   int? get requestId => _activeRequest;
+  double _terrainWallMs = 0, _publicationWallMs = 0, _poseWaitMs = 0;
+  int _overtakenProfiles = 0;
+  String? _lastAttemptError;
+  bool _urgentFollowup = false;
   Map<String, Object?> get diagnostics => {
+    'terrainWallMs': _terrainWallMs,
+    'publicationWallMs': _publicationWallMs,
+    'poseWaitMs': _poseWaitMs,
+    'overtakenProfiles': _overtakenProfiles,
+    'lastAttemptError': _lastAttemptError,
     ..._diagnostics.snapshot(),
     'active': _activeRequest == null ? 0 : 1,
     'queued': _retryLatestPose ? 1 : 0,
@@ -229,6 +238,7 @@ class LiveRadioController extends ChangeNotifier {
     _cancelRequest?.complete();
     _cancelRequest = null;
     _retryLatestPose = false;
+    _urgentFollowup = false;
     _inFlightPose = null;
     current = false;
     loading = false;
@@ -508,10 +518,9 @@ class LiveRadioController extends ChangeNotifier {
     final pose = _pose!;
     final station = settings.useSpawn ? pose.home : settings.signal.pilot;
     final distance = routeDistance(station, pose.position);
-    final interval = LiveSamplingPolicy.interval(
-      _speedMetersPerSecond,
-      distance,
-    );
+    final interval = _urgentFollowup && distance <= 6000
+        ? const Duration(milliseconds: 120)
+        : LiveSamplingPolicy.interval(_speedMetersPerSecond, distance);
     if (_lastAttempt != null) {
       final remaining = interval - (elapsed() - _lastAttempt!);
       if (remaining > Duration.zero) {
@@ -528,6 +537,7 @@ class LiveRadioController extends ChangeNotifier {
     _wake = null;
     _retryLatestPose = false;
     _lastAttempt = elapsed();
+    _urgentFollowup = false;
     _lastAttemptPoseSequence = _poseSequence;
     final id = ++_requestSequence;
     _activeRequest = id;
@@ -624,8 +634,30 @@ class LiveRadioController extends ChangeNotifier {
     'reason': _diagnostics.errorDetail,
   };
 
+  bool _previousObservationFresh() {
+    final pose = _pose, previous = result, observed = _lastValidElapsed;
+    if (!current ||
+        _diagnostics.quality != 'valid' ||
+        pose == null ||
+        previous == null ||
+        observed == null ||
+        previous.altitude == null ||
+        elapsed() - observed >= const Duration(seconds: 5)) {
+      return false;
+    }
+    final station = settings.useSpawn ? pose.home : settings.signal.pilot;
+    return routeDistance(pose.position, previous.target) <=
+            LiveSamplingPolicy.maximumStaleness(
+              _speedMetersPerSecond,
+              routeDistance(station, pose.position),
+            ) &&
+        (pose.height - previous.altitude!).abs() <= 12;
+  }
+
   Future<void> _calculate(int request, Completer<void> cancel) async {
     final startedAt = elapsed(), poseObservedAt = _poseObservedAt!;
+    _terrainWallMs = _publicationWallMs = 0;
+    _poseWaitMs = (startedAt - poseObservedAt).inMicroseconds / 1000;
     final capturedAt = now().subtract(startedAt - poseObservedAt);
     final generation = _terrainGeneration, pose = _pose!, config = settings;
     _inFlightPose = (position: pose.position, height: pose.height);
@@ -681,10 +713,19 @@ class LiveRadioController extends ChangeNotifier {
           targetHeight: pose.height,
           distanceMeters: distance,
           tier: tier,
-          completeFirstPass: _speedMetersPerSecond >= 12,
+          completeFirstPass: distance <= 6000 || _speedMetersPerSecond >= 12,
           sample: (positions) async {
             _diagnostics.samples += positions.length;
-            final heights = await sample(positions);
+            final terrainStarted = elapsed();
+            late final List<double> heights;
+            try {
+              heights = await sample(positions);
+            } finally {
+              if (valid()) {
+                _terrainWallMs +=
+                    (elapsed() - terrainStarted).inMicroseconds / 1000;
+              }
+            }
             if (valid()) {
               final count = heights
                   .where((h) => h.isFinite && h.abs() <= 100000)
@@ -751,13 +792,20 @@ class LiveRadioController extends ChangeNotifier {
                 latest.height,
               );
         if (rechecked == null) {
-          status = 'Unknown: profile overtaken by flight';
-          _expirePosition();
+          ++_overtakenProfiles;
+          _urgentFollowup = true;
+          _lastAttemptError = 'STALE';
+          final retain = _previousObservationFresh();
+          status = retain
+              ? 'Updating: previous validated profile still within bounds'
+              : 'Unknown: profile overtaken by flight';
+          if (!retain) _expirePosition();
           _diagnostics.finish(
             elapsed().inMicroseconds / 1000,
             success: false,
             error: 'STALE',
           );
+          if (retain) _diagnostics.errorCategory = null;
           _retryLatestPose = true;
           _notify();
           return;
@@ -820,6 +868,7 @@ class LiveRadioController extends ChangeNotifier {
           ? worst
           : null;
       publishing = true;
+      final publicationStarted = elapsed();
       await _bounded(
         send({
           'type': 'set-live-radio-result',
@@ -882,6 +931,9 @@ class LiveRadioController extends ChangeNotifier {
         cancel,
       );
       if (!valid()) return;
+      _publicationWallMs =
+          (elapsed() - publicationStarted).inMicroseconds / 1000;
+      _lastAttemptError = _diagnostics.errorCategory;
       _diagnostics.finish(
         elapsed().inMicroseconds / 1000,
         success: _diagnostics.quality == 'valid',
@@ -916,15 +968,29 @@ class LiveRadioController extends ChangeNotifier {
               'BKG 3D Beta: RF height reference unverified';
           status = 'Unknown: ${_diagnostics.errorDetail}';
         }
-        _expirePosition(
-          quality: category == 'TERRAIN_UNAVAILABLE' ? 'unknown' : 'error',
-          error: category,
-        );
+        _lastAttemptError = category;
+        // A transient query failure cannot revoke a still spatially and
+        // temporally valid previous observation. Provider/validation errors
+        // and failed publication remain fail-closed.
+        final retain =
+            !publishing &&
+            category != 'TERRAIN_UNAVAILABLE' &&
+            category != 'INVALID_RESULT' &&
+            _previousObservationFresh();
+        if (retain) {
+          status = 'Updating: previous validated profile still within bounds';
+        } else {
+          _expirePosition(
+            quality: category == 'TERRAIN_UNAVAILABLE' ? 'unknown' : 'error',
+            error: category,
+          );
+        }
         _diagnostics.finish(
           elapsed().inMicroseconds / 1000,
           success: false,
           error: category,
         );
+        if (retain) _diagnostics.errorCategory = null;
         _notify();
       } else {
         _diagnostics.finish(

@@ -84,6 +84,16 @@
             return {min,max,left:tree(items.slice(0,half)),right:tree(items.slice(half))};}
         const result={root:tree(faces),extent,triangles:faces.length};physicalTemplates.set(t,result);return result;
     }
+    let templatesPrepared=false;
+    async function prepareTemplates(yieldWork,valid=()=>true){
+        if(templatesPrepared)return;
+        for(const asset of Object.keys(catalog??{})){
+            if(!valid())return;
+            const t=template(asset);if(t){physicalTemplate(t);visualTemplate(t,3);}
+            await yieldWork();
+        }
+        if(valid())templatesPrepared=true;
+    }
     function overlaps(a,b,min,max,r){return min.every((v,i)=>Math.max(a[i],b[i])+r>=v&&Math.min(a[i],b[i])-r<=max[i]);}
     function createPhysicalIndex(C,hitTriangle){
         let records=new Map(),grid=new Map(),metrics=null,revision=0;
@@ -163,11 +173,25 @@
     }
     function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null}={}){
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
+        const cache=new Map(),cacheLimit=32,cacheBytesLimit=24*1024*1024;let cacheBytes=0;
         let enabled=supports(C,viewer)&&(kind==='model'||!!(C.PolylineCollection&&C.Material));
         const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v.id===b[i].id&&v.signature===b[i].signature);
-        function setDiagnosticsEnabled(value){if(value)metrics??={chunkBuilds:0,chunkReuses:0,chunkDisposals:0,chunkFailures:0,chunkBuildMs:0,chunkDisposeMs:0,chunkReadyWallMs:0};else metrics=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={chunkBuilds:0,chunkReuses:0,chunkDisposals:0,chunkFailures:0,chunkBuildMs:0,chunkDisposeMs:0,chunkReadyWallMs:0,lodCacheHits:0,lodCacheStores:0,lodCacheEvictions:0};else metrics=null;}
         function remove(batch){if(!batch)return;const start=metrics?now():0;
             scene.primitives.remove(batch.wrapper);if(metrics){metrics.chunkDisposals++;metrics.chunkDisposeMs+=Math.max(0,now()-start);}}
+        const cacheKey=(key,items)=>`${key}|${items.map(i=>i.id+':'+i.signature).join('|')}`;
+        const batchBytes=b=>b.items.reduce((n,i)=>n+(i.bytes??0),0);
+        const samePhysical=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v.id===b[i].id&&v.entity===b[i].entity&&typeof v.physicalSignature==='string'&&v.physicalSignature===b[i].physicalSignature);
+        function evict(key){const b=cache.get(key);if(!b)return;cache.delete(key);cacheBytes-=batchBytes(b);remove(b);if(metrics)metrics.lodCacheEvictions++;}
+        function park(key,b,next){if(!b)return;
+            if(kind!=='model'||!b.ready||b.failed||b.hidden.size||!samePhysical(b.items,next)){remove(b);return;}
+            const k=cacheKey(key,b.items);evict(k);b.cached=true;cache.set(k,b);cacheBytes+=batchBytes(b);if(metrics)metrics.lodCacheStores++;
+            while(cache.size>cacheLimit||cacheBytes>cacheBytesLimit)evict(cache.keys().next().value);
+        }
+        function take(key,items){const k=cacheKey(key,items),b=cache.get(k);if(!b)return null;
+            if(!samePhysical(b.items,items)){evict(k);return null;}
+            cache.delete(k);cacheBytes-=batchBytes(b);b.cached=false;if(metrics)metrics.lodCacheHits++;return b;
+        }
         function hideMember(batch,item){
             batch.hidden.add(item.id);
             if(kind==='line'){const line=batch.lines.get(item.id);if(line)line.show=false;}
@@ -191,7 +215,7 @@
             }
             const batch={items,primitive,lines,hidden:new Set(),started:now(),ready:false,failed:false,updated:false};
             // Isolate a failed GPU/worker batch instead of stopping scene rendering.
-            batch.wrapper={update(frameState){if(batch.failed)return;const start=frameState.commandList.length;try{primitive.update(frameState);batch.updated=true;
+            batch.wrapper={update(frameState){if(batch.failed||batch.cached)return;const start=frameState.commandList.length;try{primitive.update(frameState);batch.updated=true;
                     if(!batch.ready)frameState.commandList.length=start;}
                     catch(_){frameState.commandList.length=start;batch.failed=true;scene.requestRender?.();}},isDestroyed(){return primitive.isDestroyed();},destroy(){if(!primitive.isDestroyed())primitive.destroy();}};
             try{scene.primitives.add(batch.wrapper);}catch(error){batch.wrapper.destroy();throw error;}
@@ -204,6 +228,8 @@
             // Sparse lines already benefit from Cesium's Entity batching. Do
             // not split them into extra single-purpose collections.
             if(kind==='line')for(const [key,part] of desired)if(part.length<4)desired.delete(key);
+            // Cache never survives source membership or physical transform changes.
+            for(const [k,b] of cache){const key=k.split('|',1)[0];if(!samePhysical(b.items,desired.get(key)))evict(k);}
             for(const [key,g] of groups){
                 const next=desired.get(key);
                 if(g.pending&&!same(g.pending.items,next)){remove(g.pending);g.pending=null;}
@@ -228,7 +254,7 @@
                     g.pending=null;
                     if(p.failed){remove(p);remove(g.active);g.active=null;g.failed=p.items;if(metrics)metrics.chunkFailures++;
                         for(const i of p.items)onFallback(i,true);}
-                    else{p.ready=true;if(metrics)metrics.chunkReadyWallMs+=Math.max(0,now()-p.started);remove(g.active);g.active=p;for(const i of p.items)onReady(i);}
+                    else{p.ready=true;if(metrics)metrics.chunkReadyWallMs+=Math.max(0,now()-p.started);park(g.key,g.active,p.items);g.active=p;for(const i of p.items)onReady(i);}
                     dirty=true;scene.requestRender?.();
                 }
                 if(g.active?.failed){const a=g.active;remove(a);g.active=null;g.failed=a.items;if(metrics)metrics.chunkFailures++;for(const i of a.items)if(!a.hidden.has(i.id))onFallback(i,true);dirty=true;}
@@ -238,8 +264,10 @@
             if(now()-lastBuild<buildInterval()){scene.requestRender?.();return;}
             dirty=false;
             for(const [key,items] of desired){
-                let g=groups.get(key);if(!g){g={active:null,pending:null,failed:null};groups.set(key,g);}
+                let g=groups.get(key);if(!g){g={key,active:null,pending:null,failed:null};groups.set(key,g);}
                 if(matches(g.active,items)||same(g.failed,items))continue;
+                const reused=take(key,items);
+                if(reused){park(key,g.active,items);g.active=reused;for(const i of items)onReady(i);dirty=true;scene.requestRender?.();break;}
                 if(scheduler&&!scheduler.admit('obstacleGeometry')){dirty=true;scene.requestRender?.();return;}
                 lastBuild=now();try{g.pending=build(items);}catch(_){remove(g.active);g.active=null;g.failed=items;if(metrics)metrics.chunkFailures++;for(const i of items)onFallback(i,true);}
                 finally{scheduler?.record('obstacleGeometry',now()-lastBuild);}
@@ -254,13 +282,13 @@
             const expected=[...desired.values()].flat(),current=new Map(expected.map(i=>[i.id,i]));
             const admitted=active.flatMap(b=>b.items.filter(i=>!b.hidden.has(i.id)&&(current.get(i.id)?.physicalSignature??current.get(i.id)?.signature)===(i.physicalSignature??i.signature)));
             return {...metrics,batchSupported:enabled,batchedRequested:expected.length,batchedReady:admitted.length,spatialChunks:active.length,primitives:active.length+pending.length,instances:admitted.length,
-                pendingChunks:pending.length,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
+                lodCachedChunks:cache.size,lodCacheEstimatedBytes:cacheBytes,residentPrimitives:active.length+pending.length+cache.size,pendingChunks:pending.length,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
                 vertices:admitted.reduce((n,i)=>n+i.vertices,0),triangles:kind==='model'?admitted.reduce((n,i)=>n+i.triangles,0):null,
                 estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched,
                 lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null,lodUltraFar:kind==='model'?admitted.filter(i=>i.lod===3).length:null};
         }
         return {enabled,reconcile,diagnostics,setDiagnosticsEnabled,settled:()=>!dirty&&![...groups.values()].some(g=>g.pending),
-            exclusions:()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean).flatMap(b=>[b.primitive,b.wrapper])),dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();desired.clear();metrics=null;}};
+            exclusions:()=>[...groups.values()].flatMap(g=>[g.active,g.pending].filter(Boolean).flatMap(b=>[b.primitive,b.wrapper])),dispose(){disposed=true;stop?.();for(const g of groups.values()){remove(g.active);remove(g.pending);}groups.clear();for(const k of [...cache.keys()])evict(k);desired.clear();metrics=null;}};
     }
-    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,selectUltraLod,visualExtent,visualTemplate,createPhysicalIndex};
+    return {create,supports,template,geometry,modelMatrix,modelItem,lineItem,partition,selectLod,selectUltraLod,visualExtent,visualTemplate,createPhysicalIndex,prepareTemplates};
 });

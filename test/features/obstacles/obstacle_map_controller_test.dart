@@ -29,6 +29,9 @@ class _GatedObstacleCache extends OsintCacheDatabase {
     int limit = 1201,
     bool localViewOnly = true,
     bool pointsOnly = false,
+    double? focusLongitude,
+    double? focusLatitude,
+    bool landmarksOnly = false,
   }) async {
     if (gate != null) {
       if (entered?.isCompleted == false) entered!.complete();
@@ -41,6 +44,9 @@ class _GatedObstacleCache extends OsintCacheDatabase {
       limit: limit,
       localViewOnly: localViewOnly,
       pointsOnly: pointsOnly,
+      focusLongitude: focusLongitude,
+      focusLatitude: focusLatitude,
+      landmarksOnly: landmarksOnly,
     );
   }
 }

@@ -66,7 +66,7 @@
         return name && catalog.has(name)?`models/obstacles/${name}.glb`:null;
     }
     function rangeFor(heightAgl) {
-        return Number.isFinite(heightAgl)&&heightAgl>=80?maximumRange:range;
+        return Number.isFinite(heightAgl)&&heightAgl>=80?Math.min(50000,heightAgl*400):range;
     }
     // Batch publication is driven by committed source/terrain changes. The
     // legacy per-model visualizer remains a fallback for unsupported/failed batches.

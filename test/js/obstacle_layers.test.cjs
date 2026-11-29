@@ -612,8 +612,8 @@ test('high BAZL poles and OSM-tagged towers select non-wooden geometry with terr
  ]);
  assert.deepEqual(models[0].position,[9.342444,47.249464,2502]);
  assert.equal(models[0].model.scale,123.5);
- assert.equal(models[0].model.distanceDisplayCondition.far,12000);
- assert.equal(models[1].model.distanceDisplayCondition.far,12000);
+ assert.equal(models[0].model.distanceDisplayCondition.far,49400);
+ assert.equal(models[1].model.distanceDisplayCondition.far,40000);
  assert.equal(models[2].model.distanceDisplayCondition.far,6000);
  assert.deepEqual(p.vectors.pick(models[0]),{id:'saentis',revision:1});
  await p.vectors.replace({revision:2,useModels:false,features:samples});
@@ -696,4 +696,18 @@ test('terrain mesh hints skip unchanged anchors and recheck only changed meshes'
  b.data.renderedMesh={};p.tiles.fire(1);p.frame(100);p.tiles.fire(0);p.frame(2100);
  assert.equal(p.heightCalls,before+1);assert.ok(p.vectors.diagnostics().vectors.terrainAnchorReuses>=3);
  assert.equal(p.vectors.diagnostics().vectors.terrainAnchorTileChanges,1);p.vectors.dispose();
+});
+
+
+test('quality admits 2400 unique visible features with independent bounded attachment points',async()=>{
+ const p=setup({yieldBatch:async()=>{}});
+ const features=Array.from({length:2400},(_,i)=>({...line,id:`quality-${i}`}));
+ const support={id:'hidden-anchor',category:'masts',supportOnly:true,parts:[{kind:'Point',elevated:true,coordinates:[[8,46,550]],heightAgl:20}]};
+ await assert.rejects(p.vectors.replace({revision:1,features}));
+ await p.vectors.replace({revision:2,featureLimit:2400,features:[...features,support]});
+ assert.equal(p.sources[0].entities.values.length,2400);
+ assert.deepEqual(p.vectors.pick(p.sources[0].entities.values.at(-1)),{id:'quality-2399',revision:2});
+ await assert.rejects(p.vectors.replace({revision:3,featureLimit:1200,features}));
+ await assert.rejects(p.vectors.replace({revision:3,featureLimit:99999,features:[]}));
+ p.vectors.dispose();
 });

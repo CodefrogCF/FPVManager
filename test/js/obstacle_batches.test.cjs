@@ -202,3 +202,19 @@ test('adaptive ultra-far publication and recovery leave original collision index
  models.setAdaptivePressure(2);clock+=2500;h.settle();assert.equal(models.diagnostics().lodUltraFar,1);assert.ok(models.diagnostics().triangles<initial.triangles);assert.equal(models.collisionRevision(),rev);assert.equal(models.collision(contact,contact),true);
  models.setAdaptivePressure(0);clock+=2500;h.settle();assert.equal(models.diagnostics().lodFar,1);assert.equal(models.diagnostics().triangles,initial.triangles);assert.equal(models.collisionRevision(),rev);models.dispose();
 });
+
+
+test('far-ultra recovery reactivates cached geometry and invalidates cache on removal',()=>{
+ const h=harness(),C=h.C;let clock=0;
+ h.viewer.camera={positionWC:C.Cartesian3.fromDegrees(8.47,46.7,600),frustum:{fovy:1}};h.scene.drawingBufferHeight=369;
+ const models=Models.create(C,h.viewer,{now:()=>clock});models.setDiagnosticsEnabled(true);
+ const a=h.add(models,'reuse'),ids=new Set([a.entity.id]);models.sync(ids);h.settle();
+ const initial=h.scene.frameState.commandList[0].owner;assert.equal(models.diagnostics().lodFar,1);
+ models.setAdaptivePressure(2);clock+=2500;h.settle();assert.equal(models.diagnostics().lodUltraFar,1);
+ const before=models.diagnostics();assert.ok(before.lodCachedChunks>0);
+ assert.ok(!h.scene.frameState.commandList.some(c=>c.owner===initial),'parked batch emits no commands');
+ models.setAdaptivePressure(0);clock+=2500;h.settle();
+ assert.equal(models.diagnostics().lodCacheHits,1);assert.equal(models.diagnostics().chunkBuilds,before.chunkBuilds);
+ assert.ok(h.scene.frameState.commandList.some(c=>c.owner===initial));
+ models.remove(a.entity);models.sync(new Set());h.settle();assert.equal(models.diagnostics().lodCachedChunks,0);models.dispose();assert.equal(h.primitives.length,0);
+});

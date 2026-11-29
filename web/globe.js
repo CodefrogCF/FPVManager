@@ -1285,18 +1285,18 @@ function postToFlutter(message) {
         const bridgeFlightActive=()=>Boolean(navigationActive()||flyer?.pending||routePlayback?.active);
         const mobileBridgeBudget=/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')||
             (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
-        let bridgeFrameMs=16.7,bridgeLastFrame=null;
+        let bridgeFrameMs=16.7,bridgeLastGap=16.7,bridgeLastFrame=null;
         viewer.scene.postRender?.addEventListener?.(()=>{
             const current=performance.now();
             if(bridgeFlightActive()&&bridgeLastFrame!==null){const elapsed=current-bridgeLastFrame;
-                if(elapsed>0&&elapsed<250)bridgeFrameMs=bridgeFrameMs*.85+elapsed*.15;
-            }else bridgeFrameMs=16.7;
+                if(elapsed>0){bridgeLastGap=elapsed;if(elapsed<250)bridgeFrameMs=bridgeFrameMs*.85+elapsed*.15;}
+            }else{bridgeFrameMs=16.7;bridgeLastGap=16.7;}
             bridgeLastFrame=current;
         });
         let adaptivePressure=0;
         infrastructureScheduler=FPVScenePerformance.createInfrastructureScheduler({
             active:()=>flyer?.active===true&&!flyer.paused&&document.visibilityState!=='hidden',
-            frameMs:()=>bridgeFrameMs,pressure:()=>adaptivePressure,hasBridgeGeometry:()=>bridgeSupports?.hasGeometry?.()===true});
+            frameMs:()=>bridgeFrameMs,frameGapMs:()=>bridgeLastGap,targetFps:()=>adaptive?.snapshot?.().effectiveTargetFps??60,pressure:()=>adaptivePressure,hasBridgeGeometry:()=>bridgeSupports?.hasGeometry?.()===true});
         viewer.scene.preUpdate.addEventListener(()=>infrastructureScheduler.beginFrame());
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
             scheduler:infrastructureScheduler,initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
@@ -1387,7 +1387,13 @@ function postToFlutter(message) {
                 source:'BAZL aviation obstacles'})});
         obstacleViewportTracker = FPVObstacles.createViewportTracker(viewer);
         obstacleViewportKey = null;
-        viewer.camera.moveEnd.addEventListener(publishObstacleViewport);
+        viewer.camera.moveEnd.addEventListener(()=>publishObstacleViewport());
+        let obstaclePublishAt=-Infinity;
+        viewer.scene.postRender.addEventListener(()=>{
+            if((flyer?.active||flyer?.pending)&&performance.now()-obstaclePublishAt>=2000){
+                obstaclePublishAt=performance.now();publishObstacleViewport();
+            }
+        });
         // Zooming back can finish before local terrain arrives. Re-evaluate
         // as tiles arrive even when the camera no longer moves. The publisher
         // coalesces identical regions; unrelated pending tiles need not finish.
@@ -1505,6 +1511,7 @@ function postToFlutter(message) {
                 applyFlightTime(requestedFlightTime??undefined);
                 signal.throwIfAborted();
                 sceneEnvironment.prepareGraphics();
+                publishObstacleViewport();
                 // The spawn pose is installed before graphics preparation.
                 // Start bridge preparation concurrently with shader warmup;
                 // never delay flight controls awaiting optional bridge data.
@@ -1582,7 +1589,7 @@ function postToFlutter(message) {
                 cameraSlider.value=String(state.cameraTiltDegrees);cameraValue.textContent=`${state.cameraTiltDegrees}°`;
                 cameraFovSlider.value=String(state.cameraFovDegrees);cameraFovValue.textContent=`${state.cameraFovDegrees}°`;
             }
-            if(mode==='flight'&&state.graphicsProfile)graphicsSelect.value=state.graphicsProfile;
+            if(mode==='flight'&&state.graphicsProfile){graphicsSelect.value=state.graphicsProfile;publishObstacleViewport();}
             if(!state.active){disposeGroundControls?.reset();terrainInfo(terrainManager.status());}
             if(entering)viewer.canvas.focus();
             disposeGroundControls?.sync();
@@ -2004,7 +2011,14 @@ function postToFlutter(message) {
 
     function publishObstacleViewport(force = false) {
         if (!rendererReady || !activeViewer) return;
-        const bounds = obstacleViewportTracker?.(navigationActive());
+        const flight=flyer?.active===true||flyer?.pending===true;
+        const bounds = obstacleViewportTracker?.(flight||navigationActive());
+        if(bounds&&flight){const camera=activeViewer.camera,p=camera.positionCartographic;
+            if(p&&Number.isFinite(camera.heading))Object.assign(bounds,{
+                focusLongitude:Math.round((flyer.position?.longitude??Cesium.Math.toDegrees(p.longitude))*500)/500,
+                focusLatitude:Math.round((flyer.position?.latitude??Cesium.Math.toDegrees(p.latitude))*1000)/1000,
+                focusHeading:Math.round(camera.heading/(Math.PI/9))*(Math.PI/9),quality:flyer.graphicsProfile==='quality'});
+        }
         if (bounds) {
             const key = JSON.stringify(bounds);
             if (force || key !== obstacleViewportKey) {

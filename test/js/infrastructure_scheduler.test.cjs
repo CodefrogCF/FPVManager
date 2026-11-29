@@ -28,3 +28,14 @@ test('initial bridge discovery receives a shorter deadline even during active RF
  let t=0;const s=create({now:()=>t,frameMs:()=>80,hasBridgeGeometry:()=>false});const release=s.reserveRadio();
  s.beginFrame();assert.equal(s.admit('bridgePick'),false);t=100;s.beginFrame();assert.equal(s.admit('bridgePick'),true);release();
 });
+
+
+test('sustained measured headroom admits additional independent lanes; slow frames revoke it',()=>{
+ let t=0,frame=10;const s=create({now:()=>t,frameMs:()=>frame});s.setDiagnosticsEnabled(true);
+ for(let i=0;i<30;i++){t+=10;s.beginFrame();}
+ assert.ok(s.diagnostics().admissionLimit>1);
+ assert.equal(s.admit('obstacleGeometry'),true);s.record('obstacleGeometry',1);
+ assert.equal(s.admit('terrainRefinement'),true);
+ assert.equal(s.admit('terrainRefinement'),false,'one admission per lane');
+ frame=40;t+=40;s.beginFrame();assert.equal(s.diagnostics().admissionLimit,1);
+});

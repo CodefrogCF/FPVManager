@@ -127,7 +127,7 @@
             average=average?average*.75+cost*.25:cost;
             // Bound recovery to avoid starvation. More expensive picks and
             // slow frames leave more time for ordinary visible rendering.
-            const recovery=Math.min(120,Math.max(0,average*(mobile?2:1)-8,
+            const recovery=Math.min(120,Math.max(0,average*(frameMs()<13?0.65:mobile?2:1)-8,
                 Math.min(60,Math.max(0,frameMs()-16.7))));
             next=now()+(hasGeometry()?Math.min(120,recovery+Math.max(0,Math.min(2,adaptivePressure()))*20):Math.min(16,recovery));
         },async wait(signal){

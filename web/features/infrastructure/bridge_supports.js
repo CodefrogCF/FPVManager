@@ -109,7 +109,7 @@
         const features=Array.isArray(input)?input:input?.type==='FeatureCollection'?input.features:[];
         const bridges=[],piers=[];
         if(!Array.isArray(features))return {bridges,piers};
-        for(const [index,feature] of features.slice(0,1200).entries()){
+        for(const [index,feature] of features.slice(0,3600).entries()){
             const properties={elevationReference,...(feature?.properties||{}),...(feature?.tags||{})},tags=properties.tags||properties;
             if(feature?.sourceType==='BRIDGE'&&feature.supportOnly!==true&&Array.isArray(feature.parts)){
                 for(const [part,piece] of feature.parts.slice(0,16).entries()){
