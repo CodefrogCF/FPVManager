@@ -1,5 +1,74 @@
 # Changelog
 
+## [0.20.45] - unreleased
+
+### Benchmark coverage equivalence and regression reports
+
+- Introduce local comparison of multiple benchmark exports.
+- Validate dynamics, rendering conditions and measurement equivalence.
+- Compare canonical obstacle identities and geometry fingerprints.
+- Compare computed and published bridge support geometry.
+- Separate functional regressions from performance regression candidates.
+- Preserve independent collision-event and sustained-flight metrics.
+- Introduce benchmark comparison UI and command-line tooling.
+
+## [0.20.44] - unreleased
+
+### Thermal and device resource diagnostics
+
+- Introduce Android thermal status monitoring.
+- Record process memory and available system memory.
+- Record accessible CPU and GPU frequencies.
+- Record active display refresh rate.
+- Collect resource diagnostics using bounded background sampling.
+- Preserve unavailable measurements as null.
+- Separate warmup and measured-flight resource diagnostics.
+
+## [0.20.43] - unreleased
+
+### Multi-distance geographic RF and failsafe benchmarks
+
+- Introduce independent geographic RF distance matrices.
+- Support simulated station distances from 100 m to 10 km.
+- Select candidate ground stations using terrain profiles.
+- Validate live RF evidence against the requested station distance.
+- Introduce geographic Failsafe Hold and GPS Rescue activation tests.
+- Preserve independent controlled RF regression scenarios.
+- Reject missing or insufficient geographic evidence.
+- Retain the existing eight-case Acro benchmark matrix.
+
+## [0.20.42] - unreleased
+
+### Spatially scoped bridge residency and query reuse
+
+- Scope bridge residency observations to relevant tile bounds.
+- Introduce bounded reuse of confirmed native ray observations.
+- Reduce redundant deck queries within discovery batches.
+- Preserve independent bridge height validation.
+- Export computed and published bridge support geometry.
+
+## [0.20.41] - unreleased
+
+### Spatially scoped native collision invalidation
+
+- Restrict collision observation invalidation to relevant tiles.
+- Preserve existing collision freshness and contact consumption rules.
+- Retain conservative fallback for unavailable tile bounds.
+- Track source, exclusion and residency invalidation reasons.
+- Preserve physical collision geometry and accuracy.
+
+
+## [0.20.40] - unreleased
+
+### Stable collision target identity
+
+- Separate immutable mesh identity from world transformations.
+- Introduce bounded translation tolerance for target verification.
+- Export actual collision contact identities and signatures.
+- Reject ambiguous targeted collision contacts.
+- Preserve existing physical collision tolerances.
+- Add terrain refinement identity regression coverage.
+
 ## [0.20.39] - unreleased
 
 ### Native bridge discovery and deck query optimization
@@ -73,16 +142,12 @@
 
 ### Obstacle cache concurrency and migration reliability
 
-- Share the native OSINT database server across database
-  clients to reduce concurrent SQLite write conflicts.
+- Share the native OSINT database server across database clients to reduce concurrent SQLite write conflicts.
 - Introduce a bounded SQLite busy timeout.
-- Resolve the active obstacle snapshot atomically during
-  staging cleanup.
-- Preserve readable obstacle snapshots when maintenance
-  or canonical identity migration fails.
+- Resolve the active obstacle snapshot atomically during staging cleanup.
+- Preserve readable obstacle snapshots when maintenance or canonical identity migration fails.
 - Defer incomplete staging cleanup until the next startup.
-- Add regression coverage for failed cache maintenance
-  and subsequent offline migration recovery.
+- Add regression coverage for failed cache maintenance and subsequent offline migration recovery.
 
 ## [0.20.32] - unreleased
 

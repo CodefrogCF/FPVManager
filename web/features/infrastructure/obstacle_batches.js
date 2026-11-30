@@ -120,7 +120,7 @@
             // their cell membership are retained even while visuals rebuild.
             for(const item of items){const sig=item.physicalSignature??item.signature;let r=records.get(item.id);
                 if(r?.sig!==sig){const mesh=physicalTemplate(item.t),radius=mesh.extent*item.entry.agl;
-                    r={sig,mesh,scale:item.entry.agl,entity:item.entity,position:arr(item.position),radius,inverse:C.Matrix4.inverse(modelMatrix(C,item.position,item.entry.agl),new C.Matrix4()),cells:[]};
+                    r={id:item.id,sig,mesh,scale:item.entry.agl,entity:item.entity,position:arr(item.position),radius,inverse:C.Matrix4.inverse(modelMatrix(C,item.position,item.entry.agl),new C.Matrix4()),cells:[]};
                     cells(r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),key=>r.cells.push(key));
                     changed=true;if(metrics)metrics.builds++;
                 }else if(metrics)metrics.reusedRecords++;
@@ -136,23 +136,23 @@
             if(changed)revision++;
             records=next;if(metrics)metrics.buildMs+=performance.now()-start;
         }
-        function collision(from,to,radius=.25,onlyId=null,excludeId=null){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
+        function collision(from,to,radius=.25,onlyId=null,excludeId=null,contactIds=null){if(!hitTriangle||!records.size||!from||!to||![from.longitude,from.latitude,from.height,to.longitude,to.latitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return false;
             const start=metrics?performance.now():0;if(metrics)metrics.queries++;
             try{const a=C.Cartesian3.fromDegrees(from.longitude,from.latitude,from.height),b=C.Cartesian3.fromDegrees(to.longitude,to.latitude,to.height),p=arr(a),q=arr(b);
                 // Existing simulator sweeps are short; very long requests can
                 // otherwise traverse an unbounded Cartesian volume.
                 if(C.Cartesian3.distance(a,b)>15)return false;
                 const candidates=new Set();cells(p.map((v,i)=>Math.min(v,q[i])-radius),p.map((v,i)=>Math.max(v,q[i])+radius),key=>{for(const r of grid.get(key)??[])candidates.add(r);});
-                for(const r of candidates){if((onlyId!==null&&r!==records.get(onlyId))||(excludeId!==null&&r===records.get(excludeId)))continue;if(!overlaps(p,q,r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),radius))continue;
+                candidateLoop: for(const r of candidates){if((onlyId!==null&&r!==records.get(onlyId))||(excludeId!==null&&r===records.get(excludeId)))continue;if(!overlaps(p,q,r.position.map(v=>v-r.radius),r.position.map(v=>v+r.radius),radius))continue;
                     if(metrics)metrics.candidates++;
                     const local=v=>arr(C.Matrix4.multiplyByPoint(r.inverse,v,new C.Cartesian3())),u=local(a),v=local(b),rr=radius/r.scale,stack=[r.mesh.root];
                     while(stack.length){const n=stack.pop();if(!overlaps(u,v,n.min,n.max,rr))continue;
-                        if(n.items){for(const f of n.items){if(!overlaps(u,v,f.min,f.max,rr))continue;if(metrics)metrics.triangleTests++;if(hitTriangle(u,v,f.tri,rr*rr)){if(metrics)metrics.contacts++;return true;}}}
+                        if(n.items){for(const f of n.items){if(!overlaps(u,v,f.min,f.max,rr))continue;if(metrics)metrics.triangleTests++;if(hitTriangle(u,v,f.tri,rr*rr)){if(metrics)metrics.contacts++;if(contactIds){contactIds.push(r.id);continue candidateLoop;}return true;}}}
                         else stack.push(n.left,n.right);}
-                }return false;
+                }return contactIds?contactIds.length>0:false;
             }finally{if(metrics)metrics.queryMs+=performance.now()-start;}
         }
-        return {replace,collision,available:!!hitTriangle,has:id=>records.has(id),revision:()=>revision,entities:()=>[...records.values()].map(r=>r.entity),
+        return {replace,collision,contactIds(from,to,radius=.25){const ids=[];collision(from,to,radius,null,null,ids);return ids;},available:!!hitTriangle,has:id=>records.has(id),revision:()=>revision,entities:()=>[...records.values()].map(r=>r.entity),
             setDiagnosticsEnabled(v){if(v)metrics??={builds:0,buildMs:0,reusedRecords:0,removedRecords:0,queries:0,queryMs:0,candidates:0,triangleTests:0,contacts:0};else metrics=null;},
             diagnostics(){return metrics?{...metrics,available:!!hitTriangle,objects:records.size,cells:grid.size,triangles:[...records.values()].reduce((n,r)=>n+r.mesh.triangles,0)}:null;}};
     }

@@ -396,3 +396,14 @@ test('new native content bypasses a recent empty profile without relaxing classi
  assert.ok(f.manager.diagnostics().nativeResidencyChanges>old);}
  finally{f.manager.dispose();}
 });
+
+test('bridge ray residency is geodetically scoped and unavailable content stays retryable',()=>{
+    const C=require('../../web/cesium/index.cjs'),p={longitude:8.2,latitude:46.8};
+    const tile=(lon)=>({contentReady:true,content:{},boundingSphere:{center:C.Cartesian3.fromDegrees(lon,p.latitude,2500),radius:2}});
+    const near=tile(p.longitude),far=tile(p.longitude+.1),selected={_selectedTiles:[near,far]};
+    const ids=new WeakMap();let n=0;const id=v=>{if(!ids.has(v))ids.set(v,++n);return ids.get(v);};
+    const scope=()=>B.nativeTileScope(C,selected,p,id);
+    const first=scope();assert.ok(first);far.content={};assert.equal(scope(),first);
+    near.content={};assert.notEqual(scope(),first);near.contentReady=false;assert.equal(scope(),null);
+    near.contentReady=true;delete far.boundingSphere;assert.equal(scope(),null);
+});

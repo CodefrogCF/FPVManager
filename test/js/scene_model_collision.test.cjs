@@ -141,3 +141,19 @@ test('collision profiler counts actual scheduled depth reads and resets without 
     f.advance(150);signature='tile-b';f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),2);
     assert.equal(f.probe.diagnostics().residencyInvalidations,1);f.probe.dispose();
 });
+
+test('scoped collision residency ignores distant replacements but not relevant changes or unknown bounds',()=>{
+    const C=require('../../web/cesium/index.cjs');
+    const {collisionTileScope}=require('../../web/features/scene/scene_environment.js');
+    const point={longitude:8.2,latitude:46.8};
+    const close={contentReady:true,content:{},boundingSphere:{center:C.Cartesian3.fromDegrees(8.2,46.8,2500),radius:2}};
+    const far={contentReady:true,content:{},boundingSphere:{center:C.Cartesian3.fromDegrees(8.3,46.8,2500),radius:2}};
+    const ids=new WeakMap();let n=0;const id=v=>{if(!ids.has(v))ids.set(v,++n);return ids.get(v);};
+    const signature=()=>collisionTileScope(C,[close,far],point,id);
+    const first=signature();assert.equal(first.scoped,true);assert.equal(first.ids.length,1);
+    far.content={};assert.deepEqual(signature(),first);
+    close.content={};assert.notDeepEqual(signature(),first);
+    far.contentReady=false;assert.ok(signature());
+    close.contentReady=false;assert.equal(signature(),null);
+    close.contentReady=true;delete far.boundingSphere;assert.equal(signature(),null,'unknown bounds use conservative full selection');
+});

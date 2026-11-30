@@ -6,6 +6,24 @@
     const types = Object.freeze({TRANSMISSION_LINE:'power-pylon', POLE:'utility-pole',
         MAST:'antenna-mast', TOWER:'lattice-tower', CRANE:'tower-crane', STACK:'chimney',
         WINDMILL:'wind-turbine', CABLE_CAR:'cableway-support', CATENARY:'cableway-support'});
+    const meshIds=new WeakMap();
+    function meshIdentity(item){
+        let fingerprint=meshIds.get(item.t);
+        if(!fingerprint){
+            // Compare the immutable asset and triangle data, not visual LOD or position.
+            let hash=2166136261;
+            for(const array of [item.t.positions,item.t.indices])for(const byte of new Uint8Array(array.buffer,array.byteOffset,array.byteLength))hash=Math.imul(hash^byte,16777619)>>>0;
+            fingerprint=`${item.entry.asset}:${item.t.positions.length}:${item.t.indices.length}:${hash.toString(16)}`;
+            meshIds.set(item.t,fingerprint);
+        }
+        return `${fingerprint}:${item.entry.agl}`;
+    }
+    function targetIdentity(item,target){
+        if(!item||item.key!==target?.featureId)return false;
+        if(!target.meshIdentity||!target.worldPosition)return item.physicalSignature===target.geometrySignature;
+        const p=target.worldPosition,q=item.position;
+        return meshIdentity(item)===target.meshIdentity&&[p.x,p.y,p.z,q.x,q.y,q.z].every(Number.isFinite)&&Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=.01;
+    }
     const range = 6000;
     const maximumRange = 12000;
     // The obstacle feed is the official Swiss BAZL/Skyguide source, NOT an
@@ -211,7 +229,7 @@
                     const horizontal=C.Cartesian3.distance(C.Cartesian3.fromDegrees(point.longitude,point.latitude,geo.height),p);
                     if(horizontal<8||horizontal>180)continue;
                     const score=horizontal+Math.abs(point.height-geo.height)*.5;
-                    if(!best||score<best.score)best={score,featureId:i.key,triangle:n/3,longitude:geo.longitude*180/Math.PI,latitude:geo.latitude*180/Math.PI,height:geo.height,baseHeight:base.height,geometrySignature:i.physicalSignature};
+                    if(!best||score<best.score)best={score,featureId:i.key,triangle:n/3,longitude:geo.longitude*180/Math.PI,latitude:geo.latitude*180/Math.PI,height:geo.height,baseHeight:base.height,geometrySignature:i.physicalSignature,meshIdentity:meshIdentity(i),worldPosition:{x:i.position.x,y:i.position.y,z:i.position.z}};
                 }
                 if(best)targets.push(best);
             }
@@ -222,13 +240,20 @@
             benchmarkTargets,
             benchmarkTarget:point=>benchmarkTargets(point)[0]??null,
             benchmarkCorridorBlocked(from,to,allowedTarget=null){
-                const item=allowedTarget&&physicalItems.find(i=>i.key===allowedTarget.featureId&&i.physicalSignature===allowedTarget.geometrySignature);
+                const item=allowedTarget&&physicalItems.find(i=>targetIdentity(i,allowedTarget));
                 return physical?.collision(from,to,.25,null,item?.id??null)===true;
             },
             benchmarkTargetCollision(from,to,target){
-                const item=physicalItems.find(i=>i.key===target?.featureId&&i.physicalSignature===target.geometrySignature);
-                // Ambiguous simultaneous contacts are not proof of the selected target.
-                return !!item&&physical?.collision(from,to,.25,item.id)===true&&physical?.collision(from,to,.25,null,item.id)!==true;
+                return this.benchmarkTargetContact(from,to,target).verified;
+            },
+            benchmarkTargetContact(from,to,target){
+                const ids=new Set(physical?.contactIds(from,to,.25)??[]);
+                const contacts=physicalItems.filter(i=>ids.has(i.id));
+                const item=contacts.find(i=>i.key===target?.featureId);
+                const describe=i=>({featureId:i.key,meshIdentity:meshIdentity(i),geometrySignature:i.physicalSignature,
+                    worldPosition:{x:i.position.x,y:i.position.y,z:i.position.z}});
+                return {verified:!!item&&contacts.length===1&&targetIdentity(item,target),hit:!!item,ambiguous:contacts.length>1,
+                    targetFeatureId:target?.featureId??null,contacts:contacts.map(describe)};
             },
             setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,setPriority:ids=>batches?.setPriority(ids),
             preparationStatus(entity){const e=entries.get(entity.id);if(!e)return {visual:false,physical:false};
@@ -261,5 +286,5 @@
             }
         };
     }
-    return {uri,classify,create,range,maximumRange,rangeFor,nearbySite};
+    return {uri,classify,create,range,maximumRange,rangeFor,nearbySite,targetIdentity,meshIdentity};
 });

@@ -849,7 +849,7 @@ function postToFlutter(message) {
                 const snapshot=scenePerformance.snapshot();
                 if(command.protectedObstacleIds===true){
                     if(!benchmarkSession||command.action!=='snapshot')throw Error('Obstacle IDs require benchmark snapshot');
-                    return {...snapshot,benchmarkWindConfiguration:windLayer?.benchmarkConfiguration(),activeFlightBenchmark:flyer.benchmarkStatus(true),protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
+                    return {...snapshot,benchmarkWindConfiguration:windLayer?.benchmarkConfiguration(),bridgeCoverage:bridgeSupports?.benchmarkCoverage?.()??null,activeFlightBenchmark:flyer.benchmarkStatus(true),protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
                 }
                 return snapshot;
             }
@@ -1421,7 +1421,7 @@ function postToFlutter(message) {
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}:${collisionTerrainRevision}`,residencySignature:()=>sceneEnvironment?.collisionResidencySignature()??null,hasVisibleModels:()=>flyer?.active===true&&(
+                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}:${collisionTerrainRevision}`,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
@@ -1668,7 +1668,7 @@ function postToFlutter(message) {
             benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||
                 tunnelVolumes?.intersects(from,to)===true||infrastructureClearance?.collision(from,to)===true||
                 obstacleVectors?.benchmarkCorridorBlocked(from,to,allowed)===true||!!sceneryManager?.collision(from,to),
-            benchmarkTargetCollision:(from,to,target)=>obstacleVectors?.benchmarkTargetCollision(from,to,target)===true,
+            benchmarkTargetCollision:(from,to,target)=>obstacleVectors?.benchmarkTargetCollision(from,to,target)===true,benchmarkTargetContact:(from,to,target)=>obstacleVectors?.benchmarkTargetContact(from,to,target)??null,
             renderedHeight:point=>tunnelVolumes?.floorAt(point)??sceneryManager?.replacementHeight(point,poly=>sceneryReplacement?.terrainMaskActive(poly)===true||regional3D?.terrainMaskActive(poly)===true)??flightRenderer.renderedHeight(point),
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),
             measurePhysicsPhase:(name,call)=>scenePerformance.measurePhysicsPhase(name,call),

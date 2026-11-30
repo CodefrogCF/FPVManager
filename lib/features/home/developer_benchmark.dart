@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 import '../../core/models/flight_route.dart';
+import '../../core/models/signal_settings.dart';
 import '../../core/models/scene_time.dart';
 import '../globe/globe_controller.dart';
 import '../scenery/scenery_asset_provider.dart' show sceneryApplicationVersion;
@@ -14,6 +15,7 @@ import '../signal/live_radio_controller.dart';
 import '../simulation/route_playback.dart';
 import '../simulation/simulation_settings.dart';
 import 'developer_performance_recording.dart';
+import 'developer_device_resources.dart';
 
 /// A/B comparisons deliberately keep the same renderer and warm cache policy.
 /// The infrastructure case toggles the official tileset and its bridge supports,
@@ -34,12 +36,17 @@ class BenchmarkCase {
     this.adaptive = false,
     this.physicsPhases = true,
     this.physicsScenario = 'maneuvers',
+    this.rfDistance,
+    this.rfFailsafe = false,
+    this.rfRescue = false,
   }) : assert((sse == null) == (cacheMiB == null));
   final String id;
   final bool buildings, structures, vegetation, rf, bridgeSupports, gpuTiming;
   final int? sse, cacheMiB;
   final bool adaptive, physicsPhases;
   final String physicsScenario;
+  final int? rfDistance;
+  final bool rfFailsafe, rfRescue;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
   final int bridgeMode;
   final ({bool tunnels, bool vectors, bool models, bool collisions})?
@@ -341,6 +348,58 @@ class BenchmarkCase {
       ),
     ),
   ];
+  // Keep long-range diagnostics independent of the eight-case Acro baseline.
+  static final rfDistanceMatrix = [
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+      BenchmarkCase(
+        'rf-distance-$distance',
+        sse: 24,
+        cacheMiB: 16,
+        physicsScenario: 'ridge-passage',
+        rfDistance: distance,
+        infrastructure: (
+          tunnels: false,
+          vectors: true,
+          models: true,
+          collisions: true,
+        ),
+      ),
+  ];
+  static final rfFailsafeMatrix = [
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+      BenchmarkCase(
+        'rf-hold-$distance',
+        sse: 24,
+        cacheMiB: 16,
+        physicsScenario: 'ridge-passage',
+        rfDistance: distance,
+        rfFailsafe: true,
+        infrastructure: (
+          tunnels: false,
+          vectors: true,
+          models: true,
+          collisions: true,
+        ),
+      ),
+  ];
+  static final rfRescueMatrix = [
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+      BenchmarkCase(
+        'rf-rescue-$distance',
+        sse: 24,
+        cacheMiB: 16,
+        physicsScenario: 'ridge-passage',
+        rfDistance: distance,
+        rfFailsafe: true,
+        rfRescue: true,
+        infrastructure: (
+          tunnels: false,
+          vectors: true,
+          models: true,
+          collisions: true,
+        ),
+      ),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -349,8 +408,17 @@ class BenchmarkCase {
     bool adaptive = false,
     bool physics = false,
     bool acro = false,
+    bool rfDistances = false,
+    bool rfFailsafe = false,
+    bool rfRescue = false,
   }) {
-    final cases = acro
+    final cases = rfRescue
+        ? rfRescueMatrix
+        : rfFailsafe
+        ? rfFailsafeMatrix
+        : rfDistances
+        ? rfDistanceMatrix
+        : acro
         ? acroMatrix
         : physics
         ? physicsMatrix
@@ -427,6 +495,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool adaptiveTuning = false,
     bool physicsTuning = false,
     bool acroPhysics = false,
+    bool rfDistances = false,
+    bool rfFailsafe = false,
+    bool rfRescue = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -438,7 +509,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     if (active ||
         repetitions < 1 ||
         repetitions > 3 ||
-        (acroPhysics && !physicsTuning)) {
+        (acroPhysics && !physicsTuning) ||
+        ((rfDistances || rfFailsafe || rfRescue) && !acroPhysics) ||
+        [rfDistances, rfFailsafe, rfRescue].where((v) => v).length > 1) {
       throw StateError('Invalid benchmark request');
     }
     if ([
@@ -503,7 +576,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (acroPhysics
+        (rfRescue
+            ? BenchmarkCase.rfRescueMatrix.length
+            : rfFailsafe
+            ? BenchmarkCase.rfFailsafeMatrix.length
+            : rfDistances
+            ? BenchmarkCase.rfDistanceMatrix.length
+            : acroPhysics
             ? BenchmarkCase.acroMatrix.length
             : physicsTuning
             ? BenchmarkCase.physicsMatrix.length
@@ -527,7 +606,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     recording.clear();
     status = 'preparing';
     _notify();
+    final resources = DeveloperDeviceResources();
     final metadata = <String, Object?>{
+      'deviceResourceSamplingIntervalMs': 5000,
       'kind': physicsTuning
           ? 'active-flight-physics-benchmark'
           : 'route-playback-benchmark',
@@ -544,7 +625,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': physicsTuning
           ? (acroPhysics
-                ? 'active-acro-physics-v3'
+                ? (rfRescue
+                      ? 'geographic-rf-rescue-v1'
+                      : rfFailsafe
+                      ? 'geographic-rf-hold-v1'
+                      : rfDistances
+                      ? 'geographic-rf-distances-v1'
+                      : 'active-acro-physics-v4')
                 : 'active-flight-physics-v1')
           : adaptiveTuning
           ? 'adaptive-rendering-v6'
@@ -590,7 +677,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
-      'rfPolicy': 'same-profile-spawn-station',
+      'rfPolicy': rfDistances || rfFailsafe || rfRescue
+          ? 'same-profile-remote-station'
+          : 'same-profile-spawn-station',
       if (physicsTuning) 'rfProfiles': originalRadio.rfProfiles.toJson(),
       'rfProfileSha256': sha256
           .convert(utf8.encode(jsonEncode(originalRadio.rfProfiles.toJson())))
@@ -641,6 +730,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           adaptive: adaptiveTuning,
           physics: physicsTuning,
           acro: acroPhysics,
+          rfDistances: rfDistances,
+          rfFailsafe: rfFailsafe,
+          rfRescue: rfRescue,
         )) {
           check();
           runIndex++;
@@ -656,6 +748,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'adaptiveRequested': variant.adaptive,
             if (physicsTuning) 'physicsPhasesRequested': variant.physicsPhases,
             if (acroPhysics) 'physicsScenario': variant.physicsScenario,
+            if (variant.rfDistance != null)
+              'requestedRfDistanceMeters': variant.rfDistance,
+            if (variant.rfFailsafe) 'liveFailsafeRequested': true,
+            if (variant.rfRescue) 'liveGpsRescueRequested': true,
             if (variant.structureTuning != null)
               'structureTuning': variant.structureTuning,
           };
@@ -707,6 +803,42 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             ),
           );
           check();
+          Future<void> configureRemoteStation() async {
+            final scene = await globe.scenePerformance();
+            final endpoint = scene['activeFlightBenchmark'];
+            final plan = endpoint is Map ? endpoint['geographicRfPlan'] : null;
+            final pilot = plan is Map ? plan['pilot'] : null;
+            if (pilot is! Map ||
+                pilot['latitude'] is! num ||
+                pilot['longitude'] is! num) {
+              result.remove('geographicRfStation');
+              await globe.liveRadio.configure(
+                LiveRadioSettings(
+                  enabled: false,
+                  signal: originalRadio.signal,
+                  rfProfiles: originalRadio.rfProfiles,
+                ),
+              );
+              return;
+            }
+            final signal = SignalSettings.fromJson({
+              ...originalRadio.signal.toJson(),
+              'latitude': pilot['latitude'],
+              'longitude': pilot['longitude'],
+            });
+            await globe.liveRadio.configure(
+              LiveRadioSettings(
+                enabled: true,
+                useSpawn: false,
+                signal: signal,
+                rfProfiles: originalRadio.rfProfiles,
+                showGroundStationMarker: originalRadio.showGroundStationMarker,
+                showSignalPath: originalRadio.showSignalPath,
+              ),
+            );
+            result['geographicRfStation'] = pilot;
+          }
+
           // Profile the first pass independently. It is a fresh Structures
           // working set, not a cold HTTP/browser session. Do not freeze during
           // warmup; the frozen A/B variant must finish discovering geometry.
@@ -726,8 +858,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             activePhysics: physicsTuning,
             acroPhysics: acroPhysics,
             physicsScenario: variant.physicsScenario,
+            rfDistance: variant.rfDistance,
+            rfFailsafe: variant.rfFailsafe,
+            rfRescue: variant.rfRescue,
           );
           check();
+          if (variant.rfDistance != null) await configureRemoteStation();
           if (physicsTuning) {
             result['warmupStartup'] = (await globe
                 .scenePerformance())['flightStartup'];
@@ -735,6 +871,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             check();
           }
           final warmClock = Stopwatch()..start();
+          final warmResources = <Map<String, Object?>>[];
           final warmFps = <double>[];
           var warmSamples = 0, warmSupports = 0;
           int? firstSupportMs, firstComputedMs, firstPublishedMs;
@@ -749,6 +886,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             sample: () async {
               final scene = await globe.scenePerformance();
               check();
+              final resource = await resources.sample();
+              if (resource != null) warmResources.add(resource);
               warmSamples++;
               warmInfrastructure = scene['infrastructure'];
               warmAdaptive = scene['adaptiveRendering'];
@@ -826,6 +965,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             },
           );
           result['warmup'] = {
+            'deviceResources': warmResources,
             'sampleCount': warmSamples,
             'medianFps': benchmarkPercentile(warmFps, .5),
             'bridgeGeometrySnapshots': warmSupports,
@@ -861,8 +1001,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               activePhysics: true,
               acroPhysics: acroPhysics,
               physicsScenario: variant.physicsScenario,
+              rfDistance: variant.rfDistance,
+              rfFailsafe: variant.rfFailsafe,
+              rfRescue: variant.rfRescue,
             );
             check();
+            if (variant.rfDistance != null) await configureRemoteStation();
             final startup = await globe.scenePerformance(
               protectedObstacleIds: acroPhysics,
             );
@@ -870,6 +1014,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               result['protectedObstacleIdsStart'] =
                   startup['protectedObstacleIds'];
               result['activeFlightStart'] = startup['activeFlightBenchmark'];
+              result['bridgeCoverageStart'] = startup['bridgeCoverage'];
               result['windConfigurationStart'] =
                   startup['benchmarkWindConfiguration'];
             }
@@ -896,6 +1041,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           );
           check();
           final clock = Stopwatch()..start();
+          final measuredResources = <Map<String, Object?>>[];
           var rfValid = 0,
               rfObstructed = 0,
               rfClear = 0,
@@ -1073,8 +1219,35 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                           : 'clearHeight']
                     : null;
                 final clearance = observation.minimumClearanceMeters;
-                if (geographicRfPhase < 3 &&
-                    stage == expectedStage &&
+                final measuredDistance =
+                    globe.liveRadio.diagnostics['distanceMeters'];
+                final pilot = plan is Map ? plan['pilot'] : null;
+                final transmitter = globe.liveRadio.transmitter;
+                final stationVerified =
+                    variant.rfDistance == null ||
+                    (pilot is Map &&
+                        transmitter != null &&
+                        pilot['latitude'] is num &&
+                        pilot['longitude'] is num &&
+                        (transmitter.latitude - (pilot['latitude'] as num))
+                                .abs() <
+                            .000001 &&
+                        (transmitter.longitude - (pilot['longitude'] as num))
+                                .abs() <
+                            .000001);
+                final distanceVerified =
+                    variant.rfDistance == null ||
+                    (measuredDistance is num &&
+                        (measuredDistance - variant.rfDistance!).abs() <= 5);
+                final holdPhase = variant.rfFailsafe && geographicRfPhase == 1;
+                final stageVerified =
+                    stage == expectedStage ||
+                    (holdPhase &&
+                        ['rf-descend', 'rf-blocked-dwell'].contains(stage));
+                if (stationVerified &&
+                    distanceVerified &&
+                    geographicRfPhase < (variant.rfFailsafe ? 2 : 3) &&
+                    stageVerified &&
                     globe.liveRadio.current &&
                     rf['quality'] == 'valid' &&
                     rf['ageMs'] is num &&
@@ -1090,7 +1263,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     point['latitude'] is num &&
                     point['longitude'] is num &&
                     path.altitude != null &&
-                    (path.altitude! - expectedHeight).abs() <= 3 &&
+                    (holdPhase ||
+                        (path.altitude! - expectedHeight).abs() <= 3) &&
                     (path.target.latitude - (point['latitude'] as num)).abs() <=
                         .000035 &&
                     (path.target.longitude - (point['longitude'] as num))
@@ -1119,6 +1293,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     'samples': observation.sampleCount,
                     'maximumSampleGapMeters':
                         observation.maximumSampleGapMeters,
+                    'distanceMeters': measuredDistance,
                   });
                   geographicRfPhase++;
                 }
@@ -1271,9 +1446,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'Benchmark sample limit reached; export partial results',
                 );
               }
+              final resource = await resources.sample();
+              if (resource != null) measuredResources.add(resource);
               recording.add(
                 {
                   ...scene,
+                  'deviceResources': ?resource,
                   'terrainState': globe.terrainState.name,
                   'terrainWarning': globe.terrainResourceWarning,
                   'rf': {
@@ -1295,6 +1473,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'transientRetries',
                       'lastAttemptError',
                       'movementMeters',
+                      'distanceMeters',
                       'los',
                       'attempts',
                       'successes',
@@ -1365,6 +1544,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             if (acroPhysics) {
               result['protectedObstacleIdsEnd'] =
                   finalScene['protectedObstacleIds'];
+              result['bridgeCoverageEnd'] = finalScene['bridgeCoverage'];
               result['windConfigurationEnd'] =
                   finalScene['benchmarkWindConfiguration'];
               if (endpoint is Map &&
@@ -1400,6 +1580,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     ])
                       key: effectiveMapSettings[key],
                     'sceneLayers': variant.layers,
+                    if (variant.rfDistance != null)
+                      'rfStation': result['geographicRfStation'],
                   },
                 );
                 result['effectiveDynamicsSchema'] = 2;
@@ -1438,6 +1620,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           result['sampleCount'] =
               recording.count - (result['firstSample'] as int);
           result['wallMs'] = clock.elapsedMilliseconds;
+          result['deviceResources'] = measuredResources;
           result['rfValidSnapshots'] = rfValid;
           if (acroPhysics) {
             result['rfClearSnapshots'] = rfClear;
@@ -1451,7 +1634,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   endpoint['terminalReason'] == 'terrain-contact',
                 'model-approach' =>
                   endpoint['terminalReason'] == 'target-contact',
-                'ridge-passage' => geographicRfPhase == 3,
+                'ridge-passage' =>
+                  variant.rfFailsafe
+                      ? geographicRfPhase == 2 &&
+                            endpoint[variant.rfRescue
+                                    ? 'liveRescueActivationVerified'
+                                    : 'liveFailsafeHoldVerified'] ==
+                                true
+                      : geographicRfPhase == 3,
                 'rf-regression' => endpoint['controlledRfVerified'] == true,
                 _ => endpoint['maneuversVerified'] == true,
               };

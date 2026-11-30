@@ -171,3 +171,15 @@ test('model diagnostics report readiness, known mesh statistics and scoped comma
         models.setDiagnosticsEnabled(true);assert.equal(models.diagnostics().created,0);assert.equal(models.diagnostics().ready,1);
     }finally{models.dispose();}
 });
+
+test('target validation separates immutable mesh identity from bounded terrain refinement',()=>{
+    const t={positions:new Float32Array([0,0,0,0,1,0,1,0,0]),indices:new Uint16Array([0,1,2])};
+    const item={key:'stable-id',entry:{asset:'mast.glb',agl:10},t,position:{x:4380000,y:800000,z:4500000},physicalSignature:'old'};
+    const target={featureId:item.key,meshIdentity:Models.meshIdentity(item),worldPosition:{...item.position},geometrySignature:item.physicalSignature};
+    const refined={...item,position:{...item.position,z:item.position.z+.00094},physicalSignature:'refined'};
+    assert.equal(Models.targetIdentity(refined,target),true);
+    assert.equal(Models.targetIdentity({...refined,position:{...item.position,z:item.position.z+.02}},target),false);
+    assert.equal(Models.targetIdentity({...refined,key:'different'},target),false);
+    assert.equal(Models.targetIdentity({...refined,entry:{...item.entry,agl:11}},target),false);
+    assert.equal(Models.targetIdentity({...refined,t:{...t,indices:new Uint16Array([0,2,1])}},target),false);
+});

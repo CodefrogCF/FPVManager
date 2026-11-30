@@ -1430,6 +1430,9 @@ class GlobeController extends ChangeNotifier {
     bool activePhysics = false,
     bool acroPhysics = false,
     String physicsScenario = 'maneuvers',
+    int? rfDistance,
+    bool rfFailsafe = false,
+    bool rfRescue = false,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1441,6 +1444,11 @@ class GlobeController extends ChangeNotifier {
       if (activePhysics && acroPhysics)
         'physicsInputScript': 'acro-targeted-v2',
       if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
+      if (activePhysics && acroPhysics && rfDistance != null)
+        'benchmarkRfDistance': rfDistance,
+      if (activePhysics && acroPhysics && rfFailsafe)
+        'benchmarkRfFailsafe': true,
+      if (activePhysics && acroPhysics && rfRescue) 'benchmarkRfRescue': true,
       if (activePhysics && acroPhysics)
         'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
     }, timeout: _bridge.options.terrainTimeout);

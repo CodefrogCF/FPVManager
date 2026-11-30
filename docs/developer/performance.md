@@ -772,3 +772,41 @@ legacy snapshots remain usable if migration fails. Dataset fingerprints and
 per-feature geometry/content hashes are exported with acknowledged protected
 reports. Compare matching datasets and poses; pending revisions are not evidence
 of missing geometry. Raw source IDs or changed geometry can still differ.
+
+### Geographic distance matrices and regression comparison (0.20.40–0.20.45)
+
+The eight-case Acro baseline is retained as `active-acro-physics-v4`. Model target
+validation separates canonical object and mesh identity from world translation
+(10 mm diagnostic tolerance; collision physics is unchanged). Native collision
+and bridge observations use local tile/content residency with conservative
+fallbacks when bounds are unavailable. Bridge exports include computed and
+published endpoint support geometry.
+
+The developer benchmark dialog provides independent RF distance, live Hold and
+live GPS Rescue matrices, each with 100, 500, 1000, 3000, 5000 and 10000 m
+requested station offsets. Live evidence must confirm the station, distance,
+fresh terrain assessments and required state sequence. No corridor or missing
+evidence is `not-exercised`, not a successful test. GPS Rescue measures
+activation and climb, not a complete multi-kilometre return or landing.
+
+Android resource snapshots are collected at most every five seconds in a
+background worker. Thermal status (API 29+), app PSS, available system memory,
+active display mode and readable CPU/GPU frequencies are best-effort. Denied
+or unsupported values remain null; app PSS excludes the separate WebView
+renderer. No root permissions are required.
+
+Use **Compare JSON** in the benchmark dialog to select a baseline and up to
+three candidates, or run the local CLI:
+
+```sh
+dart run tool/benchmarks/compare_device_exports.dart baseline.json candidate.json
+```
+
+The comparison separates functional evidence from timing equivalence. Rendering
+settings, dynamics, duration, verified obstacle endpoints and bridge coverage
+must match before automatic timing regression candidates are flagged. Raw
+per-run deltas remain available when coverage is unknown. A 10% change is a
+screening threshold, not statistical significance; bridge endpoint observations
+are not a survey of all real-world bridges. Collision events are never pooled
+with sustained-flight measurements. Older exports without bridge endpoint
+snapshots cannot establish strict bridge coverage equivalence.

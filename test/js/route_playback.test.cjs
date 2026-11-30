@@ -355,7 +355,7 @@ test('targeted Acro climbs before performing real roll and flip, independent of 
     async function run(fps,scenario='maneuvers',target=null,limit=50,options={}){
         const ground=options.ground??(()=>1000);
         const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:limit,benchmark:true,activePhysics:true,activeAcroBenchmark:true,
-            physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,benchmarkAntennaHeight:2,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
+            physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,benchmarkAntennaHeight:2,benchmarkRfDistance:options.rfDistance,settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40}});
         const sim=createSimulator({sampleHeight:async p=>ground(p),renderedHeight:ground,benchmarkTerrainProfile:options.profile??(async points=>points.map(ground)),
             benchmarkModelTarget:()=>target,benchmarkTargetCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6,
             modeledCollision:(_from,to)=>target&&distance(to,target)<.6&&Math.abs(to.height-target.height)<.6?'obstacle':false,
@@ -384,6 +384,11 @@ test('targeted Acro climbs before performing real roll and flip, independent of 
     const unsafe=await run(60,'model-approach',target,50,{profile:async()=>[]});assert.equal(unsafe.stage,'no-safe-approach');assert.equal(unsafe.targetContactSteps,0);
     const flatRf=await run(60,'ridge-passage');assert.equal(flatRf.stage,'no-rf-corridor');
     const ridge=await run(60,'ridge-passage',null,50,{ground:p=>1000+12*Math.max(0,1-Math.abs(distance(p,a)-30)/10)});assert.ok(ridge.geographicRfPlan);assert.ok(ridge.events.some(e=>e.stage==='rf-blocked-dwell'));
+    const remoteFlat=await run(60,'ridge-passage',null,50,{rfDistance:500});assert.equal(remoteFlat.geographicRfPlan,null);
+    const remote=await run(60,'ridge-passage',null,50,{rfDistance:500,ground:p=>1000+18*Math.max(0,1-Math.abs(distance(p,a)-250)/30)});
+    assert.ok(remote.geographicRfPlan);assert.equal(remote.geographicRfPlan.rangeMeters,500);
+    assert.ok(Math.abs(distance(remote.geographicRfPlan.pilot,a)-500)<1);
+    assert.ok(remote.events.some(e=>e.stage==='rf-blocked-dwell'));assert.equal(remote.contacts,0);
     const missing=await run(60,'model-approach');assert.equal(missing.stage,'no-target');assert.equal(missing.targetContactSteps,0);
     const rf=await run(60,'rf-regression');assert.ok(rf.rfFixture.clearLink.quality>.45);assert.equal(rf.rfFixture.obstructedLink.quality,0);assert.equal(rf.controlledRfVerified,true);assert.ok(rf.failsafeSteps>0);
 });

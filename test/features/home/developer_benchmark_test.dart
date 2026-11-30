@@ -7,6 +7,40 @@ import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
   test(
+    'distance, hold and rescue matrices preserve independent Acro baseline',
+    () {
+      for (final matrix in [
+        BenchmarkCase.rfDistanceMatrix,
+        BenchmarkCase.rfFailsafeMatrix,
+        BenchmarkCase.rfRescueMatrix,
+      ]) {
+        expect(matrix.map((c) => c.rfDistance), [
+          100,
+          500,
+          1000,
+          3000,
+          5000,
+          10000,
+        ]);
+        expect(matrix.every((c) => c.rf && !c.adaptive), isTrue);
+      }
+      expect(
+        BenchmarkCase.rfDistanceMatrix.every((c) => !c.rfFailsafe),
+        isTrue,
+      );
+      expect(
+        BenchmarkCase.rfFailsafeMatrix.every(
+          (c) => c.rfFailsafe && !c.rfRescue,
+        ),
+        isTrue,
+      );
+      expect(
+        BenchmarkCase.rfRescueMatrix.every((c) => c.rfFailsafe && c.rfRescue),
+        isTrue,
+      );
+    },
+  );
+  test(
     'dynamics fingerprint ignores presentation but preserves physical settings',
     () {
       String hash(Map<String, dynamic> config, {bool collisions = true}) =>

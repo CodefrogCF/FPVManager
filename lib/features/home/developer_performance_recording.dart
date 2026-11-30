@@ -54,7 +54,8 @@ class DeveloperPerformanceRecording {
       } else if (value == null &&
           (prefix.startsWith('infrastructure.') ||
               prefix.startsWith('bridgeSupports.') ||
-              prefix.startsWith('adaptiveRendering.'))) {
+              prefix.startsWith('adaptiveRendering.') ||
+              prefix.startsWith('deviceResources.'))) {
         // Explicitly unavailable; null in JSON and blank in CSV.
         row[prefix] = null;
       } else if (value is num && value.isFinite || value is bool) {
@@ -76,6 +77,7 @@ class DeveloperPerformanceRecording {
             'bridgeSupports.lastRemovalReason',
             'bridgeSupports.supportAudit',
             'rf.quality',
+            'rf.los',
             'rf.provider',
             'rf.error',
             'rf.lastAttemptError',
@@ -107,6 +109,7 @@ class DeveloperPerformanceRecording {
       'animationCadence',
       'canvas',
       'renderer',
+      'deviceResources',
       'physicsStep',
       'physicsPhases',
       'physicsPhaseTiming',

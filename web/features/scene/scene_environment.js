@@ -66,6 +66,24 @@
                 ${detail?'fpvBuildingDetail(fsInput, material);':''}
             }`};
     }
+    function collisionTileScope(C,tiles,point,id){
+        if(!Array.isArray(tiles)||!tiles.length||tiles.length>512)return null;
+        const origin=point&&C.Cartesian3?.fromDegrees?.(point.longitude,point.latitude,0);
+        const upper=point&&C.Cartesian3?.fromDegrees?.(point.longitude,point.latitude,1);
+        const dx=upper&&origin?upper.x-origin.x:NaN,dy=upper&&origin?upper.y-origin.y:NaN,dz=upper&&origin?upper.z-origin.z:NaN;
+        const norm=Math.hypot(dx,dy,dz);
+        const scoped=norm>.5&&tiles.every(tile=>{const s=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere;return s?.center&&[s.center.x,s.center.y,s.center.z,s.radius].every(Number.isFinite)&&s.radius>=0;});
+        const ids=[];
+        for(const tile of tiles){
+            if(scoped){const s=tile.boundingSphere??tile.boundingVolume.boundingSphere,c=s.center;
+                const x=c.x-origin.x,y=c.y-origin.y,z=c.z-origin.z,t=(x*dx+y*dy+z*dz)/norm;
+                if(Math.hypot(x-t*dx/norm,y-t*dy/norm,z-t*dz/norm)>s.radius+10)continue;
+            }
+            if(tile?.contentReady!==true||!tile.content)return null;
+            ids.push(`${id(tile)}:${id(tile.content)}`);
+        }
+        return {ids:ids.sort(),scoped};
+    }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
         getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,now=()=>Date.now()}={}){
@@ -361,20 +379,16 @@
             hasVisibleModels(){return Object.values(layers).some(l=>l.tileset?.show===true);},
             // Selected tile/content identity, not merely ready-tile count. Fail
             // closed when Cesium cannot expose a complete bounded selection.
-            collisionResidencySignature(){
-                const values=[];
+            collisionResidencySignature(point){
+                const values=[];let relevant=0;
                 for(const [key,l] of Object.entries(layers)){
                     if(l.tileset?.show!==true)continue;
-                    const t=l.tileset,tiles=t._selectedTiles;
-                    if(!Array.isArray(tiles)||!tiles.length||tiles.length>512)return null;
-                    const ids=[];
-                    for(const tile of tiles){
-                        if(tile?.contentReady!==true||!tile.content)return null;
-                        ids.push(`${collisionId(tile)}:${collisionId(tile.content)}`);
-                    }
-                    values.push(`${key}:${collisionId(t)}:${l.revision}:${ids.sort().join(',')}`);
+                    const t=l.tileset,scope=collisionTileScope(C,t._selectedTiles,point,collisionId);
+                    if(!scope)return null;
+                    relevant+=scope.ids.length;
+                    values.push(`${key}:${collisionId(t)}:${l.revision}:${scope.scoped?'local':'full'}:${scope.ids.join(',')}`);
                 }
-                return values.length?values.join('|'):null;
+                return relevant?values.join('|'):null;
             },
             prepareGraphics(){
                 if(disposed||!Object.values(layers).some(l=>l.requested))return;
@@ -556,7 +570,7 @@
         mode.addEventListener('change',change);value.addEventListener('change',change);
         update({enabled:false});return {update};
     }
-    return {sources,budgets,time,create,bindTimeControls,modelPortalShaderOptions};
+    return {sources,budgets,time,create,bindTimeControls,modelPortalShaderOptions,collisionTileScope};
 });
 
 
@@ -4702,7 +4716,7 @@
         let physicsFrame=false,frameSupported,frameExclusionRevision;
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0};else metrics=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0};else metrics=null;}
         function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached}:null;}
         const horizontalDistance=(a,b)=>Math.hypot((a.longitude-b.longitude)*111320*
             Math.cos((a.latitude+b.latitude)*Math.PI/360),(a.latitude-b.latitude)*111320);
@@ -4733,9 +4747,9 @@
             if(!target||!supported()||now()<nextSampleAt)return;
             if(exclusionRevision()!==lastExclusionRevision){cached=null;nextSampleAt=-Infinity;return;}
             const time=now(),d=metrics;
-            const signature=residencySignature();
+            const signature=residencySignature(target);if(signature===null&&d)d.unknownResidencySamples++;
             const revision=exclusionRevision();
-            if(cached&&cached.residency!==null&&signature!==cached.residency){cached=null;if(d)d.residencyInvalidations++;}
+            if(cached&&cached.residency!==null&&residencySignature(cached)!==cached.residency){cached=null;if(d)d.residencyInvalidations++;}
             // Never extend freshness or transfer a sampled height sideways.
             // A consumed contact, changed source or unknown identity always
             // follows the existing native probe path.
@@ -4751,7 +4765,9 @@
                 const sampled=now();lastSampleMs=Math.max(0,sampled-time);samples++;
                 nextSampleAt=sampled+Math.min(MAX_INTERVAL_MS,
                     Math.max(MIN_INTERVAL_MS,lastSampleMs*12));
-                cached=Number.isFinite(top)&&Number.isFinite(ground)?
+                const unchanged=signature===null||residencySignature(target)===signature;
+                if(!unchanged&&d)d.residencyInvalidations++;
+                cached=unchanged&&Number.isFinite(top)&&Number.isFinite(ground)?
                     {...target,top,ground,at:sampled,residency:signature,revision}:null;
             }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{const cost=Math.max(0,now()-time);if(d)d.pickMs+=cost;scheduler?.critical(cost);}
         }
@@ -4774,7 +4790,7 @@
         }
         function collision(from,to,radius=.25){
             if(metrics)metrics.queries++;
-            const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
+            const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){if(cached&&metrics)metrics.exclusionInvalidations++;lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
             if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
                 !from||!to||![from.latitude,from.longitude,from.height,
                     to.latitude,to.longitude,to.height].every(Number.isFinite))return false;
@@ -4798,7 +4814,7 @@
                     // Preserve the existing one-contact-per-probe policy. A
                     // cached uncertain surface must not repeatedly brake every
                     // recovery step and trap a drone that starts on that band.
-                    if(cached.residency!==null&&residencySignature()!==cached.residency){
+                    if(cached.residency!==null&&residencySignature(cached)!==cached.residency){
                         cached=null;nextSampleAt=-Infinity;requested={latitude:to.latitude,longitude:to.longitude};
                         if(metrics)metrics.residencyInvalidations++;if(!removePost)schedule();return false;
                     }

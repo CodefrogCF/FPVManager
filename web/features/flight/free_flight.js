@@ -89,7 +89,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -223,7 +223,29 @@
                     break;
                 }
             }
-            if(scenario==='ridge-passage'){
+            if(scenario==='ridge-passage'&&benchmarkScript.rfDistance){
+                const dist=benchmarkScript.rfDistance,antenna=benchmarkScript.antennaHeight;
+                if([100,500,1000,3000,5000,10000].includes(dist)&&Number.isFinite(antenna)){
+                    const count=Math.ceil(dist/Math.max(5,dist/256)),spacing=dist/count;
+                    const rays=Array.from({length:4},(_,i)=>{const direction=benchmarkScript.heading+i*Math.PI/2;
+                        return Array.from({length:count+1},(_,j)=>move(spawn,Math.cos(direction)*spacing*(count-j),Math.sin(direction)*spacing*(count-j)));});
+                    let best=null;
+                    for(const ray of rays){
+                        const heights=await profile(ray);if(!heights)continue;
+                        const pilot=heights[0]+antenna,blocked=Math.max(ground,heights.at(-1))+12;
+                        let required=-Infinity;
+                        for(let k=1;k<count;k++){const f=k/count,bulge=dist*dist*f*(1-f)/(2*R);
+                            required=Math.max(required,pilot+(heights[k]+bulge-pilot)/f);}
+                        const clear=Math.max(height,blocked+10,required+10);
+                        const estimate=Math.max(0,clear-height)/config.climbSpeed+2*(clear-blocked)/config.climbSpeed+12;
+                        if(required-blocked<5||clear-homeHeight>350||estimate>=benchmarkScript.steps/config.physicsStepHz-3)continue;
+                        if(!best||estimate<best.estimatedSeconds)best={point:{...spawn},pilot:ray[0],clearHeight:clear,blockedHeight:blocked,rangeMeters:dist,
+                            estimatedSeconds:estimate,antennaHeight:antenna,sampledOcclusionMeters:required-blocked,sampleSpacingMeters:spacing,profile:heights,remoteStation:true,pilotGround:heights[0]};
+                    }
+                    benchmarkV2.geographicRfPlan=best;
+                    if(best&&benchmarkScript.rfRescue){spawn={...best.pilot};homeHeight=best.pilotGround;}
+                }
+            }else if(scenario==='ridge-passage'){
                 // Search a bounded radial terrain profile about the actual benchmark
                 // spawn station. Geometry preflight is only a candidate, never RF evidence.
                 const speed=Math.min(config.maxSpeed,12),climb=config.climbSpeed,seconds=benchmarkScript.steps/config.physicsStepHz;
@@ -275,18 +297,19 @@
                 if(agl===null){guidanceAt(position,Math.max(height,plan.clearHeight),0);return;}
                 const safeHeight=Math.max(plan.clearHeight,ground+8);
                 const elapsed=(benchmarkSteps-b.stageStep)/config.physicsStepHz;
+                if(benchmarkScript.rfFailsafe&&b.liveHold){guidanceAt(b.holdPosition,b.holdPosition.height,4);return;}
                 if(b.stage==='rf-climb'){
-                    guidanceAt(spawn,plan.clearHeight);
-                    if(height>=plan.clearHeight-1&&Math.abs(velocity.up)<2)benchmarkStage('rf-outbound');
+                    guidanceAt(plan.remoteStation?plan.point:spawn,plan.clearHeight);
+                    if(height>=plan.clearHeight-1&&Math.abs(velocity.up)<2)benchmarkStage(plan.remoteStation?'rf-clear-dwell':'rf-outbound');
                 }else if(b.stage==='rf-outbound'){
                     guidanceAt(plan.point,safeHeight,12);
                     if(distance(position,plan.point)<3&&Math.hypot(velocity.north,velocity.east)<2)benchmarkStage('rf-clear-dwell');
                 }else if(b.stage==='rf-clear-dwell'){
-                    guidanceAt(plan.point,plan.clearHeight);if(elapsed>=3)benchmarkStage('rf-descend');
+                    guidanceAt(plan.point,plan.clearHeight);if(elapsed>=(plan.remoteStation?5:3))benchmarkStage('rf-descend');
                 }else if(b.stage==='rf-descend'){
                     guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(Math.abs(height-plan.blockedHeight)<1.5)benchmarkStage('rf-blocked-dwell');
                 }else if(b.stage==='rf-blocked-dwell'){
-                    guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(elapsed>=4)benchmarkStage('rf-recover');
+                    guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(elapsed>=(plan.remoteStation?6:4))benchmarkStage('rf-recover');
                 }else guidanceAt(plan.point,plan.clearHeight);
                 return;
             }
@@ -1060,6 +1083,13 @@
                 distanceToHome:spawn&&position?distance(spawn,position):null,batteryInsufficient:insufficientRescueBattery()});
             if(benchmarkV2){
                 if(fs.phase!==benchmarkV2.lastFailsafePhase){event('failsafe-phase',{phase:fs.phase,controlSource:benchmarkScript.scenario==='rf-regression'?'synthetic-test':'live-rf'});benchmarkV2.lastFailsafePhase=fs.phase;}
+                if(benchmarkScript.rfFailsafe&&fs.phase===(benchmarkScript.rfRescue?'rescueHold':'hold')&&fs.observationQuality==='valid'&&Number.isFinite(fs.rcQuality)&&fs.rcQuality<=config.failsafe.lossThreshold){
+                    if(['rf-descend','rf-blocked-dwell'].includes(benchmarkV2.stage)){if(!benchmarkV2.liveHold){benchmarkV2.holdPosition={...position,height};benchmarkV2.liveActivationStep=benchmarkSteps;benchmarkV2.liveActivationQuality=fs.rcQuality;}benchmarkV2.liveHold=true;}
+                    else if(!benchmarkV2.liveHold)benchmarkV2.rfPremature=true;
+                }
+                if(benchmarkScript.rfRescue&&benchmarkV2.liveHold&&['climb','turn','return','landing','landed'].includes(fs.phase)){
+                    benchmarkV2.liveRescuePhases??=[];if(!benchmarkV2.liveRescuePhases.includes(fs.phase))benchmarkV2.liveRescuePhases.push(fs.phase);
+                }
                 if(benchmarkScript.scenario==='rf-regression'){
                     const t=(benchmarkSteps-1)/config.physicsStepHz;
                     if(fs.active&&t<5.5)benchmarkV2.rfPremature=true;
@@ -1095,7 +1125,11 @@
                 if(benchmarkScript&&outcome.contact){benchmarkContacts++;const kind=outcome.contactKind??lastCollision?.type;if(kind==='terrain')benchmarkTerrainContacts++;else if(kind)benchmarkModelContacts++;
                     if(benchmarkV2){
                         const target=benchmarkV2.target;
-                        if(kind==='obstacle'&&target&&benchmarkV2.stage==='target-final'&&testOrigin&&benchmarkTargetCollision(testOrigin,testDestination,target))benchmarkV2.targetContactSteps++;
+                        if(kind==='obstacle'&&target&&benchmarkV2.stage==='target-final'&&testOrigin){
+                            const contact=benchmarkTargetContact?.(testOrigin,testDestination,target);
+                            benchmarkV2.targetContactEvidence=contact??null;
+                            if(contact?contact.verified:benchmarkTargetCollision(testOrigin,testDestination,target))benchmarkV2.targetContactSteps++;
+                        }
                         if(benchmarkV2.lastContact!==kind)event('contact',{kind:kind??'unknown',targetContact:benchmarkV2.targetContactSteps>0});
                         benchmarkV2.lastContact=kind;
                         if(['terrain-drop','model-approach'].includes(benchmarkScript.scenario)){
@@ -1199,12 +1233,15 @@
         }
         return {start,stop,reset,tick,status,benchmarkStatus:(detail=false)=>benchmarkScript?{script:benchmarkScript.script??'gps-stick-six-phases-v1',scenario:benchmarkScript.scenario??'maneuvers',steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,terrainContactSteps:benchmarkTerrainContacts,modelContactSteps:benchmarkModelContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null,...(benchmarkV2?{
                 ...(detail?{initial:benchmarkV2.initial,simulationConfiguration:benchmarkV2.configuration,events:benchmarkV2.events}:{}),stage:benchmarkV2.stage,
-                ...(detail?{target:benchmarkV2.target,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
+                ...(detail?{target:benchmarkV2.target,targetContactEvidence:benchmarkV2.targetContactEvidence??null,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
                 measurementKind:['terrain-drop','model-approach'].includes(benchmarkScript.scenario)?'collision-event':'sustained-flight',
-                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight},
+                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight},
                 ...(detail?{approachPlan:benchmarkV2.approachPlan}:{}),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,
+                liveFailsafeHoldVerified:benchmarkScript.rfFailsafe===true&&!benchmarkScript.rfRescue&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkContacts===0&&benchmarkBlocked===0,
+                liveRescueActivationVerified:benchmarkScript.rfRescue===true&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkV2.liveRescuePhases?.includes('climb')===true&&benchmarkContacts===0&&benchmarkBlocked===0,
+                ...(detail?{liveActivationStep:benchmarkV2.liveActivationStep??null,liveActivationQuality:benchmarkV2.liveActivationQuality??null,liveRescuePhases:benchmarkV2.liveRescuePhases??[],benchmarkHome:spawn&&{...spawn,height:homeHeight}}:{}),
                 controlledRfVerified:benchmarkScript.scenario==='rf-regression'&&benchmarkV2.rfActivated&&!benchmarkV2.rfPremature&&benchmarkV2.rfRecovered&&failsafe.status().phase==='normal',
                 ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},

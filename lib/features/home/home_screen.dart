@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:file_selector/file_selector.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -53,6 +56,7 @@ import 'home_map_workspace.dart';
 import 'developer_performance_overlay.dart';
 import 'developer_performance_recording.dart';
 import 'developer_benchmark.dart';
+import 'developer_benchmark_comparison.dart';
 import '../scenery/scenery_asset_provider.dart' show sceneryApplicationVersion;
 import 'home_map_status.dart';
 import '../globe/map_floating_surface.dart';
@@ -683,6 +687,31 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 7,
+                        child: Text(
+                          german ? 'RF: 100 m bis 10 km' : 'RF: 100 m to 10 km',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 8,
+                        child: Text(
+                          german
+                              ? 'RF: Live-Failsafe / Hold'
+                              : 'RF: live failsafe / hold',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 9,
+                        child: Text(
+                          german
+                              ? 'RF: GPS-Rescue-Aktivierung'
+                              : 'RF: GPS Rescue activation',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -703,7 +732,19 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 6
+                    matrixSelection == 9
+                        ? (german
+                              ? 'Start in Entfernung zur simulierten Home-Position. Echte RF-Verdeckung, GPS-Rescue-Aktivierung und Steigphase; kein Nachweis einer vollständigen Rückkehr.'
+                              : 'Air-start away from the simulated home. Live RF obstruction, GPS Rescue activation and climb; not a complete return-flight test.')
+                        : matrixSelection == 8
+                        ? (german
+                              ? 'Sechs Distanzen: echte Geländeabschattung und Failsafe-Hold. Keine künstlichen RF-Eingaben; Recovery wird separat geprüft.'
+                              : 'Six distances: live terrain obstruction and failsafe hold. No injected RF inputs; recovery is tested separately.')
+                        : matrixSelection == 7
+                        ? (german
+                              ? 'Sechs unabhängige RF-Distanzen mit versetzter Bodenstation. Geländeverdeckung und Recovery werden live validiert; kein Longrange-Transferflug.'
+                              : 'Six independent RF ranges using a remote ground station. Live terrain obstruction and recovery; no long-distance transit flight.')
+                        : matrixSelection == 6
                         ? (german
                               ? 'Acht Acro-Varianten: Höhengewinn und Manöver, Terrain-Drop, gezielter Modellanflug, Geländekante und kontrollierter RF-Test. 50–60 s je Flug; Zielereignisse werden separat verifiziert.'
                               : 'Eight Acro cases: climb and maneuvers, terrain drop, targeted model approach, ridge passage and controlled RF test. 50–60 s per flight; target events are verified separately.')
@@ -841,6 +882,13 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
           ),
           actions: [
             TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                unawaited(_compareBenchmarkExports());
+              },
+              child: Text(german ? 'JSON vergleichen' : 'Compare JSON'),
+            ),
+            TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(german ? 'Schließen' : 'Close'),
             ),
@@ -899,7 +947,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         discoveryTuning: choice.$3 == 3,
         adaptiveTuning: choice.$3 == 4,
         physicsTuning: choice.$3 >= 5,
-        acroPhysics: choice.$3 == 6,
+        acroPhysics: choice.$3 >= 6,
+        rfDistances: choice.$3 == 7,
+        rfFailsafe: choice.$3 == 8,
+        rfRescue: choice.$3 == 9,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
@@ -991,6 +1042,115 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
       (_globeController.developerOverlayEnabled ||
           _performanceRecording.active ||
           (_physicsValidationEnabled && _globeController.simulationActive));
+
+  Future<void> _compareBenchmarkExports() async {
+    if (!_globeController.developerMenusEnabled ||
+        _benchmark.active ||
+        !mounted) {
+      return;
+    }
+    final german = Localizations.localeOf(context).languageCode == 'de';
+    try {
+      // Select the baseline separately: multi-select order is platform-dependent.
+      const groups = [
+        XTypeGroup(
+          label: 'FPVManager JSON',
+          extensions: ['json'],
+          mimeTypes: ['application/json', 'application/octet-stream'],
+          uniformTypeIdentifiers: ['public.json'],
+        ),
+      ];
+      final baseline = await openFile(
+        acceptedTypeGroups: groups,
+        confirmButtonText: german ? 'Baseline wählen' : 'Select baseline',
+      );
+      if (baseline == null) return;
+      final candidates = await openFiles(
+        acceptedTypeGroups: groups,
+        confirmButtonText: german ? 'Vergleiche wählen' : 'Select candidates',
+      );
+      if (candidates.isEmpty) return;
+      if (candidates.length > 3) {
+        throw const FormatException('Maximum three candidates');
+      }
+      final reports = <Map<String, dynamic>>[];
+      for (final file in [baseline, ...candidates]) {
+        if (await file.length() > benchmarkComparisonMaxBytes) {
+          throw const FormatException('Benchmark too large');
+        }
+        reports.add(
+          await compute(parseBenchmarkForComparison, await file.readAsString()),
+        );
+      }
+      final report = await compute(compareBenchmarkReports, reports);
+      if (!mounted) return;
+      final comparisons = report['comparisons'] as List;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(german ? 'Benchmark-Vergleich' : 'Benchmark comparison'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    german
+                        ? 'Performance-Regressionen nur bei vergleichbaren Bedingungen; Unterschiede sind kein Kausalitätsnachweis.'
+                        : 'Performance regressions require equivalent conditions; differences do not establish causation.',
+                  ),
+                  for (final comparison in comparisons) ...[
+                    const Divider(),
+                    Text(
+                      '${comparison['baselineVersion']} → ${comparison['candidateVersion']}',
+                    ),
+                    for (final row in comparison['cases'] as List)
+                      Text(
+                        '${row['case']}: ${row['comparableRepetitions']} ${german ? 'vergleichbare Wiederholungen' : 'comparable repetitions'} · ${row['metrics']['medianFps'] ?? '—'}',
+                      ),
+                    for (final row in comparison['runs'] as List)
+                      if (row['functionalRegression'] == true)
+                        Text(
+                          '${row['key']}: ${german ? 'funktionale Regression' : 'functional regression'}',
+                        ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(
+                    text: const JsonEncoder.withIndent('  ').convert(report),
+                  ),
+                );
+              },
+              child: Text(german ? 'JSON kopieren' : 'Copy JSON'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(german ? 'Schließen' : 'Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              german
+                  ? 'Benchmark-Vergleich fehlgeschlagen.'
+                  : 'Benchmark comparison failed.',
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   Future<void> _openPerformanceRecording() async {
     if (!_globeController.developerMenusEnabled ||

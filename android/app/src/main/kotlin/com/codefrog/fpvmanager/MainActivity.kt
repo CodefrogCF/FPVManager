@@ -4,6 +4,13 @@ import io.flutter.embedding.android.FlutterActivity
 import android.app.Activity
 import android.content.Intent
 import android.os.StatFs
+import android.os.Build
+import android.os.Debug
+import android.os.PowerManager
+import android.app.ActivityManager
+import android.content.Context
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import android.view.KeyEvent
@@ -25,12 +32,55 @@ class MainActivity : FlutterActivity() {
     private var exportBytes: ByteArray? = null
     private val exportRequest = 58031
 
+    // Developer-only on-demand sampling. No elevated access, identifiers or polling service.
+    private fun readFrequency(path: String): Long? = try {
+        File(path).readText().trim().toLongOrNull()?.takeIf { it > 0 }
+    } catch (_: Exception) { null }
+
+    private val resourceSampling = AtomicBoolean(false)
+    private fun deviceResources(refresh: Double): Map<String, Any?> {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val cpu = (0 until minOf(Runtime.getRuntime().availableProcessors(), 32)).map { core ->
+            readFrequency("/sys/devices/system/cpu/cpu$core/cpufreq/scaling_cur_freq")
+        }
+        // Only use paths with known Hz units; unsupported/denied is null.
+        val gpu = readFrequency("/sys/class/kgsl/kgsl-3d0/gpuclk")
+        return mapOf(
+            "thermalStatus" to if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else null,
+            "processPssKiB" to Debug.getPss(),
+            "systemAvailableBytes" to memory.availMem,
+            "systemTotalBytes" to memory.totalMem,
+            "systemLowMemory" to memory.lowMemory,
+            "displayRefreshHz" to refresh.takeIf { it.isFinite() && it > 0 },
+            "cpuReadableCores" to cpu.count { it != null },
+            "cpuMinKHz" to cpu.filterNotNull().minOrNull(),
+            "cpuMaxKHz" to cpu.filterNotNull().maxOrNull(),
+            "gpuHz" to gpu
+        )
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         roadNavigation?.dispose()
         roadNavigation = RoadNavigationHandler(this, flutterEngine.dartExecutor.binaryMessenger)
         navigationInput?.dispose()
         navigationInput = NavigationInputHandler(this,flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "com.codefrog.fpvmanager/device_resources").setMethodCallHandler { call, result ->
+            if (call.method != "sample") result.notImplemented()
+            else if (!resourceSampling.compareAndSet(false, true)) result.success(null)
+            else {
+                @Suppress("DEPRECATION")
+                val refresh = windowManager.defaultDisplay.refreshRate.toDouble()
+                Thread {
+                    val snapshot = try { deviceResources(refresh) } catch (_: Exception) { null }
+                    resourceSampling.set(false)
+                    runOnUiThread { result.success(snapshot) }
+                }.start()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.codefrog.fpvmanager/offline_storage").setMethodCallHandler { call, result ->
             if (call.method == "availableBytes") {
