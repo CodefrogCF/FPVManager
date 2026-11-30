@@ -79,6 +79,7 @@ function postToFlutter(message) {
     let obstaclePreparation=null,preparingFlightId=null,preparingViewport=null,flightStartup={state:'idle',waitMs:0};
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
+    let adaptiveThermalUpdate=null;
     let benchmarkSession = false, benchmarkAdaptiveAllowed=false;
     let adaptiveSync=null,adaptiveReset=null,infrastructureScheduler=null;
     let flyer = null, routePlayback = null, flightRecording = null, liveRadio = null, scenePerformance = null, sceneEnvironment = null, tunnels = null, tunnelVolumes = null, infrastructureClearance = null, modelCollisions = null, windLayer = null, globePositions = null, applyFlightTime = null, requestedFlightTime = null;
@@ -832,6 +833,11 @@ function postToFlutter(message) {
                         simulatedSeconds:0,queuedSeconds:0,droppedSeconds:0,
                         lastSubsteps:0,interpolationAlpha:1})};
             }
+            case 'adaptive-thermal-status': {
+                if(command.status!==null&&(!Number.isInteger(command.status)||command.status<0||command.status>6))throw Error('Invalid thermal status');
+                if(flyer?.active)adaptiveThermalUpdate?.(command.status);
+                return {};
+            }
             case 'scene-performance': {
                 // Explicit developer diagnostics only; does not update UI or
                 // send per-frame events over the Flutter bridge.
@@ -926,7 +932,7 @@ function postToFlutter(message) {
                 if(navigationActive()||flyer?.pending||walker?.status().pending)throw Error('Stop navigation before benchmark');
                 routePlayback.interrupt();
                 const prepared=await routePlayback.prepareBenchmark(command,signal);
-                benchmarkSession=true;benchmarkAdaptiveAllowed=false;return prepared;
+                flyer.clearBenchmarkPlans();benchmarkSession=true;benchmarkAdaptiveAllowed=false;return prepared;
             }
             case 'benchmark-layers': {
                 if(command.layers!==null&&(!benchmarkSession||regionalTerrain||regionalTerrainChanging))throw Error('Benchmark requires prepared Swiss terrain');
@@ -940,7 +946,7 @@ function postToFlutter(message) {
                 return routePlayback.rotationPose(command.heading,command.pitch);
             }
             case 'benchmark-clear': {
-                benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;routePlayback.clearBenchmark();
+                benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;flyer.clearBenchmarkPlans();routePlayback.clearBenchmark();
                 return sceneEnvironment.benchmark(null);
             }
             case 'start-route-playback': {
@@ -1336,8 +1342,9 @@ function postToFlutter(message) {
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],
             getTunnelApertureRevision:()=>tunnelVolumes?.apertureRevision?.()??0});
         let pendingTerrainTiles=null,collisionTerrainRevision=0;
-        let adaptiveBaseScale=viewer.resolutionScale,adaptiveEffective=null,rafId=null,rafLast=null,adaptiveTerrainLock=true;
+        let adaptiveBaseScale=viewer.resolutionScale,adaptiveBaseFrameRate=viewer.targetFrameRate,adaptiveEffective=null,rafId=null,rafLast=null,adaptiveTerrainLock=true;
         const adaptive=FPVScenePerformance.createAdaptive({apply:(level,cfg)=>applyAdaptive(level,cfg)});
+        adaptiveThermalUpdate=status=>{if(adaptive.settings().enabled)adaptive.setThermalStatus(status);};
         function applyAdaptive(level,cfg){
             const base=sceneEnvironment.baselineStructuresSse();
             const effective=FPVScenePerformance.adaptiveOverrides(level,cfg,{baselineSse:base,baselineScale:adaptiveBaseScale,
@@ -1346,7 +1353,10 @@ function postToFlutter(message) {
             obstacleVectors?.setAdaptivePressure?.(effective.obstaclePressure);
             sceneEnvironment.setAdaptiveSse(effective.structuresSse===base?null:effective.structuresSse);
             if(viewer.resolutionScale!==effective.renderScale){viewer.resolutionScale=effective.renderScale;viewer.scene.requestRender();}
-            adaptiveEffective=effective;
+            const thermalCap=cfg.enabled?adaptive.thermalSnapshot().thermalTargetFps:null;
+            const frameRate=thermalCap===null?adaptiveBaseFrameRate:Math.min(adaptiveBaseFrameRate??Infinity,thermalCap);
+            if(viewer.targetFrameRate!==frameRate)viewer.targetFrameRate=frameRate;
+            adaptiveEffective={...effective,thermalRenderCap:thermalCap};
         }
         adaptiveSync=()=>{if(adaptive.settings().enabled)applyAdaptive(adaptive.level(),adaptive.settings());};
         function watchAdaptiveRaf(timestamp){
@@ -1436,7 +1446,7 @@ function postToFlutter(message) {
         const radioLayer=FPVSignalAnalysis.createLayer(Cesium,viewer,{name:'Simulated radio link'});
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
             sceneryPath:(from,to,...args)=>sceneryManager?.radioPath(regionalTerrain?bkgRfHeight.point(from,-1):from,regionalTerrain?bkgRfHeight.point(to,-1):to,...args)??{complete:false,obstructions:0,lossDb:0},
-            onAssessmentChange:()=>{if(flyer?.active){flyer.linkAssessment(liveRadio.assessment());
+            onAssessmentChange:publication=>{if(flyer?.active){flyer.linkAssessment(liveRadio.assessment(),publication);
                 flightHud.update(flyer.status(),viewer.camera.heading,liveRadio.assessment());}},
             layer:{...radioLayer,set:command=>{try{return radioLayer.set(rfSceneCommand(command));}catch(error){radioLayer.clear();if(!regionalTerrain)throw error;return {};}}}});
         flightRecording=FPVFlightRecording.create({emit:sendToFlutter,getState:()=>flyer.status()});
@@ -1662,6 +1672,7 @@ function postToFlutter(message) {
                     (deviceMessage?` | ${translate(deviceMessage)}`:'');
             },onState:state=>modeState('ground',state)});
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
+            benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],

@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.20.54] - unreleased
+
+### Thermal-aware adaptive rendering
+
+- Integrate Android thermal status into adaptive rendering.
+- Introduce thermal frame-rate limits and quality pressure levels.
+- Introduce hysteresis for thermal recovery.
+- Preserve user-configured rendering limits.
+- Record thermal rendering decisions and resource diagnostics.
+- Preserve physics, RF sampling and collision accuracy.
+- Retain existing behavior when adaptive rendering is disabled.
+
+## [0.20.53] - unreleased
+
+### Continuous long-range RF flight benchmarks
+
+- Introduce continuous geographic RF flight scenarios.
+- Support physical flights over distances from 1 to 10 km.
+- Preserve a fixed geographic ground station throughout each flight.
+- Validate terrain clearance along planned flight corridors.
+- Record RF availability, publication gaps and observation age.
+- Record simulated and wall-time analysis interruptions.
+- Export distance-specific RF checkpoints.
+- Separate continuous-flight measurements from RF event benchmarks.
+
+## [0.20.52] - unreleased
+
+### Event-driven RF and failsafe benchmark validation
+
+- Capture RF evidence directly from accepted live publications.
+- Correlate geographic obstruction with failsafe state transitions.
+- Recognize valid failsafe activation during descent.
+- Reject stale and geographically incompatible RF observations.
+- Export RF activation evidence and simulated activation latency.
+- Introduce early completion for validated RF event benchmarks.
+- Preserve independent controlled failsafe regression scenarios.
+
+## [0.20.51] - unreleased
+
+### Reusable geographic RF scenario plans
+
+- Introduce bounded session-local geographic scenario caching.
+- Reuse compatible plans across warmup and measured flights.
+- Reuse validated plans across benchmark repetitions.
+- Include terrain source and effective configuration in cache keys.
+- Revalidate representative terrain elevations before reuse.
+- Invalidate incompatible or outdated scenario plans.
+- Include geographic plan equivalence in benchmark comparisons.
+
+## [0.20.50] - unreleased
+
+### Hierarchical geographic RF candidate planning
+
+- Introduce coarse geographic terrain candidate screening.
+- Rank candidates before detailed terrain profile evaluation.
+- Separate preliminary and detailed planning budgets.
+- Extend alternative aircraft spawn regions.
+- Extend geographic RF benchmark matrices to 20 and 50 km.
+- Preserve detailed terrain and RF scenario qualification.
+- Export hierarchical planning and candidate diagnostics.
+
 ## [0.20.49] - unreleased
 
 ### Thermal and device power-aware benchmark execution

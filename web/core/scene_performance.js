@@ -227,9 +227,22 @@
         let cfg=adaptiveConfiguration(),level=0,reason='disabled',lastAdjustment=null,changes=0,frames=[],cadence=[],last=null,start=null,evaluated=null,
             bad=0,good=0,lastChange=-Infinity,loadingSince=null,lastLoading=null,fastHz=null,p50=null,p95=null,interruptions=null,effectiveTarget=60,
             cadenceSamples=0,loadingGrace=false,loadingRatio=null,peakLevel=0,degradations=0,recoveries=0;
+        let thermalStatus=null,thermalAt=-Infinity,thermalPressure=0,thermalCoolSince=null,thermalChanges=0;
+        function thermalSnapshot(){return {thermalStatus,thermalPressure,thermalAgeMs:thermalStatus===null?null:Math.max(0,now()-thermalAt),thermalTargetFps:thermalPressure===0?null:Math.min(cfg.targetFps,thermalPressure===1?60:30),thermalChanges};}
+        function refreshThermal(timestamp){
+            let next=thermalPressure;
+            if(!cfg.enabled||thermalStatus===null||timestamp-thermalAt>15000){next=0;thermalCoolSince=null;}
+            else if(thermalStatus>=2){next=thermalStatus>=3?2:Math.max(1,thermalPressure);thermalCoolSince=null;}
+            else {thermalCoolSince??=timestamp;if(timestamp-thermalCoolSince>=15000)next=0;}
+            if(next!==thermalPressure){thermalPressure=next;thermalChanges++;apply(level,cfg);}
+        }
+        function setThermalStatus(value){
+            if(value!==null&&(!Number.isInteger(value)||value<0||value>6))throw Error('Invalid thermal status');
+            thermalStatus=value;thermalAt=now();refreshThermal(thermalAt);
+        }
         function resetWindow(){frames=[];cadence=[];last=start=evaluated=null;bad=good=0;loadingSince=lastLoading=null;loadingGrace=false;loadingRatio=null;}
         function configure(value){cfg=adaptiveConfiguration(value);level=0;changes=0;lastAdjustment=null;lastChange=now();fastHz=p50=p95=interruptions=null;cadenceSamples=peakLevel=degradations=recoveries=0;
-            effectiveTarget=cfg.targetFps;reason=cfg.enabled?'baseline':'disabled';resetWindow();apply(level,cfg);}
+            effectiveTarget=cfg.targetFps;reason=cfg.enabled?'baseline':'disabled';thermalStatus=null;thermalAt=-Infinity;thermalPressure=0;thermalCoolSince=null;thermalChanges=0;resetWindow();apply(level,cfg);}
         function suspend(){if(last!==null){resetWindow();if(cfg.enabled)reason='paused';}}
         function noteCadence(gap){
             if(!cfg.enabled||!Number.isFinite(gap)||gap<4||gap>250)return;
@@ -243,6 +256,7 @@
         function observe(timestamp,{active=true,loading=false,cadenceMs=null,frameCap=null,maxLevel=4}={}){
             if(!cfg.enabled||!active){if(last!==null)suspend();return;}
             if(!Number.isFinite(timestamp))return;
+            refreshThermal(timestamp);
             if(level>maxLevel){level=maxLevel;changes++;reason=lastAdjustment='quality-limit-changed';lastChange=timestamp;bad=good=0;apply(level,cfg);}
             if(loading){if(lastLoading===null||timestamp-lastLoading>=10000)loadingSince=timestamp;lastLoading=timestamp;}
             noteCadence(cadenceMs);
@@ -254,21 +268,24 @@
             evaluated=timestamp;
             effectiveTarget=Math.min(cfg.targetFps,Number.isFinite(frameCap)&&frameCap>0?frameCap:Infinity,
                 fastHz===null?Infinity:Math.max(1,Math.round(fastHz/5)*5));
+            effectiveTarget=Math.min(effectiveTarget,thermalSnapshot().thermalTargetFps??Infinity);
             const budget=1000/effectiveTarget,values=frames.map(f=>f.gap);p50=percentile(values,.5);p95=percentile(values,.95);
             interruptions=values.filter(v=>v>Math.max(33.34,budget*2)).length/values.length;
             loadingRatio=frames.filter(f=>f.loading).length/frames.length;
             loadingGrace=loadingRatio>.15&&loadingSince!==null&&timestamp-loadingSince<3000;
             const overloaded=p50>budget*1.15||p95>budget*1.8||interruptions>.08;
             const recovering=p50<=budget*1.05&&p95<=budget*1.25&&interruptions<=.02;
+            const thermalFloor=Math.min(maxLevel,thermalPressure);
+            if(level<thermalFloor&&timestamp-lastChange>=5000){level++;changes++;degradations++;peakLevel=Math.max(peakLevel,level);reason=lastAdjustment='thermal-pressure';lastChange=timestamp;bad=good=0;apply(level,cfg);return;}
             if(loadingGrace){bad=good=0;reason='loading-grace';return;}
             bad=overloaded?bad+1:0;good=recovering?good+1:0;
             if(bad>=3&&level<maxLevel&&timestamp-lastChange>=5000){level++;reason='sustained-load';}
-            else if(good>=15&&level>0&&timestamp-lastChange>=10000){level--;reason='recovery';}
+            else if(good>=15&&level>thermalFloor&&timestamp-lastChange>=10000){level--;reason='recovery';}
             else {reason=overloaded?(level>=maxLevel?'quality-limit':'load-observed'):recovering?'headroom':'stable';return;}
             changes++;if(reason==='sustained-load')degradations++;else recoveries++;peakLevel=Math.max(peakLevel,level);lastAdjustment=reason;lastChange=timestamp;bad=good=0;apply(level,cfg);
         }
-        return {configure,suspend,observe,noteCadence,settings:()=>cfg,level:()=>level,
-            snapshot:()=>({policyVersion:2,enabled:cfg.enabled,level,peakLevel,reason,lastAdjustment,changes,degradations,recoveries,targetFps:cfg.targetFps,effectiveTargetFps:effectiveTarget,
+        return {configure,suspend,observe,noteCadence,setThermalStatus,thermalSnapshot,settings:()=>cfg,level:()=>level,
+            snapshot:()=>({policyVersion:3,...thermalSnapshot(),enabled:cfg.enabled,level,peakLevel,reason,lastAdjustment,changes,degradations,recoveries,targetFps:cfg.targetFps,effectiveTargetFps:effectiveTarget,
                 cadenceHz:fastHz,cadenceSamples,loadingGrace,loadingRatio,p50Ms:p50,p95Ms:p95,interruptionRatio:interruptions,overloadWindows:bad,recoveryWindows:good,
                 maxStructuresSse:cfg.maxSse,minRenderScale:cfg.minScale})};
     }

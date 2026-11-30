@@ -284,14 +284,14 @@
                 const targeted=usePhysics&&command.physicsInputScript==='acro-targeted-v2';
                 const acro=targeted||usePhysics&&command.physicsInputScript==='acro-stick-six-phases-v1';
                 const scenario=acro?(command.physicsScenario??'maneuvers'):'maneuvers';
-                if(!['maneuvers','terrain-drop','model-approach','ridge-passage',...(targeted?['rf-regression']:[])].includes(scenario))throw Error('Invalid active flight scenario');
-                if(command.benchmarkRfDistance!==undefined&&command.benchmarkRfDistance!==null&&(!targeted||scenario!=='ridge-passage'||![100,500,1000,3000,5000,10000].includes(command.benchmarkRfDistance)))throw Error('Invalid benchmark RF distance');
+                if(!['maneuvers','terrain-drop','model-approach','ridge-passage',...(targeted?['rf-regression','rf-continuous']:[])].includes(scenario))throw Error('Invalid active flight scenario');
+                if(command.benchmarkRfDistance!==undefined&&command.benchmarkRfDistance!==null&&(!targeted||!['ridge-passage','rf-continuous'].includes(scenario)||![100,500,1000,3000,5000,10000,20000,50000].includes(command.benchmarkRfDistance)))throw Error('Invalid benchmark RF distance');
                 if(command.benchmarkRfFailsafe===true&&(!targeted||scenario!=='ridge-passage'||!command.benchmarkRfDistance))throw Error('Invalid benchmark RF failsafe');
                 if(command.benchmarkRfRescue===true&&command.benchmarkRfFailsafe!==true)throw Error('Invalid benchmark GPS Rescue');
                 const spawnAgl=targeted?(scenario==='maneuvers'?Math.max(100,agl):scenario==='model-approach'?Math.max(15,Math.min(35,agl)):scenario==='rf-regression'?Math.max(100,agl):scenario==='ridge-passage'?Math.max(20,Math.min(35,agl)):agl):agl;
                 const settings={...command.settings,latitude:first.latitude,longitude:first.longitude,agl:spawnAgl,flightMode:acro?'acro':'gps'};
                 // Geographic validation measures the live RF path, not autonomous rescue.
-                if(targeted&&scenario==='ridge-passage')settings.failsafe=command.benchmarkRfFailsafe===true?{...settings.failsafe,enabled:true,mode:command.benchmarkRfRescue===true?'gpsRescue':'hold',autoRecover:true}:{...settings.failsafe,enabled:false};
+                if(targeted&&['ridge-passage','rf-continuous'].includes(scenario))settings.failsafe=command.benchmarkRfFailsafe===true?{...settings.failsafe,enabled:true,mode:command.benchmarkRfRescue===true?'gpsRescue':'hold',autoRecover:true}:{...settings.failsafe,enabled:false};
                 if(targeted&&scenario==='rf-regression')settings.failsafe={...settings.failsafe,enabled:true,mode:'hold',lossThreshold:.2,recoveryThreshold:.45,activationDelaySeconds:.6,recoveryDelaySeconds:.6,autoRecover:true};
                 const controls=usePhysics?{script:targeted?'acro-targeted-v2':acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,antennaHeight:command.benchmarkAntennaHeight,rfDistance:command.benchmarkRfDistance,rfProfiles:command.benchmarkRfProfiles,signalGeometry:command.benchmarkSignalGeometry,rfFailsafe:command.benchmarkRfFailsafe===true,rfRescue:command.benchmarkRfRescue===true,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
                 if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}

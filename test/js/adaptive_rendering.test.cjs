@@ -81,3 +81,20 @@ test('tightening collision quality locks clamps an already elevated level immedi
     const f=harness();f.advance(40,25000);assert.equal(f.policy.level(),4);
     f.advance(40,100,{maxLevel:2});assert.equal(f.policy.level(),2);assert.equal(f.policy.snapshot().lastAdjustment,'quality-limit-changed');
 });
+
+test('thermal pressure lowers the target and holds quality floors without changing collision locks',()=>{
+    const f=harness({adaptiveTargetFps:120});
+    f.policy.setThermalStatus(3);
+    assert.equal(f.policy.snapshot().thermalTargetFps,30);
+    for(let i=0;i<3;i++){f.policy.setThermalStatus(3);f.advance(8.33,5000,{maxLevel:2});}
+    assert.equal(f.policy.level(),2);assert.equal(f.policy.snapshot().effectiveTargetFps,30);
+    assert.equal(f.policy.snapshot().lastAdjustment,'thermal-pressure');
+    const locked=adaptiveOverrides(f.policy.level(),f.policy.settings(),{baselineSse:24,baselineScale:.85});
+    assert.equal(locked.structuresSse,24);assert.equal(locked.renderScale,.85);
+    for(let i=0;i<5;i++){f.policy.setThermalStatus(0);f.advance(8.33,5000,{maxLevel:2});}
+    assert.equal(f.policy.snapshot().thermalPressure,0);assert.equal(f.policy.snapshot().thermalTargetFps,null);
+    f.policy.setThermalStatus(3);f.advance(8.33,16000,{maxLevel:2});
+    assert.equal(f.policy.snapshot().thermalPressure,0,'stale thermal observation cannot impose cap');
+    f.policy.configure({adaptiveRendering:false});f.policy.setThermalStatus(3);
+    assert.equal(f.policy.snapshot().thermalPressure,0);assert.equal(f.policy.level(),0);
+});

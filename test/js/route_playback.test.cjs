@@ -509,3 +509,49 @@ test('remote geographic replay follows its expanded fixed-step duration, without
     assert.ok(sim.benchmarkStatus(true).events.some(e=>e.stage==='rf-recover'));
     replay.control({action:'stop'});
 });
+
+test('hierarchical planning ranks coarse profiles and validates long distances; cache rechecks terrain sentinels',async()=>{
+    const metric=(p,q)=>distance(p,q)*6371008.8/6378137;
+    let provider={},range=5000,raise=0,queries=0;
+    const terrain=p=>{const d=metric(p,a);return 1000+(35+raise)*Math.max(0,1-Math.abs(d-range*.5)/(range*.12))+(range===50000?100*Math.max(0,1-Math.abs(d-range)/2000):0);};
+    const sim=createSimulator({sampleHeight:async p=>terrain(p),renderedHeight:terrain,
+        benchmarkTerrainIdentity:()=>provider,benchmarkTerrainProfile:async points=>{queries++;assert.ok(points.length<=64);return points.map(terrain);},
+        terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    async function plan(){await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:25,maxSpeed:40},signal(),{benchmarkGround:terrain(a),benchmarkControls:{script:'acro-targeted-v2',scenario:'ridge-passage',rfDistance:range,antennaHeight:2,heading:0,steps:6000}});const r=sim.benchmarkStatus(true);sim.stop();return r;}
+    const first=await plan();assert.ok(first.geographicRfPlan);assert.ok(first.rfPlanning.coarseRanked>0);assert.ok(first.geographicRfPlan.profile.length>=250);const before=queries;
+    const reused=await plan();assert.equal(reused.rfPlanning.cacheReused,true);assert.deepEqual(reused.geographicRfPlan,first.geographicRfPlan);assert.ok(queries-before<4);
+    raise=1;const changed=await plan();assert.equal(changed.rfPlanning.cacheReused,false);assert.ok(changed.rfPlanning.rejections['cached-terrain-changed']);
+    provider={};const fresh=await plan();assert.equal(fresh.rfPlanning.cacheReused,false);assert.ok(fresh.geographicRfPlan);
+    sim.clearBenchmarkPlans();assert.equal((await plan()).rfPlanning.cacheReused,false);
+    for(const r of [20000,50000]){range=r;const result=await plan();assert.ok(result.rfPlanning.coarseRanked>0);assert.ok(result.geographicRfPlan,`missing ${r}: ${JSON.stringify(result.rfPlanning)}`);const actual=metric(result.geographicRfPlan.pilot,result.geographicRfPlan.point);assert.ok(Math.abs(actual-r)<=5);assert.ok(actual<=50000);}
+});
+
+test('continuous RF benchmark actually flies from its fixed station and records publication coverage',async()=>{
+    const terrain=()=>1000;
+    const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:terrain,benchmarkTerrainProfile:async points=>points.map(terrain),
+        terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:10,maxSpeed:40},signal(),{benchmarkGround:1000,benchmarkControls:{script:'acro-targeted-v2',scenario:'rf-continuous',rfDistance:1000,antennaHeight:2,heading:0,steps:6000}});
+    const plan=sim.benchmarkStatus(true).geographicRfPlan;assert.ok(plan);assert.equal(plan.transition,'continuous');assert.deepEqual(plan.pilot,{latitude:a.latitude,longitude:a.longitude});
+    let serial=0;
+    for(let i=0;i<plan.plannedSeconds*60;i++){
+        if(i%60===0){const pos=sim.status().position,ray={...pos,height:sim.status().height};const assessment={source:'sampledTerrain',visibility:'clear',confidence:'approximate',sampleCount:40,minimumClearanceMeters:10,maximumSampleGapMeters:12};
+            sim.linkAssessment({...assessment,observation:{id:++serial,quality:'valid',ageMs:20}},{pilot:{...plan.pilot,height:1002},rays:[ray],assessment});}
+        sim.tick(1/60);if(sim.benchmarkStatus().terminalStep!=null)break;
+    }
+    const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-range-reached');assert.equal(result.contacts,0);assert.ok(result.rfContinuity.maxRangeMeters>990);assert.ok(result.rfContinuity.checkpoints[500]);assert.ok(result.rfContinuity.publications>20);sim.stop();
+});
+
+test('early live Hold during descent records the exact fresh blocked observation, not a later polling sample',async()=>{
+    const terrain=p=>1000+60*Math.max(0,1-Math.abs(distance(p,a)-500)/100);
+    const sim=createSimulator({sampleHeight:async p=>terrain(p),renderedHeight:terrain,benchmarkTerrainProfile:async points=>points.map(terrain),terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:10,maxSpeed:40,failsafe:{enabled:true,mode:'hold',activationDelaySeconds:.6,lossThreshold:.2,recoveryThreshold:.45}},signal(),{benchmarkGround:terrain(a),benchmarkControls:{script:'acro-targeted-v2',scenario:'ridge-passage',rfDistance:1000,rfFailsafe:true,antennaHeight:2,heading:0,steps:6000}});
+    const p=sim.benchmarkStatus(true).geographicRfPlan;assert.ok(p);
+    const publish=(visibility,id,ageMs=0,station=p.pilot)=>{const state=sim.status(),assessment={source:'sampledTerrain',visibility,confidence:'approximate',sampleCount:200,minimumClearanceMeters:visibility==='clear'?2:-10,maximumSampleGapMeters:5};sim.linkAssessment({...assessment,controlLink:{source:'rfModel',quality:visibility==='clear'?.9:.01},observation:{id,quality:'valid',ageMs}}, {pilot:{...station,height:p.pilotGround+2},rays:[{...state.position,height:state.height}],assessment});};
+    let id=0,blocked=false;
+    for(let i=0;i<p.plannedSeconds*60;i++){
+        const state=sim.benchmarkStatus();
+        if(i%12===0){if(state.stage==='rf-clear-dwell')publish('clear',++id);else if(state.stage==='rf-descend'){if(!blocked){publish('obstructed',++id,6000);assert.equal(sim.benchmarkStatus().rfPublicationEvidence.length,1);blocked=true;}publish('obstructed',++id);}}
+        sim.tick(1/60);if(sim.benchmarkStatus().terminalStep!=null)break;
+    }
+    const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-hold-activated');assert.equal(result.liveFailsafeHoldVerified,true);assert.equal(result.rfPublicationEvidence.length,2);assert.ok(result.rfActivationEvidence.id>=result.rfPublicationEvidence[1].id);assert.equal(result.rfActivationEvidence.stage,'rf-descend');assert.ok(result.height>p.blockedHeight+3);assert.equal(result.steps,result.terminalStep);sim.stop();
+});

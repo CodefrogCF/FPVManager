@@ -350,7 +350,7 @@ class BenchmarkCase {
   ];
   // Keep long-range diagnostics independent of the eight-case Acro baseline.
   static final rfDistanceMatrix = [
-    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000, 20000, 50000])
       BenchmarkCase(
         'rf-distance-$distance',
         sse: 24,
@@ -366,7 +366,7 @@ class BenchmarkCase {
       ),
   ];
   static final rfFailsafeMatrix = [
-    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000, 20000, 50000])
       BenchmarkCase(
         'rf-hold-$distance',
         sse: 24,
@@ -383,7 +383,7 @@ class BenchmarkCase {
       ),
   ];
   static final rfRescueMatrix = [
-    for (final distance in [100, 500, 1000, 3000, 5000, 10000])
+    for (final distance in [100, 500, 1000, 3000, 5000, 10000, 20000, 50000])
       BenchmarkCase(
         'rf-rescue-$distance',
         sse: 24,
@@ -392,6 +392,22 @@ class BenchmarkCase {
         rfDistance: distance,
         rfFailsafe: true,
         rfRescue: true,
+        infrastructure: (
+          tunnels: false,
+          vectors: true,
+          models: true,
+          collisions: true,
+        ),
+      ),
+  ];
+  static final rfContinuousMatrix = [
+    for (final distance in [1000, 3000, 5000, 10000])
+      BenchmarkCase(
+        'rf-continuous-$distance',
+        sse: 24,
+        cacheMiB: 16,
+        physicsScenario: 'rf-continuous',
+        rfDistance: distance,
         infrastructure: (
           tunnels: false,
           vectors: true,
@@ -411,8 +427,11 @@ class BenchmarkCase {
     bool rfDistances = false,
     bool rfFailsafe = false,
     bool rfRescue = false,
+    bool rfContinuous = false,
   }) {
-    final cases = rfRescue
+    final cases = rfContinuous
+        ? rfContinuousMatrix
+        : rfRescue
         ? rfRescueMatrix
         : rfFailsafe
         ? rfFailsafeMatrix
@@ -437,6 +456,46 @@ class BenchmarkCase {
     }
     return repetition.isOdd ? cases : cases.reversed;
   }
+}
+
+/// Evidence emitted by the renderer when a real live RF publication is accepted.
+bool benchmarkGeographicRfVerified(
+  Map endpoint, {
+  required bool failsafe,
+  required bool rescue,
+}) {
+  final evidence = endpoint['rfPublicationEvidence'];
+  if (evidence is! List || evidence.length != (failsafe ? 2 : 3)) return false;
+  if (endpoint['contacts'] != 0 || endpoint['blockedSteps'] != 0) return false;
+  for (final item in evidence) {
+    if (item is! Map ||
+        item['id'] == null ||
+        item['ageMs'] is! num ||
+        (item['ageMs'] as num) < 0 ||
+        (item['ageMs'] as num) >= 5000) {
+      return false;
+    }
+  }
+  if (evidence.map((e) => (e as Map)['id']).toSet().length != evidence.length ||
+      evidence[0]['visibility'] != 'clear' ||
+      evidence[1]['visibility'] != 'obstructed') {
+    return false;
+  }
+  if (!failsafe) return evidence[2]['visibility'] == 'clear';
+  final activation = endpoint['rfActivationEvidence'];
+  return activation is Map &&
+      activation['id'] != null &&
+      activation['visibility'] == 'obstructed' &&
+      activation['ageMs'] is num &&
+      (activation['ageMs'] as num) >= 0 &&
+      (activation['ageMs'] as num) < 5000 &&
+      activation['activationAgeMs'] is num &&
+      (activation['activationAgeMs'] as num) >= 0 &&
+      (activation['activationAgeMs'] as num) < 5000 &&
+      endpoint[rescue
+              ? 'liveRescueActivationVerified'
+              : 'liveFailsafeHoldVerified'] ==
+          true;
 }
 
 class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
@@ -498,6 +557,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool rfDistances = false,
     bool rfFailsafe = false,
     bool rfRescue = false,
+    bool rfContinuous = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -511,8 +571,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         repetitions < 1 ||
         repetitions > 3 ||
         (acroPhysics && !physicsTuning) ||
-        ((rfDistances || rfFailsafe || rfRescue) && !acroPhysics) ||
-        [rfDistances, rfFailsafe, rfRescue].where((v) => v).length > 1) {
+        ((rfDistances || rfFailsafe || rfRescue || rfContinuous) &&
+            !acroPhysics) ||
+        [
+              rfDistances,
+              rfFailsafe,
+              rfRescue,
+              rfContinuous,
+            ].where((v) => v).length >
+            1) {
       throw StateError('Invalid benchmark request');
     }
     if ([
@@ -577,7 +644,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (rfRescue
+        (rfContinuous
+            ? BenchmarkCase.rfContinuousMatrix.length
+            : rfRescue
             ? BenchmarkCase.rfRescueMatrix.length
             : rfFailsafe
             ? BenchmarkCase.rfFailsafeMatrix.length
@@ -627,12 +696,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': physicsTuning
           ? (acroPhysics
-                ? (rfRescue
-                      ? 'geographic-rf-rescue-v2'
+                ? (rfContinuous
+                      ? 'geographic-rf-continuous-v1'
+                      : rfRescue
+                      ? 'geographic-rf-rescue-v3'
                       : rfFailsafe
-                      ? 'geographic-rf-hold-v2'
+                      ? 'geographic-rf-hold-v3'
                       : rfDistances
-                      ? 'geographic-rf-distances-v2'
+                      ? 'geographic-rf-distances-v3'
                       : 'active-acro-physics-v4')
                 : 'active-flight-physics-v1')
           : adaptiveTuning
@@ -679,7 +750,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
-      'rfPolicy': rfDistances || rfFailsafe || rfRescue
+      'rfPolicy': rfContinuous
+          ? 'fixed-station-continuous-flight'
+          : rfDistances || rfFailsafe || rfRescue
           ? 'same-profile-remote-station'
           : 'same-profile-spawn-station',
       if (physicsTuning) 'rfProfiles': originalRadio.rfProfiles.toJson(),
@@ -736,6 +809,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           rfDistances: rfDistances,
           rfFailsafe: rfFailsafe,
           rfRescue: rfRescue,
+          rfContinuous: rfContinuous,
         )) {
           check();
           runIndex++;
@@ -863,7 +937,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               if (seconds is num &&
                   seconds.isFinite &&
                   seconds >= duration &&
-                  seconds <= 150) {
+                  seconds <=
+                      (variant.physicsScenario == 'rf-continuous'
+                          ? 1800
+                          : 150)) {
                 passDuration = seconds.toDouble();
               }
               result['plannedDurationSeconds'] = passDuration;
@@ -953,7 +1030,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 final scene = await globe.scenePerformance();
                 check();
                 final resource = await resources.sample();
-                if (resource != null) warmResources.add(resource);
+                if (resource != null) {
+                  warmResources.add(resource);
+                  if (variant.adaptive) {
+                    await globe.setAdaptiveThermalStatus(
+                      resource['thermalStatus'] as int?,
+                    );
+                  }
+                }
                 warmSamples++;
                 warmInfrastructure = scene['infrastructure'];
                 warmAdaptive = scene['adaptiveRendering'];
@@ -1126,7 +1210,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final clock = Stopwatch()..start();
             final measuredResources = <Map<String, Object?>>[];
             final initialResource = await resources.sample(force: true);
-            if (initialResource != null) measuredResources.add(initialResource);
+            if (initialResource != null) {
+              measuredResources.add(initialResource);
+              if (variant.adaptive) {
+                await globe.setAdaptiveThermalStatus(
+                  initialResource['thermalStatus'] as int?,
+                );
+              }
+            }
             var omittedRawSamples = 0;
             var lastRawSampleMs = -1;
             // Keep the global 1500-row export bound even for longer RF cases.
@@ -1301,7 +1392,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 // Validate only actual, current terrain profiles at the planned
                 // test location/altitude. Scenery-only obstruction and synthetic
                 // failsafe inputs cannot satisfy this geographic test.
-                if (acroPhysics && variant.physicsScenario == 'ridge-passage') {
+                if (acroPhysics &&
+                    variant.physicsScenario == 'ridge-passage' &&
+                    variant.rfDistance == null) {
                   final endpoint = scene['activeFlightBenchmark'];
                   final plan = endpoint is Map
                       ? endpoint['geographicRfPlan']
@@ -1574,7 +1667,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   );
                 }
                 final resource = await resources.sample();
-                if (resource != null) measuredResources.add(resource);
+                if (resource != null) {
+                  measuredResources.add(resource);
+                  if (variant.adaptive) {
+                    await globe.setAdaptiveThermalStatus(
+                      resource['thermalStatus'] as int?,
+                    );
+                  }
+                }
                 final rawAllowed =
                     variant.rfDistance == null ||
                     (recording.count < recording.sampleLimit &&
@@ -1744,7 +1844,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   endpoint['steps'] is num &&
                   (endpoint['steps'] == endpoint['targetSteps'] ||
                       (acroPhysics &&
-                          endpoint['measurementKind'] == 'collision-event' &&
+                          [
+                            'collision-event',
+                            'rf-event',
+                            'rf-continuous',
+                          ].contains(endpoint['measurementKind']) &&
                           endpoint['terminalStep'] == endpoint['steps'] &&
                           (endpoint['steps'] as num) <=
                               (endpoint['targetSteps'] as num))) &&
@@ -1812,30 +1916,80 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'model-approach' =>
                     endpoint['terminalReason'] == 'target-contact',
                   'ridge-passage' =>
-                    variant.rfFailsafe
-                        ? geographicRfPhase == 2 &&
-                              endpoint[variant.rfRescue
-                                      ? 'liveRescueActivationVerified'
-                                      : 'liveFailsafeHoldVerified'] ==
-                                  true
-                        : geographicRfPhase == 3,
+                    variant.rfDistance == null
+                        ? geographicRfPhase == 3
+                        : benchmarkGeographicRfVerified(
+                            endpoint,
+                            failsafe: variant.rfFailsafe,
+                            rescue: variant.rfRescue,
+                          ),
+                  'rf-continuous' =>
+                    endpoint['terminalReason'] == 'rf-range-reached' &&
+                        endpoint['contacts'] == 0 &&
+                        endpoint['blockedSteps'] == 0 &&
+                        endpoint['rfContinuity'] is Map &&
+                        ((endpoint['rfContinuity'] as Map)['maxRangeMeters']
+                                    as num? ??
+                                0) >=
+                            variant.rfDistance! - 10,
                   'rf-regression' => endpoint['controlledRfVerified'] == true,
                   _ => endpoint['maneuversVerified'] == true,
                 };
               }
-              result['geographicRfEvidence'] = geographicRfEvidence;
+              result['geographicRfEvidence'] = variant.rfDistance == null
+                  ? geographicRfEvidence
+                  : endpoint is Map
+                  ? endpoint['rfPublicationEvidence']
+                  : null;
+              if (variant.rfDistance != null && endpoint is Map) {
+                result['rfActivationEvidence'] =
+                    endpoint['rfActivationEvidence'];
+                final evidence = endpoint['rfPublicationEvidence'];
+                final activation = endpoint['rfActivationEvidence'];
+                if (evidence is List &&
+                    evidence.length >= 2 &&
+                    evidence[1] is Map &&
+                    activation is Map &&
+                    evidence[1]['step'] is num &&
+                    activation['activationStep'] is num) {
+                  result['rfObstructionToActivationSimulatedSeconds'] =
+                      ((activation['activationStep'] as num) -
+                          (evidence[1]['step'] as num)) /
+                      fixed.physicsStepHz;
+                }
+                final continuity = endpoint['rfContinuity'];
+                if (continuity is Map) {
+                  final valid = (continuity['validSteps'] as num?) ?? 0;
+                  final invalid = (continuity['invalidSteps'] as num?) ?? 0;
+                  result['rfContinuity'] = {
+                    ...Map<String, dynamic>.from(continuity),
+                    'validSimulatedTimeRatio': valid + invalid > 0
+                        ? valid / (valid + invalid)
+                        : null,
+                    'longestInvalidSimulatedSeconds':
+                        ((continuity['maxInvalidSteps'] as num?) ?? 0) /
+                        fixed.physicsStepHz,
+                  };
+                }
+              }
               result['measurementKind'] = endpoint is Map
                   ? endpoint['measurementKind']
                   : null;
               result['technicalCompletion'] =
                   result['activePhysicsVerified'] == true;
-              result['scenarioValidation'] = exercised
+              result['scenarioValidation'] =
+                  exercised && result['technicalCompletion'] == true
                   ? 'observed'
                   : 'not-exercised';
             }
-            if (result['measurementKind'] == 'collision-event') {
+            if ([
+              'collision-event',
+              'rf-event',
+            ].contains(result['measurementKind'])) {
               final endpoint = result['activeFlight'] as Map;
-              result['collisionEventMetrics'] = {
+              result[result['measurementKind'] == 'rf-event'
+                  ? 'rfEventMetrics'
+                  : 'collisionEventMetrics'] = {
                 'steps': endpoint['steps'],
                 'seconds': (endpoint['steps'] as num) / fixed.physicsStepHz,
                 'terminalReason': endpoint['terminalReason'],

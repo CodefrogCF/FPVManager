@@ -56,6 +56,7 @@ import 'home_map_workspace.dart';
 import 'developer_performance_overlay.dart';
 import 'developer_performance_recording.dart';
 import 'developer_benchmark.dart';
+import 'developer_device_resources.dart';
 import 'developer_benchmark_comparison.dart';
 import '../scenery/scenery_asset_provider.dart' show sceneryApplicationVersion;
 import 'home_map_status.dart';
@@ -534,6 +535,50 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
     'FPV_PHYSICS_VALIDATION',
   );
   Timer? _physicsValidationTimer;
+  Timer? _adaptiveThermalTimer;
+  final _adaptiveResources = DeveloperDeviceResources();
+  bool _adaptiveThermalBusy = false;
+  void _syncAdaptiveThermalSampling() {
+    final wants =
+        mounted &&
+        _globeController.isReady &&
+        _globeController.simulationActive &&
+        _simulationSettings.adaptiveRendering &&
+        !_benchmark.active &&
+        !_globeController.benchmarkActive;
+    if (!wants) {
+      _adaptiveThermalTimer?.cancel();
+      _adaptiveThermalTimer = null;
+      return;
+    }
+    if (_adaptiveThermalTimer != null) return;
+    _adaptiveThermalTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_sampleAdaptiveThermal()),
+    );
+    unawaited(_sampleAdaptiveThermal());
+  }
+
+  Future<void> _sampleAdaptiveThermal() async {
+    if (_adaptiveThermalBusy) return;
+    _adaptiveThermalBusy = true;
+    try {
+      final snapshot = await _adaptiveResources.sample(force: true);
+      if (mounted &&
+          _adaptiveThermalTimer != null &&
+          !_benchmark.active &&
+          !_globeController.benchmarkActive) {
+        await _globeController.setAdaptiveThermalStatus(
+          snapshot?['thermalStatus'] as int?,
+        );
+      }
+    } catch (_) {
+      /* diagnostic unavailability is not thermal pressure */
+    } finally {
+      _adaptiveThermalBusy = false;
+    }
+  }
+
   bool _physicsValidationBusy = false;
   bool _physicsValidationRunning = false;
 
@@ -691,7 +736,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                       DropdownMenuItem(
                         value: 7,
                         child: Text(
-                          german ? 'RF: 100 m bis 10 km' : 'RF: 100 m to 10 km',
+                          german ? 'RF: 100 m bis 50 km' : 'RF: 100 m to 50 km',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -710,6 +755,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           german
                               ? 'RF: GPS-Rescue-Aktivierung'
                               : 'RF: GPS Rescue activation',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 10,
+                        child: Text(
+                          german
+                              ? 'RF: Kontinuierlicher Flug bis 10 km'
+                              : 'RF: Continuous flight up to 10 km',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -733,18 +787,22 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 9
+                    matrixSelection == 10
+                        ? (german
+                              ? 'Vier echte Physikflüge mit fester Bodenstation bis 10 km. Lange Laufzeit; zunächst eine Wiederholung verwenden.'
+                              : 'Four actual physics flights with a fixed station up to 10 km. Long runtime; start with one repetition.')
+                        : matrixSelection == 9
                         ? (german
                               ? 'Start in Entfernung zur simulierten Home-Position. Echte RF-Verdeckung, GPS-Rescue-Aktivierung und Steigphase; kein Nachweis einer vollständigen Rückkehr.'
                               : 'Air-start away from the simulated home. Live RF obstruction, GPS Rescue activation and climb; not a complete return-flight test.')
                         : matrixSelection == 8
                         ? (german
-                              ? 'Sechs Distanzen: echte Geländeabschattung und Failsafe-Hold. Keine künstlichen RF-Eingaben; Recovery wird separat geprüft.'
-                              : 'Six distances: live terrain obstruction and failsafe hold. No injected RF inputs; recovery is tested separately.')
+                              ? 'Acht Distanzen: echte Geländeabschattung und Failsafe-Hold. Keine künstlichen RF-Eingaben; Recovery wird separat geprüft.'
+                              : 'Eight distances: live terrain obstruction and failsafe hold. No injected RF inputs; recovery is tested separately.')
                         : matrixSelection == 7
                         ? (german
-                              ? 'Sechs unabhängige RF-Distanzen mit versetzter Bodenstation. Geländeverdeckung und Recovery werden live validiert; kein Longrange-Transferflug.'
-                              : 'Six independent RF ranges using a remote ground station. Live terrain obstruction and recovery; no long-distance transit flight.')
+                              ? 'Acht unabhängige RF-Distanzen mit versetzter Bodenstation. Geländeverdeckung und Recovery werden live validiert; kein Longrange-Transferflug.'
+                              : 'Eight independent RF ranges using a remote ground station. Live terrain obstruction and recovery; no long-distance transit flight.')
                         : matrixSelection == 6
                         ? (german
                               ? 'Acht Acro-Varianten: Höhengewinn und Manöver, Terrain-Drop, gezielter Modellanflug, Geländekante und kontrollierter RF-Test. 50–60 s je Flug; Zielereignisse werden separat verifiziert.'
@@ -969,6 +1027,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         rfDistances: choice.$3 == 7,
         rfFailsafe: choice.$3 == 8,
         rfRescue: choice.$3 == 9,
+        rfContinuous: choice.$3 == 10,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
@@ -1238,6 +1297,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
 
   void _syncPerformanceSampling() {
     if (!mounted) return;
+    _syncAdaptiveThermalSampling();
     if (!_globeController.developerMenusEnabled) {
       _performanceRecording.clear();
       if (_benchmark.active) {
@@ -1833,6 +1893,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
 
   @override
   void dispose() {
+    _adaptiveThermalTimer?.cancel();
+    _adaptiveThermalTimer = null;
     _globeController.removeListener(_onGlobeStateChanged);
     _physicsValidationTimer?.cancel();
     _benchmark.dispose();

@@ -21,6 +21,8 @@ void main() {
           3000,
           5000,
           10000,
+          20000,
+          50000,
         ]);
         expect(matrix.every((c) => c.rf && !c.adaptive), isTrue);
       }
@@ -40,6 +42,68 @@ void main() {
       );
     },
   );
+  test('continuous RF matrix is distinct from stationary RF cases', () {
+    expect(BenchmarkCase.rfContinuousMatrix.map((c) => c.rfDistance), [
+      1000,
+      3000,
+      5000,
+      10000,
+    ]);
+    expect(
+      BenchmarkCase.order(1, acro: true, rfContinuous: true),
+      BenchmarkCase.rfContinuousMatrix,
+    );
+    expect(
+      BenchmarkCase.rfContinuousMatrix.every(
+        (c) => c.physicsScenario == 'rf-continuous' && !c.rfFailsafe,
+      ),
+      isTrue,
+    );
+  });
+  test('live activation evidence validates an early Hold but rejects stale or missing evidence', () {
+    final endpoint = <String, Object?>{
+      'contacts': 0,
+      'blockedSteps': 0,
+      'liveFailsafeHoldVerified': true,
+      'rfPublicationEvidence': [
+        {'id': 1, 'visibility': 'clear', 'ageMs': 100},
+        {'id': 2, 'visibility': 'obstructed', 'ageMs': 300},
+      ],
+      'rfActivationEvidence': {
+        'id': 3,
+        'visibility': 'obstructed',
+        'ageMs': 200,
+        'activationAgeMs': 800,
+      },
+    };
+    expect(
+      benchmarkGeographicRfVerified(endpoint, failsafe: true, rescue: false),
+      isTrue,
+    );
+    expect(
+      benchmarkGeographicRfVerified(
+        {...endpoint, 'rfActivationEvidence': null},
+        failsafe: true,
+        rescue: false,
+      ),
+      isFalse,
+    );
+    expect(
+      benchmarkGeographicRfVerified(
+        {
+          ...endpoint,
+          'rfActivationEvidence': {
+            'id': 3,
+            'visibility': 'obstructed',
+            'ageMs': 5000,
+          },
+        },
+        failsafe: true,
+        rescue: false,
+      ),
+      isFalse,
+    );
+  });
   test(
     'dynamics fingerprint ignores presentation but preserves physical settings',
     () {

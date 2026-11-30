@@ -315,7 +315,7 @@
                 const parts=[brief('Video',currentAssessment.videoLink),brief('RC',currentAssessment.controlLink)].filter(Boolean);
                 if(parts.length)detailMessage+=` · SIM ${parts.join(' | ')}`;
             }
-            updateLabels();onAssessmentChange();return {};
+            updateLabels();onAssessmentChange(c);return {};
         }
         function station(c){
             if(disposed||!enabled||!Number.isInteger(c.revision)||c.revision<revision)return {};

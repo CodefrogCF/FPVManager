@@ -160,7 +160,9 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
     final infrastructure = _map(run['measuredInfrastructure']);
     final collision = _map(infrastructure['modelCollision']);
     final bridge = _map(_map(run['bridgePublication'])['lastCounters']);
-    final eventMetrics = _map(run['collisionEventMetrics']);
+    final eventMetrics = _map(
+      run['rfEventMetrics'] ?? run['collisionEventMetrics'],
+    );
     final metrics = <String, Object?>{
       'medianFps': _number(run['medianFps'] ?? eventMetrics['medianFps']),
       'medianFrameP95Ms': _number(
@@ -216,6 +218,7 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
           k: run[k],
       },
       'rfPlanReproduced': run['rfPlanReproduced'],
+      'rfPlan': run['geographicRfPlan'],
       'obstacleStart': _coverage(run['protectedObstacleIdsStart']),
       'obstacleEnd': _coverage(run['protectedObstacleIdsEnd']),
       'strictCoverage': _map(run['obstacleCoverage'])['strictlyVerified'],
@@ -399,7 +402,9 @@ Map<String, dynamic> compareBenchmarkReports(
           _signature(a['deviceConditions']) ==
           _signature(b['deviceConditions']);
       final healthyRfPlans =
-          a['rfPlanReproduced'] != false && b['rfPlanReproduced'] != false;
+          a['rfPlanReproduced'] != false &&
+          b['rfPlanReproduced'] != false &&
+          _signature(a['rfPlan']) == _signature(b['rfPlan']);
       final timingComparable =
           sameDeviceConditions &&
           healthyRfPlans &&

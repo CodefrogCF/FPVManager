@@ -2695,6 +2695,11 @@ class GlobeController extends ChangeNotifier {
   /// On-demand frame pacing measurements. Off until `start`; no per-frame
   /// Flutter messages or location collection. `stop` detaches JS listeners.
   /// CPU callback timings are not actual GPU execution times.
+  Future<void> setAdaptiveThermalStatus(int? status) async {
+    if (!_ready || _disposed) return;
+    await _request({'type': 'adaptive-thermal-status', 'status': status});
+  }
+
   Future<Map<String, dynamic>> scenePerformance({
     String action = 'snapshot',
     bool gpuTiming = true,
