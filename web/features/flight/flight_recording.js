@@ -293,12 +293,12 @@
                 // Geographic validation measures the live RF path, not autonomous rescue.
                 if(targeted&&scenario==='ridge-passage')settings.failsafe=command.benchmarkRfFailsafe===true?{...settings.failsafe,enabled:true,mode:command.benchmarkRfRescue===true?'gpsRescue':'hold',autoRecover:true}:{...settings.failsafe,enabled:false};
                 if(targeted&&scenario==='rf-regression')settings.failsafe={...settings.failsafe,enabled:true,mode:'hold',lossThreshold:.2,recoveryThreshold:.45,activationDelaySeconds:.6,recoveryDelaySeconds:.6,autoRecover:true};
-                const controls=usePhysics?{script:targeted?'acro-targeted-v2':acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,antennaHeight:command.benchmarkAntennaHeight,rfDistance:command.benchmarkRfDistance,rfFailsafe:command.benchmarkRfFailsafe===true,rfRescue:command.benchmarkRfRescue===true,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
+                const controls=usePhysics?{script:targeted?'acro-targeted-v2':acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,antennaHeight:command.benchmarkAntennaHeight,rfDistance:command.benchmarkRfDistance,rfProfiles:command.benchmarkRfProfiles,signalGeometry:command.benchmarkSignalGeometry,rfFailsafe:command.benchmarkRfFailsafe===true,rfRescue:command.benchmarkRfRescue===true,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
                 if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}
                 const options=command.benchmark===true?{benchmarkGround:terrain,...(controls?{benchmarkControls:controls}:{})}:undefined;
                 const started=await simulator.start(settings,pending.signal,options);
                 pending.signal.throwIfAborted();if(token!==operation||started?.cancelled||!simulator.active)throw Error('Replay cancelled');
-                flight=next;benchmarkReplay=command.benchmark===true;activePhysics=usePhysics;physicsCommand=usePhysics?{...command}:null;time=0;rate=1;phase=activePhysics?'paused':'playing';loading=false;reason=null;skipPhysicsFrame=activePhysics;
+                flight=usePhysics&&command.benchmarkRfDistance?{...next,duration:simulator.benchmarkStatus().targetSteps/(settings.physicsStepHz??120)}:next;benchmarkReplay=command.benchmark===true;activePhysics=usePhysics;physicsCommand=usePhysics?{...command}:null;time=0;rate=1;phase=activePhysics?'paused':'playing';loading=false;reason=null;skipPhysicsFrame=activePhysics;
                 if(!activePhysics&&simulator.playbackPose(evaluate(flight,0))===false&&benchmarkReplay)throw Error('Benchmark spawn collision');
                 publish(true);return status();
             }catch(error){

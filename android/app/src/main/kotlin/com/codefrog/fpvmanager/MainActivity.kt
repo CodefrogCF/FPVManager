@@ -15,6 +15,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowManager
+import android.provider.Settings
 
 class MainActivity : FlutterActivity() {
     private var roadNavigation: RoadNavigationHandler? = null
@@ -27,7 +29,27 @@ class MainActivity : FlutterActivity() {
         super.onWindowFocusChanged(hasFocus)
         navigationInput?.focusChanged(hasFocus)
     }
-    override fun onPause() { roadNavigation?.pause(); navigationInput?.pause(); super.onPause() }
+    private var benchmarkScreenFlagOwned = false
+    private fun setBenchmarkScreenOn(enabled: Boolean): Boolean {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (enabled) {
+            if ((window.attributes.flags and flag) == 0) {
+                window.addFlags(flag)
+                benchmarkScreenFlagOwned = true
+            }
+        } else if (benchmarkScreenFlagOwned) {
+            window.clearFlags(flag)
+            benchmarkScreenFlagOwned = false
+        }
+        return true
+    }
+
+    override fun onPause() {
+        setBenchmarkScreenOn(false)
+        roadNavigation?.pause()
+        navigationInput?.pause()
+        super.onPause()
+    }
     private var pendingExport: MethodChannel.Result? = null
     private var exportBytes: ByteArray? = null
     private val exportRequest = 58031
@@ -38,7 +60,7 @@ class MainActivity : FlutterActivity() {
     } catch (_: Exception) { null }
 
     private val resourceSampling = AtomicBoolean(false)
-    private fun deviceResources(refresh: Double): Map<String, Any?> {
+    private fun deviceResources(refresh: Double, screen: Map<String, Any?>): Map<String, Any?> {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         val memory = ActivityManager.MemoryInfo()
         (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
@@ -57,8 +79,16 @@ class MainActivity : FlutterActivity() {
             "cpuReadableCores" to cpu.count { it != null },
             "cpuMinKHz" to cpu.filterNotNull().minOrNull(),
             "cpuMaxKHz" to cpu.filterNotNull().maxOrNull(),
-            "gpuHz" to gpu
-        )
+            "gpuHz" to gpu,
+            "interactive" to power.isInteractive,
+            "powerSaveMode" to power.isPowerSaveMode,
+            "screenBrightnessSetting" to try {
+                Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+            } catch (_: Exception) { null },
+            "screenBrightnessMode" to try {
+                Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE)
+            } catch (_: Exception) { null }
+        ) + screen
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -69,13 +99,23 @@ class MainActivity : FlutterActivity() {
         navigationInput = NavigationInputHandler(this,flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.codefrog.fpvmanager/device_resources").setMethodCallHandler { call, result ->
-            if (call.method != "sample") result.notImplemented()
+            if (call.method == "keepScreenOn") {
+                val enabled = call.arguments as? Boolean
+                if (enabled == null) result.error("invalid", "Expected boolean", null)
+                else result.success(setBenchmarkScreenOn(enabled))
+            } else if (call.method != "sample") result.notImplemented()
             else if (!resourceSampling.compareAndSet(false, true)) result.success(null)
             else {
                 @Suppress("DEPRECATION")
-                val refresh = windowManager.defaultDisplay.refreshRate.toDouble()
+                val display = windowManager.defaultDisplay
+                val refresh = display.refreshRate.toDouble()
+                val screen = mapOf(
+                    "displayState" to display.state,
+                    "windowBrightness" to window.attributes.screenBrightness.toDouble().takeIf { it >= 0 },
+                    "keepScreenOn" to ((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0)
+                )
                 Thread {
-                    val snapshot = try { deviceResources(refresh) } catch (_: Exception) { null }
+                    val snapshot = try { deviceResources(refresh, screen) } catch (_: Exception) { null }
                     resourceSampling.set(false)
                     runOnUiThread { result.success(snapshot) }
                 }.start()
@@ -180,6 +220,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        setBenchmarkScreenOn(false)
         roadNavigation?.dispose()
         roadNavigation = null
         navigationInput?.dispose()

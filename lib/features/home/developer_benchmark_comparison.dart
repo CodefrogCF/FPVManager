@@ -206,6 +206,16 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
           count is int && matching.length == count && matching.isNotEmpty,
       'sampleCount': matching.length,
       'metrics': metrics,
+      'deviceConditions': {
+        for (final k in [
+          'thermalClassification',
+          'powerSaveObserved',
+          'nonInteractiveObserved',
+          'keepScreenOnVerified',
+        ])
+          k: run[k],
+      },
+      'rfPlanReproduced': run['rfPlanReproduced'],
       'obstacleStart': _coverage(run['protectedObstacleIdsStart']),
       'obstacleEnd': _coverage(run['protectedObstacleIdsEnd']),
       'strictCoverage': _map(run['obstacleCoverage'])['strictlyVerified'],
@@ -385,7 +395,14 @@ Map<String, dynamic> compareBenchmarkReports(
           !bridgesEnabled ||
           (bridgeStart['status'] == 'equivalent' &&
               bridgeEnd['status'] == 'equivalent');
+      final sameDeviceConditions =
+          _signature(a['deviceConditions']) ==
+          _signature(b['deviceConditions']);
+      final healthyRfPlans =
+          a['rfPlanReproduced'] != false && b['rfPlanReproduced'] != false;
       final timingComparable =
+          sameDeviceConditions &&
+          healthyRfPlans &&
           bridgeEquivalent &&
           sameConfiguration &&
           sameRendering &&
@@ -428,6 +445,8 @@ Map<String, dynamic> compareBenchmarkReports(
         'sameConfiguration': sameConfiguration,
         'sameRendering': sameRendering,
         'sameDuration': sameDuration,
+        'sameDeviceConditions': sameDeviceConditions,
+        'healthyRfPlans': healthyRfPlans,
         'timingComparable': timingComparable,
         'obstacleStart': start,
         'obstacleEnd': end,

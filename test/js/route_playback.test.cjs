@@ -392,3 +392,120 @@ test('targeted Acro climbs before performing real roll and flip, independent of 
     const missing=await run(60,'model-approach');assert.equal(missing.stage,'no-target');assert.equal(missing.targetContactSteps,0);
     const rf=await run(60,'rf-regression');assert.ok(rf.rfFixture.clearLink.quality>.45);assert.equal(rf.rfFixture.obstructedLink.quality,0);assert.equal(rf.controlledRfVerified,true);assert.ok(rf.failsafeSteps>0);
 });
+
+
+test('remote RF planner validates actual endpoint heights, exact Dart distances and bounded terrain batches up to 10 km', async()=>{
+    const dartDistance=(p,q)=>distance(p,q)*6371008.8/6378137;
+    async function plan(range, ground, profile, extra={}){
+        const sizes=[];
+        const sim=createSimulator({
+            sampleHeight:async p=>ground(p),renderedHeight:ground,
+            benchmarkTerrainProfile:async(points,signal)=>{
+                sizes.push(points.length);return profile?profile(points,signal):points.map(ground);
+            },
+            terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},
+            applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}
+        });
+        const controls={script:'acro-targeted-v2',scenario:'ridge-passage',rfDistance:range,
+            antennaHeight:2,heading:0,steps:6000,...extra};
+        await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,
+            climbSpeed:10,maxSpeed:40},signal(),{benchmarkGround:ground(a),benchmarkControls:controls});
+        const result=sim.benchmarkStatus(true);
+        sim.stop();
+        assert.ok(sizes.every(n=>n>0&&n<=64));
+        return result;
+    }
+    for(const range of [100,500,1000,3000,5000,10000]){
+        const terrain=p=>1000+35*Math.max(0,1-Math.abs(dartDistance(p,a)-range*.5)/(range*.12));
+        const result=await plan(range,terrain);
+        const p=result.geographicRfPlan;
+        assert.ok(p,`no candidate for ${range} m`);
+        assert.ok(Math.abs(dartDistance(p.pilot,p.point)-range)<.05);
+        assert.ok(Math.abs(dartDistance(p.pilot,p.clearPoint)-range)<.05);
+        assert.equal(result.initial.ground,terrain(p.clearPoint));
+        assert.equal(p.pilotGround,terrain(p.pilot));
+        assert.ok(result.initial.height-result.initial.ground>=8);
+        assert.ok(p.clearPrediction.clearance>0&&p.blockedPrediction.clearance<0);
+        assert.ok(p.plannedSeconds>=50&&p.plannedSeconds<=150);
+        assert.equal(result.targetSteps,p.plannedSeconds*120);
+    }
+    const range=1000,mid={latitude:a.latitude+500/6371008.8*180/Math.PI,longitude:a.longitude};
+    const narrowRidge=p=>1000+270*Math.max(0,1-dartDistance(p,mid)/16);
+    const sideways=await plan(range,narrowRidge);
+    assert.ok(sideways.geographicRfPlan);
+    assert.equal(sideways.geographicRfPlan.transition,'horizontal-vertical');
+    assert.ok(sideways.geographicRfPlan.transitDistanceMeters>1);
+    assert.ok(Math.abs(dartDistance(sideways.geographicRfPlan.pilot,sideways.geographicRfPlan.clearPoint)-range)<.05);
+    const terrain=p=>1000+60*Math.max(0,1-Math.abs(dartDistance(p,a)-500)/100);
+    let batches=0;
+    const recovered=await plan(range,terrain,points=>++batches===1?[]:points.map(terrain));
+    assert.ok(recovered.geographicRfPlan);
+    assert.ok(recovered.rfPlanning.rejections['incomplete-terrain-profile']>0);
+    assert.ok(recovered.rfPlanning.cacheHits>0);
+    const unavailable=await plan(range,()=>1000,()=>{throw new Error('private provider URL');});
+    assert.equal(unavailable.geographicRfPlan,null);
+    assert.equal(unavailable.stage,'no-rf-corridor');
+    assert.ok(unavailable.rfPlanning.rejections['terrain-provider-error']>0);
+    assert.ok(unavailable.rfPlanning.attempted>=16);
+    assert.ok(!JSON.stringify(unavailable).includes('private provider URL'));
+    const failedQualification=await plan(range,()=>1000,undefined,{rfFailsafe:true});
+    assert.equal(failedQualification.geographicRfPlan,null);
+    const qualified=await plan(range,terrain,undefined,{rfFailsafe:true});
+    assert.ok(qualified.geographicRfPlan);
+    assert.ok(qualified.geographicRfPlan.clearPrediction.quality>=.45);
+    assert.ok(qualified.geographicRfPlan.blockedPrediction.quality<=.2);
+    const disabled=await plan(range,terrain,undefined,{rfFailsafe:true,rfProfiles:{enabled:false}});
+    assert.equal(disabled.geographicRfPlan,null);
+    assert.ok(disabled.rfPlanning.rejections['rf-loss-threshold-not-qualified']>0);
+});
+
+test('remote RF planning cannot continue a cancelled terrain batch',async()=>{
+    const abort=new AbortController();
+    let batchStarted=false, batchAborted=false;
+    const sim=createSimulator({
+        sampleHeight:async()=>1000,renderedHeight:()=>1000,
+        benchmarkTerrainProfile:(_points,request)=>new Promise((_resolve,reject)=>{
+            batchStarted=true;
+            request.addEventListener('abort',()=>{batchAborted=true;reject(new Error('aborted'));},{once:true});
+        }),
+        terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},
+        applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}
+    });
+    const pending=sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120},
+        abort.signal,{benchmarkGround:1000,benchmarkControls:{script:'acro-targeted-v2',
+            scenario:'ridge-passage',rfDistance:10000,antennaHeight:2,heading:0,steps:6000}});
+    await new Promise(resolve=>setImmediate(resolve));assert.equal(batchStarted,true);
+    abort.abort();
+    const result=await pending;
+    assert.equal(result.cancelled,true);assert.equal(batchAborted,true);assert.equal(sim.active,false);
+});
+
+
+test('remote geographic replay follows its expanded fixed-step duration, without changing Acro base route',async()=>{
+    const terrain=p=>1000+100*Math.max(0,1-Math.abs(distance(p,a)-500)/100);
+    const sim=createSimulator({
+        sampleHeight:async p=>terrain(p),renderedHeight:terrain,
+        benchmarkTerrainProfile:async points=>points.map(terrain),
+        terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},
+        applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}
+    });
+    const replay=create({simulator:sim,sampleGround:async points=>points.map(terrain)});
+    const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:50,benchmark:true,activePhysics:true,activeAcroBenchmark:true,
+        physicsInputScript:'acro-targeted-v2',physicsScenario:'ridge-passage',benchmarkAntennaHeight:2,benchmarkRfDistance:1000,
+        settings:{physicsStepHz:120,physicsModel:'advanced',maxSpeed:40,climbSpeed:10}});
+    const prepared=await replay.prepareBenchmark(route,signal());
+    await replay.start(route,signal());
+    const endpoint=sim.benchmarkStatus(true);
+    assert.equal(prepared.duration,50);
+    assert.ok(endpoint.geographicRfPlan);
+    const duration=endpoint.geographicRfPlan.plannedSeconds;
+    assert.ok(duration>50&&duration<=150);
+    assert.equal(replay.status().duration,duration);
+    replay.control({action:'resume'});
+    for(let i=0;i<(duration+3)*60&&replay.status().phase!=='finished';i++)replay.tick(1/60);
+    assert.equal(replay.status().phase,'finished');
+    assert.equal(sim.benchmarkStatus().steps,endpoint.targetSteps);
+    assert.equal(sim.benchmarkStatus().contacts,0);
+    assert.ok(sim.benchmarkStatus(true).events.some(e=>e.stage==='rf-recover'));
+    replay.control({action:'stop'});
+});

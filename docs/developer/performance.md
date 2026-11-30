@@ -810,3 +810,60 @@ screening threshold, not statistical significance; bridge endpoint observations
 are not a survey of all real-world bridges. Collision events are never pooled
 with sustained-flight measurements. Older exports without bridge endpoint
 snapshots cannot establish strict bridge coverage equivalence.
+
+
+### Terrain-aware remote RF planning and device conditions (0.20.46–0.20.49)
+
+The independent RF distance/Hold/Rescue matrices now use `geographic-rf-*-v2`.
+The Acro v4 baseline and the live terrain sampler are unchanged. The planner
+uses the same spherical distance convention as Dart's route analysis and
+checks independent station and aircraft ground heights. The route anchor is
+preferred; up to sixteen bearings and four alternate aircraft centres can
+be considered, subject to the planning budget. The selected scenario starts
+at its terrain-verified clear altitude. Where a vertical passage cannot be
+qualified, adjacent same-range endpoints with a terrain-checked transit can
+be used for a horizontal/vertical passage.
+
+Planner terrain queries use batches of at most 64 coordinates, a per-plan
+coordinate cache and bounded cancellation-aware waits (up to 7 seconds per
+batch, approximately 45 seconds total search budget). Candidate altitude is
+bounded to 350 m above local terrain; flight durations can expand up to 150
+seconds. These are developer benchmark bounds, not general flight limits.
+The planner's approximate profiles do not replace the production RF terrain
+sampling or establish actual RF evidence. Clearance and modeled control-link
+quality are checked with the configured RF and signal settings; Hold/Rescue
+candidates must qualify against the configured recovery and loss thresholds.
+The live RF assessment must still confirm the station, terrain height,
+distance and expected sequence, and the existing failsafe must actually
+activate. A planned geographic case can remain unexercised.
+
+Exports include `rfPlanning` (including sanitized rejection categories and
+timeout counts), `geographicRfPlan`, `warmupGeographicRfPlan`,
+`rfPlanReproduced` and `plannedDurationSeconds`. A missing plan is
+`skipped-no-rf-corridor`; a recoverable per-case failure is `failed-scenario`
+and does not terminate subsequent RF cases. Cancellation, renderer/terrain
+generation changes and failed cleanup still terminate the benchmark. Raw
+profile sampling for the planner is separate from live RF analysis. For
+longer runs the raw diagnostic export can be thinned to retain the global
+1500-row bound (`rawSampleBudget`, `rawSampleIntervalMs`, `rawSamplesOmitted`);
+live observations and summary metrics retain the original sampling cadence.
+
+Android benchmarks request `FLAG_KEEP_SCREEN_ON` for the active window and
+release only the owned flag when finished, cancelled, paused or destroyed.
+No synthetic input events, wake lock, permanent brightness setting or
+power-policy changes are required. Record `interactive`, `powerSaveMode`,
+`displayState`, `keepScreenOn`, window brightness override and the system
+brightness setting/mode, in addition to refresh rate, thermal status and
+available clocks. Brightness settings are not a measurement of physical
+panel luminance; vendor-specific dimming and performance policies may remain
+unobservable.
+
+Optional **Thermally controlled measurements** wait up to three minutes
+before each case and before measured active-physics passes if Android
+Thermal Status exceeds 1. The wait is cancellable; unavailable status and
+timeout-hot are exported without claiming a cool device. Warmup and measurement
+diagnostics remain separate. Reports identify severe/moderate thermal states,
+observed power-save and noninteractive states, and whether the screen flag
+was observed. Changed device conditions or mismatched warmup/measurement RF
+plans disqualify automatic timing regression flags. Android thermal status
+and clock samples do not prove a single causal explanation for FPS changes.

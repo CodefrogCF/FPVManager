@@ -20,14 +20,33 @@ class DeveloperDeviceResources {
     'cpuMinKHz',
     'cpuMaxKHz',
     'gpuHz',
+    'interactive',
+    'powerSaveMode',
+    'displayState',
+    'screenBrightnessSetting',
+    'screenBrightnessMode',
+    'windowBrightness',
+    'keepScreenOn',
   ];
   final _clock = Stopwatch()..start();
   int? _last;
   Map<String, Object?> _cached = {};
 
-  Future<Map<String, Object?>?> sample() async {
+  Future<bool> keepScreenOn(bool enabled) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel
+              .invokeMethod<bool>('keepScreenOn', enabled)
+              .timeout(const Duration(seconds: 2)) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, Object?>?> sample({bool force = false}) async {
     final now = _clock.elapsedMilliseconds;
-    if (_last != null && now - _last! < 5000) return null;
+    if (!force && _last != null && now - _last! < 5000) return null;
     _last = now;
     final timer = Stopwatch()..start();
     Map<Object?, Object?>? result;

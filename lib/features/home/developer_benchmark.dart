@@ -503,6 +503,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool? benchmarkTunnels,
     bool? benchmarkObstacles,
     bool rotationTest = false,
+    bool thermalControl = false,
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
@@ -609,6 +610,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final resources = DeveloperDeviceResources();
     final metadata = <String, Object?>{
       'deviceResourceSamplingIntervalMs': 5000,
+      'thermalControlRequested': thermalControl,
       'kind': physicsTuning
           ? 'active-flight-physics-benchmark'
           : 'route-playback-benchmark',
@@ -626,11 +628,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'matrix': physicsTuning
           ? (acroPhysics
                 ? (rfRescue
-                      ? 'geographic-rf-rescue-v1'
+                      ? 'geographic-rf-rescue-v2'
                       : rfFailsafe
-                      ? 'geographic-rf-hold-v1'
+                      ? 'geographic-rf-hold-v2'
                       : rfDistances
-                      ? 'geographic-rf-distances-v1'
+                      ? 'geographic-rf-distances-v2'
                       : 'active-acro-physics-v4')
                 : 'active-flight-physics-v1')
           : adaptiveTuning
@@ -687,6 +689,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'playbackSpeed': 1.0,
     };
     try {
+      metadata['keepScreenOnApplied'] = await resources.keepScreenOn(true);
       await quiesceProfiler();
       check();
       if (standardized) {
@@ -758,247 +761,157 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           runs.add(result);
           status = '${variant.id}: warmup';
           _notify();
-          final infra = variant.infrastructure;
-          if (infra != null) {
-            // Capture setup costs separately from the two playback passes.
-            final beforeSetup = await globe.scenePerformance(
-              action: 'start',
-              benchmarkWarmup: true,
-            );
-            final setupClock = Stopwatch()..start();
-            await globe.setBenchmarkExtras(
-              infra.tunnels,
-              obstaclesEnabled: infra.vectors,
-              obstacleModelsEnabled: infra.models,
-              modelCollisionsEnabled: infra.collisions,
-            );
-            check();
-            final setup = await globe.scenePerformance();
-            result['setup'] = {
-              'wallMs': setupClock.elapsedMilliseconds,
-              'initialInfrastructure': beforeSetup['infrastructure'],
-              'infrastructure': setup['infrastructure'],
-              'bridgeSupports': setup['bridgeSupports'],
-            };
-            await globe.scenePerformance(action: 'stop');
-            check();
-          }
-          final effectiveMapSettings = globe.benchmarkMapSettings;
-          if (infra != null) result['mapSettings'] = effectiveMapSettings;
-          await globe.setBenchmarkLayers(
-            variant.layers,
-            structureTuning: variant.structureTuning,
-            adaptive: variant.adaptive,
-            preserveStructures: physicsTuning,
-          );
-          check();
-          await globe.liveRadio.configure(
-            LiveRadioSettings(
-              enabled: variant.rf,
-              useSpawn: true,
-              showGroundStationMarker: originalRadio.showGroundStationMarker,
-              showSignalPath: originalRadio.showSignalPath,
-              signal: originalRadio.signal,
-              rfProfiles: originalRadio.rfProfiles,
-            ),
-          );
-          check();
-          Future<void> configureRemoteStation() async {
-            final scene = await globe.scenePerformance();
-            final endpoint = scene['activeFlightBenchmark'];
-            final plan = endpoint is Map ? endpoint['geographicRfPlan'] : null;
-            final pilot = plan is Map ? plan['pilot'] : null;
-            if (pilot is! Map ||
-                pilot['latitude'] is! num ||
-                pilot['longitude'] is! num) {
-              result.remove('geographicRfStation');
-              await globe.liveRadio.configure(
-                LiveRadioSettings(
-                  enabled: false,
-                  signal: originalRadio.signal,
-                  rfProfiles: originalRadio.rfProfiles,
-                ),
-              );
-              return;
+          try {
+            Future<void> thermalPreflight(String key) async {
+              if (!thermalControl) return;
+              final cooling = Stopwatch()..start();
+              final coolingSamples = <Map<String, Object?>>[];
+              status = '${variant.id}: thermal preflight';
+              _notify();
+              String outcome = 'unavailable';
+              while (true) {
+                check();
+                final snapshot = await resources.sample(force: true);
+                if (snapshot != null) coolingSamples.add(snapshot);
+                final thermal = snapshot?['thermalStatus'];
+                if (thermal is! num) break;
+                if (thermal <= 1) {
+                  outcome = 'ready';
+                  break;
+                }
+                if (cooling.elapsed >= const Duration(minutes: 3)) {
+                  outcome = 'timeout-hot';
+                  break;
+                }
+                await Future<void>.delayed(const Duration(seconds: 5));
+              }
+              result[key] = {
+                'outcome': outcome,
+                'wallMs': cooling.elapsedMilliseconds,
+                'samples': coolingSamples,
+              };
+              check();
             }
-            final signal = SignalSettings.fromJson({
-              ...originalRadio.signal.toJson(),
-              'latitude': pilot['latitude'],
-              'longitude': pilot['longitude'],
-            });
+
+            await thermalPreflight('thermalPreflight');
+            status = '${variant.id}: warmup';
+            _notify();
+            final infra = variant.infrastructure;
+            if (infra != null) {
+              // Capture setup costs separately from the two playback passes.
+              final beforeSetup = await globe.scenePerformance(
+                action: 'start',
+                benchmarkWarmup: true,
+              );
+              final setupClock = Stopwatch()..start();
+              await globe.setBenchmarkExtras(
+                infra.tunnels,
+                obstaclesEnabled: infra.vectors,
+                obstacleModelsEnabled: infra.models,
+                modelCollisionsEnabled: infra.collisions,
+              );
+              check();
+              final setup = await globe.scenePerformance();
+              result['setup'] = {
+                'wallMs': setupClock.elapsedMilliseconds,
+                'initialInfrastructure': beforeSetup['infrastructure'],
+                'infrastructure': setup['infrastructure'],
+                'bridgeSupports': setup['bridgeSupports'],
+              };
+              await globe.scenePerformance(action: 'stop');
+              check();
+            }
+            final effectiveMapSettings = globe.benchmarkMapSettings;
+            if (infra != null) result['mapSettings'] = effectiveMapSettings;
+            await globe.setBenchmarkLayers(
+              variant.layers,
+              structureTuning: variant.structureTuning,
+              adaptive: variant.adaptive,
+              preserveStructures: physicsTuning,
+            );
+            check();
             await globe.liveRadio.configure(
               LiveRadioSettings(
-                enabled: true,
-                useSpawn: false,
-                signal: signal,
-                rfProfiles: originalRadio.rfProfiles,
+                enabled: variant.rf,
+                useSpawn: true,
                 showGroundStationMarker: originalRadio.showGroundStationMarker,
                 showSignalPath: originalRadio.showSignalPath,
+                signal: originalRadio.signal,
+                rfProfiles: originalRadio.rfProfiles,
               ),
             );
-            result['geographicRfStation'] = pilot;
-          }
-
-          // Profile the first pass independently. It is a fresh Structures
-          // working set, not a cold HTTP/browser session. Do not freeze during
-          // warmup; the frozen A/B variant must finish discovering geometry.
-          final initialWarmup = await globe.scenePerformance(
-            action: 'start',
-            gpuTiming: variant.gpuTiming,
-            benchmarkWarmup: true,
-            physicsPhases: variant.physicsPhases,
-          );
-          final passSettings = fixed.withCameraTilt(
-            fixed.cameraTiltDegrees,
-            adaptiveRendering: variant.adaptive,
-          );
-          await globe.startBenchmarkPlayback(
-            route,
-            passSettings,
-            activePhysics: physicsTuning,
-            acroPhysics: acroPhysics,
-            physicsScenario: variant.physicsScenario,
-            rfDistance: variant.rfDistance,
-            rfFailsafe: variant.rfFailsafe,
-            rfRescue: variant.rfRescue,
-          );
-          check();
-          if (variant.rfDistance != null) await configureRemoteStation();
-          if (physicsTuning) {
-            result['warmupStartup'] = (await globe
-                .scenePerformance())['flightStartup'];
-            await globe.controlRoutePlayback('resume');
             check();
-          }
-          final warmClock = Stopwatch()..start();
-          final warmResources = <Map<String, Object?>>[];
-          final warmFps = <double>[];
-          var warmSamples = 0, warmSupports = 0;
-          int? firstSupportMs, firstComputedMs, firstPublishedMs;
-          var warmMaxComputed = 0, warmMaxPublished = 0;
-          Map<String, Object?> warmCounters = {};
-          Object? warmAdaptive;
-          Object? warmInfrastructure;
-          await _waitPass(
-            duration,
-            allowInitialPaused: physicsTuning,
-            sampleIntervalMs: acroPhysics ? 1500 : 1000,
-            sample: () async {
+            double passDuration = duration;
+            Future<bool> configureRemoteStation() async {
               final scene = await globe.scenePerformance();
-              check();
-              final resource = await resources.sample();
-              if (resource != null) warmResources.add(resource);
-              warmSamples++;
-              warmInfrastructure = scene['infrastructure'];
-              warmAdaptive = scene['adaptiveRendering'];
-              final fps = scene['renderFps'];
-              if (fps is num && fps.isFinite) warmFps.add(fps.toDouble());
-              final supports = scene['bridgeSupports'];
-              if (supports is Map) {
-                final computed = supports['computedSupports'];
-                final published = supports['visibleSupports'];
-                if (computed is int && computed > warmMaxComputed) {
-                  warmMaxComputed = computed;
-                }
-                if (computed is num && computed > 0) {
-                  firstComputedMs ??= warmClock.elapsedMilliseconds;
-                }
-                if (published is int && published > warmMaxPublished) {
-                  warmMaxPublished = published;
-                }
-                if (published is num && published > 0) {
-                  firstPublishedMs ??= warmClock.elapsedMilliseconds;
-                }
-                if (benchmarkSupportGeometryObserved(
-                  variant.bridgeMode,
-                  computed: supports['computedSupports'],
-                  visible: supports['visibleSupports'],
-                )) {
-                  warmSupports++;
-                  firstSupportMs ??= warmClock.elapsedMilliseconds;
-                }
-                warmCounters = {
-                  for (final key in [
-                    'nativePicks',
-                    'nativePickMs',
-                    'nativeResidencyDeferred',
-                    'nativeResidentAxisHints',
-                    'deckPicks',
-                    'deckPickMs',
-                    'nativeSessionHits',
-                    'geometryBuilds',
-                    'chunkBuilds',
-                    'chunkPublications',
-                    'chunkReuses',
-                    'builtInstances',
-                    'chunkFailures',
-                    'chunkCancelled',
-                    'deckIndependentRechecks',
-                    'deckPromotionDeferred',
-                    'deckPromotionMisses',
-                    'nativeBatchMissHits',
-                    'nativeEarlyProfiles',
-                    'nativeRetryDeferred',
-                    'nativeUnavailable',
-                    'nativeRejected',
-                    'nativeCachedAnchors',
-                    'nativeTentativeAnchors',
-                    'nativeNoFeature',
-                    'nativeWrongSource',
-                    'nativeUnknownClass',
-                    'nativePickErrors',
-                    'nativeAnchorSweeps',
-                    'nativeRoadAreaHits',
-                    'nativeSessionCommitted',
-                    'sessionReadmitted',
-                    'deckStableHits',
-                    'nativeCacheEntries',
-                    'nativeRetryEntries',
-                    'nativeRoadCacheEntries',
-                    'computedSupports',
-                    'visibleSupports',
-                    'publishedTransformHash',
-                  ])
-                    key: supports[key],
-                };
+              final endpoint = scene['activeFlightBenchmark'];
+              final plan = endpoint is Map
+                  ? endpoint['geographicRfPlan']
+                  : null;
+              final pilot = plan is Map ? plan['pilot'] : null;
+              result['rfPlanning'] = endpoint is Map
+                  ? endpoint['rfPlanning']
+                  : null;
+              if (pilot is! Map ||
+                  pilot['latitude'] is! num ||
+                  pilot['longitude'] is! num) {
+                result.remove('geographicRfStation');
+                return false;
               }
-            },
-          );
-          result['warmup'] = {
-            'deviceResources': warmResources,
-            'sampleCount': warmSamples,
-            'medianFps': benchmarkPercentile(warmFps, .5),
-            'bridgeGeometrySnapshots': warmSupports,
-            'firstSupportMs': firstSupportMs,
-            'firstComputedMs': firstComputedMs,
-            'firstPublishedMs': firstPublishedMs,
-            'maxComputedSupports': warmMaxComputed,
-            'maxPublishedSupports': warmMaxPublished,
-            'lastSampleCounters': warmCounters,
-            'initialInfrastructure': initialWarmup['infrastructure'],
-            'initialBridgeSupports': initialWarmup['bridgeSupports'],
-            'infrastructure': warmInfrastructure,
-            'adaptiveRendering': warmAdaptive,
-            'phase': 'discovery-warmup-resident-caches-not-flushed',
-          };
-          check();
-          // Reset the rolling window and counters after warmup without flushing
-          // the actual resource caches. This isolates each measured pass.
-          await globe.scenePerformance(action: 'stop');
-          check();
-          if (physicsTuning) {
-            // Spawn and prepare separately, holding the real fixed-step runtime
-            // until the measured profiler has been reset.
-            await globe.scenePerformance(
+              passDuration = duration;
+              final seconds = plan is Map ? plan['plannedSeconds'] : null;
+              if (seconds is num &&
+                  seconds.isFinite &&
+                  seconds >= duration &&
+                  seconds <= 150) {
+                passDuration = seconds.toDouble();
+              }
+              result['plannedDurationSeconds'] = passDuration;
+              if (result['warmup'] == null) {
+                result['warmupGeographicRfPlan'] = plan;
+              } else {
+                final warmPlan = result['warmupGeographicRfPlan'];
+                result['rfPlanReproduced'] =
+                    warmPlan is Map && jsonEncode(warmPlan) == jsonEncode(plan);
+              }
+              result['geographicRfPlan'] = plan;
+              final signal = SignalSettings.fromJson({
+                ...originalRadio.signal.toJson(),
+                'latitude': pilot['latitude'],
+                'longitude': pilot['longitude'],
+              });
+              await globe.liveRadio.configure(
+                LiveRadioSettings(
+                  enabled: true,
+                  useSpawn: false,
+                  signal: signal,
+                  rfProfiles: originalRadio.rfProfiles,
+                  showGroundStationMarker:
+                      originalRadio.showGroundStationMarker,
+                  showSignalPath: originalRadio.showSignalPath,
+                ),
+              );
+              result['geographicRfStation'] = pilot;
+              return true;
+            }
+
+            // Profile the first pass independently. It is a fresh Structures
+            // working set, not a cold HTTP/browser session. Do not freeze during
+            // warmup; the frozen A/B variant must finish discovering geometry.
+            final initialWarmup = await globe.scenePerformance(
               action: 'start',
+              gpuTiming: variant.gpuTiming,
               benchmarkWarmup: true,
               physicsPhases: variant.physicsPhases,
             );
-            final startupClock = Stopwatch()..start();
+            final passSettings = fixed.withCameraTilt(
+              fixed.cameraTiltDegrees,
+              adaptiveRendering: variant.adaptive,
+            );
             await globe.startBenchmarkPlayback(
               route,
               passSettings,
-              activePhysics: true,
+              activePhysics: physicsTuning,
               acroPhysics: acroPhysics,
               physicsScenario: variant.physicsScenario,
               rfDistance: variant.rfDistance,
@@ -1006,819 +919,1112 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               rfRescue: variant.rfRescue,
             );
             check();
-            if (variant.rfDistance != null) await configureRemoteStation();
-            final startup = await globe.scenePerformance(
-              protectedObstacleIds: acroPhysics,
-            );
-            if (acroPhysics) {
-              result['protectedObstacleIdsStart'] =
-                  startup['protectedObstacleIds'];
-              result['activeFlightStart'] = startup['activeFlightBenchmark'];
-              result['bridgeCoverageStart'] = startup['bridgeCoverage'];
-              result['windConfigurationStart'] =
-                  startup['benchmarkWindConfiguration'];
-            }
-            result['measuredStartup'] = {
-              'wallMs': startupClock.elapsedMilliseconds,
-              'flightStartup': startup['flightStartup'],
-              'mainThreadLongTasks': startup['mainThreadLongTasks'],
-            };
-            await globe.scenePerformance(action: 'stop');
-            check();
-          }
-          final initialRevisit = await globe.scenePerformance(
-            action: 'start',
-            gpuTiming: variant.gpuTiming,
-            physicsPhases: variant.physicsPhases,
-          );
-          check();
-          result['status'] = 'measuring';
-          status = '${variant.id}: measuring';
-          progress = 0;
-          _notify();
-          await globe.controlRoutePlayback(
-            physicsTuning ? 'resume' : 'restart',
-          );
-          check();
-          final clock = Stopwatch()..start();
-          final measuredResources = <Map<String, Object?>>[];
-          var rfValid = 0,
-              rfObstructed = 0,
-              rfClear = 0,
-              rfClearToObstructed = 0;
-          final geographicRfEvidence = <Map<String, Object?>>[];
-          int geographicRfPhase = 0;
-          DateTime? lastGeographicObservation;
-          String? previousValidLos;
-          final fps = <double>[];
-          final p95 = <double>[];
-          final visibleLayers = <String>{};
-          final incompleteLayers = <String>{};
-          var tuningVerified = true;
-          Object? measuredAdaptive;
-          var adaptiveVerified = true;
-          var supportGeometrySnapshots = 0, completeSupportSnapshots = 0;
-          var maxUnpublishedSupports = 0, maxSupportChunks = 0;
-          Object? measuredBridgeSupports;
-          var maxComputedSupports = 0, maxVisibleSupports = 0;
-          int? revisitFirstComputedMs, revisitFirstPublishedMs;
-          var structureReady = 0, structureLoading = 0;
-          Object? measuredInfrastructure;
-          var vectorObserved = false,
-              modelObserved = false,
-              tunnelObserved = false;
-          var diagnosticsObserved = false, collisionPreferenceVerified = true;
-          var modelReadySnapshots = 0, modelCompleteSnapshots = 0;
-          var modelFullyBatchedSnapshots = 0, modelMaxEligible = 0;
-          var modelMaxLegacy = 0, modelMaxRequested = 0;
-          var modelFullPopulationSnapshots = 0;
-          var nearCoverageSnapshots = 0, nearGeometrySnapshots = 0;
-          var nearVisualSnapshots = 0, nearCoverageObserved = 0;
-          var revisionPendingSnapshots = 0, hashMismatchSnapshots = 0;
-          final populationHashes = <int>{}, nearPopulationHashes = <int>{};
-          final completeModelFps = <double>[];
-          final structureTriangles = <double>[];
-          final structureCommands = <double>[];
-          final effectiveSse = <double>[];
-          void addNumber(List<double> destination, Object? value) {
-            if (value is num && value.isFinite) {
-              destination.add(value.toDouble());
-            }
-          }
-
-          await _waitPass(
-            duration,
-            allowInitialPaused: physicsTuning,
-            sampleIntervalMs: acroPhysics ? 1500 : 1000,
-            sample: () async {
-              final scene = await globe.scenePerformance();
+            if (variant.rfDistance != null && !await configureRemoteStation()) {
+              result['status'] = 'skipped-no-rf-corridor';
+              result['scenarioValidation'] = 'not-exercised';
+              result['technicalCompletion'] = false;
+              result['sampleCount'] =
+                  recording.count - (result['firstSample'] as int);
+              await globe.exitSimulation();
+              await globe.scenePerformance(action: 'stop');
               check();
-              final infrastructure = scene['infrastructure'];
-              measuredInfrastructure = infrastructure;
-              if (infrastructure is Map) {
-                diagnosticsObserved |= [
-                  'obstacleVectors',
-                  'obstacleModels',
-                  'schematicTunnels',
-                  'modelCollision',
-                ].every((key) => infrastructure[key] is Map);
-                bool positive(String layer, String key) {
-                  final stats = infrastructure[layer];
-                  return stats is Map &&
-                      stats[key] is num &&
-                      (stats[key] as num) > 0;
-                }
-
-                vectorObserved |= positive(
-                  'obstacleVectors',
-                  'admittedEntities',
-                );
-                modelObserved |= positive('obstacleModels', 'ready');
-                final discovery = infrastructure['obstacleDiscovery'];
-                final vectors = infrastructure['obstacleVectors'];
-                if (discovery is Map) {
-                  final population = discovery['obstaclePopulationHash'];
-                  final nearPopulation =
-                      discovery['nearObstaclePopulationHash'];
-                  if (population is int) populationHashes.add(population);
-                  if (nearPopulation is int) {
-                    nearPopulationHashes.add(nearPopulation);
-                  }
-                  if (discovery['reportedRevision'] is num) {
-                    nearCoverageObserved++;
-                    if (vectors is Map) {
-                      final matches = benchmarkObstacleCoverageRevisionMatches(
-                        discovery,
-                        vectors,
-                      );
-                      if (!matches) {
-                        revisionPendingSnapshots++;
-                      } else if (vectors['populationHash'] !=
-                              discovery['reportedPopulationHash'] ||
-                          vectors['nearPopulationHash'] !=
-                              discovery['reportedNearHash']) {
-                        hashMismatchSnapshots++;
-                      } else if (discovery['reportedComplete'] == 1 &&
-                          vectors['nearCoverageComplete'] == true) {
-                        nearCoverageSnapshots++;
-                      }
-                    }
-                    if (vectors is Map &&
-                        vectors['nearGeometryReady'] == true) {
-                      nearGeometrySnapshots++;
-                    }
-                    if (vectors is Map && vectors['nearVisualReady'] == true) {
-                      nearVisualSnapshots++;
-                    }
-                  }
-                }
-                final modelStats = infrastructure['obstacleModels'];
-                if (modelStats is Map) {
-                  final eligible = modelStats['eligible'];
-                  final legacy = modelStats['legacyRequested'];
-                  final requested = modelStats['requested'];
-                  if (requested is int && requested > modelMaxRequested) {
-                    modelMaxRequested = requested;
-                  }
-                  if (positive('obstacleModels', 'ready')) {
-                    modelReadySnapshots++;
-                  }
-                  if (eligible is int && eligible > modelMaxEligible) {
-                    modelMaxEligible = eligible;
-                  }
-                  if (legacy is int && legacy > modelMaxLegacy) {
-                    modelMaxLegacy = legacy;
-                  }
-                  if (benchmarkObstacleModelsComplete(modelStats)) {
-                    modelCompleteSnapshots++;
-                    if (requested == eligible) modelFullPopulationSnapshots++;
-                    addNumber(completeModelFps, scene['renderFps']);
-                    if (modelStats['batchedReady'] == eligible && legacy == 0) {
-                      modelFullyBatchedSnapshots++;
-                    }
-                  }
-                }
-                tunnelObserved |= positive('schematicTunnels', 'admitted');
-                if (infra != null) {
-                  final stats = infrastructure['modelCollision'];
-                  collisionPreferenceVerified &=
-                      stats is Map && stats['enabled'] == infra.collisions;
-                }
-              }
-              final rf = globe.liveRadio.diagnostics;
-              if (rf['quality'] == 'valid') {
-                rfValid++;
-                final los = rf['los'];
-                if (los == 'clear') rfClear++;
-                if (los == 'obstructed') {
-                  rfObstructed++;
-                  if (previousValidLos == 'clear') rfClearToObstructed++;
-                }
-                if (los is String) previousValidLos = los;
-              }
-              // Validate only actual, current terrain profiles at the planned
-              // test location/altitude. Scenery-only obstruction and synthetic
-              // failsafe inputs cannot satisfy this geographic test.
-              if (acroPhysics && variant.physicsScenario == 'ridge-passage') {
-                final endpoint = scene['activeFlightBenchmark'];
-                final plan = endpoint is Map
-                    ? endpoint['geographicRfPlan']
-                    : null;
-                final stage = endpoint is Map ? endpoint['stage'] : null;
-                final observation = globe.liveRadio.assessment;
-                final path = globe.liveRadio.result;
-                final point = plan is Map ? plan['point'] : null;
-                final expectedStage = [
-                  'rf-clear-dwell',
-                  'rf-blocked-dwell',
-                  'rf-recover',
-                ][geographicRfPhase < 3 ? geographicRfPhase : 2];
-                final expectedHeight = plan is Map
-                    ? plan[geographicRfPhase == 1
-                          ? 'blockedHeight'
-                          : 'clearHeight']
-                    : null;
-                final clearance = observation.minimumClearanceMeters;
-                final measuredDistance =
-                    globe.liveRadio.diagnostics['distanceMeters'];
-                final pilot = plan is Map ? plan['pilot'] : null;
-                final transmitter = globe.liveRadio.transmitter;
-                final stationVerified =
-                    variant.rfDistance == null ||
-                    (pilot is Map &&
-                        transmitter != null &&
-                        pilot['latitude'] is num &&
-                        pilot['longitude'] is num &&
-                        (transmitter.latitude - (pilot['latitude'] as num))
-                                .abs() <
-                            .000001 &&
-                        (transmitter.longitude - (pilot['longitude'] as num))
-                                .abs() <
-                            .000001);
-                final distanceVerified =
-                    variant.rfDistance == null ||
-                    (measuredDistance is num &&
-                        (measuredDistance - variant.rfDistance!).abs() <= 5);
-                final holdPhase = variant.rfFailsafe && geographicRfPhase == 1;
-                final stageVerified =
-                    stage == expectedStage ||
-                    (holdPhase &&
-                        ['rf-descend', 'rf-blocked-dwell'].contains(stage));
-                if (stationVerified &&
-                    distanceVerified &&
-                    geographicRfPhase < (variant.rfFailsafe ? 2 : 3) &&
-                    stageVerified &&
-                    globe.liveRadio.current &&
-                    rf['quality'] == 'valid' &&
-                    rf['ageMs'] is num &&
-                    (rf['ageMs'] as num) < 5000 &&
-                    observation.sampledAt != null &&
-                    observation.sampledAt != lastGeographicObservation &&
-                    observation.source.name == 'sampledTerrain' &&
-                    observation.confidence.name == 'approximate' &&
-                    path != null &&
-                    path.profile.length >= 3 &&
-                    point is Map &&
-                    expectedHeight is num &&
-                    point['latitude'] is num &&
-                    point['longitude'] is num &&
-                    path.altitude != null &&
-                    (holdPhase ||
-                        (path.altitude! - expectedHeight).abs() <= 3) &&
-                    (path.target.latitude - (point['latitude'] as num)).abs() <=
-                        .000035 &&
-                    (path.target.longitude - (point['longitude'] as num))
-                            .abs() <=
-                        .00005 &&
-                    clearance != null &&
-                    (geographicRfPhase == 1
-                        ? observation.visibility.name == 'obstructed' &&
-                              clearance < -1 &&
-                              path.profile.any(
-                                (sample) =>
-                                    sample.lineHeight < sample.ground - 1,
-                              )
-                        : observation.visibility.name == 'clear' &&
-                              clearance > 0)) {
-                  lastGeographicObservation = observation.sampledAt;
-                  geographicRfEvidence.add({
-                    'stage': stage,
-                    'sampledAt': observation.sampledAt!
-                        .toUtc()
-                        .toIso8601String(),
-                    'clearanceMeters': clearance,
-                    'latitude': path.target.latitude,
-                    'longitude': path.target.longitude,
-                    'height': path.altitude,
-                    'samples': observation.sampleCount,
-                    'maximumSampleGapMeters':
-                        observation.maximumSampleGapMeters,
-                    'distanceMeters': measuredDistance,
-                  });
-                  geographicRfPhase++;
-                }
-              }
-              final frameRate = scene['renderFps'];
-              if (frameRate is num && frameRate.isFinite) {
-                fps.add(frameRate.toDouble());
-              }
-              final pacing = scene['framePacingMs'];
-              final frameP95 = pacing is Map ? pacing['p95'] : null;
-              if (frameP95 is num && frameP95.isFinite) {
-                p95.add(frameP95.toDouble());
-              }
-              measuredAdaptive = scene['adaptiveRendering'];
-              if (adaptiveTuning) {
-                final state = measuredAdaptive;
-                adaptiveVerified =
-                    adaptiveVerified &&
-                    state is Map &&
-                    state['enabled'] == variant.adaptive &&
-                    (variant.adaptive || state['level'] == 0) &&
-                    (state['depthCollisionLocked'] == infra?.collisions) &&
-                    (infra?.collisions != true ||
-                        state['structuresSse'] == variant.sse);
-              }
-              final layerStats = scene['layerStats'];
-              final structures = layerStats is Map
-                  ? layerStats['structures']
-                  : null;
-              if (variant.structures && structures is Map) {
-                if (structures['state'] == 'ready') structureReady++;
-                if (structures['state'] == 'loading') structureLoading++;
-                addNumber(structureTriangles, structures['selectedTriangles']);
-                addNumber(structureCommands, structures['commands']);
-                addNumber(
-                  effectiveSse,
-                  structures['memoryAdjustedScreenSpaceError'],
-                );
-              }
-              if (variant.sse != null) {
+              continue;
+            }
+            if (physicsTuning) {
+              result['warmupStartup'] = (await globe
+                  .scenePerformance())['flightStartup'];
+              await globe.controlRoutePlayback('resume');
+              check();
+            }
+            final warmClock = Stopwatch()..start();
+            final warmResources = <Map<String, Object?>>[];
+            final warmFps = <double>[];
+            var warmSamples = 0, warmSupports = 0;
+            int? firstSupportMs, firstComputedMs, firstPublishedMs;
+            var warmMaxComputed = 0, warmMaxPublished = 0;
+            Map<String, Object?> warmCounters = {};
+            Object? warmAdaptive;
+            Object? warmInfrastructure;
+            await _waitPass(
+              passDuration,
+              allowInitialPaused: physicsTuning,
+              sampleIntervalMs: acroPhysics ? 1500 : 1000,
+              sample: () async {
+                final scene = await globe.scenePerformance();
+                check();
+                final resource = await resources.sample();
+                if (resource != null) warmResources.add(resource);
+                warmSamples++;
+                warmInfrastructure = scene['infrastructure'];
+                warmAdaptive = scene['adaptiveRendering'];
+                final fps = scene['renderFps'];
+                if (fps is num && fps.isFinite) warmFps.add(fps.toDouble());
                 final supports = scene['bridgeSupports'];
                 if (supports is Map) {
                   final computed = supports['computedSupports'];
-                  final visible = supports['visibleSupports'];
-                  measuredBridgeSupports = supports;
+                  final published = supports['visibleSupports'];
+                  if (computed is int && computed > warmMaxComputed) {
+                    warmMaxComputed = computed;
+                  }
                   if (computed is num && computed > 0) {
-                    revisitFirstComputedMs ??= clock.elapsedMilliseconds;
+                    firstComputedMs ??= warmClock.elapsedMilliseconds;
                   }
-                  if (visible is num && visible > 0) {
-                    revisitFirstPublishedMs ??= clock.elapsedMilliseconds;
+                  if (published is int && published > warmMaxPublished) {
+                    warmMaxPublished = published;
                   }
-                  if (variant.bridgeSupports &&
-                      variant.bridgeMode != 2 &&
-                      supports['geometryReady'] == true &&
-                      visible is num &&
-                      visible > 0) {
-                    completeSupportSnapshots++;
+                  if (published is num && published > 0) {
+                    firstPublishedMs ??= warmClock.elapsedMilliseconds;
                   }
-                  final missing = supports['unpublishedSupports'];
-                  if (missing is int && missing > maxUnpublishedSupports) {
-                    maxUnpublishedSupports = missing;
+                  if (benchmarkSupportGeometryObserved(
+                    variant.bridgeMode,
+                    computed: supports['computedSupports'],
+                    visible: supports['visibleSupports'],
+                  )) {
+                    warmSupports++;
+                    firstSupportMs ??= warmClock.elapsedMilliseconds;
                   }
-                  final chunks = supports['spatialChunks'];
-                  if (chunks is int && chunks > maxSupportChunks) {
-                    maxSupportChunks = chunks;
-                  }
-                  if (computed is int && computed > maxComputedSupports) {
-                    maxComputedSupports = computed;
-                  }
-                  if (visible is int && visible > maxVisibleSupports) {
-                    maxVisibleSupports = visible;
-                  }
-                  if (variant.bridgeSupports &&
-                      benchmarkSupportGeometryObserved(
-                        variant.bridgeMode,
-                        computed: computed,
-                        visible: visible,
-                      )) {
-                    supportGeometrySnapshots++;
-                  }
-                  if (!variant.bridgeSupports) {
-                    tuningVerified =
-                        tuningVerified && computed == 0 && visible == 0;
-                  }
-                  if (variant.bridgeMode == 1) {
-                    tuningVerified =
-                        tuningVerified &&
-                        supports['frozen'] == true &&
-                        supports['deckPicks'] == 0 &&
-                        supports['nativePicks'] == 0 &&
-                        supports['detailedRequests'] == 0 &&
-                        supports['detailedActive'] == 0 &&
-                        supports['freezeContaminated'] == false &&
-                        supports['geometryReady'] == true &&
-                        supports['pendingChunks'] == 0 &&
-                        supports['queuedChunks'] == 0 &&
-                        supports['geometryBuilds'] == 0;
-                  } else if (variant.bridgeMode == 2) {
-                    tuningVerified =
-                        tuningVerified &&
-                        visible == 0 &&
-                        supports['geometryBuilds'] == 0;
-                  }
-                }
-                tuningVerified =
-                    tuningVerified &&
-                    structures is Map &&
-                    (variant.adaptive
-                        ? structures['maximumScreenSpaceError'] is num &&
-                              (structures['maximumScreenSpaceError'] as num) >=
-                                  variant.sse! &&
-                              (structures['maximumScreenSpaceError'] as num) <=
-                                  (fixed.adaptiveMaxStructuresSse < variant.sse!
-                                      ? variant.sse!
-                                      : fixed.adaptiveMaxStructuresSse)
-                        : structures['maximumScreenSpaceError'] ==
-                              variant.sse) &&
-                    structures['cacheBytes'] ==
-                        variant.cacheMiB! * 1024 * 1024 &&
-                    structures['maximumCacheOverflowBytes'] ==
-                        4 * 1024 * 1024 &&
-                    structures['dynamicScreenSpaceErrorFactor'] == 24 &&
-                    scene['bridgeSupports'] is Map &&
-                    (scene['bridgeSupports'] as Map)['benchmarkSuppressed'] ==
-                        !variant.bridgeSupports &&
-                    (scene['bridgeSupports'] as Map)['benchmarkMode'] ==
-                        variant.bridgeMode &&
-                    scene['gpuRenderMs'] is Map &&
-                    (scene['gpuRenderMs'] as Map)['enabled'] ==
-                        variant.gpuTiming;
-              }
-              if (layerStats is Map) {
-                for (final layer in variant.layers.entries) {
-                  final layerSample = layerStats[layer.key];
-                  if (layerSample is! Map) continue;
-                  if (layerSample['visible'] == true) {
-                    visibleLayers.add(layer.key);
-                  }
-                  if ([
-                    'failed',
-                    'partial',
-                    'offline',
-                  ].contains(layerSample['state'])) {
-                    incompleteLayers.add(layer.key);
-                  }
-                }
-              }
-              if (recording.count >= recording.sampleLimit) {
-                throw StateError(
-                  'Benchmark sample limit reached; export partial results',
-                );
-              }
-              final resource = await resources.sample();
-              if (resource != null) measuredResources.add(resource);
-              recording.add(
-                {
-                  ...scene,
-                  'deviceResources': ?resource,
-                  'terrainState': globe.terrainState.name,
-                  'terrainWarning': globe.terrainResourceWarning,
-                  'rf': {
+                  warmCounters = {
                     for (final key in [
-                      'quality',
-                      'provider',
-                      'ageMs',
-                      'durationMs',
-                      'terrainWallMs',
-                      'publicationWallMs',
-                      'poseWaitMs',
-                      'overtakenProfiles',
-                      'expiredByMovement',
-                      'expiredByAge',
-                      'urgentStarts',
-                      'motionStarts',
-                      'exactProfileReuses',
-                      'terrainLatencyEstimateMs',
-                      'transientRetries',
-                      'lastAttemptError',
-                      'movementMeters',
-                      'distanceMeters',
-                      'los',
-                      'attempts',
-                      'successes',
-                      'queued',
-                      'validSamples',
-                      'samples',
-                      'error',
+                      'nativePicks',
+                      'nativePickMs',
+                      'nativeResidencyDeferred',
+                      'nativeResidentAxisHints',
+                      'deckPicks',
+                      'deckPickMs',
+                      'nativeSessionHits',
+                      'geometryBuilds',
+                      'chunkBuilds',
+                      'chunkPublications',
+                      'chunkReuses',
+                      'builtInstances',
+                      'chunkFailures',
+                      'chunkCancelled',
+                      'deckIndependentRechecks',
+                      'deckPromotionDeferred',
+                      'deckPromotionMisses',
+                      'nativeBatchMissHits',
+                      'nativeEarlyProfiles',
+                      'nativeRetryDeferred',
+                      'nativeUnavailable',
+                      'nativeRejected',
+                      'nativeCachedAnchors',
+                      'nativeTentativeAnchors',
+                      'nativeNoFeature',
+                      'nativeWrongSource',
+                      'nativeUnknownClass',
+                      'nativePickErrors',
+                      'nativeAnchorSweeps',
+                      'nativeRoadAreaHits',
+                      'nativeSessionCommitted',
+                      'sessionReadmitted',
+                      'deckStableHits',
+                      'nativeCacheEntries',
+                      'nativeRetryEntries',
+                      'nativeRoadCacheEntries',
+                      'computedSupports',
+                      'visibleSupports',
+                      'publishedTransformHash',
                     ])
-                      key: rf[key],
-                  },
-                },
-                {
-                  'platform': platform,
-                  'applicationVersion': sceneryApplicationVersion,
-                  'graphicsProfile': fixed.graphicsProfile.name,
-                  'physicsHz': fixed.physicsStepHz,
-                  'renderScale': fixed.renderScale,
-                  'benchmarkCase': variant.id,
-                  'benchmarkRepetition': repeat,
-                  'benchmarkRun': runIndex,
-                  'benchmarkElapsedMs': clock.elapsedMilliseconds,
-                  'benchmarkRouteProgress': globe.playbackProgress,
-                  'benchmarkRouteSha256': routeHash,
-                  'benchmarkBuildings': variant.buildings,
-                  'benchmarkStructures': variant.structures,
-                  'benchmarkVegetation': variant.vegetation,
-                  'benchmarkRfEnabled': variant.rf,
-                  'benchmarkFovDegrees': fixed.cameraFovDegrees,
-                  'benchmarkStandardizedExtras': standardized,
-                  'benchmarkExtrasProfile': infra != null
-                      ? variant.id
-                      : metadata['extrasProfile'],
-                  'benchmarkPhase': physicsTuning
-                      ? 'measured-active-flight'
-                      : 'measured-revisit',
-                  if (physicsTuning)
-                    'benchmarkPhysicsPhases': variant.physicsPhases,
-                  'benchmarkModelCollisions':
-                      effectiveMapSettings['modelCollisions'],
-                  'benchmarkSchematicTunnels':
-                      effectiveMapSettings['schematicTunnels'],
-                  'benchmarkObstacleWms': effectiveMapSettings['obstacleWms'],
-                  'benchmarkObstacleVectors':
-                      effectiveMapSettings['obstacleVectors'],
-                  'benchmarkObstacleModels':
-                      effectiveMapSettings['obstacleModels'],
-                  'benchmarkHazardAreas': effectiveMapSettings['hazardAreas'],
-                  'benchmarkGpuTiming': variant.gpuTiming,
-                  'benchmarkAdaptive': variant.adaptive,
-                  if (variant.sse != null) ...{
-                    'benchmarkStructuresSse': variant.sse,
-                    'benchmarkStructuresCacheMiB': variant.cacheMiB,
-                    'benchmarkBridgeSupports': variant.bridgeSupports,
-                    'benchmarkBridgeMode': variant.bridgeMode,
-                  },
-                },
-              );
-            },
-          );
-          if (physicsTuning) {
-            final finalScene = await globe.scenePerformance(
-              protectedObstacleIds: acroPhysics,
+                      key: supports[key],
+                  };
+                }
+              },
             );
-            final endpoint = finalScene['activeFlightBenchmark'];
-            final physics = finalScene['flightPhysics'];
-            final steps = finalScene['physicsStep'];
-            result['activeFlight'] = endpoint;
-            if (acroPhysics) {
-              result['protectedObstacleIdsEnd'] =
-                  finalScene['protectedObstacleIds'];
-              result['bridgeCoverageEnd'] = finalScene['bridgeCoverage'];
-              result['windConfigurationEnd'] =
-                  finalScene['benchmarkWindConfiguration'];
-              if (endpoint is Map &&
-                  endpoint['simulationConfiguration'] is Map) {
-                result['effectiveSimulationConfigurationSha256'] = sha256
-                    .convert(
-                      utf8.encode(
-                        jsonEncode(endpoint['simulationConfiguration']),
-                      ),
-                    )
-                    .toString();
-                final dynamics = benchmarkDynamicsProjection(
-                  Map<String, dynamic>.from(
-                    endpoint['simulationConfiguration'] as Map,
-                  ),
-                  rfProfiles:
-                      variant.physicsScenario == 'rf-regression' &&
-                          endpoint['rfFixture'] is Map
-                      ? (endpoint['rfFixture'] as Map)['settings']
-                      : originalRadio.rfProfiles.toJson(),
-                  antennaHeight: originalRadio.signal.antennaHeight,
-                  collisionEnabled:
-                      globe.benchmarkMapSettings['modelCollisions'] == true,
-                  wind: result['windConfigurationStart'],
-                  signal: originalRadio.signal.toJson(),
-                  collisionContext: {
-                    for (final key in const [
-                      'schematicTunnels',
-                      'obstacleVectors',
-                      'obstacleModels',
-                      'obstacleCategories',
-                      'obstacleBufferMeters',
-                    ])
-                      key: effectiveMapSettings[key],
-                    'sceneLayers': variant.layers,
-                    if (variant.rfDistance != null)
-                      'rfStation': result['geographicRfStation'],
-                  },
-                );
-                result['effectiveDynamicsSchema'] = 2;
-                result['effectiveDynamicsConfiguration'] = dynamics;
-                result['effectiveDynamicsSha256'] = benchmarkDynamicsHash(
-                  dynamics,
-                );
+            result['warmup'] = {
+              'deviceResources': warmResources,
+              'sampleCount': warmSamples,
+              'medianFps': benchmarkPercentile(warmFps, .5),
+              'bridgeGeometrySnapshots': warmSupports,
+              'firstSupportMs': firstSupportMs,
+              'firstComputedMs': firstComputedMs,
+              'firstPublishedMs': firstPublishedMs,
+              'maxComputedSupports': warmMaxComputed,
+              'maxPublishedSupports': warmMaxPublished,
+              'lastSampleCounters': warmCounters,
+              'initialInfrastructure': initialWarmup['infrastructure'],
+              'initialBridgeSupports': initialWarmup['bridgeSupports'],
+              'infrastructure': warmInfrastructure,
+              'adaptiveRendering': warmAdaptive,
+              'phase': 'discovery-warmup-resident-caches-not-flushed',
+            };
+            check();
+            // Reset the rolling window and counters after warmup without flushing
+            // the actual resource caches. This isolates each measured pass.
+            await globe.scenePerformance(action: 'stop');
+            check();
+            if (physicsTuning) {
+              if (thermalControl) {
+                await globe.exitSimulation();
+                await thermalPreflight('thermalMeasuredPreflight');
+                status = '${variant.id}: measured startup';
+                _notify();
+              }
+              // Spawn and prepare separately, holding the real fixed-step runtime
+              // until the measured profiler has been reset.
+              await globe.scenePerformance(
+                action: 'start',
+                benchmarkWarmup: true,
+                physicsPhases: variant.physicsPhases,
+              );
+              final startupClock = Stopwatch()..start();
+              await globe.startBenchmarkPlayback(
+                route,
+                passSettings,
+                activePhysics: true,
+                acroPhysics: acroPhysics,
+                physicsScenario: variant.physicsScenario,
+                rfDistance: variant.rfDistance,
+                rfFailsafe: variant.rfFailsafe,
+                rfRescue: variant.rfRescue,
+              );
+              check();
+              if (variant.rfDistance != null &&
+                  !await configureRemoteStation()) {
+                result['status'] = 'skipped-no-rf-corridor';
+                result['scenarioValidation'] = 'not-exercised';
+                result['technicalCompletion'] = false;
+                result['sampleCount'] =
+                    recording.count - (result['firstSample'] as int);
+                await globe.exitSimulation();
+                await globe.scenePerformance(action: 'stop');
+                check();
+                continue;
+              }
+              final startup = await globe.scenePerformance(
+                protectedObstacleIds: acroPhysics,
+              );
+              if (acroPhysics) {
+                result['protectedObstacleIdsStart'] =
+                    startup['protectedObstacleIds'];
+                result['activeFlightStart'] = startup['activeFlightBenchmark'];
+                result['bridgeCoverageStart'] = startup['bridgeCoverage'];
+                result['windConfigurationStart'] =
+                    startup['benchmarkWindConfiguration'];
+              }
+              result['measuredStartup'] = {
+                'wallMs': startupClock.elapsedMilliseconds,
+                'flightStartup': startup['flightStartup'],
+                'mainThreadLongTasks': startup['mainThreadLongTasks'],
+              };
+              await globe.scenePerformance(action: 'stop');
+              check();
+            }
+            final initialRevisit = await globe.scenePerformance(
+              action: 'start',
+              gpuTiming: variant.gpuTiming,
+              physicsPhases: variant.physicsPhases,
+            );
+            check();
+            result['status'] = 'measuring';
+            status = '${variant.id}: measuring';
+            progress = 0;
+            _notify();
+            await globe.controlRoutePlayback(
+              physicsTuning ? 'resume' : 'restart',
+            );
+            check();
+            final clock = Stopwatch()..start();
+            final measuredResources = <Map<String, Object?>>[];
+            final initialResource = await resources.sample(force: true);
+            if (initialResource != null) measuredResources.add(initialResource);
+            var omittedRawSamples = 0;
+            var lastRawSampleMs = -1;
+            // Keep the global 1500-row export bound even for longer RF cases.
+            // Live evidence/percentiles continue at the original sampling cadence.
+            final rawSampleBudget = variant.rfDistance == null
+                ? recording.sampleLimit
+                : recording.sampleLimit ~/ runCount;
+            final rawIntervalMs = variant.rfDistance == null
+                ? 0
+                : ((passDuration * 3 + 15) * 1000 / rawSampleBudget).ceil();
+            if (variant.rfDistance != null) {
+              result['rawSampleBudget'] = rawSampleBudget;
+              result['rawSampleIntervalMs'] = rawIntervalMs;
+            }
+            var rfValid = 0,
+                rfObstructed = 0,
+                rfClear = 0,
+                rfClearToObstructed = 0;
+            final geographicRfEvidence = <Map<String, Object?>>[];
+            int geographicRfPhase = 0;
+            DateTime? lastGeographicObservation;
+            String? previousValidLos;
+            final fps = <double>[];
+            final p95 = <double>[];
+            final visibleLayers = <String>{};
+            final incompleteLayers = <String>{};
+            var tuningVerified = true;
+            Object? measuredAdaptive;
+            var adaptiveVerified = true;
+            var supportGeometrySnapshots = 0, completeSupportSnapshots = 0;
+            var maxUnpublishedSupports = 0, maxSupportChunks = 0;
+            Object? measuredBridgeSupports;
+            var maxComputedSupports = 0, maxVisibleSupports = 0;
+            int? revisitFirstComputedMs, revisitFirstPublishedMs;
+            var structureReady = 0, structureLoading = 0;
+            Object? measuredInfrastructure;
+            var vectorObserved = false,
+                modelObserved = false,
+                tunnelObserved = false;
+            var diagnosticsObserved = false, collisionPreferenceVerified = true;
+            var modelReadySnapshots = 0, modelCompleteSnapshots = 0;
+            var modelFullyBatchedSnapshots = 0, modelMaxEligible = 0;
+            var modelMaxLegacy = 0, modelMaxRequested = 0;
+            var modelFullPopulationSnapshots = 0;
+            var nearCoverageSnapshots = 0, nearGeometrySnapshots = 0;
+            var nearVisualSnapshots = 0, nearCoverageObserved = 0;
+            var revisionPendingSnapshots = 0, hashMismatchSnapshots = 0;
+            final populationHashes = <int>{}, nearPopulationHashes = <int>{};
+            final completeModelFps = <double>[];
+            final structureTriangles = <double>[];
+            final structureCommands = <double>[];
+            final effectiveSse = <double>[];
+            void addNumber(List<double> destination, Object? value) {
+              if (value is num && value.isFinite) {
+                destination.add(value.toDouble());
               }
             }
-            result['physicsStep'] = steps;
-            result['physicsPhases'] = finalScene['physicsPhases'];
-            result['physicsPhaseTiming'] = finalScene['physicsPhaseTiming'];
-            result['flightPhysics'] = physics;
-            result['physicsHeightCache'] = finalScene['physicsHeightCache'];
-            result['mainThreadLongTasks'] = finalScene['mainThreadLongTasks'];
-            result['activePhysicsVerified'] =
-                endpoint is Map &&
-                endpoint['steps'] is num &&
-                (endpoint['steps'] == endpoint['targetSteps'] ||
-                    (acroPhysics &&
-                        endpoint['measurementKind'] == 'collision-event' &&
-                        endpoint['terminalStep'] == endpoint['steps'] &&
-                        (endpoint['steps'] as num) <=
-                            (endpoint['targetSteps'] as num))) &&
-                endpoint['steps'] > 0 &&
-                (!acroPhysics ||
-                    (endpoint['script'] == 'acro-targeted-v2' &&
-                        endpoint['scenario'] == variant.physicsScenario)) &&
-                steps is Map &&
-                steps['count'] == endpoint['steps'] &&
-                physics is Map &&
-                physics['model'] == 'advanced' &&
-                physics['stepHz'] == fixed.physicsStepHz &&
-                finalScene['physicsPhaseTiming'] == variant.physicsPhases;
-          }
-          result['sampleCount'] =
-              recording.count - (result['firstSample'] as int);
-          result['wallMs'] = clock.elapsedMilliseconds;
-          result['deviceResources'] = measuredResources;
-          result['rfValidSnapshots'] = rfValid;
-          if (acroPhysics) {
-            result['rfClearSnapshots'] = rfClear;
-            result['rfObstructedSnapshots'] = rfObstructed;
-            result['rfClearToObstructed'] = rfClearToObstructed;
-            final endpoint = result['activeFlight'];
-            bool exercised = false;
-            if (endpoint is Map) {
-              exercised = switch (variant.physicsScenario) {
-                'terrain-drop' =>
-                  endpoint['terminalReason'] == 'terrain-contact',
-                'model-approach' =>
-                  endpoint['terminalReason'] == 'target-contact',
-                'ridge-passage' =>
-                  variant.rfFailsafe
-                      ? geographicRfPhase == 2 &&
-                            endpoint[variant.rfRescue
-                                    ? 'liveRescueActivationVerified'
-                                    : 'liveFailsafeHoldVerified'] ==
-                                true
-                      : geographicRfPhase == 3,
-                'rf-regression' => endpoint['controlledRfVerified'] == true,
-                _ => endpoint['maneuversVerified'] == true,
+
+            await _waitPass(
+              passDuration,
+              allowInitialPaused: physicsTuning,
+              sampleIntervalMs: acroPhysics ? 1500 : 1000,
+              sample: () async {
+                final scene = await globe.scenePerformance();
+                check();
+                final infrastructure = scene['infrastructure'];
+                measuredInfrastructure = infrastructure;
+                if (infrastructure is Map) {
+                  diagnosticsObserved |= [
+                    'obstacleVectors',
+                    'obstacleModels',
+                    'schematicTunnels',
+                    'modelCollision',
+                  ].every((key) => infrastructure[key] is Map);
+                  bool positive(String layer, String key) {
+                    final stats = infrastructure[layer];
+                    return stats is Map &&
+                        stats[key] is num &&
+                        (stats[key] as num) > 0;
+                  }
+
+                  vectorObserved |= positive(
+                    'obstacleVectors',
+                    'admittedEntities',
+                  );
+                  modelObserved |= positive('obstacleModels', 'ready');
+                  final discovery = infrastructure['obstacleDiscovery'];
+                  final vectors = infrastructure['obstacleVectors'];
+                  if (discovery is Map) {
+                    final population = discovery['obstaclePopulationHash'];
+                    final nearPopulation =
+                        discovery['nearObstaclePopulationHash'];
+                    if (population is int) populationHashes.add(population);
+                    if (nearPopulation is int) {
+                      nearPopulationHashes.add(nearPopulation);
+                    }
+                    if (discovery['reportedRevision'] is num) {
+                      nearCoverageObserved++;
+                      if (vectors is Map) {
+                        final matches =
+                            benchmarkObstacleCoverageRevisionMatches(
+                              discovery,
+                              vectors,
+                            );
+                        if (!matches) {
+                          revisionPendingSnapshots++;
+                        } else if (vectors['populationHash'] !=
+                                discovery['reportedPopulationHash'] ||
+                            vectors['nearPopulationHash'] !=
+                                discovery['reportedNearHash']) {
+                          hashMismatchSnapshots++;
+                        } else if (discovery['reportedComplete'] == 1 &&
+                            vectors['nearCoverageComplete'] == true) {
+                          nearCoverageSnapshots++;
+                        }
+                      }
+                      if (vectors is Map &&
+                          vectors['nearGeometryReady'] == true) {
+                        nearGeometrySnapshots++;
+                      }
+                      if (vectors is Map &&
+                          vectors['nearVisualReady'] == true) {
+                        nearVisualSnapshots++;
+                      }
+                    }
+                  }
+                  final modelStats = infrastructure['obstacleModels'];
+                  if (modelStats is Map) {
+                    final eligible = modelStats['eligible'];
+                    final legacy = modelStats['legacyRequested'];
+                    final requested = modelStats['requested'];
+                    if (requested is int && requested > modelMaxRequested) {
+                      modelMaxRequested = requested;
+                    }
+                    if (positive('obstacleModels', 'ready')) {
+                      modelReadySnapshots++;
+                    }
+                    if (eligible is int && eligible > modelMaxEligible) {
+                      modelMaxEligible = eligible;
+                    }
+                    if (legacy is int && legacy > modelMaxLegacy) {
+                      modelMaxLegacy = legacy;
+                    }
+                    if (benchmarkObstacleModelsComplete(modelStats)) {
+                      modelCompleteSnapshots++;
+                      if (requested == eligible) modelFullPopulationSnapshots++;
+                      addNumber(completeModelFps, scene['renderFps']);
+                      if (modelStats['batchedReady'] == eligible &&
+                          legacy == 0) {
+                        modelFullyBatchedSnapshots++;
+                      }
+                    }
+                  }
+                  tunnelObserved |= positive('schematicTunnels', 'admitted');
+                  if (infra != null) {
+                    final stats = infrastructure['modelCollision'];
+                    collisionPreferenceVerified &=
+                        stats is Map && stats['enabled'] == infra.collisions;
+                  }
+                }
+                final rf = globe.liveRadio.diagnostics;
+                if (rf['quality'] == 'valid') {
+                  rfValid++;
+                  final los = rf['los'];
+                  if (los == 'clear') rfClear++;
+                  if (los == 'obstructed') {
+                    rfObstructed++;
+                    if (previousValidLos == 'clear') rfClearToObstructed++;
+                  }
+                  if (los is String) previousValidLos = los;
+                }
+                // Validate only actual, current terrain profiles at the planned
+                // test location/altitude. Scenery-only obstruction and synthetic
+                // failsafe inputs cannot satisfy this geographic test.
+                if (acroPhysics && variant.physicsScenario == 'ridge-passage') {
+                  final endpoint = scene['activeFlightBenchmark'];
+                  final plan = endpoint is Map
+                      ? endpoint['geographicRfPlan']
+                      : null;
+                  final stage = endpoint is Map ? endpoint['stage'] : null;
+                  final observation = globe.liveRadio.assessment;
+                  final path = globe.liveRadio.result;
+                  final point = plan is Map
+                      ? (geographicRfPhase == 1
+                            ? plan['point']
+                            : plan['clearPoint'] ?? plan['point'])
+                      : null;
+                  final expectedStage = [
+                    'rf-clear-dwell',
+                    'rf-blocked-dwell',
+                    'rf-recover',
+                  ][geographicRfPhase < 3 ? geographicRfPhase : 2];
+                  final expectedHeight = plan is Map
+                      ? plan[geographicRfPhase == 1
+                            ? 'blockedHeight'
+                            : 'clearHeight']
+                      : null;
+                  final clearance = observation.minimumClearanceMeters;
+                  final measuredDistance =
+                      globe.liveRadio.diagnostics['distanceMeters'];
+                  final pilot = plan is Map ? plan['pilot'] : null;
+                  final transmitter = globe.liveRadio.transmitter;
+                  final pilotGround = plan is Map ? plan['pilotGround'] : null;
+                  final antennaHeight = plan is Map
+                      ? plan['antennaHeight']
+                      : null;
+                  final transmitterHeight = globe.liveRadio.transmitterHeight;
+                  final stationVerified =
+                      variant.rfDistance == null ||
+                      (pilot is Map &&
+                          transmitter != null &&
+                          pilotGround is num &&
+                          antennaHeight is num &&
+                          transmitterHeight != null &&
+                          (transmitterHeight - pilotGround - antennaHeight)
+                                  .abs() <=
+                              3 &&
+                          pilot['latitude'] is num &&
+                          pilot['longitude'] is num &&
+                          (transmitter.latitude - (pilot['latitude'] as num))
+                                  .abs() <
+                              .000001 &&
+                          (transmitter.longitude - (pilot['longitude'] as num))
+                                  .abs() <
+                              .000001);
+                  final distanceVerified =
+                      variant.rfDistance == null ||
+                      (measuredDistance is num &&
+                          (measuredDistance - variant.rfDistance!).abs() <= 5);
+                  final holdPhase =
+                      variant.rfFailsafe && geographicRfPhase == 1;
+                  final stageVerified =
+                      stage == expectedStage ||
+                      (holdPhase &&
+                          ['rf-descend', 'rf-blocked-dwell'].contains(stage));
+                  if (stationVerified &&
+                      distanceVerified &&
+                      geographicRfPhase < (variant.rfFailsafe ? 2 : 3) &&
+                      stageVerified &&
+                      globe.liveRadio.current &&
+                      rf['quality'] == 'valid' &&
+                      rf['ageMs'] is num &&
+                      (rf['ageMs'] as num) < 5000 &&
+                      observation.sampledAt != null &&
+                      observation.sampledAt != lastGeographicObservation &&
+                      observation.source.name == 'sampledTerrain' &&
+                      observation.confidence.name == 'approximate' &&
+                      path != null &&
+                      path.profile.length >= 3 &&
+                      point is Map &&
+                      expectedHeight is num &&
+                      point['latitude'] is num &&
+                      point['longitude'] is num &&
+                      path.altitude != null &&
+                      (holdPhase ||
+                          (path.altitude! - expectedHeight).abs() <= 3) &&
+                      (path.target.latitude - (point['latitude'] as num))
+                              .abs() <=
+                          .000035 &&
+                      (path.target.longitude - (point['longitude'] as num))
+                              .abs() <=
+                          .00005 &&
+                      clearance != null &&
+                      (geographicRfPhase == 1
+                          ? observation.visibility.name == 'obstructed' &&
+                                clearance < -1 &&
+                                path.profile.any(
+                                  (sample) =>
+                                      sample.lineHeight < sample.ground - 1,
+                                )
+                          : observation.visibility.name == 'clear' &&
+                                clearance > 0)) {
+                    lastGeographicObservation = observation.sampledAt;
+                    geographicRfEvidence.add({
+                      'stage': stage,
+                      'sampledAt': observation.sampledAt!
+                          .toUtc()
+                          .toIso8601String(),
+                      'clearanceMeters': clearance,
+                      'latitude': path.target.latitude,
+                      'longitude': path.target.longitude,
+                      'height': path.altitude,
+                      'samples': observation.sampleCount,
+                      'maximumSampleGapMeters':
+                          observation.maximumSampleGapMeters,
+                      'distanceMeters': measuredDistance,
+                      'transmitterHeight': transmitterHeight,
+                    });
+                    geographicRfPhase++;
+                  }
+                }
+                final frameRate = scene['renderFps'];
+                if (frameRate is num && frameRate.isFinite) {
+                  fps.add(frameRate.toDouble());
+                }
+                final pacing = scene['framePacingMs'];
+                final frameP95 = pacing is Map ? pacing['p95'] : null;
+                if (frameP95 is num && frameP95.isFinite) {
+                  p95.add(frameP95.toDouble());
+                }
+                measuredAdaptive = scene['adaptiveRendering'];
+                if (adaptiveTuning) {
+                  final state = measuredAdaptive;
+                  adaptiveVerified =
+                      adaptiveVerified &&
+                      state is Map &&
+                      state['enabled'] == variant.adaptive &&
+                      (variant.adaptive || state['level'] == 0) &&
+                      (state['depthCollisionLocked'] == infra?.collisions) &&
+                      (infra?.collisions != true ||
+                          state['structuresSse'] == variant.sse);
+                }
+                final layerStats = scene['layerStats'];
+                final structures = layerStats is Map
+                    ? layerStats['structures']
+                    : null;
+                if (variant.structures && structures is Map) {
+                  if (structures['state'] == 'ready') structureReady++;
+                  if (structures['state'] == 'loading') structureLoading++;
+                  addNumber(
+                    structureTriangles,
+                    structures['selectedTriangles'],
+                  );
+                  addNumber(structureCommands, structures['commands']);
+                  addNumber(
+                    effectiveSse,
+                    structures['memoryAdjustedScreenSpaceError'],
+                  );
+                }
+                if (variant.sse != null) {
+                  final supports = scene['bridgeSupports'];
+                  if (supports is Map) {
+                    final computed = supports['computedSupports'];
+                    final visible = supports['visibleSupports'];
+                    measuredBridgeSupports = supports;
+                    if (computed is num && computed > 0) {
+                      revisitFirstComputedMs ??= clock.elapsedMilliseconds;
+                    }
+                    if (visible is num && visible > 0) {
+                      revisitFirstPublishedMs ??= clock.elapsedMilliseconds;
+                    }
+                    if (variant.bridgeSupports &&
+                        variant.bridgeMode != 2 &&
+                        supports['geometryReady'] == true &&
+                        visible is num &&
+                        visible > 0) {
+                      completeSupportSnapshots++;
+                    }
+                    final missing = supports['unpublishedSupports'];
+                    if (missing is int && missing > maxUnpublishedSupports) {
+                      maxUnpublishedSupports = missing;
+                    }
+                    final chunks = supports['spatialChunks'];
+                    if (chunks is int && chunks > maxSupportChunks) {
+                      maxSupportChunks = chunks;
+                    }
+                    if (computed is int && computed > maxComputedSupports) {
+                      maxComputedSupports = computed;
+                    }
+                    if (visible is int && visible > maxVisibleSupports) {
+                      maxVisibleSupports = visible;
+                    }
+                    if (variant.bridgeSupports &&
+                        benchmarkSupportGeometryObserved(
+                          variant.bridgeMode,
+                          computed: computed,
+                          visible: visible,
+                        )) {
+                      supportGeometrySnapshots++;
+                    }
+                    if (!variant.bridgeSupports) {
+                      tuningVerified =
+                          tuningVerified && computed == 0 && visible == 0;
+                    }
+                    if (variant.bridgeMode == 1) {
+                      tuningVerified =
+                          tuningVerified &&
+                          supports['frozen'] == true &&
+                          supports['deckPicks'] == 0 &&
+                          supports['nativePicks'] == 0 &&
+                          supports['detailedRequests'] == 0 &&
+                          supports['detailedActive'] == 0 &&
+                          supports['freezeContaminated'] == false &&
+                          supports['geometryReady'] == true &&
+                          supports['pendingChunks'] == 0 &&
+                          supports['queuedChunks'] == 0 &&
+                          supports['geometryBuilds'] == 0;
+                    } else if (variant.bridgeMode == 2) {
+                      tuningVerified =
+                          tuningVerified &&
+                          visible == 0 &&
+                          supports['geometryBuilds'] == 0;
+                    }
+                  }
+                  tuningVerified =
+                      tuningVerified &&
+                      structures is Map &&
+                      (variant.adaptive
+                          ? structures['maximumScreenSpaceError'] is num &&
+                                (structures['maximumScreenSpaceError']
+                                        as num) >=
+                                    variant.sse! &&
+                                (structures['maximumScreenSpaceError']
+                                        as num) <=
+                                    (fixed.adaptiveMaxStructuresSse <
+                                            variant.sse!
+                                        ? variant.sse!
+                                        : fixed.adaptiveMaxStructuresSse)
+                          : structures['maximumScreenSpaceError'] ==
+                                variant.sse) &&
+                      structures['cacheBytes'] ==
+                          variant.cacheMiB! * 1024 * 1024 &&
+                      structures['maximumCacheOverflowBytes'] ==
+                          4 * 1024 * 1024 &&
+                      structures['dynamicScreenSpaceErrorFactor'] == 24 &&
+                      scene['bridgeSupports'] is Map &&
+                      (scene['bridgeSupports'] as Map)['benchmarkSuppressed'] ==
+                          !variant.bridgeSupports &&
+                      (scene['bridgeSupports'] as Map)['benchmarkMode'] ==
+                          variant.bridgeMode &&
+                      scene['gpuRenderMs'] is Map &&
+                      (scene['gpuRenderMs'] as Map)['enabled'] ==
+                          variant.gpuTiming;
+                }
+                if (layerStats is Map) {
+                  for (final layer in variant.layers.entries) {
+                    final layerSample = layerStats[layer.key];
+                    if (layerSample is! Map) continue;
+                    if (layerSample['visible'] == true) {
+                      visibleLayers.add(layer.key);
+                    }
+                    if ([
+                      'failed',
+                      'partial',
+                      'offline',
+                    ].contains(layerSample['state'])) {
+                      incompleteLayers.add(layer.key);
+                    }
+                  }
+                }
+                if (variant.rfDistance == null &&
+                    recording.count >= recording.sampleLimit) {
+                  throw StateError(
+                    'Benchmark sample limit reached; export partial results',
+                  );
+                }
+                final resource = await resources.sample();
+                if (resource != null) measuredResources.add(resource);
+                final rawAllowed =
+                    variant.rfDistance == null ||
+                    (recording.count < recording.sampleLimit &&
+                        recording.count - (result['firstSample'] as int) <
+                            rawSampleBudget &&
+                        (lastRawSampleMs < 0 ||
+                            clock.elapsedMilliseconds - lastRawSampleMs >=
+                                rawIntervalMs));
+                if (rawAllowed) {
+                  lastRawSampleMs = clock.elapsedMilliseconds;
+                  recording.add(
+                    {
+                      ...scene,
+                      'deviceResources': ?resource,
+                      'terrainState': globe.terrainState.name,
+                      'terrainWarning': globe.terrainResourceWarning,
+                      'rf': {
+                        for (final key in [
+                          'quality',
+                          'provider',
+                          'ageMs',
+                          'durationMs',
+                          'terrainWallMs',
+                          'publicationWallMs',
+                          'poseWaitMs',
+                          'overtakenProfiles',
+                          'expiredByMovement',
+                          'expiredByAge',
+                          'urgentStarts',
+                          'motionStarts',
+                          'exactProfileReuses',
+                          'terrainLatencyEstimateMs',
+                          'transientRetries',
+                          'lastAttemptError',
+                          'movementMeters',
+                          'distanceMeters',
+                          'los',
+                          'attempts',
+                          'successes',
+                          'queued',
+                          'validSamples',
+                          'samples',
+                          'error',
+                        ])
+                          key: rf[key],
+                      },
+                    },
+                    {
+                      'platform': platform,
+                      'applicationVersion': sceneryApplicationVersion,
+                      'graphicsProfile': fixed.graphicsProfile.name,
+                      'physicsHz': fixed.physicsStepHz,
+                      'renderScale': fixed.renderScale,
+                      'benchmarkCase': variant.id,
+                      'benchmarkRepetition': repeat,
+                      'benchmarkRun': runIndex,
+                      'benchmarkElapsedMs': clock.elapsedMilliseconds,
+                      'benchmarkRouteProgress': globe.playbackProgress,
+                      'benchmarkRouteSha256': routeHash,
+                      'benchmarkBuildings': variant.buildings,
+                      'benchmarkStructures': variant.structures,
+                      'benchmarkVegetation': variant.vegetation,
+                      'benchmarkRfEnabled': variant.rf,
+                      'benchmarkFovDegrees': fixed.cameraFovDegrees,
+                      'benchmarkStandardizedExtras': standardized,
+                      'benchmarkExtrasProfile': infra != null
+                          ? variant.id
+                          : metadata['extrasProfile'],
+                      'benchmarkPhase': physicsTuning
+                          ? 'measured-active-flight'
+                          : 'measured-revisit',
+                      if (physicsTuning)
+                        'benchmarkPhysicsPhases': variant.physicsPhases,
+                      'benchmarkModelCollisions':
+                          effectiveMapSettings['modelCollisions'],
+                      'benchmarkSchematicTunnels':
+                          effectiveMapSettings['schematicTunnels'],
+                      'benchmarkObstacleWms':
+                          effectiveMapSettings['obstacleWms'],
+                      'benchmarkObstacleVectors':
+                          effectiveMapSettings['obstacleVectors'],
+                      'benchmarkObstacleModels':
+                          effectiveMapSettings['obstacleModels'],
+                      'benchmarkHazardAreas':
+                          effectiveMapSettings['hazardAreas'],
+                      'benchmarkGpuTiming': variant.gpuTiming,
+                      'benchmarkAdaptive': variant.adaptive,
+                      if (variant.sse != null) ...{
+                        'benchmarkStructuresSse': variant.sse,
+                        'benchmarkStructuresCacheMiB': variant.cacheMiB,
+                        'benchmarkBridgeSupports': variant.bridgeSupports,
+                        'benchmarkBridgeMode': variant.bridgeMode,
+                      },
+                    },
+                  );
+                } else {
+                  omittedRawSamples++;
+                }
+              },
+            );
+            if (physicsTuning) {
+              final finalScene = await globe.scenePerformance(
+                protectedObstacleIds: acroPhysics,
+              );
+              final endpoint = finalScene['activeFlightBenchmark'];
+              final physics = finalScene['flightPhysics'];
+              final steps = finalScene['physicsStep'];
+              result['activeFlight'] = endpoint;
+              if (acroPhysics) {
+                result['protectedObstacleIdsEnd'] =
+                    finalScene['protectedObstacleIds'];
+                result['bridgeCoverageEnd'] = finalScene['bridgeCoverage'];
+                result['windConfigurationEnd'] =
+                    finalScene['benchmarkWindConfiguration'];
+                if (endpoint is Map &&
+                    endpoint['simulationConfiguration'] is Map) {
+                  result['effectiveSimulationConfigurationSha256'] = sha256
+                      .convert(
+                        utf8.encode(
+                          jsonEncode(endpoint['simulationConfiguration']),
+                        ),
+                      )
+                      .toString();
+                  final dynamics = benchmarkDynamicsProjection(
+                    Map<String, dynamic>.from(
+                      endpoint['simulationConfiguration'] as Map,
+                    ),
+                    rfProfiles:
+                        variant.physicsScenario == 'rf-regression' &&
+                            endpoint['rfFixture'] is Map
+                        ? (endpoint['rfFixture'] as Map)['settings']
+                        : originalRadio.rfProfiles.toJson(),
+                    antennaHeight: originalRadio.signal.antennaHeight,
+                    collisionEnabled:
+                        globe.benchmarkMapSettings['modelCollisions'] == true,
+                    wind: result['windConfigurationStart'],
+                    signal: originalRadio.signal.toJson(),
+                    collisionContext: {
+                      for (final key in const [
+                        'schematicTunnels',
+                        'obstacleVectors',
+                        'obstacleModels',
+                        'obstacleCategories',
+                        'obstacleBufferMeters',
+                      ])
+                        key: effectiveMapSettings[key],
+                      'sceneLayers': variant.layers,
+                      if (variant.rfDistance != null)
+                        'rfStation': result['geographicRfStation'],
+                    },
+                  );
+                  result['effectiveDynamicsSchema'] = 2;
+                  result['effectiveDynamicsConfiguration'] = dynamics;
+                  result['effectiveDynamicsSha256'] = benchmarkDynamicsHash(
+                    dynamics,
+                  );
+                }
+              }
+              result['physicsStep'] = steps;
+              result['physicsPhases'] = finalScene['physicsPhases'];
+              result['physicsPhaseTiming'] = finalScene['physicsPhaseTiming'];
+              result['flightPhysics'] = physics;
+              result['physicsHeightCache'] = finalScene['physicsHeightCache'];
+              result['mainThreadLongTasks'] = finalScene['mainThreadLongTasks'];
+              result['activePhysicsVerified'] =
+                  endpoint is Map &&
+                  endpoint['steps'] is num &&
+                  (endpoint['steps'] == endpoint['targetSteps'] ||
+                      (acroPhysics &&
+                          endpoint['measurementKind'] == 'collision-event' &&
+                          endpoint['terminalStep'] == endpoint['steps'] &&
+                          (endpoint['steps'] as num) <=
+                              (endpoint['targetSteps'] as num))) &&
+                  endpoint['steps'] > 0 &&
+                  (!acroPhysics ||
+                      (endpoint['script'] == 'acro-targeted-v2' &&
+                          endpoint['scenario'] == variant.physicsScenario)) &&
+                  steps is Map &&
+                  steps['count'] == endpoint['steps'] &&
+                  physics is Map &&
+                  physics['model'] == 'advanced' &&
+                  physics['stepHz'] == fixed.physicsStepHz &&
+                  finalScene['physicsPhaseTiming'] == variant.physicsPhases;
+            }
+            result['sampleCount'] =
+                recording.count - (result['firstSample'] as int);
+            result['wallMs'] = clock.elapsedMilliseconds;
+            result['deviceResources'] = measuredResources;
+            if (variant.rfDistance != null) {
+              result['rawSamplesOmitted'] = omittedRawSamples;
+            }
+            final thermalStates = measuredResources
+                .map((s) => s['thermalStatus'])
+                .whereType<num>()
+                .toList();
+            result['thermalClassification'] = thermalStates.isEmpty
+                ? 'unavailable'
+                : thermalStates.any((s) => s >= 3)
+                ? 'severe-or-higher'
+                : thermalStates.any((s) => s >= 2)
+                ? 'moderate'
+                : 'none-or-light';
+            final powerStates = measuredResources
+                .map((s) => s['powerSaveMode'])
+                .whereType<bool>()
+                .toList();
+            final interactiveStates = measuredResources
+                .map((s) => s['interactive'])
+                .whereType<bool>()
+                .toList();
+            result['powerSaveObserved'] = powerStates.isEmpty
+                ? null
+                : powerStates.any((s) => s);
+            result['nonInteractiveObserved'] = interactiveStates.isEmpty
+                ? null
+                : interactiveStates.any((s) => !s);
+            final screenStates = measuredResources
+                .map((s) => s['keepScreenOn'])
+                .whereType<bool>()
+                .toList();
+            result['keepScreenOnVerified'] = screenStates.isEmpty
+                ? null
+                : screenStates.every((s) => s);
+            result['rfValidSnapshots'] = rfValid;
+            if (acroPhysics) {
+              result['rfClearSnapshots'] = rfClear;
+              result['rfObstructedSnapshots'] = rfObstructed;
+              result['rfClearToObstructed'] = rfClearToObstructed;
+              final endpoint = result['activeFlight'];
+              bool exercised = false;
+              if (endpoint is Map) {
+                exercised = switch (variant.physicsScenario) {
+                  'terrain-drop' =>
+                    endpoint['terminalReason'] == 'terrain-contact',
+                  'model-approach' =>
+                    endpoint['terminalReason'] == 'target-contact',
+                  'ridge-passage' =>
+                    variant.rfFailsafe
+                        ? geographicRfPhase == 2 &&
+                              endpoint[variant.rfRescue
+                                      ? 'liveRescueActivationVerified'
+                                      : 'liveFailsafeHoldVerified'] ==
+                                  true
+                        : geographicRfPhase == 3,
+                  'rf-regression' => endpoint['controlledRfVerified'] == true,
+                  _ => endpoint['maneuversVerified'] == true,
+                };
+              }
+              result['geographicRfEvidence'] = geographicRfEvidence;
+              result['measurementKind'] = endpoint is Map
+                  ? endpoint['measurementKind']
+                  : null;
+              result['technicalCompletion'] =
+                  result['activePhysicsVerified'] == true;
+              result['scenarioValidation'] = exercised
+                  ? 'observed'
+                  : 'not-exercised';
+            }
+            if (result['measurementKind'] == 'collision-event') {
+              final endpoint = result['activeFlight'] as Map;
+              result['collisionEventMetrics'] = {
+                'steps': endpoint['steps'],
+                'seconds': (endpoint['steps'] as num) / fixed.physicsStepHz,
+                'terminalReason': endpoint['terminalReason'],
+                'renderSamples': fps.length,
+                'medianFps': benchmarkPercentile(fps, .5),
+                'fpsP10': benchmarkPercentile(fps, .1),
+                'medianFrameP95Ms': benchmarkPercentile(p95, .5),
               };
+            } else {
+              result['medianFps'] = benchmarkPercentile(fps, .5);
+              result['fpsP10'] = benchmarkPercentile(fps, .1);
+              result['medianFrameP95Ms'] = benchmarkPercentile(p95, .5);
             }
-            result['geographicRfEvidence'] = geographicRfEvidence;
-            result['measurementKind'] = endpoint is Map
-                ? endpoint['measurementKind']
-                : null;
-            result['technicalCompletion'] =
-                result['activePhysicsVerified'] == true;
-            result['scenarioValidation'] = exercised
-                ? 'observed'
-                : 'not-exercised';
-          }
-          if (result['measurementKind'] == 'collision-event') {
-            final endpoint = result['activeFlight'] as Map;
-            result['collisionEventMetrics'] = {
-              'steps': endpoint['steps'],
-              'seconds': (endpoint['steps'] as num) / fixed.physicsStepHz,
-              'terminalReason': endpoint['terminalReason'],
-              'renderSamples': fps.length,
-              'medianFps': benchmarkPercentile(fps, .5),
-              'fpsP10': benchmarkPercentile(fps, .1),
-              'medianFrameP95Ms': benchmarkPercentile(p95, .5),
-            };
-          } else {
-            result['medianFps'] = benchmarkPercentile(fps, .5);
-            result['fpsP10'] = benchmarkPercentile(fps, .1);
-            result['medianFrameP95Ms'] = benchmarkPercentile(p95, .5);
-          }
-          if (variant.structures) {
-            result['structureReadySnapshots'] = structureReady;
-            result['structureLoadingSnapshots'] = structureLoading;
-            result['structureMedianTriangles'] = benchmarkPercentile(
-              structureTriangles,
-              .5,
-            );
-            result['structureMedianCommands'] = benchmarkPercentile(
-              structureCommands,
-              .5,
-            );
-            result['structureMedianEffectiveSse'] = benchmarkPercentile(
-              effectiveSse,
-              .5,
-            );
-          }
-          result['visibleLayers'] = visibleLayers.toList();
-          result['incompleteLayers'] = incompleteLayers.toList();
-          result['layerVisibilityVerified'] = variant.layers.entries.every(
-            (layer) =>
-                layer.value == visibleLayers.contains(layer.key) &&
-                !incompleteLayers.contains(layer.key),
-          );
-          // A run with no valid RF cannot establish an RF-on/off comparison.
-          if (variant.sse != null) {
-            if (variant.bridgeSupports) {
-              result['bridgeGeometryObserved'] = supportGeometrySnapshots > 0;
+            if (variant.structures) {
+              result['structureReadySnapshots'] = structureReady;
+              result['structureLoadingSnapshots'] = structureLoading;
+              result['structureMedianTriangles'] = benchmarkPercentile(
+                structureTriangles,
+                .5,
+              );
+              result['structureMedianCommands'] = benchmarkPercentile(
+                structureCommands,
+                .5,
+              );
+              result['structureMedianEffectiveSse'] = benchmarkPercentile(
+                effectiveSse,
+                .5,
+              );
             }
-            result['bridgeGeometrySnapshots'] = supportGeometrySnapshots;
-            result['maxComputedSupports'] = maxComputedSupports;
-            result['maxVisibleSupports'] = maxVisibleSupports;
-            result['bridgePublication'] = {
-              'completeSnapshots': completeSupportSnapshots,
-              'maxUnpublishedSupports': maxUnpublishedSupports,
-              'maxSpatialChunks': maxSupportChunks,
-              'lastCounters': measuredBridgeSupports,
-              'initialRevisit': initialRevisit['bridgeSupports'],
-              'firstComputedMs': revisitFirstComputedMs,
-              'firstPublishedMs': revisitFirstPublishedMs,
-            };
-            result['structureTuningVerified'] =
-                tuningVerified &&
-                fps.isNotEmpty &&
-                (!variant.bridgeSupports || supportGeometrySnapshots > 0);
-          }
-          result['measuredInfrastructure'] = measuredInfrastructure;
-          if (adaptiveTuning) {
-            result['adaptiveVerified'] = adaptiveVerified && fps.isNotEmpty;
-          }
-          result['adaptiveRendering'] = measuredAdaptive;
-          result['initialAdaptiveRendering'] =
-              initialRevisit['adaptiveRendering'];
-          if (infra != null) {
-            result['infrastructureObserved'] = {
-              'vectors': vectorObserved,
-              'modelsReady': modelObserved,
-              'tunnels': tunnelObserved,
-            };
-            result['obstacleModelReadiness'] = {
-              'readySnapshots': modelReadySnapshots,
-              'completeSnapshots': modelCompleteSnapshots,
-              'fullyBatchedSnapshots': modelFullyBatchedSnapshots,
-              'maxEligible': modelMaxEligible,
-              'maxRequested': modelMaxRequested,
-              'fullPopulationSnapshots': modelFullPopulationSnapshots,
-              'maxLegacyRequested': modelMaxLegacy,
-              'completeMedianFps': benchmarkPercentile(completeModelFps, .5),
-            };
-            result['obstacleCoverage'] = {
-              'observedSnapshots': nearCoverageObserved,
-              'completeNearSnapshots': nearCoverageSnapshots,
-              'revisionPendingSnapshots': revisionPendingSnapshots,
-              'hashMismatchSnapshots': hashMismatchSnapshots,
-              'nearGeometryReadySnapshots': nearGeometrySnapshots,
-              'nearVisualReadySnapshots': nearVisualSnapshots,
-              'distinctPopulationHashes': populationHashes.length,
-              'distinctNearPopulationHashes': nearPopulationHashes.length,
-              'fullModelPopulationSnapshots': modelFullPopulationSnapshots,
-              'strictlyVerified':
-                  !infra.vectors ||
+            result['visibleLayers'] = visibleLayers.toList();
+            result['incompleteLayers'] = incompleteLayers.toList();
+            result['layerVisibilityVerified'] = variant.layers.entries.every(
+              (layer) =>
+                  layer.value == visibleLayers.contains(layer.key) &&
+                  !incompleteLayers.contains(layer.key),
+            );
+            // A run with no valid RF cannot establish an RF-on/off comparison.
+            if (variant.sse != null) {
+              if (variant.bridgeSupports) {
+                result['bridgeGeometryObserved'] = supportGeometrySnapshots > 0;
+              }
+              result['bridgeGeometrySnapshots'] = supportGeometrySnapshots;
+              result['maxComputedSupports'] = maxComputedSupports;
+              result['maxVisibleSupports'] = maxVisibleSupports;
+              result['bridgePublication'] = {
+                'completeSnapshots': completeSupportSnapshots,
+                'maxUnpublishedSupports': maxUnpublishedSupports,
+                'maxSpatialChunks': maxSupportChunks,
+                'lastCounters': measuredBridgeSupports,
+                'initialRevisit': initialRevisit['bridgeSupports'],
+                'firstComputedMs': revisitFirstComputedMs,
+                'firstPublishedMs': revisitFirstPublishedMs,
+              };
+              result['structureTuningVerified'] =
+                  tuningVerified &&
                   fps.isNotEmpty &&
-                      nearCoverageObserved == fps.length &&
-                      nearCoverageSnapshots == fps.length &&
-                      nearGeometrySnapshots == fps.length &&
-                      nearVisualSnapshots == fps.length &&
-                      (!infra.models ||
-                          modelFullPopulationSnapshots == fps.length),
-            };
-            result['collisionPreferenceVerified'] =
-                diagnosticsObserved && collisionPreferenceVerified;
-            result['infrastructureVerified'] =
-                diagnosticsObserved &&
-                collisionPreferenceVerified &&
-                vectorObserved == infra.vectors &&
-                modelObserved == infra.models &&
-                (!infra.models || modelCompleteSnapshots > 0) &&
-                tunnelObserved == infra.tunnels;
-          }
-          result['status'] = result['activePhysicsVerified'] == false
-              ? 'completed-physics-unverified'
-              : result['adaptiveVerified'] == false
-              ? 'completed-adaptive-unverified'
-              : result['infrastructureVerified'] == false
-              ? 'completed-infrastructure-unverified'
-              : result['structureTuningVerified'] == false
-              ? 'completed-tuning-unverified'
-              : result['layerVisibilityVerified'] != true
-              ? 'completed-layers-unverified'
-              : variant.rf && rfValid == 0
-              ? 'completed-rf-unverified'
-              : 'completed';
-          // Rotation is a separate diagnostic AFTER the measured reference
-          // pass. Use the endpoint where geometry has had time to arrive;
-          // retry on subsequent reference runs if no baseline was available.
-          final rotation = metadata['stationaryRotation'];
-          if (rotationTest &&
-              !physicsTuning &&
-              variant ==
-                  (adaptiveTuning
-                      ? BenchmarkCase.adaptiveMatrix.first
-                      : discoveryTuning
-                      ? BenchmarkCase.discoveryMatrix.first
-                      : infrastructureTuning
-                      ? BenchmarkCase.infrastructureMatrix.first
-                      : structureTuning
-                      ? BenchmarkCase.structureMatrix.first
-                      : BenchmarkCase.matrix.first) &&
-              (rotation is! Map ||
-                  rotation['status'] == 'unverified-no-baseline')) {
-            status = 'stationary rotation';
-            _notify();
-            try {
-              metadata['stationaryRotation'] = await _stationaryRotation();
-            } catch (_) {
-              check();
-              metadata['stationaryRotation'] = {
-                'status': 'unverified-interrupted',
-              };
+                  (!variant.bridgeSupports || supportGeometrySnapshots > 0);
             }
+            result['measuredInfrastructure'] = measuredInfrastructure;
+            if (adaptiveTuning) {
+              result['adaptiveVerified'] = adaptiveVerified && fps.isNotEmpty;
+            }
+            result['adaptiveRendering'] = measuredAdaptive;
+            result['initialAdaptiveRendering'] =
+                initialRevisit['adaptiveRendering'];
+            if (infra != null) {
+              result['infrastructureObserved'] = {
+                'vectors': vectorObserved,
+                'modelsReady': modelObserved,
+                'tunnels': tunnelObserved,
+              };
+              result['obstacleModelReadiness'] = {
+                'readySnapshots': modelReadySnapshots,
+                'completeSnapshots': modelCompleteSnapshots,
+                'fullyBatchedSnapshots': modelFullyBatchedSnapshots,
+                'maxEligible': modelMaxEligible,
+                'maxRequested': modelMaxRequested,
+                'fullPopulationSnapshots': modelFullPopulationSnapshots,
+                'maxLegacyRequested': modelMaxLegacy,
+                'completeMedianFps': benchmarkPercentile(completeModelFps, .5),
+              };
+              result['obstacleCoverage'] = {
+                'observedSnapshots': nearCoverageObserved,
+                'completeNearSnapshots': nearCoverageSnapshots,
+                'revisionPendingSnapshots': revisionPendingSnapshots,
+                'hashMismatchSnapshots': hashMismatchSnapshots,
+                'nearGeometryReadySnapshots': nearGeometrySnapshots,
+                'nearVisualReadySnapshots': nearVisualSnapshots,
+                'distinctPopulationHashes': populationHashes.length,
+                'distinctNearPopulationHashes': nearPopulationHashes.length,
+                'fullModelPopulationSnapshots': modelFullPopulationSnapshots,
+                'strictlyVerified':
+                    !infra.vectors ||
+                    fps.isNotEmpty &&
+                        nearCoverageObserved == fps.length &&
+                        nearCoverageSnapshots == fps.length &&
+                        nearGeometrySnapshots == fps.length &&
+                        nearVisualSnapshots == fps.length &&
+                        (!infra.models ||
+                            modelFullPopulationSnapshots == fps.length),
+              };
+              result['collisionPreferenceVerified'] =
+                  diagnosticsObserved && collisionPreferenceVerified;
+              result['infrastructureVerified'] =
+                  diagnosticsObserved &&
+                  collisionPreferenceVerified &&
+                  vectorObserved == infra.vectors &&
+                  modelObserved == infra.models &&
+                  (!infra.models || modelCompleteSnapshots > 0) &&
+                  tunnelObserved == infra.tunnels;
+            }
+            result['status'] = result['activePhysicsVerified'] == false
+                ? 'completed-physics-unverified'
+                : result['adaptiveVerified'] == false
+                ? 'completed-adaptive-unverified'
+                : result['infrastructureVerified'] == false
+                ? 'completed-infrastructure-unverified'
+                : result['structureTuningVerified'] == false
+                ? 'completed-tuning-unverified'
+                : result['layerVisibilityVerified'] != true
+                ? 'completed-layers-unverified'
+                : variant.rf && rfValid == 0
+                ? 'completed-rf-unverified'
+                : 'completed';
+            // Rotation is a separate diagnostic AFTER the measured reference
+            // pass. Use the endpoint where geometry has had time to arrive;
+            // retry on subsequent reference runs if no baseline was available.
+            final rotation = metadata['stationaryRotation'];
+            if (rotationTest &&
+                !physicsTuning &&
+                variant ==
+                    (adaptiveTuning
+                        ? BenchmarkCase.adaptiveMatrix.first
+                        : discoveryTuning
+                        ? BenchmarkCase.discoveryMatrix.first
+                        : infrastructureTuning
+                        ? BenchmarkCase.infrastructureMatrix.first
+                        : structureTuning
+                        ? BenchmarkCase.structureMatrix.first
+                        : BenchmarkCase.matrix.first) &&
+                (rotation is! Map ||
+                    rotation['status'] == 'unverified-no-baseline')) {
+              status = 'stationary rotation';
+              _notify();
+              try {
+                metadata['stationaryRotation'] = await _stationaryRotation();
+              } catch (_) {
+                check();
+                metadata['stationaryRotation'] = {
+                  'status': 'unverified-interrupted',
+                };
+              }
+              check();
+            }
+            await globe.exitSimulation();
+            await globe.scenePerformance(action: 'stop');
+            check();
+          } on _BenchmarkCancelled {
+            rethrow;
+          } catch (failure) {
+            check();
+            if (variant.rfDistance == null) rethrow;
+            result['failureStage'] = status;
+            result['failureType'] = failure.runtimeType.toString();
+            result['flightStartFailureStage'] = benchmarkStartFailureStage(
+              failure,
+            );
+            result['status'] = 'failed-scenario';
+            result['technicalCompletion'] = false;
+            result['scenarioValidation'] = 'not-exercised';
+            result['sampleCount'] =
+                recording.count - (result['firstSample'] as int);
+            // Cleanup must succeed before proceeding; never hide a renderer
+            // change, cancellation, or an inability to restore the session.
+            await globe.exitSimulation();
+            await globe.scenePerformance(action: 'stop');
             check();
           }
-          await globe.exitSimulation();
-          await globe.scenePerformance(action: 'stop');
-          check();
         }
       }
-      status = 'completed';
+      status =
+          runs.any(
+            (run) => [
+              'failed-scenario',
+              'skipped-no-rf-corridor',
+            ].contains(run['status']),
+          )
+          ? 'completed-with-unexercised-scenarios'
+          : 'completed';
     } on _BenchmarkCancelled {
       status = 'cancelled';
     } catch (failure) {
@@ -1837,6 +2043,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'Benchmark interrupted (${metadata['failureStage']}). Check route, terrain, replay and sample limits.';
     } finally {
       final cleanupErrors = <String>[];
+      if (!await resources.keepScreenOn(false) &&
+          metadata['keepScreenOnApplied'] == true) {
+        cleanupErrors.add('keep-screen-on');
+      }
       if (globe.isReady) {
         try {
           await globe.scenePerformance(action: 'stop');
@@ -2046,6 +2256,7 @@ String? benchmarkStartFailureStage(Object failure) {
   if (failure is! StateError) return null;
   for (final stage in [
     'terrain',
+    'rf-planning',
     'initialization',
     'camera',
     'graphics',

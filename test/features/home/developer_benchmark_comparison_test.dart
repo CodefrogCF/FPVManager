@@ -10,6 +10,8 @@ Map<String, dynamic> fixture({
   int count = 6,
   double scale = 1,
   String validation = 'observed',
+  String? thermal,
+  bool? powerSave,
 }) {
   final coverage = {
     'dataset': {'datasetSha256': 'dataset'},
@@ -47,6 +49,8 @@ Map<String, dynamic> fixture({
             'effectiveDynamicsSchema': 2,
             'activeFlight': {'steps': 6000},
             'medianFps': fps,
+            'thermalClassification': thermal,
+            'powerSaveObserved': powerSave,
             'structureTuning': {'bridgeSupports': false},
             'protectedObstacleIdsStart': coverage,
             'protectedObstacleIdsEnd': coverage,
@@ -84,6 +88,22 @@ void main() {
       fixture(scale: .85),
     ]) {
       expect(row(next)['timingComparable'], isFalse);
+    }
+  });
+  test('separates changed thermal and power-save conditions from performance regression', () {
+    for (final next in [
+      fixture(fps: 40, thermal: 'severe-or-higher', powerSave: false),
+      fixture(fps: 40, thermal: 'none-or-light', powerSave: true),
+    ]) {
+      final compared =
+          compareBenchmarkReports([
+                fixture(thermal: 'none-or-light', powerSave: false),
+                next,
+              ])['comparisons'][0]['runs'][0]
+              as Map;
+      expect(compared['sameDeviceConditions'], isFalse);
+      expect(compared['timingComparable'], isFalse);
+      expect(compared['metrics']['medianFps']['regressionCandidate'], isFalse);
     }
   });
   test('reports missing scenario evidence separately from timing', () {

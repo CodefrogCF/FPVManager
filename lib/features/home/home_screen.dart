@@ -576,7 +576,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
     var matrixSelection = 0;
     var extrasProfile = 0;
     var rotationTest = false;
-    final choice = await showDialog<(int, int, int, int, bool)>(
+    var thermalControl = false;
+    final choice = await showDialog<(int, int, int, int, bool, bool)>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
@@ -825,6 +826,22 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           refresh(() => extrasProfile = value ?? 0),
                     ),
                   ],
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: thermalControl,
+                    title: Text(
+                      german
+                          ? 'Thermisch kontrolliert messen'
+                          : 'Thermally controlled measurements',
+                    ),
+                    subtitle: Text(
+                      german
+                          ? 'Bei Thermal Status > 1 vor jeder Variante und vor aktiven Physik-Messflügen bis zu 3 Minuten abkühlen lassen. Heiße Messungen werden gekennzeichnet.'
+                          : 'Wait up to 3 minutes before each case and before measured active-physics passes when thermal status exceeds 1. Hot measurements are flagged.',
+                    ),
+                    onChanged: (value) =>
+                        refresh(() => thermalControl = value ?? false),
+                  ),
                   if (matrixSelection < 5)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -902,6 +919,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                       matrixSelection,
                       extrasProfile,
                       rotationTest,
+                      thermalControl,
                     )),
               child: Text(german ? 'Benchmark starten' : 'Start benchmark'),
             ),
@@ -955,6 +973,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
         rotationTest: choice.$5,
+        thermalControl: choice.$6,
         platform: platform,
         quiesceProfiler: _quiesceBenchmarkProfiler,
       );

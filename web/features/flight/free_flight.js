@@ -183,12 +183,19 @@
                     clearLink:rfEstimation.assess(clear,from,to).controlLink,obstructedLink:rfEstimation.assess(obstructed,from,to).controlLink};
             }
             // Planning samples provider heights, not an assumed flat spawn datum.
-            const profile=async points=>{
+            const profile=async(points,requestSignal=signal,onFailure=null)=>{
                 try{
-                    const values=benchmarkTerrainProfile?await benchmarkTerrainProfile(points,signal):await Promise.all(points.map(p=>sampleHeight(p,signal)));
-                    signal?.throwIfAborted();
-                    return values.length===points.length&&values.every(Number.isFinite)?values:null;
-                }catch(error){signal?.throwIfAborted();return null;}
+                    const values=benchmarkTerrainProfile?await benchmarkTerrainProfile(points,requestSignal):await Promise.all(points.map(p=>sampleHeight(p,requestSignal)));
+                    requestSignal?.throwIfAborted();
+                    if(!Array.isArray(values)||values.length!==points.length||!values.every(v=>Number.isFinite(v)&&Math.abs(v)<=100000)){
+                        onFailure?.('incomplete-terrain-profile');return null;
+                    }
+                    return values;
+                }catch(error){
+                    requestSignal?.throwIfAborted();
+                    onFailure?.(error instanceof TypeError?'terrain-type-error':error instanceof RangeError?'terrain-range-error':'terrain-provider-error');
+                    return null;
+                }
             };
             if(scenario==='model-approach'&&target){
                 const paths=targets.filter(t=>valid(t)&&Number.isFinite(t.height)&&distance(spawn,t)>=8&&distance(spawn,t)<=180).map(t=>{
@@ -224,27 +231,176 @@
                 }
             }
             if(scenario==='ridge-passage'&&benchmarkScript.rfDistance){
+                // Preflight only: every candidate is terrain sampled. Never use
+                // an ellipsoid/default height as a substitute for missing data.
                 const dist=benchmarkScript.rfDistance,antenna=benchmarkScript.antennaHeight;
-                if([100,500,1000,3000,5000,10000].includes(dist)&&Number.isFinite(antenna)){
+                const diagnostics={attempted:0,accepted:0,terrainBatches:0,cacheHits:0,rejections:{},budgetExhausted:false};
+                benchmarkV2.rfPlanning=diagnostics;
+                const reject=reason=>{diagnostics.rejections[reason]=(diagnostics.rejections[reason]??0)+1;};
+                if([100,500,1000,3000,5000,10000].includes(dist)&&Number.isFinite(antenna)&&antenna>=0){
+                    const anchor={...spawn},cache=new Map(),started=Date.now();
+                    // Bounded planner sampling, independent of live RF accuracy.
                     const count=Math.ceil(dist/Math.max(5,dist/256)),spacing=dist/count;
-                    const rays=Array.from({length:4},(_,i)=>{const direction=benchmarkScript.heading+i*Math.PI/2;
-                        return Array.from({length:count+1},(_,j)=>move(spawn,Math.cos(direction)*spacing*(count-j),Math.sin(direction)*spacing*(count-j)));});
-                    let best=null;
-                    for(const ray of rays){
-                        const heights=await profile(ray);if(!heights)continue;
-                        const pilot=heights[0]+antenna,blocked=Math.max(ground,heights.at(-1))+12;
+                    const withinBudget=()=>Date.now()-started<45000;
+                    async function cachedProfile(points){
+                        const keys=points.map(p=>`${p.latitude.toFixed(9)},${p.longitude.toFixed(9)}`);
+                        const missing=new Map();
+                        for(let i=0;i<keys.length;i++){
+                            if(cache.has(keys[i]))diagnostics.cacheHits++;
+                            else missing.set(keys[i],points[i]);
+                        }
+                        const entries=[...missing.entries()];
+                        for(let i=0;i<entries.length;i+=64){
+                            signal?.throwIfAborted();
+                            if(!withinBudget()){diagnostics.budgetExhausted=true;return null;}
+                            const batch=entries.slice(i,i+64);diagnostics.terrainBatches++;
+                            const request=new AbortController();
+                            const cancel=()=>request.abort();
+                            signal?.addEventListener('abort',cancel,{once:true});
+                            let timer,abortListener;
+                            let values;
+                            try{
+                                values=await Promise.race([
+                                    profile(batch.map(e=>e[1]),request.signal,reject),
+                                    new Promise(resolve=>{
+                                        abortListener=()=>resolve(null);
+                                        request.signal.addEventListener('abort',abortListener,{once:true});
+                                        timer=setTimeout(()=>{
+                                            reject('terrain-batch-timeout');request.abort();resolve(null);
+                                        },Math.max(1,Math.min(7000,45000-(Date.now()-started))));
+                                    })
+                                ]);
+                            }catch(error){signal?.throwIfAborted();reject('terrain-batch-interrupted');return null;}
+                            finally{clearTimeout(timer);if(abortListener)request.signal.removeEventListener('abort',abortListener);signal?.removeEventListener('abort',cancel);}
+                            signal?.throwIfAborted();
+                            if(!values)return null;
+                            for(let j=0;j<batch.length;j++)cache.set(batch[j][0],values[j]);
+                        }
+                        return keys.map(k=>cache.get(k));
+                    }
+                    const settings=benchmarkScript.rfProfiles??rfEstimation.defaults;
+                    rfEstimation.configuration(settings);
+                    const needFailsafe=benchmarkScript.rfFailsafe===true;
+                    const signalGeometry=benchmarkScript.signalGeometry??{};
+                    const wavelength=299792458/((signalGeometry.frequencyMhz??5800)*1e6);
+                    const fresnelFraction=signalGeometry.clearanceFraction??.6;
+                    // Match the distance convention used by Dart routeDistance,
+                    // not the simulator's WGS84 equatorial-radius approximation.
+                    const routeRadius=6371008.8;
+                    function destination(from,direction,meters){
+                        const step=meters/routeRadius,lat=from.latitude*rad,lon=from.longitude*rad;
+                        const nextLat=Math.asin(clamp(Math.sin(lat)*Math.cos(step)+Math.cos(lat)*Math.sin(step)*Math.cos(direction),-1,1));
+                        const nextLon=lon+Math.atan2(Math.sin(direction)*Math.sin(step)*Math.cos(lat),Math.cos(step)-Math.sin(lat)*Math.sin(nextLat));
+                        return {latitude:nextLat/rad,longitude:((nextLon/rad+540)%360)-180};
+                    }
+                    function rayBetween(from,to){
+                        const direction=bearing(from,to);
+                        return Array.from({length:count+1},(_,i)=>i===count?{...to}:destination(from,direction,dist*i/count));
+                    }
+                    const clearDwell=dist>=5000?12:dist>=1000?8:5;
+                    const dwell=Math.max(dist>=5000?12:dist>=1000?8:6,(config.failsafe.activationDelaySeconds??.6)+5);
+                    const recoveryDwell=dist>=5000?18:dist>=1000?12:8;
+                    const estimateLink=(heights,pilot,alt,from,to)=>{
+                        let min=Infinity,fresnel=Infinity;
+                        for(let k=1;k<count;k++){
+                            const f=k/count,bulge=dist*dist*f*(1-f)/(2*R);
+                            const c=pilot+(alt-pilot)*f-heights[k]-bulge;
+                            min=Math.min(min,c);
+                            fresnel=Math.min(fresnel,c-fresnelFraction*Math.sqrt(wavelength*dist*f*(1-f)));
+                        }
+                        const visibility=min<0?'obstructed':fresnel<0?'fresnelIntrusion':'clear';
+                        const link=rfEstimation.assess({source:'sampledTerrain',confidence:'approximate',visibility,
+                            minimumClearanceMeters:min,minimumFresnelMarginMeters:fresnel}, {...from,height:pilot},{...to,height:alt},settings).controlLink;
+                        return {clearance:min,fresnelMargin:fresnel,quality:typeof link==='object'?link.quality:null,terrainLossDb:typeof link==='object'?link.estimatedTerrainLossDb:null};
+                    };
+                    function clearRequirement(heights,pilot){
                         let required=-Infinity;
-                        for(let k=1;k<count;k++){const f=k/count,bulge=dist*dist*f*(1-f)/(2*R);
-                            required=Math.max(required,pilot+(heights[k]+bulge-pilot)/f);}
-                        const clear=Math.max(height,blocked+10,required+10);
-                        const estimate=Math.max(0,clear-height)/config.climbSpeed+2*(clear-blocked)/config.climbSpeed+12;
-                        if(required-blocked<5||clear-homeHeight>350||estimate>=benchmarkScript.steps/config.physicsStepHz-3)continue;
-                        if(!best||estimate<best.estimatedSeconds)best={point:{...spawn},pilot:ray[0],clearHeight:clear,blockedHeight:blocked,rangeMeters:dist,
-                            estimatedSeconds:estimate,antennaHeight:antenna,sampledOcclusionMeters:required-blocked,sampleSpacingMeters:spacing,profile:heights,remoteStation:true,pilotGround:heights[0]};
+                        for(let k=1;k<count;k++){
+                            const f=k/count,bulge=dist*dist*f*(1-f)/(2*R);
+                            const margin=fresnelFraction*Math.sqrt(wavelength*dist*f*(1-f))+2;
+                            required=Math.max(required,pilot+(heights[k]+bulge+margin-pilot)/f);
+                        }
+                        return required;
+                    }
+                    // Prefer the existing location and cardinal directions.
+                    // If vertical passage is not executable, test a nearby
+                    // clear endpoint on the same station-distance circle.
+                    const headings=[0,4,8,12,1,2,3,5,6,7,9,10,11,13,14,15];
+                    const centers=[anchor,...[0,1,2,3].map(i=>destination(anchor,benchmarkScript.heading+i*Math.PI/2,Math.min(250,dist*.2)))];
+                    let best=null;
+                    outer:for(const center of centers){
+                        for(const index of headings){
+                            if(!withinBudget()){diagnostics.budgetExhausted=true;break outer;}
+                            const direction=benchmarkScript.heading+index*Math.PI/8;
+                            const station=destination(center,direction,dist),ray=rayBetween(station,center);
+                            diagnostics.attempted++;
+                            const heights=await cachedProfile(ray);if(!heights)continue;
+                            const stationGround=heights[0],aircraftGround=heights.at(-1),pilot=stationGround+antenna;
+                            let blocked=aircraftGround+12,closed=estimateLink(heights,pilot,blocked,station,center);
+                            if(needFailsafe&&(closed.quality===null||closed.quality>config.failsafe.lossThreshold)){
+                                blocked=aircraftGround+8;
+                                closed=estimateLink(heights,pilot,blocked,station,center);
+                            }
+                            if(closed.clearance>=-1){reject('insufficient-occlusion');continue;}
+                            if(needFailsafe&&(closed.quality===null||closed.quality>config.failsafe.lossThreshold)){
+                                reject('rf-loss-threshold-not-qualified');continue;
+                            }
+                            function candidateFor(clearPoint,clearGround,clearProfile,clear,transitDistance=0){
+                                if(clear-clearGround>350||clear-aircraftGround>350){reject('clear-altitude-limit');return null;}
+                                const open=estimateLink(clearProfile,pilot,clear,station,clearPoint);
+                                if(open.clearance<=0||open.fresnelMargin<=0){reject('insufficient-sampled-clearance');return null;}
+                                if(needFailsafe&&(open.quality===null||open.quality<config.failsafe.recoveryThreshold)){
+                                    reject('rf-recovery-threshold-not-qualified');return null;
+                                }
+                                const estimate=2*(clear-blocked)/config.climbSpeed+2*transitDistance/Math.min(config.maxSpeed,8)+clearDwell+dwell+recoveryDwell+4+(benchmarkScript.rfRescue?15:0);
+                                const plannedSeconds=Math.max(benchmarkScript.steps/config.physicsStepHz,Math.ceil(estimate*1.25));
+                                if(plannedSeconds>150){reject('duration-limit');return null;}
+                                diagnostics.accepted++;
+                                return {point:{...center},clearPoint:{...clearPoint},pilot:station,clearHeight:clear,blockedHeight:blocked,rangeMeters:dist,
+                                    estimatedSeconds:estimate,plannedSeconds,clearDwellSeconds:clearDwell,blockedDwellSeconds:dwell,recoveryDwellSeconds:recoveryDwell,antennaHeight:antenna,
+                                    sampledOcclusionMeters:-closed.clearance,sampleSpacingMeters:spacing,profile:heights,remoteStation:true,
+                                    pilotGround:stationGround,aircraftGround,clearGround,clearPrediction:open,blockedPrediction:closed,
+                                    planningVersion:2,transition:transitDistance>1?'horizontal-vertical':'vertical',transitDistanceMeters:transitDistance,
+                                    spawnOffsetMeters:distance(anchor,clearPoint)};
+                            }
+                            const clear=Math.max(aircraftGround+35,blocked+10,clearRequirement(heights,pilot)+8);
+                            let candidate=candidateFor(center,aircraftGround,heights,clear);
+                            // Adjacent points on a station-centred arc retain
+                            // the requested range. The direct chord is terrain
+                            // sampled separately before accepting a transition.
+                            if(!candidate&&dist>=500&&withinBudget()){
+                                const stationBearing=bearing(station,center),angle=Math.min(.055,80/dist);
+                                for(const sign of [-1,1]){
+                                    if(!withinBudget())break;
+                                    const alternate=destination(station,stationBearing+sign*angle,dist);
+                                    const openProfile=await cachedProfile(rayBetween(station,alternate));if(!openProfile)continue;
+                                    const gap=distance(alternate,center),steps=Math.max(1,Math.ceil(gap/5));
+                                    const pathDirection=bearing(alternate,center);
+                                    const path=Array.from({length:steps+1},(_,i)=>i===steps?center:destination(alternate,pathDirection,gap*i/steps*routeRadius/R));
+                                    const transit=await cachedProfile(path);if(!transit)continue;
+                                    const clearAlt=Math.max(openProfile.at(-1)+35,blocked+10,Math.max(...transit)+12,clearRequirement(openProfile,pilot)+8);
+                                    candidate=candidateFor(alternate,openProfile.at(-1),openProfile,clearAlt,gap);
+                                    if(candidate)break;
+                                }
+                            }
+                            if(candidate&&(!best||candidate.estimatedSeconds<best.estimatedSeconds))best=candidate;
+                            if(best&&best.estimatedSeconds<=benchmarkScript.steps/config.physicsStepHz-3&&index===12)break;
+                            if(best&&index===15)break;
+                        }
+                        if(best)break;
                     }
                     benchmarkV2.geographicRfPlan=best;
-                    if(best&&benchmarkScript.rfRescue){spawn={...best.pilot};homeHeight=best.pilotGround;}
-                }
+                    if(best){
+                        // Air-start at the verified clear endpoint. This avoids
+                        // triggering a real failsafe during the initial climb.
+                        position={...best.clearPoint};height=best.clearHeight;ground=best.clearGround;
+                        spawn=benchmarkScript.rfRescue?{...best.pilot}:{...best.clearPoint};
+                        homeHeight=benchmarkScript.rfRescue?best.pilotGround:best.clearGround;
+                        benchmarkScript.steps=Math.ceil(best.plannedSeconds*config.physicsStepHz);
+                        benchmarkV2.initial={...benchmarkV2.initial,position:{...position},height,ground};
+                        benchmarkV2.peakAgl=height-ground;
+                    }
+                }else reject('invalid-distance-or-antenna');
             }else if(scenario==='ridge-passage'){
                 // Search a bounded radial terrain profile about the actual benchmark
                 // spawn station. Geometry preflight is only a candidate, never RF evidence.
@@ -296,21 +452,30 @@
                 if(!plan){guidanceAt(spawn,b.initial.height);return;}
                 if(agl===null){guidanceAt(position,Math.max(height,plan.clearHeight),0);return;}
                 const safeHeight=Math.max(plan.clearHeight,ground+8);
+                const clearPoint=plan.clearPoint??plan.point;
+                const horizontal=plan.transition==='horizontal-vertical';
                 const elapsed=(benchmarkSteps-b.stageStep)/config.physicsStepHz;
                 if(benchmarkScript.rfFailsafe&&b.liveHold){guidanceAt(b.holdPosition,b.holdPosition.height,4);return;}
                 if(b.stage==='rf-climb'){
-                    guidanceAt(plan.remoteStation?plan.point:spawn,plan.clearHeight);
+                    guidanceAt(plan.remoteStation?clearPoint:spawn,plan.clearHeight);
                     if(height>=plan.clearHeight-1&&Math.abs(velocity.up)<2)benchmarkStage(plan.remoteStation?'rf-clear-dwell':'rf-outbound');
                 }else if(b.stage==='rf-outbound'){
                     guidanceAt(plan.point,safeHeight,12);
                     if(distance(position,plan.point)<3&&Math.hypot(velocity.north,velocity.east)<2)benchmarkStage('rf-clear-dwell');
                 }else if(b.stage==='rf-clear-dwell'){
-                    guidanceAt(plan.point,plan.clearHeight);if(elapsed>=(plan.remoteStation?5:3))benchmarkStage('rf-descend');
+                    guidanceAt(clearPoint,plan.clearHeight);if(elapsed>=(plan.clearDwellSeconds??(plan.remoteStation?5:3)))benchmarkStage('rf-descend');
                 }else if(b.stage==='rf-descend'){
-                    guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(Math.abs(height-plan.blockedHeight)<1.5)benchmarkStage('rf-blocked-dwell');
+                    if(horizontal&&distance(position,plan.point)>2.5){
+                        guidanceAt(plan.point,safeHeight,8);
+                    }else{
+                        guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));
+                        if(Math.abs(height-plan.blockedHeight)<1.5&&distance(position,plan.point)<3)benchmarkStage('rf-blocked-dwell');
+                    }
                 }else if(b.stage==='rf-blocked-dwell'){
-                    guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(elapsed>=(plan.remoteStation?6:4))benchmarkStage('rf-recover');
-                }else guidanceAt(plan.point,plan.clearHeight);
+                    guidanceAt(plan.point,Math.max(plan.blockedHeight,ground+8));if(elapsed>=(plan.blockedDwellSeconds??(plan.remoteStation?6:4)))benchmarkStage('rf-recover');
+                }else if(horizontal&&height<plan.clearHeight-2&&distance(position,clearPoint)>3){
+                    guidanceAt(plan.point,safeHeight,4);
+                }else guidanceAt(clearPoint,safeHeight,8);
                 return;
             }
             if(benchmarkScript.scenario==='rf-regression'){guidanceAt(spawn,b.initial.height,4);return;}
@@ -434,6 +599,8 @@
                 propulsionElectrical=null;
                 motorThrust=propulsionState?propulsionState.totalThrustNewtons/propulsion.configuration.massKg:
                     acroThrust(motorCommand());flightControl=null;descentEffects=null;aeroFloor=null;lastCollision=null;groundContact=false;
+                const remoteRf=targetedBenchmark()&&benchmarkScript.scenario==='ridge-passage'&&benchmarkScript.rfDistance;
+                if(remoteRf){stage='rf-planning';await initTargetedBenchmark(request.signal);request.signal.throwIfAborted();signal.throwIfAborted();}
                 if(prepareGraphics){
                     stage='graphics';
                     pose();await prepareGraphics(request.signal);
@@ -441,7 +608,7 @@
                     if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
                 }
                 stage='activation';
-                await initTargetedBenchmark(request.signal);
+                if(!remoteRf)await initTargetedBenchmark(request.signal);
                 signal.throwIfAborted();request.signal.throwIfAborted();
                 if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
                 active=true;pending=false;pose();publish();return {};
@@ -1235,7 +1402,7 @@
                 ...(detail?{initial:benchmarkV2.initial,simulationConfiguration:benchmarkV2.configuration,events:benchmarkV2.events}:{}),stage:benchmarkV2.stage,
                 ...(detail?{target:benchmarkV2.target,targetContactEvidence:benchmarkV2.targetContactEvidence??null,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
                 measurementKind:['terrain-drop','model-approach'].includes(benchmarkScript.scenario)?'collision-event':'sustained-flight',
-                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight},
+                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
                 ...(detail?{approachPlan:benchmarkV2.approachPlan}:{}),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,

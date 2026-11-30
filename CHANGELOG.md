@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.20.49] - unreleased
+
+### Thermal and device power-aware benchmark execution
+
+- Keep the Android display active during benchmark execution.
+- Restore the owned screen flag on completion, cancellation,
+  activity pause and destruction.
+- Record interactive state, power-save mode and display state.
+- Record accessible brightness settings and display refresh rate.
+- Introduce optional bounded thermal cooldown periods.
+- Separate warmup and measured-flight thermal conditions.
+- Classify thermally affected benchmark measurements.
+- Exclude mismatched device conditions from automatic timing
+  regression classification.
+
+## [0.20.48] - unreleased
+
+### RF-aware failsafe scenario qualification
+
+- Evaluate geographic candidates against configured RF profiles.
+- Consider expected terrain attenuation and control-link quality.
+- Qualify candidates against configured loss and recovery thresholds.
+- Introduce distance-dependent RF observation dwell periods.
+- Preserve mandatory live RF and failsafe evidence.
+- Reject insufficiently qualified geographic scenarios.
+
+## [0.20.47] - unreleased
+
+### Long-range terrain sampling and benchmark failure recovery
+
+- Introduce bounded terrain query batches and per-plan height reuse.
+- Introduce cancellation-aware terrain sampling timeouts.
+- Export sanitized candidate rejection and failure categories.
+- Skip unavailable geographic scenarios without terminating the matrix.
+- Continue after recoverable individual RF scenario failures.
+- Preserve live RF sampling precision.
+- Bound raw diagnostic recording for extended flight durations.
+
+## [0.20.46] - unreleased
+
+### Robust terrain-aware long-range RF scenario planning
+
+- Introduce extended geographic candidate searches.
+- Independently validate station and aircraft terrain elevations.
+- Support alternative aircraft spawn locations.
+- Introduce horizontal and vertical geographic RF transitions.
+- Start remote scenarios at terrain-validated clear altitudes.
+- Harmonize geographic benchmark distance calculations.
+- Introduce adaptive scenario durations.
+- Export geographic plans and planning diagnostics.
+- Preserve the existing Acro benchmark matrix.
+
 ## [0.20.45] - unreleased
 
 ### Benchmark coverage equivalence and regression reports
