@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.20.63] - unreleased
+
+### Continuous long-range live RF terrain reuse
+
+- Remove the 7 km switch from decoded terrain tiles
+  to native bulk sampling.
+- Preserve highest-available terrain tile reuse
+  throughout supported RF distances.
+- Expand the bounded decoded terrain tile working set
+  to 256 entries.
+- Introduce an estimated 48 MiB resident cache budget.
+- Preserve dedicated ground station tile retention.
+- Restrict native fallback to missing or changed
+  terrain groups in bounded batches.
+- Recheck terrain availability after fallback.
+- Reject incomplete or unstable terrain profiles.
+- Export detailed live RF terrain cache diagnostics.
+- Preserve RF sampling precision, freshness limits,
+  link estimation and flight physics.
+
+## [0.20.62] - unreleased
+
+### Fixed Quality imagery and thermal settings clarification
+
+- Enable earlier high-resolution satellite imagery
+  unconditionally in fixed Quality mode.
+- Retain performance and thermal headroom gating
+  for adaptive imagery refinement.
+- Preserve imagery refinement in paused Quality flights.
+- Apply fixed Quality refinement to benchmarks.
+- Require measured headroom when switching from
+  fixed Quality to adaptive rendering.
+- Clarify automatic Android thermal adaptation
+  in graphics settings.
+
+## [0.20.61] - unreleased
+
+### Adaptive satellite imagery refinement
+
+- Introduce performance-aware satellite imagery LOD refinement.
+- Request higher-resolution imagery earlier in Quality mode.
+- Enable additional imagery refinement at the highest adaptive
+  quality tier.
+- Preserve provider-specific maximum imagery resolution.
+- Introduce frame-time-based promotion and degradation hysteresis.
+- Disable additional refinement under adaptive thermal pressure.
+- Allow bounded refinement of already loaded imagery.
+- Retain resident high-resolution imagery during degradation.
+- Export imagery refinement and requested LOD diagnostics.
+- Preserve terrain geometry, collision accuracy, RF sampling
+  and flight physics.
+- Add regression tests using the pinned Cesium runtime.
+
 ## [0.20.60] - unreleased
 
 ### Distance-resolved RF continuity validation

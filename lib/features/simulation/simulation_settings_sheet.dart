@@ -1767,6 +1767,18 @@ class _SettingsState extends State<_Settings> {
                                 'Adaptive rendering',
                               ),
                             ),
+                            subtitle: Text(
+                              _aeroLabel(
+                                'Passt die Grafik an die gemessene Leistung an. '
+                                    'Auf Android wird auch der thermische Status '
+                                    'automatisch berücksichtigt. Ohne adaptives '
+                                    'Rendering bleibt Quality hochauflösend.',
+                                'Adjusts graphics to measured performance. '
+                                    'On Android, thermal status is also used '
+                                    'automatically. With adaptive rendering off, '
+                                    'Quality keeps high-resolution imagery.',
+                              ),
+                            ),
                             value: _adaptive,
                             onChanged: (value) =>
                                 setState(() => _adaptive = value),

@@ -293,7 +293,101 @@
             describeTerrain() { return elevation.source; }
         };
     }
-    return { createAdapters, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
+    // Cesium 1.145 chooses imagery LOD from the terrain provider's geometric
+    // error. Scope the adjustment to this imagery layer and this synchronous
+    // skeleton call; never change the terrain provider, mesh or globe SSE.
+    // One extra zoom level costs up to four child images per original image.
+    // Leave very coarse horizon tiles and provider maximumLevel untouched.
+    function createImageryDetailController({version,requestRender=()=>{},residentCount=()=>Infinity}={}) {
+        const compatible=/^1\.145(?:\.0)?$/.test(String(version));
+        let layer=null,original=null,wrapper=null,boost=false,last=null,windowStart=null,
+            evaluated=null,gaps=[],good=0,bad=0,blockedUntil=0,refreshed=false,
+            promotions=0,demotions=0,refinements=0,reloads=0,maxRequestedLevel=null,lastResidentCount=null,
+            p50=null,p95=null,reason='inactive';
+        const clearWindow=()=>{last=windowStart=evaluated=null;gaps=[];good=bad=0;p50=p95=null;};
+        function setBoost(value,why,time){
+            reason=why;if(boost===value)return;
+            boost=value;
+            if(value)promotions++;else {demotions++;blockedUntil=time+20000;}
+            requestRender();
+        }
+        function detach(){
+            if(layer&&layer._createTileImagerySkeletons===wrapper)layer._createTileImagerySkeletons=original;
+            layer=original=wrapper=null;boost=false;refreshed=false;blockedUntil=0;
+            maxRequestedLevel=lastResidentCount=null;clearWindow();
+        }
+        function attach(next){
+            if(next===layer)return;
+            detach();
+            if(!compatible||!next||typeof next._createTileImagerySkeletons!=='function'||
+                !Number.isInteger(next.imageryProvider?.maximumLevel)||next.imageryProvider.maximumLevel<1)return;
+            layer=next;original=next._createTileImagerySkeletons;
+            wrapper=function(tile,terrainProvider,index){
+                if(!boost||!Number.isInteger(tile?.level)||tile.level<10||typeof terrainProvider?.getLevelMaximumGeometricError!=='function')
+                    return original.call(this,tile,terrainProvider,index);
+                // The pinned Cesium method reads only this terrain-provider
+                // method. A scoped facade cannot modify live terrain errors.
+                const facade={getLevelMaximumGeometricError:level=>terrainProvider.getLevelMaximumGeometricError(level)*.5};
+                const start=index??tile.data?.imagery?.length??0;
+                const result=original.call(this,tile,facade,index);
+                if(result){
+                    refinements++;
+                    // Record demand, not downloaded/rendered texture quality.
+                    for(let i=start;i<(tile.data?.imagery?.length??0);i++){
+                        const item=tile.data.imagery[i].loadingImagery;
+                        if(item?.imageryLayer!==this)break;
+                        if(Number.isInteger(item.level))maxRequestedLevel=Math.max(maxRequestedLevel??0,item.level);
+                    }
+                }
+                return result;
+            };
+            layer._createTileImagerySkeletons=wrapper;
+        }
+        function observe(time,{layer:next,eligible=false,forced=false,loading=false,thermalPressure=0,targetFps=60}={}){
+            if(!Number.isFinite(time))return;
+            attach(next);
+            if(!eligible||!layer||(!forced&&thermalPressure>0)){
+                setBoost(false,thermalPressure>0&&!forced?'thermal-pressure':layer?'inactive':'unsupported',time);
+                clearWindow();return;
+            }
+            if(forced){
+                // Explicit Quality is a user choice, not an adaptive promotion.
+                // Loading, measured FPS and thermal pressure cannot revoke it.
+                setBoost(true,'fixed-quality',time);clearWindow();
+            }else{
+                if(reason==='fixed-quality'){setBoost(false,'adaptive-recheck',time);blockedUntil=0;clearWindow();}
+                if(last===null||time<=last){last=windowStart=evaluated=time;return;}
+                const gap=time-last;last=time;
+                if(gap>250){setBoost(false,'frame-stall',time);clearWindow();return;}
+                gaps.push({time,gap});while(gaps.length>360||gaps[0].time<time-3000)gaps.shift();
+                if(time-windowStart<3000||time-evaluated<1000||gaps.length<30)return;
+                evaluated=time;
+                const sorted=gaps.map(v=>v.gap).sort((a,b)=>a-b);
+                p50=sorted[Math.floor((sorted.length-1)*.5)];p95=sorted[Math.ceil((sorted.length-1)*.95)];
+                const budget=1000/Math.max(30,Math.min(120,Number(targetFps)||60));
+                // At a display cap, frame pacing is only a proxy for headroom.
+                const fast=p50<=budget*1.05&&p95<=budget*1.15&&!loading;
+                const slow=p50>budget*1.15||p95>budget*1.6;
+                good=fast?good+1:0;bad=slow?bad+1:0;
+                if(boost&&bad>=2){setBoost(false,'frame-pressure',time);good=0;return;}
+                if(!boost&&good>=3&&time>=blockedUntil){setBoost(true,'headroom',time);bad=0;}
+            }
+            // Native Cesium reload retains old imagery until replacement is
+            // ready. Bound the synchronous resident traversal and do it once
+            // per attached flight/layer; later tiles refine automatically.
+            // On demotion keep resident images, but stop issuing finer LODs.
+            if(boost&&!refreshed&&!loading&&typeof layer.imageryProvider?._reload==='function'){
+                const count=residentCount();lastResidentCount=Number.isFinite(count)?count:null;
+                if(!Number.isInteger(count)||count<0||count>256)return;
+                refreshed=true;
+                try{layer.imageryProvider._reload();reloads++;requestRender();}
+                catch(_){if(!forced)setBoost(false,'reload-failed',time);}
+            }
+        }
+        return {observe,reset:detach,status:()=>({supported:compatible,active:boost,fixedQuality:boost&&reason==='fixed-quality',levelBias:boost?1:0,
+            promotions,demotions,refinements,reloads,maxRequestedLevel,lastResidentCount,p50Ms:p50,p95Ms:p95,reason})};
+    }
+    return { createAdapters, createImageryDetailController, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
         defaultRegionalImagery:regionalImagery, regionalBounds,germanyBounds,germanyImagery,
         prepareCredits,configureCredits,observeCreditHeight,retainStaticCredit,releaseStaticCredit,weatherCredits };
 });

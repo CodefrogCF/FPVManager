@@ -1365,6 +1365,13 @@ function postToFlutter(message) {
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],
             getTunnelApertureRevision:()=>tunnelVolumes?.apertureRevision?.()??0});
         let pendingTerrainTiles=null,collisionTerrainRevision=0;
+        let imageryFlightProfile=null;
+        const imageryDetail=FPVMapProviders.createImageryDetailController({version:Cesium.VERSION,
+            requestRender:()=>viewer.scene.requestRender(),residentCount:()=>{
+                const surface=viewer.scene.globe._surface;
+                if(typeof surface?.forEachLoadedTile!=='function')return Infinity;
+                let count=0;surface.forEachLoadedTile(()=>count++);return count;
+            }});
         let adaptiveBaseScale=viewer.resolutionScale,adaptiveBaseFrameRate=viewer.targetFrameRate,adaptiveEffective=null,rafId=null,rafLast=null,adaptiveTerrainLock=true;
         const adaptive=FPVScenePerformance.createAdaptive({apply:(level,cfg)=>applyAdaptive(level,cfg)});
         adaptiveThermalUpdate=status=>{if(adaptive.settings().enabled)adaptive.setThermalStatus(status);};
@@ -1404,12 +1411,27 @@ function postToFlutter(message) {
             adaptive.observe(performance.now(),{active,loading:pendingTerrainTiles>0||sceneEnvironment.hasPendingVisualTiles(),
                 maxLevel:adaptiveEffective?.maxLevel??2,frameCap:viewer.targetFrameRate});
         });
-        document.addEventListener('visibilitychange',()=>{adaptive.suspend();rafLast=null;});
+        viewer.scene.postRender.addEventListener(()=>{
+            const cfg=adaptive.settings(),state=adaptive.snapshot();
+            const fixedQuality=!cfg.enabled&&imageryFlightProfile==='quality';
+            const allowed=flyer?.active===true&&!benchmarkCooldown&&document.visibilityState!=='hidden'&&
+                (fixedQuality||(!flyer.paused&&(!benchmarkSession||(benchmarkAdaptiveAllowed&&cfg.enabled))));
+            // Fixed Quality always requests the additional imagery LOD, including
+            // fixed Quality benchmarks. Adaptive promotion remains headroom-gated.
+            const quality=fixedQuality||(cfg.enabled&&adaptive.level()===0&&['quality','balanced'].includes(imageryFlightProfile));
+            const standardSatellite=currentMapStyle==='satellite'&&!offlineReason()&&navigator.onLine!==false&&!window.FPVMapProviderConfig?.prepared&&
+                !window.FPVMapProviderConfig?.preparedUnavailable&&!window.FPVMapProviderConfig?.imagery;
+            imageryDetail.observe(performance.now(),{layer:allowed&&standardSatellite?activeBaseLayer:null,
+                eligible:allowed&&standardSatellite&&quality,forced:fixedQuality,thermalPressure:state.thermalPressure,
+                targetFps:cfg.enabled?state.effectiveTargetFps:60,
+                loading:viewer.scene.globe.tilesLoaded===false||pendingTerrainTiles>0||sceneEnvironment.hasPendingVisualTiles?.()===true});
+        });
+        document.addEventListener('visibilitychange',()=>{adaptive.suspend();rafLast=null;imageryDetail.reset();});
         scenePerformance = FPVScenePerformance.create(viewer,{
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective},infrastructure:infrastructurePerformance(),terrainRequests:terrainManager?.requestStats(),bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
@@ -1555,6 +1577,7 @@ function postToFlutter(message) {
             sampleWind: point=>windLayer.sample(point),
             applyGraphics:(profile,scale,settings)=>{
                 // Remove previous session overrides before installing the new baseline.
+                imageryDetail.reset();imageryFlightProfile=profile;
                 configureAdaptive();flightRenderer.applyGraphics(profile,scale);
                 adaptiveBaseScale=viewer.resolutionScale;configureAdaptive(settings);
             },
@@ -1625,6 +1648,7 @@ function postToFlutter(message) {
                 viewer.scene.screenSpaceCameraController.enableCollisionDetection = saved.collision;
                 viewer.camera.frustum.near = saved.near;
                 viewer.camera.frustum.fov = saved.fov;
+                imageryDetail.reset();imageryFlightProfile=null;
                 configureAdaptive();flightRenderer.restoreGraphics(saved.graphics);
                 adaptiveBaseScale=viewer.resolutionScale;adaptiveEffective=null;
                 if (saved.mapStyle !== currentMapStyle) {

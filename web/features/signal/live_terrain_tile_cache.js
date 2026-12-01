@@ -8,18 +8,20 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
     // Closures preserve native Window timer receiver semantics; injected clocks still work.
-    function create({C,capacity=128,ttlMs=120000,clock=()=>performance.now(),tileTimeoutMs=12000,
+    function create({C,capacity=128,ttlMs=120000,clock=()=>performance.now(),tileTimeoutMs=12000,maxEstimatedBytes=48*1024*1024,
         timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}={}){
-        if(!Number.isInteger(capacity)||capacity<1||capacity>128||!Number.isFinite(ttlMs)||ttlMs<1000)
+        if(!Number.isInteger(capacity)||capacity<1||capacity>256||!Number.isFinite(ttlMs)||ttlMs<1000)
             throw Error('Invalid live terrain tile cache limits');
         if(!Number.isFinite(tileTimeoutMs)||tileTimeoutMs<=0)throw Error('Invalid live terrain tile timeout');
+        if(!Number.isFinite(maxEstimatedBytes)||maxEstimatedBytes<65536)throw Error('Invalid live terrain cache byte budget');
         const tiles=new Map(),stationTiles=new Map();
+        let residentBytes=0;
         const stationCapacity=Math.min(32,Math.floor(capacity/4)),stationRadiusM=500;
         let station=null,stationEpoch=0;
         function setStation(point){
             const next=point&&Number.isFinite(point.longitude)&&Number.isFinite(point.latitude)&&Math.abs(point.longitude)<=180&&Math.abs(point.latitude)<=90?{longitude:point.longitude*Math.PI/180,latitude:point.latitude*Math.PI/180}:null;
             if(next?.longitude===station?.longitude&&next?.latitude===station?.latitude)return;
-            station=next;stationEpoch++;stationTiles.clear();
+            station=next;stationEpoch++;for(const key of stationTiles.keys())remove(stationTiles,key);
         }
         function nearStation(p){
             if(!station||!stationCapacity)return false;
@@ -27,8 +29,8 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,timeouts:0};
-        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();source=null;}
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0};
+        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
         function terrainError(category,message){const error=Error(`${category}: ${message}`);error.category=category;return error;}
@@ -54,10 +56,21 @@
                 },timeoutMs);
             });
         }
-        async function nativeSample(provider,positions,signal,epoch){
-            check(signal,epoch);counts.fallbackSamples+=positions.length;
-            const result=await wait(C.sampleTerrainMostDetailed(provider,positions,true),[signal,generationController.signal]);
-            check(signal,epoch);return result;
+        async function nativeSample(provider,positions,signal,epoch,batchSize=32){
+            // Availability discovery and unreadable tiles still use the native
+            // highest-detail sampler, but never launch an entire long ray at once.
+            const result=[];
+            for(let offset=0;offset<positions.length;offset+=batchSize){
+                check(signal,epoch);
+                const batch=positions.slice(offset,offset+batchSize);
+                counts.fallbackSamples+=batch.length;counts.nativeFallbackBatches++;
+                const sampled=await wait(C.sampleTerrainMostDetailed(provider,batch,true),[signal,generationController.signal]);
+                check(signal,epoch);
+                if(!Array.isArray(sampled)||sampled.length!==batch.length||sampled.some(p=>!Number.isFinite(p?.height)||Math.abs(p.height)>100000))
+                    throw Error('Incomplete detailed terrain fallback');
+                result.push(...sampled);
+            }
+            return result;
         }
         function check(signal,epoch){
             signal?.throwIfAborted?.();
@@ -69,14 +82,33 @@
                 typeof provider?.tilingScheme?.positionToTileXY==='function'&&
                 typeof provider?.tilingScheme?.tileXYToRectangle==='function';
         }
+        function estimatedBytes(){return residentBytes;}
+        function remove(target,key){const entry=target.get(key);if(entry){residentBytes-=entry.bytes;target.delete(key);}}
+        function estimateTileBytes(tile){
+            // Conservative JS-side floor plus known typed buffers, not a claim
+            // about GPU or total native memory. Count shared buffers only once.
+            const buffers=new Set();let bytes=65536;
+            for(const object of [tile,tile?._mesh]){
+                if(!object)continue;
+                for(const value of Object.values(object)){
+                    const buffer=ArrayBuffer.isView(value)?value.buffer:value instanceof ArrayBuffer?value:null;
+                    if(buffer&&!buffers.has(buffer)){buffers.add(buffer);bytes+=buffer.byteLength;}
+                }
+            }
+            return bytes;
+        }
+        function trim(){
+            while(stationTiles.size>stationCapacity)remove(stationTiles,stationTiles.keys().next().value);
+            while(usable()>capacity)remove(tiles,tiles.keys().next().value);
+            while(residentBytes>maxEstimatedBytes&&usable()){
+                const target=tiles.size?tiles:stationTiles,key=target.keys().next().value;
+                remove(target,key);counts.byteEvictions++;
+            }
+        }
         function remember(key,entry,near){
-            // Promote only tiles actually requested near the explicit station.
-            // Both partitions share the original hard capacity; no extra RAM budget.
             const pinned=near||stationTiles.has(key);
-            tiles.delete(key);stationTiles.delete(key);
-            const target=pinned?stationTiles:tiles;target.set(key,entry);
-            while(stationTiles.size>stationCapacity)stationTiles.delete(stationTiles.keys().next().value);
-            while(usable()>capacity)tiles.delete(tiles.keys().next().value);
+            remove(tiles,key);remove(stationTiles,key);
+            const target=pinned?stationTiles:tiles;target.set(key,entry);residentBytes+=entry.bytes;trim();
         }
         async function getTile(provider,group,epoch,signal){
             check(signal,epoch);
@@ -86,7 +118,7 @@
                 counts.tileCacheHits++;remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
                 return wait(cached.work,[signal,generationController.signal]);
             }
-            tiles.delete(group.key);stationTiles.delete(group.key);
+            remove(tiles,group.key);remove(stationTiles,group.key);
             const raw=(async()=>{
                 let tile;
                 for(let attempt=0;attempt<4;attempt++){
@@ -103,62 +135,38 @@
                 return tile;
             })();
             const work=wait(raw,[generationController.signal],tileTimeoutMs);
-            const entry={at:now,work};
+            const entry={at:now,work,bytes:65536};
             remember(group.key,entry,group.near&&group.stationEpoch===stationEpoch);
             // Evict failed work even if all consumers have already cancelled.
-            work.catch(()=>{if(tiles.get(group.key)===entry)tiles.delete(group.key);if(stationTiles.get(group.key)===entry)stationTiles.delete(group.key);});
+            work.then(tile=>{
+                if(tiles.get(group.key)!==entry&&stationTiles.get(group.key)!==entry)return;
+                const bytes=estimateTileBytes(tile);residentBytes+=bytes-entry.bytes;entry.bytes=bytes;trim();
+            },()=>{if(tiles.get(group.key)===entry)remove(tiles,group.key);if(stationTiles.get(group.key)===entry)remove(stationTiles,group.key);});
             return wait(work,[signal,generationController.signal]);
         }
-        async function sample(provider,positions,signal,stationOnly=false){
+        async function sample(provider,positions,signal){
             if(!provider?.availability||typeof C?.sampleTerrainMostDetailed!=='function')
                 throw Error('Detailed live terrain unavailable');
-            // Preserve Cesium's own availability discovery when the maximum
-            // terrain level is not known, or the provider lacks tile APIs.
-            // Never interpret a level-12 or rendered-globe height as detailed.
             if(source!==provider){reset();source=provider;}
-            if(!supported(provider))return nativeSample(provider,positions,signal,generation);
-            // Keep the proven Cesium bulk sampling path for long-range
-            // corridors, where caching hundreds of unrelated tiles would
-            // evict useful near-field meshes and add request-scheduling cost.
-            // Cesium Cartographic coordinates are radians.
-            const first=positions[0];
-            if(!stationOnly&&Math.abs(first.latitude)<=Math.PI/2&&Math.abs(first.longitude)<=Math.PI&&positions.some(p=>{
-                const dy=(p.latitude-first.latitude)*6371009;
-                const dx=(p.longitude-first.longitude)*6371009*Math.cos(first.latitude);
-                return dx*dx+dy*dy>7000*7000;
-            })){
-                // Keep the proven native bulk path for the moving long-range
-                // corridor. Only the bounded station neighbourhood uses tiles.
-                const near=[],far=[];positions.forEach((p,i)=>(nearStation(p)?near:far).push(i));
-                if(!near.length||!far.length)return nativeSample(provider,positions,signal,generation);
-                const epoch=generation,result=new Array(positions.length);
-                const local=await sample(provider,near.map(i=>positions[i]),signal,true);check(signal,epoch);
-                const levels=near.map(i=>provider.availability.computeMaximumLevelAtPosition(positions[i]));
-                const remote=await nativeSample(provider,far.map(i=>positions[i]),signal,epoch);check(signal,epoch);
-                if(!Array.isArray(remote)||remote.length!==far.length||remote.some(p=>!Number.isFinite(p?.height)||Math.abs(p.height)>100000))throw Error('Incomplete detailed terrain fallback');
-                near.forEach((i,n)=>result[i]=local[n]);far.forEach((i,n)=>result[i]=remote[n]);
-                // Bulk availability discovery may reveal finer local tiles.
-                const changed=near.filter((i,n)=>provider.availability.computeMaximumLevelAtPosition(positions[i])!==levels[n]);
-                if(changed.length){const finer=await nativeSample(provider,changed.map(i=>positions[i]),signal,epoch);check(signal,epoch);
-                    if(!Array.isArray(finer)||finer.length!==changed.length||finer.some(p=>!Number.isFinite(p?.height)||Math.abs(p.height)>100000))throw Error('Incomplete detailed terrain fallback');
-                    changed.forEach((i,n)=>result[i]=finer[n]);}
-                return result;
-            }
-            const epoch=generation,groups=new Map();
+            // Custom providers without decoded tile APIs keep their established
+            // single native request (including fused near-field profiles).
+            if(!supported(provider))return nativeSample(provider,positions,signal,generation,positions.length);
+            // Keep highest-available decoded tile reuse at every distance.
+            // A fixed pilot and a moving aircraft often share most of the ray.
+            // The previous >7 km native bulk switch discarded that locality.
+            const epoch=generation,groups=new Map(),unknownIndices=[];
             for(let i=0;i<positions.length;i++){
                 const point=positions[i];
                 const level=provider.availability.computeMaximumLevelAtPosition(point);
-                if(!Number.isInteger(level)||level<=0)
-                    return nativeSample(provider,positions,signal,generation);
+                if(!Number.isInteger(level)||level<=0){unknownIndices.push(i);continue;}
                 const tile=provider.tilingScheme.positionToTileXY(point,level);
-                if(!tile||!Number.isInteger(tile.x)||!Number.isInteger(tile.y))
-                    return nativeSample(provider,positions,signal,generation);
+                if(!tile||!Number.isInteger(tile.x)||!Number.isInteger(tile.y)){unknownIndices.push(i);continue;}
                 const key=`${level}/${tile.x}/${tile.y}`;
                 let group=groups.get(key);
                 if(!group){group={key,level,x:tile.x,y:tile.y,indices:[],stationEpoch};groups.set(key,group);}
                 group.indices.push(i);group.near=group.near||nearStation(point);
             }
-            const result=new Array(positions.length);
+            const result=new Array(positions.length),sampledLevels=new Array(positions.length);
             // Long corridors can intersect more high-detail tiles than our RAM
             // budget. Process warm tiles FIRST: streaming the ray from the fixed
             // station to the drone otherwise evicts cached tail tiles before
@@ -182,7 +190,7 @@
                             const height=tile.interpolateHeight(rect,point.longitude,point.latitude);
                             if(!Number.isFinite(height)||Math.abs(height)>100000)
                                 throw Error('Incomplete detailed terrain tile interpolation');
-                            result[i]={...point,height};
+                            result[i]={...point,height};sampledLevels[i]=group.level;
                         }
                     }catch(error){
                         check(signal,epoch);
@@ -195,33 +203,34 @@
             };
             await Promise.all(Array.from({length:Math.min(4,pending.length)},worker));
             check(signal,epoch);
-            // Availability can gain finer tiles while loading. Replace ONLY
-            // affected groups, at Cesium's highest now-known resolution.
-            const needFallback=new Set(fallbackGroups);
-            for(const group of groups.values()){
-                if(group.indices.some(i=>
-                    provider.availability.computeMaximumLevelAtPosition(positions[i])!==group.level))
-                    needFallback.add(group);
-            }
-            if(needFallback.size){
-                const indices=[...needFallback].flatMap(group=>group.indices);
-                const finer=await nativeSample(provider,indices.map(i=>positions[i]),signal,epoch);
-                check(signal,epoch);
-                if(!Array.isArray(finer)||finer.length!==indices.length)
-                    throw Error('Incomplete detailed terrain fallback');
-                for(let n=0;n<indices.length;n++){
-                    const point=finer[n];
-                    if(!Number.isFinite(point?.height)||Math.abs(point.height)>100000)
-                        throw Error('Incomplete detailed terrain fallback');
-                    result[indices[n]]=point;
+            // Recheck availability after each fallback wave, including tiles
+            // already interpolated. New availability may reveal finer neighbours.
+            // If discovery never settles, fail closed rather than claim detail.
+            let required=[...new Set([...unknownIndices,...fallbackGroups.flatMap(group=>group.indices)])];
+            for(let round=0;round<4;round++){
+                const indices=[...new Set([...required,...positions.flatMap((p,i)=>
+                    !Object.is(sampledLevels[i],provider.availability.computeMaximumLevelAtPosition(p))?[i]:[])])];
+                if(!indices.length)break;
+                // Verify each bounded batch immediately; a later batch can
+                // reveal finer availability, detected again on the next wave.
+                for(let offset=0;offset<indices.length;offset+=32){
+                    const batch=indices.slice(offset,offset+32);
+                    const finer=await nativeSample(provider,batch.map(i=>positions[i]),signal,epoch);
+                    check(signal,epoch);
+                    for(let n=0;n<batch.length;n++){
+                        const i=batch[n];result[i]=finer[n];
+                        sampledLevels[i]=provider.availability.computeMaximumLevelAtPosition(positions[i]);
+                    }
                 }
+                required=[];
             }
             check(signal,epoch);
-            if(result.some(point=>!Number.isFinite(point?.height)||Math.abs(point.height)>100000))
+            if(positions.some((p,i)=>!Number.isFinite(result[i]?.height)||Math.abs(result[i].height)>100000||
+                !Object.is(sampledLevels[i],provider.availability.computeMaximumLevelAtPosition(p))))
                 throw Error('Incomplete detailed terrain profile');
             return result;
         }
-        return {sample,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,generation}),get cachedTiles(){return usable();}};
+        return {sample,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation}),get cachedTiles(){return usable();}};
     }
     return {create};
 });

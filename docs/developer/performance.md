@@ -927,3 +927,81 @@ maximum invalid streak and maximum age, publication counts and limited
 profile counts. Band ratios are diagnostic; the acceptance criteria apply
 to the full flight. Limited profiles remain separately identified. No
 production RF sampling resolution is reduced by these benchmark changes.
+
+### Satellite imagery refinement in fixed and adaptive quality modes
+
+Manual Quality flights always request one additional SWISSIMAGE imagery zoom
+level for terrain tiles at level 10 or above, including fixed Quality benchmark
+flights and paused active flight views. The highest adaptive quality tier
+(level 0, Quality or Balanced baseline) may request the same extra level only
+with measured rendering headroom. The standard Cesium 1.145 imagery-layer
+skeleton method is wrapped only for the active standard satellite base layer;
+a scoped geometric-error facade affects imagery selection only. The actual
+terrain provider, globe SSE, geometry, RF and physics are unchanged. The
+provider's declared maximum imagery level is still enforced by Cesium.
+Unsupported versions, custom/offline providers, other map styles and lower
+fixed graphics profiles keep the original behavior.
+
+Adaptive promotion requires three stable evaluated windows, settled tile
+loading and frame P50/P95 within 105%/115% of the effective frame budget.
+Sustained poor pacing or adaptive thermal pressure withdraws the bias; a
+20-second retry delay prevents oscillation. Switching from fixed Quality to
+adaptive rendering requires a fresh promotion. Frame pacing is a proxy, not a
+measurement of GPU headroom. The fixed Quality override is not revoked by
+frame pacing or thermal pressure. Android thermal adaptation is already part
+of the Adaptive Rendering switch; Android API 29+ supplies thermal status
+when available in active simulation. Status 2 caps the adaptive target at
+60 FPS; status 3+ caps it at 30 FPS (neither increases a lower configured FPS
+target). The optional benchmark cooldown is separate from this policy.
+
+One optional native imagery reload, limited to at most 256 resident tiles per
+attached session, allows already loaded views to refine once tile loading has
+settled. Larger sets benefit on new tile loads only until the resident count
+falls below the bound. Existing imagery is kept when the bias is withdrawn;
+no forced cache flush, additional provider, or persistent prefetch is
+introduced. At maximum provider LOD no further detail is available.
+
+Inspect `adaptiveRendering.imageryDetail` in scene diagnostics (numeric/boolean
+fields are also flattened into performance exports). `fixedQuality` identifies
+the explicit Quality override, while `maxRequestedLevel` is imagery demand,
+not confirmed texture residency. Compare a fixed camera view of a mountain and
+a reproducible approach on the same device with the same profile, render
+scale, source and cache conditions. Record frame pacing, RF availability,
+and visible texture arrival, with particular attention to thermal status and
+bandwidth. Node regression coverage uses the pinned Cesium runtime's actual
+imagery selection without network or WebGL; device image quality and
+performance still require direct measurement.
+
+### Continuous long-range live terrain tile reuse
+
+The 0.20.60 S22 continuous 10 km export recorded a persistent loss of new RF
+publications around 7.05 km, with pending/timeout-like terrain requests rather
+than a completed terrain obstruction calculation. The previous decoded terrain
+cache switched to native bulk most-detailed sampling beyond 7 km of profile
+extent. Keep the same provider-scoped decoded highest-available tile path at
+all supported RF distances, preserving warm-first processing and station
+reservation. No RF sample grid, coverage gap, freshness limit, link model,
+collision or physics changes are required. The hard entry limit is 256 with
+an additional estimated 48 MiB resident budget (known typed buffers and a
+64 KiB per-entry floor, not a measured total process/GPU memory bound).
+The exact height cache remains separate and unchanged. The decoded cache is
+transient, provider-scoped and expires entries after 120 seconds.
+
+Retain four per-profile tile workers. For providers supporting decoded tile
+access, only missing or unreadable groups and changed availability require
+native highest-detail fallback, in batches of at most 32 points. Recheck
+availability after each fallback wave, with a maximum of four waves; incomplete
+or unstable detailed coverage fails closed. Providers without decoded tile
+APIs retain their existing native request path. An aborted profile does not
+publish incomplete results; independently bounded same-provider tile work can
+still warm the cache. This does not guarantee network latency or prevent all
+provider failures. No raw terrain is written to persistent storage.
+
+Performance exports contain `terrainRequests.liveRf` counters for tile
+requests, cache hits, native fallback batches and samples, tile timeouts,
+resident entries/estimated bytes and byte evictions. These counters are
+cumulative across flights until renderer recreation; compare deltas rather
+than absolute totals. The long-ray regression crosses the former 7 km limit
+and verifies highest-detail reuse through approximately 10 km. Device tests
+must confirm RF continuity at 5, 10 and eventually longer distances; the
+production provider and network are not exercised by the synthetic tests.

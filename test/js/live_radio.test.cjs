@@ -119,7 +119,8 @@ test('a fused 511-point terrain request retains four detailed-tile workers and e
         assert.equal(result.heights.length,511);
         result.heights.forEach((height,i)=>assert.equal(height,500+positions[i].longitude));
         assert.equal(requests,511);assert.equal(peak,4);assert.equal(active,0);assert.equal(fallback,0);
-        assert.equal(p.api.diagnostics().cachedTiles,128,'decoded terrain retention keeps its existing bound');
+        assert.equal(p.api.diagnostics().cachedTiles,256,'decoded terrain retention respects the expanded bounded working set');
+        assert.ok(p.api.terrainCacheDiagnostics().estimatedBytes<=48*1024*1024);
     }finally{p.api.dispose();}
 });
 test('missing detailed-terrain availability cannot be presented as clear terrain',async()=>{

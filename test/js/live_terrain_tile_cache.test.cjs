@@ -134,14 +134,24 @@ test('terrain generation change rejects an unfinished old tile and does not cont
     assert.equal(f.cache.cachedTiles,0);
 });
 
-test('long-range profiles keep the previous native Cesium most-detailed path and do not evict local tiles',async()=>{
-    const f=fixture(),signal=controller().signal;
-    await f.cache.sample(f.provider,[point(.1,.1)],signal);
-    assert.equal(f.cache.cachedTiles,1);
-    const long=await f.cache.sample(f.provider,[point(.1,.1),point(.35,.1)],signal);
-    assert.deepEqual(long.map(p=>p.height),[999,999]);
-    assert.equal(f.cache.cachedTiles,1);
-    assert.equal(f.calls,1);
+test('moving rays crossing 7 km retain highest-detail tile reuse instead of whole-ray native sampling',async()=>{
+    const width=0.000015, calls=new Map();
+    let native=0;
+    const C={sampleTerrainMostDetailed:async()=>{native++;throw Error('unexpected native bulk request');}};
+    const provider={availability:{computeMaximumLevelAtPosition:()=>17},
+        tilingScheme:{positionToTileXY:p=>({x:Math.floor(p.longitude/width),y:0}),tileXYToRectangle:x=>({x})},
+        requestTileGeometry(x){calls.set(x,(calls.get(x)??0)+1);return Promise.resolve({interpolateHeight:()=>x+100});}};
+    const cache=create({C,capacity:256,clock:()=>0});cache.setStation({longitude:0,latitude:0});
+    const ray=n=>Array.from({length:n},(_,i)=>point((i+.2)*width,0));
+    const before=await cache.sample(provider,ray(72),controller().signal);
+    assert.equal(before.length,72); // about 6.8 km
+    const after=await cache.sample(provider,ray(106),controller().signal); // about 10 km
+    assert.equal(after.length,106);assert.deepEqual(after.slice(0,72).map(p=>p.height),before.map(p=>p.height));
+    assert.equal(native,0);assert.equal(calls.size,106);assert.ok([...calls.values()].every(n=>n===1));
+    const moved=await cache.sample(provider,ray(106).map(p=>point(p.longitude+width*.1,p.latitude)),controller().signal);
+    assert.deepEqual(moved.map(p=>p.height),after.map(p=>p.height));
+    assert.equal(calls.size,106);assert.ok([...calls.values()].every(n=>n===1));
+    assert.ok(cache.diagnostics().tileCacheHits>=178);
 });
 
 test('3 km moving corridor reuses warm tiles instead of rereading entire scan when tiles exceed RAM budget',async()=>{
@@ -300,14 +310,39 @@ test('station tiles survive moving-ray eviction within the existing cache budget
     cache.reset();assert.equal(cache.cachedTiles,0);
 });
 
-test('long ray reuses only station tiles and rechecks finer availability after native bulk discovery',async()=>{
-    let calls=0,bulk=0,level=17,refine=false;
-    const C={sampleTerrainMostDetailed:async(_,points)=>{bulk++;if(refine)level=18;return points.map(p=>({...p,height:999}));}};
-    const provider={availability:{computeMaximumLevelAtPosition:()=>level},tilingScheme:{positionToTileXY:p=>({x:Math.floor(p.longitude*100000),y:0}),tileXYToRectangle:()=>({})},requestTileGeometry(){calls++;return Promise.resolve({interpolateHeight:()=>700});}};
+test('long ray retains station and corridor tiles and rechecks availability changes',async()=>{
+    let calls=0,bulk=0,level=17;
+    const C={sampleTerrainMostDetailed:async(_,points)=>{bulk++;return points.map(p=>({...p,height:999}));}};
+    const provider={availability:{computeMaximumLevelAtPosition:()=>level},tilingScheme:{positionToTileXY:p=>({x:Math.floor(p.longitude*100000),y:0}),tileXYToRectangle:()=>({})},requestTileGeometry(x,y,z){calls++;return Promise.resolve({interpolateHeight:()=>z===17?700:800});}};
     const cache=create({C});cache.setStation({longitude:0,latitude:0});
-    const ray=[point(0,0),point(.02,0),point(.03,0)];
-    assert.deepEqual((await cache.sample(provider,ray,controller().signal)).map(p=>p.height),[700,999,999]);
-    assert.deepEqual((await cache.sample(provider,[point(.0000001,0),...ray.slice(1)],controller().signal)).map(p=>p.height),[700,999,999]);
-    assert.equal(calls,1);assert.equal(bulk,2);refine=true;
-    assert.deepEqual((await cache.sample(provider,ray,controller().signal)).map(p=>p.height),[999,999,999]);assert.equal(bulk,4);
+    const ray=[point(0,0),point(.002,0),point(.003,0)];
+    assert.deepEqual((await cache.sample(provider,ray,controller().signal)).map(p=>p.height),[700,700,700]);
+    assert.deepEqual((await cache.sample(provider,[point(.0000001,0),...ray.slice(1)],controller().signal)).map(p=>p.height),[700,700,700]);
+    assert.equal(calls,3);assert.equal(bulk,0);level=18;
+    assert.deepEqual((await cache.sample(provider,ray,controller().signal)).map(p=>p.height),[800,800,800]);assert.equal(calls,6);assert.equal(bulk,0);
+});
+
+test('long range fallback batches only missing coordinates and checks availability after discovery',async()=>{
+    const batchSizes=[];let finer=false;
+    const points=Array.from({length:90},(_,i)=>point(i*.00004,0));
+    const C={sampleTerrainMostDetailed:async(_,batch)=>{batchSizes.push(batch.length);finer=true;return batch.map(p=>({...p,height:900}));}};
+    const provider={availability:{computeMaximumLevelAtPosition:p=>p.longitude===0?(finer?18:17):0},
+        tilingScheme:{positionToTileXY:p=>({x:Math.round(p.longitude*1e6),y:0}),tileXYToRectangle:()=>({})},
+        requestTileGeometry:()=>Promise.resolve({interpolateHeight:()=>700})};
+    const cache=create({C});
+    const result=await cache.sample(provider,points,controller().signal);
+    assert.equal(result.length,90);assert.ok(result.every(p=>p.height===900));
+    assert.deepEqual(batchSizes,[32,32,25,1]);
+    assert.equal(cache.diagnostics().nativeFallbackBatches,4);
+});
+
+test('estimated cache byte budget evicts oversized decoded terrain working sets',async()=>{
+    const C={sampleTerrainMostDetailed:async()=>{throw Error('unexpected fallback');}};
+    const provider={availability:{computeMaximumLevelAtPosition:()=>17},
+        tilingScheme:{positionToTileXY:p=>({x:Math.round(p.longitude*1e6),y:0}),tileXYToRectangle:()=>({})},
+        requestTileGeometry:()=>Promise.resolve({_indices:new Uint16Array(65536),interpolateHeight:()=>700})};
+    const cache=create({C,capacity:256,maxEstimatedBytes:256*1024});
+    const result=await cache.sample(provider,[point(0,0),point(.00001,0),point(.00002,0)],controller().signal);
+    assert.equal(result.length,3);assert.ok(cache.diagnostics().estimatedBytes<=256*1024);
+    assert.equal(cache.cachedTiles,1);assert.equal(cache.diagnostics().byteEvictions,2);
 });
