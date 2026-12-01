@@ -294,7 +294,7 @@
                 if(targeted&&['ridge-passage','rf-continuous'].includes(scenario))settings.failsafe=command.benchmarkRfFailsafe===true?{...settings.failsafe,enabled:true,mode:command.benchmarkRfRescue===true?'gpsRescue':'hold',autoRecover:true}:{...settings.failsafe,enabled:false};
                 if(targeted&&scenario==='rf-regression')settings.failsafe={...settings.failsafe,enabled:true,mode:'hold',lossThreshold:.2,recoveryThreshold:.45,activationDelaySeconds:.6,recoveryDelaySeconds:.6,autoRecover:true};
                 const controls=usePhysics?{script:targeted?'acro-targeted-v2':acro?'acro-stick-six-phases-v1':'gps-stick-six-phases-v1',scenario,antennaHeight:command.benchmarkAntennaHeight,rfDistance:command.benchmarkRfDistance,rfProfiles:command.benchmarkRfProfiles,signalGeometry:command.benchmarkSignalGeometry,rfFailsafe:command.benchmarkRfFailsafe===true,rfRescue:command.benchmarkRfRescue===true,heading:evaluate(next,0).heading,steps:Math.floor(next.duration*(settings.physicsStepHz??120))}:null;
-                if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=false;}
+                if(usePhysics){settings.physicsModel='advanced';settings.adaptiveRendering=command.benchmarkThermalAdaptive===true&&scenario==='rf-continuous'&&settings.adaptiveRendering===true;}
                 const options=command.benchmark===true?{benchmarkGround:terrain,...(controls?{benchmarkControls:controls}:{})}:undefined;
                 const started=await simulator.start(settings,pending.signal,options);
                 pending.signal.throwIfAborted();if(token!==operation||started?.cancelled||!simulator.active)throw Error('Replay cancelled');

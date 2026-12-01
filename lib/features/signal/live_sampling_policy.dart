@@ -95,6 +95,21 @@ class LiveSamplingPolicy {
     );
   }
 
+  static Duration urgentInterval(double distance) {
+    if (!distance.isFinite ||
+        distance < 1 ||
+        distance > maximumPathMeters ||
+        distance <= 6000) {
+      return const Duration(milliseconds: 120);
+    }
+    return Duration(
+      milliseconds: math.max(
+        250,
+        forDistance(distance).minimumInterval.inMilliseconds ~/ 2,
+      ),
+    );
+  }
+
   /// Start the next exact current-pose query before expected motion consumes
   /// the established freshness allowance. Never change the allowance itself.
   static Duration motionInterval(
@@ -107,14 +122,17 @@ class LiveSamplingPolicy {
         speed < 12 ||
         !distance.isFinite ||
         distance < 1 ||
-        distance > 6000 ||
+        distance > maximumPathMeters ||
         !latencyMs.isFinite) {
       return normal;
     }
     final available =
         maximumStaleness(speed, distance) / speed * 1000 - latencyMs;
     return Duration(
-      milliseconds: available.round().clamp(120, normal.inMilliseconds).toInt(),
+      milliseconds: available
+          .round()
+          .clamp(urgentInterval(distance).inMilliseconds, normal.inMilliseconds)
+          .toInt(),
     );
   }
 

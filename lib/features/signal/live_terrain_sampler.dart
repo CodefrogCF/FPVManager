@@ -42,6 +42,8 @@ class LiveTerrainSampler {
     required bool Function() valid,
     bool Function()? shouldRefine,
     bool completeFirstPass = false,
+    double? preferredGapMeters,
+    bool refineObstructed = false,
   }) async {
     if (tier.coarsePoints < 2 ||
         tier.coarsePoints > 256 ||
@@ -50,6 +52,12 @@ class LiveTerrainSampler {
         !tier.coverageGapMeters.isFinite ||
         tier.coverageGapMeters <= 0) {
       throw ArgumentError('Invalid live sampling budget');
+    }
+    final preferredGap = preferredGapMeters ?? tier.coverageGapMeters;
+    if (!preferredGap.isFinite ||
+        preferredGap <= 0 ||
+        preferredGap > tier.coverageGapMeters) {
+      throw ArgumentError('Invalid preferred live terrain gap');
     }
     final plan = RouteSamplingPlan.create([
       RouteWaypointInput(position: signal.pilot),
@@ -74,7 +82,7 @@ class LiveTerrainSampler {
           (i) =>
               distanceMeters *
                   (all[ordered[i + 1]].fraction - all[ordered[i]].fraction) >
-              tier.coverageGapMeters,
+              preferredGap,
         );
         if (!needsCoverage) break;
         final additions = <int>[];
@@ -182,9 +190,10 @@ class LiveTerrainSampler {
     while (true) {
       if (!valid()) throw const FormatException('Stale live terrain request');
       final evaluated = evaluate();
-      if (evaluated.state == RadioPathState.obstructed ||
+      if ((evaluated.state == RadioPathState.obstructed &&
+              (!refineObstructed || maximumGap() <= preferredGap)) ||
           (evaluated.state == RadioPathState.noSampledObstruction &&
-              maximumGap() <= tier.coverageGapMeters) ||
+              maximumGap() <= preferredGap) ||
           refined >= tier.refinementPoints ||
           data.length >= count ||
           (shouldRefine != null && !shouldRefine())) {

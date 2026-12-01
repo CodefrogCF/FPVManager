@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.20.67] - unreleased
+
+### Thermal-adaptive performance benchmarks
+
+- Introduce a dedicated thermal-adaptive flight benchmark.
+- Compare fixed rendering with adaptive 30, 60, 90
+  and 120 FPS targets.
+- Reuse continuous 3 km geographic RF scenarios.
+- Enable automatic thermal preflight and cooldown.
+- Record time to moderate and severe thermal status.
+- Record adaptive quality levels and imagery activity.
+- Export geographic plan and dynamics equivalence.
+- Preserve physical collision and RF continuity validation.
+
+## [0.20.66] - unreleased
+
+### Progressive long-range RF profile refinement
+
+- Introduce tighter preferred terrain sampling gaps.
+- Fuse additional detailed samples into initial profiles.
+- Refine critical terrain and Fresnel intervals.
+- Preserve existing per-tier sampling budgets.
+- Avoid refinement of obsolete flight rays.
+- Export detailed profile resolution diagnostics.
+- Preserve RF coverage qualification and freshness limits.
+
+## [0.20.65] - unreleased
+
+### Predictive RF terrain prefetching
+
+- Predict short-term terrain tile requirements from
+  recent aircraft positions.
+- Prefetch highest-available decoded terrain tiles.
+- Require measured rendering and cache headroom.
+- Bound speculative requests and memory consumption.
+- Prioritize authoritative live RF sampling.
+- Cancel speculative work on relevant state changes.
+- Export terrain prefetch efficiency diagnostics.
+- Never use predicted positions as authoritative RF inputs.
+
+## [0.20.64] - unreleased
+
+### Live RF processing prioritization
+
+- Measure end-to-end RF observation turnaround.
+- Include renderer pose capture timestamps.
+- Reject expired captured flight positions.
+- Increase moving-aircraft telemetry cadence.
+- Extend latency-aware scheduling to long-range profiles.
+- Protect urgent RF publication turnaround.
+- Apply cooperative scheduling to cached visual swaps.
+- Preserve collision processing and RF freshness limits.
+
 ## [0.20.63] - unreleased
 
 ### Continuous long-range live RF terrain reuse

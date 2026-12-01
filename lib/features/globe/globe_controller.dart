@@ -1447,6 +1447,7 @@ class GlobeController extends ChangeNotifier {
     int? rfDistance,
     bool rfFailsafe = false,
     bool rfRescue = false,
+    bool thermalAdaptive = false,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1456,6 +1457,7 @@ class GlobeController extends ChangeNotifier {
         ...RoutePlaybackRequest(route, settings).command,
         'benchmark': true,
         if (activePhysics) 'activePhysics': true,
+        if (activePhysics && thermalAdaptive) 'benchmarkThermalAdaptive': true,
         if (activePhysics && acroPhysics)
           'physicsInputScript': 'acro-targeted-v2',
         if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,

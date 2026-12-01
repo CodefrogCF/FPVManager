@@ -194,6 +194,7 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
           'rfEnabled',
           'gpuTiming',
           'adaptiveRequested',
+          'adaptiveTargetFpsRequested',
           'physicsPhasesRequested',
           'physicsScenario',
           'requestedRfDistanceMeters',

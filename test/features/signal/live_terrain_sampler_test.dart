@@ -9,6 +9,48 @@ import 'package:fpvmanager/features/signal/radio_analysis.dart';
 const station = Wgs84Coordinate(latitude: 47, longitude: 8);
 
 void main() {
+  test('long-range preferred refinement fuses detailed samples without relaxing coverage or exceeding the existing budget', () async {
+    final target = Wgs84Coordinate(latitude: 47 + 9000 / 111195, longitude: 8);
+    final distance = routeDistance(station, target);
+    final tier = LiveSamplingPolicy.forDistance(distance);
+    Future<LiveTerrainSampleResult> run(bool refine) =>
+        LiveTerrainSampler.calculate(
+          signal: const SignalSettings(pilot: station, antennaHeight: 2),
+          target: target,
+          targetHeight: 510,
+          distanceMeters: distance,
+          tier: tier,
+          completeFirstPass: true,
+          preferredGapMeters: refine ? tier.coverageGapMeters * .5 : null,
+          refineObstructed: refine,
+          valid: () => true,
+          sample: (points) async => points
+              .map(
+                (p) => p.latitude > 47.02 && p.latitude < 47.06 ? 900.0 : 500.0,
+              )
+              .toList(),
+        );
+    final baseline = await run(false), refined = await run(true);
+    expect(refined.path.state, RadioPathState.obstructed);
+    expect(refined.sampleCount, greaterThan(baseline.sampleCount));
+    expect(
+      refined.sampleCount,
+      lessThanOrEqualTo(tier.coarsePoints + tier.refinementPoints),
+    );
+    expect(refined.maximumGapMeters, lessThan(baseline.maximumGapMeters));
+    expect(refined.coverageLimited, false);
+  });
+  test('long-range latency scheduling is bounded and keeps existing freshness limits', () {
+    expect(
+      LiveSamplingPolicy.motionInterval(15, 10000, 1200).inMilliseconds,
+      250,
+    );
+    expect(LiveSamplingPolicy.interval(15, 10000).inMilliseconds, 450);
+    expect(
+      LiveSamplingPolicy.maximumStaleness(15, 10000),
+      closeTo(17.3333333, 0.001),
+    );
+  });
   test('distance tiers cover both sides of 6 km and cap analysis at 50 km', () {
     expect(LiveSamplingPolicy.forDistance(5999).name, 'highResolution');
     expect(LiveSamplingPolicy.forDistance(6001).name, 'adaptive');

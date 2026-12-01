@@ -34,6 +34,7 @@ class BenchmarkCase {
     this.bridgeMode = 0,
     this.infrastructure,
     this.adaptive = false,
+    this.adaptiveTargetFps,
     this.physicsPhases = true,
     this.physicsScenario = 'maneuvers',
     this.rfDistance,
@@ -44,6 +45,7 @@ class BenchmarkCase {
   final bool buildings, structures, vegetation, rf, bridgeSupports, gpuTiming;
   final int? sse, cacheMiB;
   final bool adaptive, physicsPhases;
+  final int? adaptiveTargetFps;
   final String physicsScenario;
   final int? rfDistance;
   final bool rfFailsafe, rfRescue;
@@ -416,6 +418,24 @@ class BenchmarkCase {
         ),
       ),
   ];
+  static final thermalAdaptiveMatrix = [
+    for (final target in [0, 30, 60, 90, 120])
+      BenchmarkCase(
+        target == 0 ? 'thermal-fixed' : 'thermal-adaptive-$target',
+        sse: 24,
+        cacheMiB: 16,
+        adaptive: target != 0,
+        adaptiveTargetFps: target == 0 ? null : target,
+        physicsScenario: 'rf-continuous',
+        rfDistance: 3000,
+        infrastructure: (
+          tunnels: false,
+          vectors: true,
+          models: true,
+          collisions: true,
+        ),
+      ),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -428,8 +448,11 @@ class BenchmarkCase {
     bool rfFailsafe = false,
     bool rfRescue = false,
     bool rfContinuous = false,
+    bool thermalAdaptive = false,
   }) {
-    final cases = rfContinuous
+    final cases = thermalAdaptive
+        ? thermalAdaptiveMatrix
+        : rfContinuous
         ? rfContinuousMatrix
         : rfRescue
         ? rfRescueMatrix
@@ -685,6 +708,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool rfFailsafe = false,
     bool rfRescue = false,
     bool rfContinuous = false,
+    bool thermalAdaptive = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -694,6 +718,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
+    if (thermalAdaptive) {
+      if (structureTuning ||
+          infrastructureTuning ||
+          discoveryTuning ||
+          adaptiveTuning ||
+          rfDistances ||
+          rfFailsafe ||
+          rfRescue ||
+          rfContinuous) {
+        throw StateError('Choose one benchmark matrix');
+      }
+      physicsTuning = true;
+      acroPhysics = true;
+      thermalControl = true;
+    }
     if (active ||
         repetitions < 1 ||
         repetitions > 3 ||
@@ -771,7 +810,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (rfContinuous
+        (thermalAdaptive
+            ? BenchmarkCase.thermalAdaptiveMatrix.length
+            : rfContinuous
             ? BenchmarkCase.rfContinuousMatrix.length
             : rfRescue
             ? BenchmarkCase.rfRescueMatrix.length
@@ -821,7 +862,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 ? 'compatible-resident-structures-per-physics-matrix'
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': physicsTuning
+      'matrix': thermalAdaptive
+          ? 'thermal-adaptive-continuous-v1'
+          : physicsTuning
           ? (acroPhysics
                 ? (rfContinuous
                       ? 'geographic-rf-continuous-v2'
@@ -877,7 +920,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'playback-probes-no-fixed-step-physics-original-obstacle-meshes',
       'originalMapSettings': globe.benchmarkMapSettings,
       'sceneTime': fixed.sceneTime.toJson(),
-      'rfPolicy': rfContinuous
+      'rfPolicy': (rfContinuous || thermalAdaptive)
           ? 'fixed-station-continuous-flight'
           : rfDistances || rfFailsafe || rfRescue
           ? 'same-profile-remote-station'
@@ -940,6 +983,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           rfFailsafe: rfFailsafe,
           rfRescue: rfRescue,
           rfContinuous: rfContinuous,
+          thermalAdaptive: thermalAdaptive,
         )) {
           check();
           runIndex++;
@@ -953,6 +997,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'rfEnabled': variant.rf,
             'gpuTiming': variant.gpuTiming,
             'adaptiveRequested': variant.adaptive,
+            if (thermalAdaptive)
+              'adaptiveTargetFpsRequested': variant.adaptiveTargetFps,
             if (physicsTuning) 'physicsPhasesRequested': variant.physicsPhases,
             if (acroPhysics) 'physicsScenario': variant.physicsScenario,
             if (variant.rfDistance != null)
@@ -1139,6 +1185,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final passSettings = fixed.withCameraTilt(
               fixed.cameraTiltDegrees,
               adaptiveRendering: variant.adaptive,
+              adaptiveTargetFps: variant.adaptiveTargetFps,
             );
             await globe.startBenchmarkPlayback(
               route,
@@ -1149,6 +1196,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               rfDistance: variant.rfDistance,
               rfFailsafe: variant.rfFailsafe,
               rfRescue: variant.rfRescue,
+              thermalAdaptive: thermalAdaptive,
             );
             check();
             if (variant.rfDistance != null && !await configureRemoteStation()) {
@@ -1315,6 +1363,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 rfDistance: variant.rfDistance,
                 rfFailsafe: variant.rfFailsafe,
                 rfRescue: variant.rfRescue,
+                thermalAdaptive: thermalAdaptive,
               );
               check();
               if (variant.rfDistance != null &&
@@ -1402,6 +1451,23 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             var tuningVerified = true;
             Object? measuredAdaptive;
             var adaptiveVerified = true;
+            var adaptiveLevelSamples = 0, adaptiveLevelSum = 0.0;
+            var imageryActiveMs = 0, imageryObservedMs = 0;
+            int? lastImageryMs;
+            bool? lastImageryActive;
+            final levelDurations = <int, int>{};
+            int? lastAdaptiveLevel;
+            int? lastAdaptiveMs;
+            int? firstModerateMs, firstSevereMs;
+            void recordThermal(Map<String, Object?> resource) {
+              final thermal = resource['thermalStatus'];
+              if (thermal is num) {
+                if (thermal >= 2) firstModerateMs ??= clock.elapsedMilliseconds;
+                if (thermal >= 3) firstSevereMs ??= clock.elapsedMilliseconds;
+              }
+            }
+
+            if (initialResource != null) recordThermal(initialResource);
             var supportGeometrySnapshots = 0, completeSupportSnapshots = 0;
             var maxUnpublishedSupports = 0, maxSupportChunks = 0;
             Object? measuredBridgeSupports;
@@ -1676,12 +1742,43 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   p95.add(frameP95.toDouble());
                 }
                 measuredAdaptive = scene['adaptiveRendering'];
-                if (adaptiveTuning) {
+                if (thermalAdaptive && measuredAdaptive is Map) {
+                  final state = measuredAdaptive as Map;
+                  final level = state['level'];
+                  final ms = clock.elapsedMilliseconds;
+                  if (level is int && level >= 0) {
+                    adaptiveLevelSamples++;
+                    adaptiveLevelSum += level;
+                    if (lastAdaptiveMs != null && lastAdaptiveLevel != null) {
+                      levelDurations.update(
+                        lastAdaptiveLevel!,
+                        (v) => v + ms - lastAdaptiveMs!,
+                        ifAbsent: () => ms - lastAdaptiveMs!,
+                      );
+                    }
+                    lastAdaptiveMs = ms;
+                    lastAdaptiveLevel = level;
+                  }
+                  final imagery = state['imageryDetail'];
+                  final on = imagery is Map ? imagery['active'] : null;
+                  if (on is bool) {
+                    if (lastImageryMs != null && lastImageryActive != null) {
+                      final delta = ms - lastImageryMs!;
+                      imageryObservedMs += delta;
+                      if (lastImageryActive!) imageryActiveMs += delta;
+                    }
+                    lastImageryMs = ms;
+                    lastImageryActive = on;
+                  }
+                }
+                if (adaptiveTuning || thermalAdaptive) {
                   final state = measuredAdaptive;
                   adaptiveVerified =
                       adaptiveVerified &&
                       state is Map &&
                       state['enabled'] == variant.adaptive &&
+                      (variant.adaptiveTargetFps == null ||
+                          state['targetFps'] == variant.adaptiveTargetFps) &&
                       (variant.adaptive || state['level'] == 0) &&
                       (state['depthCollisionLocked'] == infra?.collisions) &&
                       (infra?.collisions != true ||
@@ -1824,6 +1921,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 final resource = await resources.sample();
                 if (resource != null) {
                   measuredResources.add(resource);
+                  if (thermalAdaptive) recordThermal(resource);
                   if (variant.adaptive) {
                     await globe.setAdaptiveThermalStatus(
                       resource['thermalStatus'] as int?,
@@ -1862,6 +1960,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                           'motionStarts',
                           'exactProfileReuses',
                           'terrainLatencyEstimateMs',
+                          'turnaroundEstimateMs',
+                          'profileComputeMs',
+                          'capturedPoseExpired',
+                          'profileSampleCount',
+                          'profileMaximumGapMeters',
+                          'profileCoverageLimited',
                           'transientRetries',
                           'lastAttemptError',
                           'movementMeters',
@@ -2022,6 +2126,33 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 recording.count - (result['firstSample'] as int);
             result['wallMs'] = clock.elapsedMilliseconds;
             result['deviceResources'] = measuredResources;
+            if (thermalAdaptive) {
+              final observed = levelDurations.values.fold<int>(
+                0,
+                (a, b) => a + b,
+              );
+              result['thermalAdaptiveMetrics'] = {
+                'timeBasis': 'measured-wall-ms-sampled',
+                'firstModerateMs': firstModerateMs,
+                'firstSevereMs': firstSevereMs,
+                'thermalObservationAvailable': measuredResources.any(
+                  (s) => s['thermalStatus'] is num,
+                ),
+                'meanSampledQualityLevel': adaptiveLevelSamples == 0
+                    ? null
+                    : adaptiveLevelSum / adaptiveLevelSamples,
+                'qualityLevelObservedMs': observed,
+                'qualityLevelDurationsMs': {
+                  for (final entry in levelDurations.entries)
+                    '${entry.key}': entry.value,
+                },
+                'imageryActiveMs': imageryActiveMs,
+                'imageryObservedMs': imageryObservedMs,
+                'imageryActiveRatio': imageryObservedMs == 0
+                    ? null
+                    : imageryActiveMs / imageryObservedMs,
+              };
+            }
             if (variant.rfDistance != null) {
               result['rawSamplesOmitted'] = omittedRawSamples;
             }
@@ -2233,7 +2364,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   (!variant.bridgeSupports || supportGeometrySnapshots > 0);
             }
             result['measuredInfrastructure'] = measuredInfrastructure;
-            if (adaptiveTuning) {
+            if (adaptiveTuning || thermalAdaptive) {
               result['adaptiveVerified'] = adaptiveVerified && fps.isNotEmpty;
             }
             result['adaptiveRendering'] = measuredAdaptive;
@@ -2298,6 +2429,31 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : variant.rf && rfValid == 0
                 ? 'completed-rf-unverified'
                 : 'completed';
+            if (thermalAdaptive) {
+              final reference = runs.firstWhere(
+                (run) =>
+                    run['effectiveDynamicsSha256'] is String &&
+                    run['geographicRfPlan'] is Map,
+                orElse: () => result,
+              );
+              result['thermalComparison'] = {
+                'referenceCase': reference['case'],
+                'sameGeographicPlan':
+                    result['geographicRfPlan'] is Map &&
+                    jsonEncode(result['geographicRfPlan']) ==
+                        jsonEncode(reference['geographicRfPlan']),
+                'sameDynamics':
+                    result['effectiveDynamicsSha256'] is String &&
+                    result['effectiveDynamicsSha256'] ==
+                        reference['effectiveDynamicsSha256'],
+                'coolStartVerified':
+                    (result['thermalMeasuredPreflight'] as Map?)?['outcome'] ==
+                        'ready' &&
+                    measuredResources.isNotEmpty &&
+                    measuredResources.first['thermalStatus'] is num &&
+                    (measuredResources.first['thermalStatus'] as num) <= 1,
+              };
+            }
             // Rotation is a separate diagnostic AFTER the measured reference
             // pass. Use the endpoint where geometry has had time to arrive;
             // retry on subsequent reference runs if no baseline was available.

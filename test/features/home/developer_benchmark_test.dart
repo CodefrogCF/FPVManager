@@ -6,6 +6,25 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('thermal adaptive matrix compares the same 3 km RF flight at four targets and fixed baseline', () {
+    final cases = BenchmarkCase.thermalAdaptiveMatrix;
+    expect(cases.map((c) => c.adaptiveTargetFps), [null, 30, 60, 90, 120]);
+    expect(cases.map((c) => c.adaptive), [false, true, true, true, true]);
+    expect(
+      cases.every(
+        (c) =>
+            c.rfDistance == 3000 &&
+            c.rf &&
+            c.physicsScenario == 'rf-continuous' &&
+            c.infrastructure?.collisions == true,
+      ),
+      isTrue,
+    );
+    expect(
+      BenchmarkCase.order(2, thermalAdaptive: true),
+      cases.reversed.toList(),
+    );
+  });
   test('continuous RF validation requires range, full step coverage, availability and both time limits', () {
     final endpoint = <String, Object?>{
       'terminalReason': 'rf-range-reached',

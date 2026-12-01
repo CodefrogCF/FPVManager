@@ -767,6 +767,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      DropdownMenuItem(
+                        value: 11,
+                        child: Text(
+                          german
+                              ? 'Thermal: Adaptives Rendering (3 km)'
+                              : 'Thermal: Adaptive rendering (3 km)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                     onChanged: (value) =>
                         refresh(() => matrixSelection = value ?? 0),
@@ -787,7 +796,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 10
+                    matrixSelection == 11
+                        ? (german
+                              ? 'Fünf identische 3-km-Physikflüge: fest, adaptiv 30/60/90/120 FPS. Abkühlphasen automatisch aktiv. Lange Laufzeit.'
+                              : 'Five identical 3 km physics flights: fixed, adaptive 30/60/90/120 FPS. Automatic cooldown. Long runtime.')
+                        : matrixSelection == 10
                         ? (german
                               ? 'Vier echte Physikflüge mit fester Bodenstation bis 10 km. Lange Laufzeit; zunächst eine Wiederholung verwenden.'
                               : 'Four actual physics flights with a fixed station up to 10 km. Long runtime; start with one repetition.')
@@ -886,7 +899,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                   ],
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    value: thermalControl,
+                    value: matrixSelection == 11 || thermalControl,
                     title: Text(
                       german
                           ? 'Thermisch kontrolliert messen'
@@ -897,8 +910,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           ? 'Bei Thermal Status > 1 vor jeder Variante und vor aktiven Physik-Messflügen bis zu 3 Minuten abkühlen lassen. Heiße Messungen werden gekennzeichnet.'
                           : 'Wait up to 3 minutes before each case and before measured active-physics passes when thermal status exceeds 1. Hot measurements are flagged.',
                     ),
-                    onChanged: (value) =>
-                        refresh(() => thermalControl = value ?? false),
+                    onChanged: matrixSelection == 11
+                        ? null
+                        : (value) =>
+                              refresh(() => thermalControl = value ?? false),
                   ),
                   if (matrixSelection < 5)
                     CheckboxListTile(
@@ -1063,6 +1078,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         rfFailsafe: choice.$3 == 8,
         rfRescue: choice.$3 == 9,
         rfContinuous: choice.$3 == 10,
+        thermalAdaptive: choice.$3 == 11,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
@@ -1462,6 +1478,12 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
               'motionStarts',
               'exactProfileReuses',
               'terrainLatencyEstimateMs',
+              'turnaroundEstimateMs',
+              'profileComputeMs',
+              'capturedPoseExpired',
+              'profileSampleCount',
+              'profileMaximumGapMeters',
+              'profileCoverageLimited',
               'transientRetries',
               'lastAttemptError',
               'movementMeters',

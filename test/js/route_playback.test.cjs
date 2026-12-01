@@ -599,3 +599,20 @@ test('continuous terrain-following flight traverses a sloping 10 km synthetic co
     }
     const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-range-reached');assert.equal(result.contacts,0);assert.ok(result.minimumAgl>10);assert.ok(result.height>2300);assert.ok(result.rfContinuity.maxRangeMeters>9990);assert.equal(result.rfContinuity.validSteps+result.rfContinuity.invalidSteps,result.steps);assert.ok(Object.keys(result.rfContinuity.distanceBands).length>=10);sim.stop();
 });
+
+test('thermal comparison explicitly permits adaptive rendering only for continuous active physics cases',async()=>{
+    const starts=[];
+    const simulator={active:false,async start(settings){starts.push(settings);this.active=true;},stop(){this.active=false;},benchmarkStatus:()=>({targetSteps:12000})};
+    const replay=create({simulator,sampleGround:async points=>points.map(()=>1000)});
+    const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:35,benchmark:true,activePhysics:true,
+        physicsInputScript:'acro-targeted-v2',physicsScenario:'rf-continuous',benchmarkRfDistance:3000,
+        settings:{physicsModel:'advanced',physicsStepHz:120,adaptiveRendering:true,adaptiveTargetFps:90}});
+    await replay.prepareBenchmark(route,signal());
+    await replay.start(route,signal());assert.equal(starts.at(-1).adaptiveRendering,false);
+    await replay.start({...route,benchmarkThermalAdaptive:true},signal());
+    assert.equal(starts.at(-1).adaptiveRendering,true);assert.equal(starts.at(-1).adaptiveTargetFps,90);
+    assert.equal(starts.at(-1).physicsStepHz,120);
+    await replay.start({...route,benchmarkThermalAdaptive:true,settings:{...route.settings,adaptiveRendering:false}},signal());
+    assert.equal(starts.at(-1).adaptiveRendering,false);
+    replay.interrupt();
+});

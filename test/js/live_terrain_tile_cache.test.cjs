@@ -346,3 +346,30 @@ test('estimated cache byte budget evicts oversized decoded terrain working sets'
     assert.equal(result.length,3);assert.ok(cache.diagnostics().estimatedBytes<=256*1024);
     assert.equal(cache.cachedTiles,1);assert.equal(cache.diagnostics().byteEvictions,2);
 });
+
+test('predictive warming is bounded and serves fresh exact interpolation without evicting foreground tiles',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:12,ttlMs:2000});
+    const signal=controller().signal;
+    await cache.sample(f.provider,[point(0.2,1.1)],signal);
+    const count=await cache.prefetch(f.provider,[point(1.1,1.1),point(2.1,1.1),point(3.1,1.1)],signal);
+    assert.equal(count,2);assert.equal(f.calls,3);
+    assert.equal(cache.diagnostics().prefetchStored,2);
+    assert.equal((await cache.sample(f.provider,[point(1.8,1.9)],signal))[0].height,702.9);
+    assert.equal(f.calls,3);assert.equal(cache.diagnostics().prefetchHits,1);
+    await cache.sample(f.provider,[point(.8,1.8)],signal);assert.equal(f.calls,3);
+    f.level=8;assert.equal((await cache.sample(f.provider,[point(2.1,1.2)],signal))[0].height,803.2);
+    assert.equal(f.calls,4,'prefetched lower-level geometry never satisfies a finer current request');
+});
+
+test('speculative cancellation cannot populate a changed provider cache or start native fallback',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:12});
+    await cache.sample(f.provider,[point(.2,1.1)],controller().signal);
+    let finish;
+    f.provider.requestTileGeometry=()=>new Promise(r=>{finish=r;});
+    const abort=controller(),pending=cache.prefetch(f.provider,[point(1.1,1.1)],abort.signal);
+    await Promise.resolve();abort.abort();finish({interpolateHeight:()=>50});
+    assert.equal(await pending,0);assert.equal(cache.cachedTiles,1);
+    assert.equal(cache.diagnostics().prefetchCancelled,1);assert.equal(cache.diagnostics().nativeFallbackBatches,0);
+    const other={...f.provider};assert.equal(await cache.prefetch(other,[point(2.1,1.1)],controller().signal),0);
+    cache.reset();assert.equal(cache.cachedTiles,0);
+});

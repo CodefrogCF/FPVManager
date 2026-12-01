@@ -989,7 +989,10 @@ function postToFlutter(message) {
             case 'flight-recording-control': return flightRecording.control(command);
             case 'set-flight-radio-monitor': return liveRadio.monitor(command);
             case 'query-live-radio-terrain': return queryLiveRadioTerrain(command,signal);
-            case 'set-live-radio-result': return liveRadio.set(command);
+            case 'set-live-radio-result': {
+                if(command.observation?.quality==='valid')infrastructureScheduler?.anticipateCritical();
+                return liveRadio.set(command);
+            }
             case 'set-live-radio-diagnostics': return liveRadio.setDiagnostics(command);
             case 'set-live-radio-ground-station': return liveRadio.station(command);
             case "navigation-input": disposeGroundControls?.native(command); return {};
@@ -1491,6 +1494,7 @@ function postToFlutter(message) {
                 diagnostics:()=>liveRadio.diagnostics()}),device=document.getElementById('navigation-device');
         const radioLayer=FPVSignalAnalysis.createLayer(Cesium,viewer,{name:'Simulated radio link'});
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
+            canPrefetch:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canPrefetchRadio()===true,
             sceneryPath:(from,to,...args)=>sceneryManager?.radioPath(regionalTerrain?bkgRfHeight.point(from,-1):from,regionalTerrain?bkgRfHeight.point(to,-1):to,...args)??{complete:false,obstructions:0,lossDb:0},
             onAssessmentChange:publication=>{if(flyer?.active){flyer.linkAssessment(liveRadio.assessment(),publication);
                 flightHud.update(flyer.status(),viewer.camera.heading,liveRadio.assessment());}},

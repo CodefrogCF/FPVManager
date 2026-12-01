@@ -1005,3 +1005,47 @@ than absolute totals. The long-ray regression crosses the former 7 km limit
 and verifies highest-detail reuse through approximately 10 km. Device tests
 must confirm RF continuity at 5, 10 and eventually longer distances; the
 production provider and network are not exercised by the synthetic tests.
+
+### RF turnaround, speculative terrain reuse and thermal adaptive matrix (0.20.64–0.20.67)
+
+- Live pose messages include the renderer capture timestamp. The controller
+  measures end-to-end pose-to-publication latency and can request earlier
+  current-pose profiles at long distances, without changing the established
+  spatial or five-second freshness bounds. Moving aircraft receive pose updates
+  at most every 200 ms. Under pressure, urgent sampling gives the subsequent
+  publication a 40 ms cooperative scheduling grace; optional lane deadlines
+  and initial bridge admission remain bounded. Collision work is never delayed
+  by this gate. Cached visual obstacle swaps use the same optional admission.
+- Predictive RF warming extrapolates two recent actual poses by 0.5–2 seconds.
+  Only highest-available decoded tiles are warmed; no predicted height or link
+  is published. Requires measured spare frame capacity, no pending RF/optional
+  lanes, the same terrain provider and station, and cache headroom. At most two
+  speculative requests per 1.2-second interval, no retries or native fallback.
+  Foreground sampling, provider/flight/station changes and cooldown cancel
+  speculative waits. Completed tiles must fit the existing resident budget
+  without evicting foreground data. Provider cancellation is best effort.
+- Beyond 6 km, the preferred sampling gap is half the existing tier coverage
+  limit, within the unchanged per-tier point budget. Complete midpoint waves
+  are fused into the first batch when possible; further refinement is ranked
+  by relief/Fresnel margin and only performed on a still-current pose with time
+  remaining. The existing coverage qualification and freshness rules remain
+  authoritative. Preferred spacing is a target, not a guaranteed resolution.
+- Select **Thermal: Adaptive rendering (3 km)** in the developer benchmark
+  dialog. Five cases use the same continuous 3 km physics scenario: fixed,
+  adaptive 30, 60, 90 and 120 FPS targets. Thermal preflight and pre-measurement
+  cooldown are always enabled. These are adaptation targets, not fixed frame
+  caps except for the existing thermal caps. Physical collision locks remain
+  enabled; all actual RF observations use the normal live pipeline.
+- The JSON includes `thermalAdaptiveMetrics` (first sampled moderate/severe
+  status, observed quality-level and imagery durations, sampled time basis),
+  `thermalComparison` (plan/dynamics equality and cool-start verification),
+  and existing distance-resolved `rfContinuity`. Durations are approximated
+  between samples, not exact transition timestamps. Unavailable Android
+  thermal readings remain null; hot starts are not claimed as controlled.
+- Inspect `rf.turnaroundEstimateMs`, `rf.profileComputeMs` (non-terrain wall
+  time), `rf.capturedPoseExpired`, `rf.profileSampleCount`,
+  `rf.profileMaximumGapMeters`, `rf.profileCoverageLimited`,
+  `terrainRequests.liveRf.prefetchRequests`, `prefetchStored`, `prefetchHits`,
+  `prefetchSkipped`, `prefetchCancelled`, and
+  `infrastructure.scheduler.radioPublicationGraceDeferrals`. Re-run the
+  continuous 5/10 km matrix before interpreting any performance gain.

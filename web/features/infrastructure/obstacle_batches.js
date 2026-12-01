@@ -326,9 +326,11 @@
             for(const [key,items] of desired){
                 let g=groups.get(key);if(!g){g={key,active:null,pending:null,failed:null};groups.set(key,g);}
                 if(matches(g.active,items)||same(g.failed,items))continue;
-                const reused=take(key,items);
-                if(reused){park(key,g.active,items);g.active=reused;for(const i of items)onReady(i);dirty=true;scene.requestRender?.();break;}
+                // Cached visual swaps also publish geometry and can occupy
+                // the main thread. Admit them through the same fair RF gate.
                 if(scheduler&&!scheduler.admit('obstacleGeometry')){dirty=true;scene.requestRender?.();return;}
+                const reuseStarted=now(),reused=take(key,items);
+                if(reused){park(key,g.active,items);g.active=reused;for(const i of items)onReady(i);scheduler?.record('obstacleGeometry',now()-reuseStarted);dirty=true;scene.requestRender?.();break;}
                 lastBuild=now();try{g.pending=build(items);}catch(_){remove(g.active);g.active=null;g.failed=items;if(metrics)metrics.chunkFailures++;for(const i of items)onFallback(i,true);}
                 finally{scheduler?.record('obstacleGeometry',now()-lastBuild);}
                 dirty=true;scene.requestRender?.();break;

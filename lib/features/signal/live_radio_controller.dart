@@ -89,13 +89,20 @@ class LiveRadioController extends ChangeNotifier {
   int? get requestId => _activeRequest;
   bool get motionPriority {
     final pose = _pose;
-    return pose != null &&
-        _speedMetersPerSecond >= 12 &&
-        routeDistance(
-              settings.useSpawn ? pose.home : settings.signal.pilot,
-              pose.position,
-            ) <=
-            6000;
+    if (pose == null || _speedMetersPerSecond < 12) return false;
+    final distance = routeDistance(
+      settings.useSpawn ? pose.home : settings.signal.pilot,
+      pose.position,
+    );
+    return distance <= 6000 ||
+        _activeMotionPriority ||
+        _urgentFollowup ||
+        _speedMetersPerSecond * _turnaroundEstimateMs / 1000 >=
+            LiveSamplingPolicy.maximumStaleness(
+                  _speedMetersPerSecond,
+                  distance,
+                ) *
+                .5;
   }
 
   double _terrainWallMs = 0, _publicationWallMs = 0, _poseWaitMs = 0;
@@ -105,8 +112,10 @@ class LiveRadioController extends ChangeNotifier {
       _urgentStarts = 0,
       _transientRetries = 0;
   String? _lastAttemptError;
-  bool _urgentFollowup = false;
-  double _terrainLatencyEstimateMs = 100;
+  bool _urgentFollowup = false, _activeMotionPriority = false;
+  double _terrainLatencyEstimateMs = 100, _turnaroundEstimateMs = 100;
+  double _profileComputeMs = 0;
+  int _capturedPoseExpired = 0;
   int _motionStarts = 0, _exactProfileReuses = 0;
   Map<String, Object?> get diagnostics => {
     'terrainWallMs': _terrainWallMs,
@@ -121,6 +130,16 @@ class LiveRadioController extends ChangeNotifier {
     'motionStarts': _motionStarts,
     'exactProfileReuses': _exactProfileReuses,
     'terrainLatencyEstimateMs': _terrainLatencyEstimateMs,
+    'turnaroundEstimateMs': _turnaroundEstimateMs,
+    'profileComputeMs': _profileComputeMs,
+    'capturedPoseExpired': _capturedPoseExpired,
+    'profileSampleCount': current ? samplingDiagnostics?.sampleCount : null,
+    'profileMaximumGapMeters': current
+        ? samplingDiagnostics?.maximumGapMeters
+        : null,
+    'profileCoverageLimited': current
+        ? samplingDiagnostics?.coverageLimited
+        : null,
     ..._diagnostics.snapshot(),
     'active': _activeRequest == null ? 0 : 1,
     'queued': _retryLatestPose ? 1 : 0,
@@ -259,7 +278,7 @@ class LiveRadioController extends ChangeNotifier {
   }) {
     ++_revision;
     ++_terrainGeneration;
-    _terrainLatencyEstimateMs = 100;
+    _terrainLatencyEstimateMs = _turnaroundEstimateMs = 100;
     _unsupportedTerrainGeneration = null;
     _wake?.cancel();
     _wake = null;
@@ -267,6 +286,7 @@ class LiveRadioController extends ChangeNotifier {
     _cancelRequest = null;
     _retryLatestPose = false;
     _urgentFollowup = false;
+    _activeMotionPriority = false;
     _inFlightPose = null;
     current = false;
     loading = false;
@@ -448,7 +468,19 @@ class LiveRadioController extends ChangeNotifier {
         ),
         height: read('height', -100000, 100000),
       );
-      _poseObservedAt = elapsed();
+      final emitted = data['capturedAtMs'];
+      final ageMs = emitted is num && emitted.isFinite
+          ? math.max(0, now().millisecondsSinceEpoch - emitted.round())
+          : 0;
+      if (ageMs >= 5000) {
+        ++_capturedPoseExpired;
+        _poseObservedAt = null;
+        status = 'Unknown: captured aircraft position older than 5 seconds';
+        _invalidate(quality: 'stale', error: 'STALE');
+        _notify();
+        return;
+      }
+      _poseObservedAt = elapsed() - Duration(milliseconds: ageMs);
       ++_poseSequence;
       final station = settings.useSpawn ? _pose!.home : settings.signal.pilot;
       // A flying aircraft may move materially during a detailed terrain
@@ -487,13 +519,9 @@ class LiveRadioController extends ChangeNotifier {
         final range = routeDistance(station, _pose!.position);
         final movement = routeDistance(_pose!.position, result!.target);
         final predictedMovement =
-            _speedMetersPerSecond * _terrainLatencyEstimateMs / 1000;
-        if (range <= 6000 &&
-            movement + predictedMovement >=
-                LiveSamplingPolicy.maximumStaleness(
-                  _speedMetersPerSecond,
-                  range,
-                )) {
+            _speedMetersPerSecond * _turnaroundEstimateMs / 1000;
+        if (movement + predictedMovement >=
+            LiveSamplingPolicy.maximumStaleness(_speedMetersPerSecond, range)) {
           _requestUrgentFollowup();
         }
       }
@@ -581,10 +609,10 @@ class LiveRadioController extends ChangeNotifier {
     final motionInterval = LiveSamplingPolicy.motionInterval(
       _speedMetersPerSecond,
       distance,
-      _terrainLatencyEstimateMs,
+      _turnaroundEstimateMs,
     );
-    final interval = _urgentFollowup && distance <= 6000
-        ? const Duration(milliseconds: 120)
+    final interval = _urgentFollowup
+        ? LiveSamplingPolicy.urgentInterval(distance)
         : motionInterval;
     final motionDriven = interval < normalInterval && !_urgentFollowup;
     if (_lastAttempt != null) {
@@ -605,6 +633,7 @@ class LiveRadioController extends ChangeNotifier {
     _lastAttempt = elapsed();
     if (_urgentFollowup) ++_urgentStarts;
     if (motionDriven) ++_motionStarts;
+    _activeMotionPriority = _urgentFollowup || motionDriven;
     _urgentFollowup = false;
     _lastAttemptPoseSequence = _poseSequence;
     final id = ++_requestSequence;
@@ -618,6 +647,7 @@ class LiveRadioController extends ChangeNotifier {
       operation.whenComplete(() {
         _pending = null;
         _activeRequest = null;
+        _activeMotionPriority = false;
         if (identical(_cancelRequest, cancel)) _cancelRequest = null;
         if (!cancel.isCompleted) cancel.complete();
         _inFlightPose = null;
@@ -724,7 +754,7 @@ class LiveRadioController extends ChangeNotifier {
 
   Future<void> _calculate(int request, Completer<void> cancel) async {
     final startedAt = elapsed(), poseObservedAt = _poseObservedAt!;
-    _terrainWallMs = _publicationWallMs = 0;
+    _terrainWallMs = _publicationWallMs = _profileComputeMs = 0;
     _poseWaitMs = (startedAt - poseObservedAt).inMicroseconds / 1000;
     final capturedAt = now().subtract(startedAt - poseObservedAt);
     final generation = _terrainGeneration, pose = _pose!, config = settings;
@@ -781,7 +811,11 @@ class LiveRadioController extends ChangeNotifier {
           targetHeight: pose.height,
           distanceMeters: distance,
           tier: tier,
-          completeFirstPass: distance <= 6000 || _speedMetersPerSecond >= 12,
+          completeFirstPass: distance <= 15000 || _speedMetersPerSecond >= 12,
+          preferredGapMeters: distance > 6000
+              ? tier.coverageGapMeters * .5
+              : null,
+          refineObstructed: distance > 6000,
           sample: (positions) async {
             _diagnostics.samples += positions.length;
             final terrainStarted = elapsed();
@@ -821,6 +855,10 @@ class LiveRadioController extends ChangeNotifier {
           shouldRefine: () {
             final latest = _pose;
             return latest != null &&
+                (distance <= 6000 ||
+                    (elapsed() - poseObservedAt).inMilliseconds +
+                            _terrainLatencyEstimateMs <
+                        4500) &&
                 routeDistance(latest.position, pose.position) <=
                     LiveSamplingPolicy.maximumStaleness(
                       _speedMetersPerSecond,
@@ -846,6 +884,10 @@ class LiveRadioController extends ChangeNotifier {
         _notify();
         return;
       }
+      _profileComputeMs = math.max(
+        0.0,
+        (elapsed() - startedAt).inMicroseconds / 1000 - _terrainWallMs,
+      );
       var calculated = sampled.path;
       var publishedPose = pose;
       var updatedFromExistingSamples = false;
@@ -869,6 +911,13 @@ class LiveRadioController extends ChangeNotifier {
               );
         if (rechecked == null) {
           ++_overtakenProfiles;
+          _turnaroundEstimateMs = math
+              .max(
+                _turnaroundEstimateMs,
+                (elapsed() - poseObservedAt).inMicroseconds / 1000,
+              )
+              .clamp(20.0, 5000.0)
+              .toDouble();
           _requestUrgentFollowup();
           _lastAttemptError = 'STALE';
           final retain = _previousObservationFresh();
@@ -1009,6 +1058,10 @@ class LiveRadioController extends ChangeNotifier {
       if (!valid()) return;
       _publicationWallMs =
           (elapsed() - publicationStarted).inMicroseconds / 1000;
+      final turnaround = (elapsed() - poseObservedAt).inMicroseconds / 1000;
+      _turnaroundEstimateMs = (_turnaroundEstimateMs * .8 + turnaround * .2)
+          .clamp(20.0, 5000.0)
+          .toDouble();
       _lastAttemptError = _diagnostics.errorCategory;
       _diagnostics.finish(
         elapsed().inMicroseconds / 1000,

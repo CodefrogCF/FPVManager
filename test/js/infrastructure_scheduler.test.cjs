@@ -47,3 +47,19 @@ test('motion RF reservations are bounded and release idempotently',()=>{
  t=350;s.beginFrame();assert.equal(s.admit('terrainRefinement'),true);
  release();release();assert.equal(s.diagnostics().urgentRadioActive,0);assert.equal(s.diagnostics().radioActive,0);
 });
+
+test('urgent RF completion protects publication turnaround but optional work recovers promptly',()=>{
+ let t=0;const s=create({now:()=>t,frameMs:()=>55});s.setDiagnosticsEnabled(true);
+ const release=s.reserveRadio(true);t=20;release();s.beginFrame();
+ assert.equal(s.admit('obstacleGeometry'),false);assert.equal(s.diagnostics().radioPublicationGraceDeferrals,1);
+ t=60;s.beginFrame();assert.equal(s.admit('obstacleGeometry'),true);
+ assert.equal(s.diagnostics().radioActive,0);assert.equal(s.canPrefetchRadio(),false);
+});
+
+test('speculative RF requests require measured headroom and no waiting optional or active radio work',()=>{
+ let t=0;const s=create({now:()=>t,frameMs:()=>8});
+ for(let i=0;i<30;i++){t+=8;s.beginFrame();}
+ assert.equal(s.canPrefetchRadio(),true);
+ const release=s.reserveRadio(true);assert.equal(s.canPrefetchRadio(),false);release();
+ assert.equal(s.canPrefetchRadio(),true);
+});

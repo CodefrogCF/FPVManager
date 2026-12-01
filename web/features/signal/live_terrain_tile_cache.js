@@ -29,7 +29,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0};
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0};
         function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -37,7 +37,7 @@
         // A caller can stop waiting without discarding useful shared tile I/O.
         // Shared I/O has its own finite budget, so a stalled promise cannot stay
         // in the cache and poison every following flight profile until TTL.
-        function wait(work,signals=[],timeoutMs=null){
+        function wait(work,signals=[],timeoutMs=null,speculative=false){
             return new Promise((resolve,reject)=>{
                 const cleanups=[];let timer=null,settled=false;
                 const finish=(fn,value)=>{
@@ -52,7 +52,7 @@
                     signal.addEventListener('abort',abort,{once:true});cleanups.push(()=>signal.removeEventListener('abort',abort));
                 }
                 if(!settled&&timeoutMs!==null)timer=timers.setTimeout(()=>{
-                    counts.timeouts++;finish(reject,terrainError('TIMEOUT','Detailed terrain tile timed out'));
+                    if(!speculative)counts.timeouts++;finish(reject,terrainError('TIMEOUT','Detailed terrain tile timed out'));
                 },timeoutMs);
             });
         }
@@ -110,12 +110,49 @@
             remove(tiles,key);remove(stationTiles,key);
             const target=pinned?stationTiles:tiles;target.set(key,entry);residentBytes+=entry.bytes;trim();
         }
+        // Speculative I/O never returns terrain heights and never evicts a
+        // foreground tile. Only completed highest-available tiles are admitted.
+        let prefetchBusy=false;
+        async function prefetch(provider,positions,signal,canContinue=()=>true){
+            if(prefetchBusy||source!==provider||!supported(provider)||signal?.aborted){counts.prefetchSkipped++;return 0;}
+            const epoch=generation,stationVersion=stationEpoch;
+            const room=()=>usable()<capacity-2&&residentBytes+2*1024*1024<=maxEstimatedBytes;
+            if(!room()){counts.prefetchSkipped++;return 0;}
+            prefetchBusy=true;let stored=0,attempts=0;
+            try{
+                for(const point of positions.slice(0,32)){
+                    if(attempts>=2||!room()||signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch)break;
+                    const level=provider.availability.computeMaximumLevelAtPosition(point);
+                    if(!Number.isInteger(level)||level<=0)continue;
+                    const xy=provider.tilingScheme.positionToTileXY(point,level);
+                    if(!xy||!Number.isInteger(xy.x)||!Number.isInteger(xy.y))continue;
+                    const key=`${level}/${xy.x}/${xy.y}`;
+                    if(tiles.has(key)||stationTiles.has(key))continue;
+                    attempts++;counts.prefetchRequests++;
+                    // Optional Cesium request priority, never retry a rejected
+                    // scheduler admission or fall back to native bulk sampling.
+                    const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;
+                    try{
+                        const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
+                        if(pending===undefined)continue;
+                        const tile=await wait(pending,[signal,generationController.signal],2000,true);
+                        if(signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch||source!==provider)break;
+                        if(typeof tile?.interpolateHeight!=='function'||provider.availability.computeMaximumLevelAtPosition(point)!==level||tiles.has(key)||stationTiles.has(key))continue;
+                        const bytes=estimateTileBytes(tile);
+                        if(!room()||residentBytes+bytes>maxEstimatedBytes)continue;
+                        remember(key,{at:clock(),work:Promise.resolve(tile),bytes,prefetched:true},false);
+                        stored++;counts.prefetchStored++;
+                    }catch(_){request?.cancel?.();if(signal?.aborted||epoch!==generation){counts.prefetchCancelled++;break;}}
+                }
+            }finally{prefetchBusy=false;}
+            return stored;
+        }
         async function getTile(provider,group,epoch,signal){
             check(signal,epoch);
             const now=clock();
             const cached=stationTiles.get(group.key)??tiles.get(group.key);
             if(cached&&now-cached.at<ttlMs){
-                counts.tileCacheHits++;remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
+                counts.tileCacheHits++;if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
                 return wait(cached.work,[signal,generationController.signal]);
             }
             remove(tiles,group.key);remove(stationTiles,group.key);
@@ -230,7 +267,7 @@
                 throw Error('Incomplete detailed terrain profile');
             return result;
         }
-        return {sample,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation}),get cachedTiles(){return usable();}};
+        return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation}),get cachedTiles(){return usable();}};
     }
     return {create};
 });

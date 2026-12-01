@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./rf_estimation.js'):root.FPVRfEstimation,typeof module==='object'&&module.exports?require('./live_terrain_tile_cache.js'):root.FPVLiveTerrainTileCache);if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVLiveRadio=api;})(typeof globalThis!=='undefined'?globalThis:this,function(rfEstimation,terrainTiles){
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
-        sceneryPath=null,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
+        sceneryPath=null,canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
         const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:sampleTimeoutMs,timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
@@ -12,7 +12,32 @@
         const translate=source=>language?.translate(source)??source;
         let detailMessage='Aus',rfSettings=rfEstimation.configuration();
         let stationKey='',quiescent=false;
-        function setQuiescent(value){quiescent=value;if(value){++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
+        let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
+        let lastSampleLatency=100;
+        function cancelPrefetch(){prefetchController?.abort();prefetchController=null;}
+        function resetPrediction(){cancelPrefetch();previousPose=latestPose=null;lastPrefetch=-Infinity;}
+        function prefetchNext(){
+            if(disposed||quiescent||!enabled||!active||paused||busy||prefetchController||!stationPosition||!previousPose||!latestPose||!canPrefetch()||clock()-lastPrefetch<1200)return;
+            const provider=terrain.provider;
+            if(!provider||provider!==sampledProvider)return;
+            const dt=(latestPose.at-previousPose.at)/1000;
+            if(dt<.1||dt>2||latestPose.speed<5||latestPose.speed>200||clock()-latestPose.at>750)return;
+            const wrap=value=>((value+540)%360)-180;
+            const dlat=latestPose.latitude-previousPose.latitude,dlon=wrap(latestPose.longitude-previousPose.longitude);
+            const movement=Math.hypot(dlat,dlon*Math.cos(latestPose.latitude*Math.PI/180))*111195;
+            if(movement/dt>220||movement<.2)return;
+            const horizon=Math.max(.5,Math.min(2,lastSampleLatency/1000+.5));
+            const lat=latestPose.latitude+dlat/dt*horizon,lon=wrap(latestPose.longitude+dlon/dt*horizon);
+            if(Math.abs(lat)>89.9)return;
+            // A short extrapolation only chooses which exact terrain tiles to
+            // warm. It is never an observation, profile, or input to failsafe.
+            const points=[];
+            for(let i=16;i>=1;i--){const f=i/16;points.push(C.Cartographic.fromDegrees(wrap(stationPosition.longitude+wrap(lon-stationPosition.longitude)*f),stationPosition.latitude+(lat-stationPosition.latitude)*f));}
+            const ctrl=new AbortController();prefetchController=ctrl;lastPrefetch=clock();
+            void Promise.resolve().then(()=>terrain.sample(p=>tileCache.prefetch(p,points,ctrl.signal,()=>!busy&&!quiescent&&active&&!paused&&canPrefetch()),ctrl.signal))
+                .catch(()=>{}).finally(()=>{if(prefetchController===ctrl)prefetchController=null;});
+        }
+        function setQuiescent(value){quiescent=value;if(value){resetPrediction();++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
         function drawStation(position){
             const key=position?`${position.latitude},${position.longitude}`:'';
             if(key===stationKey)return;
@@ -54,6 +79,7 @@
             if(c.showSignalPath!==undefined&&typeof c.showSignalPath!=='boolean'||
                 c.showGroundStationMarker!==undefined&&typeof c.showGroundStationMarker!=='boolean'||
                 c.useSpawn!==undefined&&typeof c.useSpawn!=='boolean')throw Error('Invalid live radio visibility settings');
+            resetPrediction();stationPosition=null;
             enabled=c.enabled;showPath=c.showSignalPath!==false;showMarker=c.showGroundStationMarker!==false;useSpawn=c.useSpawn!==false;
             if(c.rfProfiles!==undefined)rfSettings=rfEstimation.configuration(c.rfProfiles);
             revision=c.revision;last=-Infinity;lastMode=null;toggle.checked=enabled;badge.hidden=!enabled;
@@ -64,11 +90,14 @@
             if(enabled&&clock()-resultAt>=5000&&resultAt!==-Infinity)unknown('stale','STALE');
             const mode=`${!!s.active}/${!!s.paused}/${s.flightId}`;
             const speed=Number.isFinite(s.speed)?Math.max(0,s.speed):0;
-            const interval=speed>=30?200:speed>=12?400:750;
+            const interval=speed>=12?200:750;
             if(mode===lastMode&&clock()-last<interval)return;
-            if(lastMode!==null&&mode!==lastMode){unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);tileCache.setStation(null);}}
+            if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
             last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
-            emit('flight-radio-position',{active:!!s.active,paused:!!s.paused,flightId:s.flightId,
+            if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
+                previousPose=latestPose;latestPose={...s.position,speed,at:clock()};
+            }
+            emit('flight-radio-position',{capturedAtMs:wallClock(),active:!!s.active,paused:!!s.paused,flightId:s.flightId,
                 latitude:s.position?.latitude,longitude:s.position?.longitude,height:s.height,speed,homeLatitude:s.home?.latitude,homeLongitude:s.home?.longitude});
         }
         function error(category,message){const value=Error(`${category}: ${message}`);value.category=category;return value;}
@@ -105,11 +134,12 @@
                 key.length<=80&&(v===null||typeof v==='boolean'||typeof v==='string'&&v.length<=200||typeof v==='number'&&Number.isFinite(v))));
         }
         function resetSampling(){
-            ++epoch;const previous=busy;busy=null;
+            resetPrediction();++epoch;const previous=busy;busy=null;
             previous?.controller.abort(error('SUPERSEDED','Live terrain changed'));
             cache.clear();tileCache.reset();sampledProvider=null;
         }
         async function sample(c,signal){
+            cancelPrefetch();
             if(quiescent)throw error('SUPERSEDED','Benchmark cooldown');
             if(disposed||!ready())throw error('TERRAIN_UNAVAILABLE','Live terrain unavailable');
             // Match the existing shared radio geometry's 4096-point bound.
@@ -203,6 +233,7 @@
             }finally{
                 if(epoch===token&&id>=lastSampleId){
                     lastSampleId=id;stats.completionMs=clock();stats.durationMs=stats.completionMs-started;lastSample=stats;
+                    lastSampleLatency=lastSampleLatency*.8+stats.durationMs*.2;
                     latencies.push(stats.durationMs);if(latencies.length>128)latencies.shift();
                 }
             }
@@ -317,14 +348,15 @@
                 const parts=[brief('Video',currentAssessment.videoLink),brief('RC',currentAssessment.controlLink)].filter(Boolean);
                 if(parts.length)detailMessage+=` · SIM ${parts.join(' | ')}`;
             }
-            updateLabels();onAssessmentChange(c);return {};
+            updateLabels();onAssessmentChange(c);if(quality==='valid')prefetchNext();return {};
         }
         function station(c){
             if(disposed||!enabled||!Number.isInteger(c.revision)||c.revision<revision)return {};
             if(c.position!==null&&(!c.position||!Number.isFinite(c.position.latitude)||Math.abs(c.position.latitude)>90||
                 !Number.isFinite(c.position.longitude)||Math.abs(c.position.longitude)>180))throw Error('Invalid ground station position');
             // Cache ownership follows the actual station, not marker visibility.
-            tileCache.setStation(c.position);
+            if(stationPosition?.latitude!==c.position?.latitude||stationPosition?.longitude!==c.position?.longitude)resetPrediction();
+            stationPosition=c.position;tileCache.setStation(c.position);
             drawStation(showMarker?c.position:null);
             return {};
         }

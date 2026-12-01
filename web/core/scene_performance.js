@@ -306,9 +306,9 @@
     function createInfrastructureScheduler({now=()=>performance.now(),active=()=>true,
         frameMs=()=>16.7,frameGapMs=frameMs,targetFps=()=>60,pressure=()=>0,hasBridgeGeometry=()=>true,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
         const lanes=['bridgePick','bridgeGeometry','obstacleGeometry','terrainRefinement','bridgeTerrain'];
-        const waiting=new Map(), costs=new Map(),admittedLanes=new Set(),gaps=[];let gapP95=null,checks=0;let used=0,admitted=0,headroom=0,fastFrames=0,rf=0,urgentRf=0,rfSince=0,criticalAt=-Infinity,metrics=null;
+        const waiting=new Map(), costs=new Map(),admittedLanes=new Set(),gaps=[];let gapP95=null,checks=0;let used=0,admitted=0,headroom=0,fastFrames=0,rf=0,urgentRf=0,rfSince=0,radioGraceUntil=-Infinity,criticalAt=-Infinity,metrics=null;
         function beginFrame(){used=0;admitted=0;admittedLanes.clear();
-            if(!active()){headroom=fastFrames=checks=0;gapP95=null;gaps.length=0;waiting.clear();return;}
+            if(!active()){radioGraceUntil=-Infinity;headroom=fastFrames=checks=0;gapP95=null;gaps.length=0;waiting.clear();return;}
             const target=1000/Math.max(30,Math.min(120,targetFps()||60)),frame=frameMs();
             const gap=frameGapMs();if(Number.isFinite(gap)&&gap>0){gaps.push(gap);if(gaps.length>60)gaps.shift();}
             if(++checks%10===0&&gaps.length>=20)gapP95=percentile(gaps,.95);
@@ -319,7 +319,7 @@
         }
         function count(key,n=1){if(metrics)metrics[key]=(metrics[key]??0)+n;}
         function reserveRadio(urgent=false){if(!rf)rfSince=now();rf++;if(urgent){urgentRf++;count('urgentRadioReservations');}count('radioReservations');let released=false;
-            return ()=>{if(released)return;released=true;rf=Math.max(0,rf-1);if(urgent)urgentRf=Math.max(0,urgentRf-1);};}
+            return ()=>{if(released)return;released=true;rf=Math.max(0,rf-1);if(urgent){urgentRf=Math.max(0,urgentRf-1);if(!rf&&!headroom)radioGraceUntil=now()+40;}};}
         function critical(cost){criticalAt=now();used+=Math.max(0,cost||0);count('criticalCalls');count('criticalMs',Math.max(0,cost||0));}
         function admit(lane){if(!lanes.includes(lane))throw Error('Unknown infrastructure lane');
             if(!active()){waiting.delete(lane);return true;}
@@ -334,14 +334,16 @@
             const deadline=initialBridge?(headroom?40:100):(headroom?100:motionReserve?350:250);
             const reserved=rf>0&&time-rfSince<(motionReserve?350:250)&&age<deadline;
             const recentCritical=time-criticalAt<8&&age<deadline;
-            if(admitted>=1+headroom||admittedLanes.has(lane)||reserved||recentCritical||w.since>oldest||
+            const publishingGrace=!initialBridge&&time<radioGraceUntil&&age<deadline;
+            if(publishingGrace)count('radioPublicationGraceDeferrals');
+            if(admitted>=1+headroom||admittedLanes.has(lane)||reserved||recentCritical||publishingGrace||w.since>oldest||
                 (admitted>0&&used+predicted>budget)||(used+predicted>budget&&age<deadline)){
                 count(lane+'Deferred');return false;}
             waiting.delete(lane);admitted++;admittedLanes.add(lane);count(lane+'Admitted');count(lane+'WaitMs',age);return true;
         }
         function record(lane,cost){cost=Math.max(0,Number.isFinite(cost)?cost:0);used+=cost;costs.set(lane,(costs.get(lane)??cost)*.75+cost*.25);count(lane+'Ms',cost);}
         async function wait(lane,signal){const start=now();try{while(true){signal?.throwIfAborted?.();if(admit(lane))return Math.max(0,now()-start);await sleep(12);}}finally{if(signal?.aborted)waiting.delete(lane);}}
-        return {beginFrame,admit,record,wait,critical,anticipateCritical(){criticalAt=now();},reserveRadio,setDiagnosticsEnabled(v){if(v)metrics??=Object.fromEntries(['radioReservations','urgentRadioReservations','criticalCalls','criticalMs',...lanes.flatMap(l=>['Admitted','Deferred','WaitMs','Ms'].map(k=>l+k))].map(k=>[k,0]));else metrics=null;},
+        return {beginFrame,admit,record,wait,critical,anticipateCritical(){criticalAt=now();},reserveRadio,canPrefetchRadio(){return active()&&rf===0&&now()>=radioGraceUntil&&headroom>0&&waiting.size===0&&pressure()===0;},setDiagnosticsEnabled(v){if(v)metrics??=Object.fromEntries(['radioReservations','urgentRadioReservations','radioPublicationGraceDeferrals','criticalCalls','criticalMs',...lanes.flatMap(l=>['Admitted','Deferred','WaitMs','Ms'].map(k=>l+k))].map(k=>[k,0]));else metrics=null;},
             diagnostics(){return metrics?{...metrics,radioActive:rf,urgentRadioActive:urgentRf,waitingLanes:waiting.size,headroom,admissionLimit:1+headroom,fastFrames,frameGapP95Ms:gapP95}:null;}};
     }
     return {create,percentile,gpuTimer,createAdaptive,adaptiveConfiguration,adaptiveOverrides,createInfrastructureScheduler};
