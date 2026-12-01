@@ -493,7 +493,7 @@
             batch.ready=true;removeBatch(g.active);g.active=batch;g.pending=null;g.failure=null;scene.requestRender?.();
         }
         function pumpGeometry(){
-            if(!dirty||disposed||!enabled||hidden()||frozen)return;
+            if(!dirty||disposed||!enabled||hidden()||frozen||quiescent)return;
             // At most one pending replacement across the entire support layer.
             for(const g of groups.values()){
                 const b=g.pending;
@@ -882,8 +882,10 @@
                 if(!disposed&&enabled&&!signal.aborted){lastRefreshAt=-Infinity;void refresh(lastCenter||center);}
             }).catch(()=>{if(!signal.aborted)retryAt=now()+30000;}).finally(()=>{sourceQuery=null;});
         }
+        let quiescent=false;
+        function setQuiescent(value){quiescent=value;if(value){++revision;controller?.abort();pending=null;pendingCenter=null;}else{lastRefreshAt=-Infinity;}}
         function refresh(center=focus()){
-            if(disposed||!enabled)return Promise.resolve(status());
+            if(disposed||!enabled||quiescent)return Promise.resolve(status());
             if(!ready()){groundCache.clear();invalidateDeckCache();++revision;controller?.abort();pending=null;pendingCenter=null;clear(false,'terrain-not-ready');return Promise.resolve(status());}
             if(!valid(center))return Promise.resolve(status());
             syncGroundIdentity();if(frozen)return Promise.resolve(status());
@@ -1137,7 +1139,7 @@
             pending=operation;return operation;
         }
         const removeFrame=scene.preUpdate?.addEventListener?.(()=>{
-            if(disposed||!enabled)return;
+            if(disposed||!enabled||quiescent)return;
             if(!ready()){groundCache.clear();invalidateDeckCache();if(supports.length||pending){++revision;controller?.abort();pending=null;clear(false,'terrain-not-ready');}return;}
             if(terrainIdentity()!==groundIdentity)syncGroundIdentity();
             if(getDeckTileset&&getDeckTileset()!==deckTileset&&groups.size&&!frozen){void refresh();return;}
@@ -1218,7 +1220,7 @@
             freezeContaminated=detailedActive>0||[...desired].some(([key,items])=>!same(groups.get(key)?.active,items));
             for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
-        return {benchmarkCoverage(){
+        return {setQuiescent,benchmarkCoverage(){
                 const describe=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,source:p.source,sourceId:p.sourceId,longitude:p.longitude,latitude:p.latitude,top:p.top,bottom:p.bottom,radius:p.radius}));
                 return {computed:describe(supports),published:describe(published())};
             },hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,

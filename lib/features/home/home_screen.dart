@@ -959,6 +959,41 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
+                unawaited(_importBenchmarkRfPackage());
+              },
+              child: Text(
+                german ? 'RF-Paket importieren' : 'Import RF package',
+              ),
+            ),
+            TextButton(
+              onPressed: _benchmark.runs.isEmpty
+                  ? null
+                  : () async {
+                      try {
+                        await DeveloperPerformanceRecording.saveRfPackage(
+                          _benchmark.exportRfPackage(),
+                        );
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                german
+                                    ? 'RF-Export fehlgeschlagen'
+                                    : 'RF export failed',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: Text(
+                german ? 'RF-Paket exportieren' : 'Export RF package',
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
                 unawaited(_compareBenchmarkExports());
               },
               child: Text(german ? 'JSON vergleichen' : 'Compare JSON'),
@@ -1120,6 +1155,49 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
       (_globeController.developerOverlayEnabled ||
           _performanceRecording.active ||
           (_physicsValidationEnabled && _globeController.simulationActive));
+
+  Future<void> _importBenchmarkRfPackage() async {
+    if (!mounted ||
+        _benchmark.active ||
+        !_globeController.developerMenusEnabled) {
+      return;
+    }
+    final german = Localizations.localeOf(context).languageCode == 'de';
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'RF JSON',
+            extensions: ['json'],
+            mimeTypes: ['application/json', 'application/octet-stream'],
+            uniformTypeIdentifiers: ['public.json'],
+          ),
+        ],
+      );
+      if (file == null) return;
+      if (await file.length() > 1024 * 1024) {
+        throw const FormatException('RF package too large');
+      }
+      _benchmark.importRfPackage(await file.readAsString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_benchmark.portableRfHints.length} ${german ? 'RF-Kandidaten importiert' : 'RF candidates imported'}',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(german ? 'RF-Paket ungültig' : 'Invalid RF package'),
+          ),
+        );
+      }
+    }
+  }
 
   Future<void> _compareBenchmarkExports() async {
     if (!_globeController.developerMenusEnabled ||

@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.20.60] - unreleased
+
+### Distance-resolved RF continuity validation
+
+- Require complete simulated-time RF availability accounting.
+- Introduce minimum RF availability and maximum interruption
+  thresholds for continuous flight benchmarks.
+- Validate wall-time RF publication intervals.
+- Introduce distance-resolved continuity diagnostics.
+- Record per-distance validity, observation age and invalid
+  observation streaks.
+- Report limited terrain profile publications separately.
+- Require target arrival without unintended collisions.
+
+## [0.20.59] - unreleased
+
+### Resource-quiescent thermal cooldown
+
+- Suspend the Cesium render loop during thermal preflight.
+- Suspend adaptive rendering cadence observations.
+- Pause unnecessary bridge and live RF requests.
+- Suppress obstacle viewport requests during cooldown.
+- Preserve resident scene geometry and scenario caches.
+- Restore rendering and sampling during benchmark cleanup.
+- Preserve bounded cooldown and timeout diagnostics.
+
+## [0.20.58] - unreleased
+
+### Authoritative failsafe activation evidence
+
+- Capture the actual RF observation used for failsafe activation.
+- Record activation quality, observation age and loss duration.
+- Separate geometric obstruction from modeled RF attenuation.
+- Recognize qualified Fresnel-related control-link loss.
+- Correlate activation with accepted geographic RF publications.
+- Export unmatched activation attempts for further diagnosis.
+- Preserve independent Hold and GPS Rescue validation.
+
+## [0.20.57] - unreleased
+
+### Portable geographic RF scenario packages
+
+- Introduce local RF scenario candidate export and import.
+- Include geographic endpoints and planning configuration keys.
+- Prioritize compatible imported candidates.
+- Revalidate imported scenarios against local terrain data.
+- Report candidate compatibility and geographic reproduction.
+- Exclude provider terrain tiles and raw elevation profiles
+  from portable packages.
+
+## [0.20.56] - unreleased
+
+### RF candidate sampling and event duration planning
+
+- Introduce nested terrain profile refinement.
+- Reuse previously sampled candidate terrain coordinates.
+- Introduce separate RF distance and event planning budgets.
+- Adjust long-range candidate altitude limits.
+- Remove unnecessary recovery flight duration from Hold
+  and GPS Rescue activation planning.
+- Preserve detailed production RF sampling.
+
+
+## [0.20.55] - unreleased
+
+### Terrain-following long-range flight corridors
+
+- Introduce terrain-dependent altitude envelopes.
+- Bound planned climb and descent gradients.
+- Introduce forward-looking altitude guidance.
+- Reduce horizontal speed when altitude tracking requires it.
+- Preserve fixed geographic ground stations.
+- Preserve physical simulation and collision detection.
+- Add continuous 10 km terrain-following regression coverage.
+
 ## [0.20.54] - unreleased
 
 ### Thermal-aware adaptive rendering

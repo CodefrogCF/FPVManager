@@ -79,8 +79,23 @@ function postToFlutter(message) {
     let obstaclePreparation=null,preparingFlightId=null,preparingViewport=null,flightStartup={state:'idle',waitMs:0};
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
-    let adaptiveThermalUpdate=null;
-    let benchmarkSession = false, benchmarkAdaptiveAllowed=false;
+    let adaptiveThermalUpdate=null,adaptiveCadencePause=null;
+    let benchmarkSession = false, benchmarkAdaptiveAllowed=false, benchmarkCooldown=null;
+    function setBenchmarkCooldown(value){
+        if(value){
+            if(benchmarkCooldown)return;
+            if(!benchmarkSession||navigationActive()||flyer?.pending)throw Error('Cooldown requires idle benchmark');
+            benchmarkCooldown={loop:activeViewer.useDefaultRenderLoop};
+            bridgeSupports?.setQuiescent?.(true);
+            liveRadio?.setQuiescent?.(true);
+            adaptiveCadencePause?.(true);activeViewer.useDefaultRenderLoop=false;
+        }else if(benchmarkCooldown){
+            const saved=benchmarkCooldown;benchmarkCooldown=null;
+            activeViewer.useDefaultRenderLoop=saved.loop;adaptiveCadencePause?.(false);
+            liveRadio?.setQuiescent?.(false);bridgeSupports?.setQuiescent?.(false);
+            activeViewer.scene.requestRender?.();
+        }
+    }
     let adaptiveSync=null,adaptiveReset=null,infrastructureScheduler=null;
     let flyer = null, routePlayback = null, flightRecording = null, liveRadio = null, scenePerformance = null, sceneEnvironment = null, tunnels = null, tunnelVolumes = null, infrastructureClearance = null, modelCollisions = null, windLayer = null, globePositions = null, applyFlightTime = null, requestedFlightTime = null;
     function setInfrastructureDiagnostics(value){
@@ -934,6 +949,14 @@ function postToFlutter(message) {
                 const prepared=await routePlayback.prepareBenchmark(command,signal);
                 flyer.clearBenchmarkPlans();benchmarkSession=true;benchmarkAdaptiveAllowed=false;return prepared;
             }
+            case 'benchmark-rf-package': {
+                if(!benchmarkSession||navigationActive())throw Error('Benchmark package requires idle session');
+                return flyer.setPortableRfHints(command.hints);
+            }
+            case 'benchmark-cooldown': {
+                if(typeof command.enabled!=='boolean'||(!benchmarkSession&&command.enabled))throw Error('Invalid benchmark cooldown');
+                setBenchmarkCooldown(command.enabled);return {quiescent:!!benchmarkCooldown};
+            }
             case 'benchmark-layers': {
                 if(command.layers!==null&&(!benchmarkSession||regionalTerrain||regionalTerrainChanging))throw Error('Benchmark requires prepared Swiss terrain');
                 if(command.adaptive!==undefined&&typeof command.adaptive!=='boolean')throw Error('Invalid benchmark adaptive flag');
@@ -946,7 +969,7 @@ function postToFlutter(message) {
                 return routePlayback.rotationPose(command.heading,command.pitch);
             }
             case 'benchmark-clear': {
-                benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;flyer.clearBenchmarkPlans();routePlayback.clearBenchmark();
+                setBenchmarkCooldown(false);benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;flyer.clearBenchmarkPlans();flyer.setPortableRfHints([]);routePlayback.clearBenchmark();
                 return sceneEnvironment.benchmark(null);
             }
             case 'start-route-playback': {
@@ -1187,7 +1210,7 @@ function postToFlutter(message) {
         hello: () => {
             stopNavigation();
             if(benchmarkSession){
-                benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
+                setBenchmarkCooldown(false);flyer?.setPortableRfHints([]);benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
                 scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);
             }
             if (rendererReady) {
@@ -1367,8 +1390,9 @@ function postToFlutter(message) {
         function configureAdaptive(settings={}){
             if(rafId!==null)cancelAnimationFrame(rafId);rafId=rafLast=null;
             adaptive.configure({...settings,adaptiveRendering:settings.adaptiveRendering===true&&(!benchmarkSession||benchmarkAdaptiveAllowed)});
-            if(adaptive.settings().enabled)rafId=requestAnimationFrame(watchAdaptiveRaf);
+            if(adaptive.settings().enabled&&!benchmarkCooldown)rafId=requestAnimationFrame(watchAdaptiveRaf);
         }
+        adaptiveCadencePause=value=>{if(rafId!==null)cancelAnimationFrame(rafId);rafId=rafLast=null;adaptive.suspend();if(!value&&adaptive.settings().enabled)rafId=requestAnimationFrame(watchAdaptiveRaf);};
         adaptiveReset=()=>{if(adaptive.settings().enabled)configureAdaptive();};
         viewer.scene.postRender.addEventListener(()=>{
             if(!adaptive.settings().enabled)return;
@@ -1390,7 +1414,7 @@ function postToFlutter(message) {
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
                 isTerrainReady:terrainAvailable,
-                isSimulating:()=>flyer?.active===true,
+                isSimulating:()=>!!benchmarkCooldown||flyer?.active===true,
                 onRoutes:(routes,center)=>{
                     if(schematicTunnelsEnabled)void tunnelVolumes?.setAutomaticRoutes(routes,center).catch(()=>{});
                 }})
@@ -1398,7 +1422,7 @@ function postToFlutter(message) {
         tunnelVolumes = typeof FPVTunnelFlythrough !== 'undefined'
             ? FPVTunnelFlythrough.create(Cesium,viewer,sendToFlutter,{
                 ready:terrainAvailable,
-                isSimulating:()=>flyer?.active===true,
+                isSimulating:()=>!!benchmarkCooldown||flyer?.active===true,
                 sampleTerrain:sampleSceneTerrain,
                 getDeckTileset:()=>sceneEnvironment?.structuresTileset?.()
             }) : null;
@@ -2085,7 +2109,7 @@ function postToFlutter(message) {
     }
 
     function publishObstacleViewport(force = false) {
-        if (!rendererReady || !activeViewer) return;
+        if (!rendererReady || !activeViewer || benchmarkCooldown) return;
         const flight=flyer?.active===true||flyer?.pending===true;
         if(flyer?.pending&&preparingFlightId!==flyer.flightId)return;
         if(!flight){preparingFlightId=null;preparingViewport=null;if(obstaclePreparation){obstaclePreparation=null;obstacleVectors?.setProtected([],'unknown');}}

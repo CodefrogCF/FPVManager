@@ -478,14 +478,24 @@ bool benchmarkGeographicRfVerified(
   }
   if (evidence.map((e) => (e as Map)['id']).toSet().length != evidence.length ||
       evidence[0]['visibility'] != 'clear' ||
-      evidence[1]['visibility'] != 'obstructed') {
+      (!failsafe && evidence[1]['visibility'] != 'obstructed')) {
     return false;
   }
   if (!failsafe) return evidence[2]['visibility'] == 'clear';
   final activation = endpoint['rfActivationEvidence'];
   return activation is Map &&
       activation['id'] != null &&
-      activation['visibility'] == 'obstructed' &&
+      (activation['authoritative'] == true
+          ? activation['activationQuality'] is num &&
+                activation['lossThreshold'] is num &&
+                (activation['activationQuality'] as num) >= 0 &&
+                (activation['activationQuality'] as num) <=
+                    (activation['lossThreshold'] as num) &&
+                activation['lossTimeSeconds'] is num &&
+                activation['activationDelaySeconds'] is num &&
+                (activation['lossTimeSeconds'] as num) >=
+                    (activation['activationDelaySeconds'] as num)
+          : activation['visibility'] == 'obstructed') &&
       activation['ageMs'] is num &&
       (activation['ageMs'] as num) >= 0 &&
       (activation['ageMs'] as num) < 5000 &&
@@ -496,6 +506,41 @@ bool benchmarkGeographicRfVerified(
               ? 'liveRescueActivationVerified'
               : 'liveFailsafeHoldVerified'] ==
           true;
+}
+
+/// All time limits explicitly distinguish fixed-step simulated time and wall time.
+bool benchmarkRfContinuityVerified(Map endpoint, int distance, int physicsHz) {
+  final stats = endpoint['rfContinuity'];
+  if (stats is! Map ||
+      physicsHz <= 0 ||
+      endpoint['terminalReason'] != 'rf-range-reached' ||
+      endpoint['contacts'] != 0 ||
+      endpoint['blockedSteps'] != 0) {
+    return false;
+  }
+  final valid = stats['validSteps'],
+      invalid = stats['invalidSteps'],
+      maxGap = stats['maxInvalidSteps'],
+      publicationGap = stats['maxPublicationIntervalMs'],
+      range = stats['maxRangeMeters'],
+      publications = stats['publications'];
+  return valid is num &&
+      invalid is num &&
+      valid >= 0 &&
+      invalid >= 0 &&
+      valid + invalid > 0 &&
+      valid + invalid == endpoint['steps'] &&
+      valid / (valid + invalid) >= .99 &&
+      maxGap is num &&
+      maxGap >= 0 &&
+      maxGap / physicsHz <= .5 &&
+      publicationGap is num &&
+      publicationGap >= 0 &&
+      publicationGap <= 1500 &&
+      publications is num &&
+      publications >= 2 &&
+      range is num &&
+      range >= distance - 10;
 }
 
 class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
@@ -510,6 +555,88 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
   int runIndex = 0, runCount = 0;
   double progress = 0;
   final runs = <Map<String, Object?>>[];
+  List<Map<String, dynamic>> portableRfHints = [];
+
+  void importRfPackage(String raw) {
+    if (active || raw.length > 1024 * 1024) {
+      throw const FormatException('Invalid RF package');
+    }
+    final package = jsonDecode(raw);
+    if (package is! Map ||
+        package['schema'] != 1 ||
+        package['kind'] != 'fpvmanager-rf-candidates' ||
+        package['hints'] is! List ||
+        (package['hints'] as List).length > 32) {
+      throw const FormatException('Invalid RF package');
+    }
+    final hints = <Map<String, dynamic>>[];
+    for (final h in package['hints'] as List) {
+      if (h is! Map ||
+          h['schema'] != 1 ||
+          h['source'] != 'standard-swiss-terrain' ||
+          h['configuration'] is! String ||
+          (h['configuration'] as String).length > 24000 ||
+          h['center'] is! int ||
+          (h['center'] as int) < 0 ||
+          (h['center'] as int) > 4 ||
+          h['heading'] is! int ||
+          (h['heading'] as int) < 0 ||
+          (h['heading'] as int) > 15) {
+        throw const FormatException('Invalid RF candidate');
+      }
+      if (![
+        'continuous',
+        'vertical',
+        'horizontal-vertical',
+      ].contains(h['transition'])) {
+        throw const FormatException('Invalid RF transition');
+      }
+      final coordinates = <String, Map<String, num>>{};
+      for (final key in ['pilot', 'point', 'clearPoint']) {
+        final point = h[key];
+        if (point is! Map ||
+            point['latitude'] is! num ||
+            point['longitude'] is! num) {
+          throw const FormatException('Invalid RF coordinate');
+        }
+        final lat = point['latitude'] as num, lon = point['longitude'] as num;
+        if (!lat.isFinite ||
+            !lon.isFinite ||
+            lat.abs() >= 89.9 ||
+            lon.abs() > 180) {
+          throw const FormatException('Invalid RF coordinate');
+        }
+        coordinates[key] = {'latitude': lat, 'longitude': lon};
+      }
+      hints.add({
+        'schema': 1,
+        'source': h['source'],
+        'configuration': h['configuration'],
+        'center': h['center'],
+        'heading': h['heading'],
+        'transition': h['transition'],
+        ...coordinates,
+      });
+    }
+    portableRfHints = hints;
+    _notify();
+  }
+
+  String exportRfPackage() {
+    final hints = <String, Map>{};
+    for (final run in runs) {
+      final hint = run['portableRfHint'];
+      if (hint is Map && hint['configuration'] is String) {
+        hints[hint['configuration'] as String] = hint;
+      }
+    }
+    return jsonEncode({
+      'schema': 1,
+      'kind': 'fpvmanager-rf-candidates',
+      'hints': hints.values.take(32).toList(),
+    });
+  }
+
   (int, int)? _terrainRevision;
 
   void _notify() {
@@ -697,13 +824,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'matrix': physicsTuning
           ? (acroPhysics
                 ? (rfContinuous
-                      ? 'geographic-rf-continuous-v1'
+                      ? 'geographic-rf-continuous-v2'
                       : rfRescue
-                      ? 'geographic-rf-rescue-v3'
+                      ? 'geographic-rf-rescue-v4'
                       : rfFailsafe
-                      ? 'geographic-rf-hold-v3'
+                      ? 'geographic-rf-hold-v4'
                       : rfDistances
-                      ? 'geographic-rf-distances-v3'
+                      ? 'geographic-rf-distances-v4'
                       : 'active-acro-physics-v4')
                 : 'active-flight-physics-v1')
           : adaptiveTuning
@@ -788,6 +915,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         acroPhysics: acroPhysics,
       );
       check();
+      if (portableRfHints.isNotEmpty) {
+        await globe.setBenchmarkRfHints(portableRfHints);
+      }
       final duration = (prepared['duration'] as num).toDouble();
       // Leave headroom for slower-than-real-time playback and the bounded export.
       if (!duration.isFinite || duration < 10 || duration > limitSeconds) {
@@ -843,23 +973,45 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               status = '${variant.id}: thermal preflight';
               _notify();
               String outcome = 'unavailable';
-              while (true) {
-                check();
-                final snapshot = await resources.sample(force: true);
-                if (snapshot != null) coolingSamples.add(snapshot);
-                final thermal = snapshot?['thermalStatus'];
-                if (thermal is! num) break;
-                if (thermal <= 1) {
-                  outcome = 'ready';
-                  break;
+              final previousRadio = globe.liveRadio.settings;
+              try {
+                await globe.liveRadio.configure(
+                  LiveRadioSettings(
+                    enabled: false,
+                    useSpawn: previousRadio.useSpawn,
+                    signal: previousRadio.signal,
+                    rfProfiles: previousRadio.rfProfiles,
+                    showGroundStationMarker:
+                        previousRadio.showGroundStationMarker,
+                    showSignalPath: previousRadio.showSignalPath,
+                  ),
+                );
+                await globe.setBenchmarkCooldown(true);
+                while (true) {
+                  check();
+                  final snapshot = await resources.sample(force: true);
+                  if (snapshot != null) coolingSamples.add(snapshot);
+                  final thermal = snapshot?['thermalStatus'];
+                  if (thermal is! num) break;
+                  if (thermal <= 1) {
+                    outcome = 'ready';
+                    break;
+                  }
+                  if (cooling.elapsed >= const Duration(minutes: 3)) {
+                    outcome = 'timeout-hot';
+                    break;
+                  }
+                  await Future<void>.delayed(const Duration(seconds: 5));
                 }
-                if (cooling.elapsed >= const Duration(minutes: 3)) {
-                  outcome = 'timeout-hot';
-                  break;
+              } finally {
+                try {
+                  await globe.setBenchmarkCooldown(false);
+                } finally {
+                  await globe.liveRadio.configure(previousRadio);
                 }
-                await Future<void>.delayed(const Duration(seconds: 5));
               }
               result[key] = {
+                'quiescentRequested': true,
                 'outcome': outcome,
                 'wallMs': cooling.elapsedMilliseconds,
                 'samples': coolingSamples,
@@ -952,6 +1104,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     warmPlan is Map && jsonEncode(warmPlan) == jsonEncode(plan);
               }
               result['geographicRfPlan'] = plan;
+              if (endpoint is Map) {
+                result['portableRfHint'] = endpoint['portableRfHint'];
+              }
               final signal = SignalSettings.fromJson({
                 ...originalRadio.signal.toJson(),
                 'latitude': pilot['latitude'],
@@ -1923,15 +2078,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                             failsafe: variant.rfFailsafe,
                             rescue: variant.rfRescue,
                           ),
-                  'rf-continuous' =>
-                    endpoint['terminalReason'] == 'rf-range-reached' &&
-                        endpoint['contacts'] == 0 &&
-                        endpoint['blockedSteps'] == 0 &&
-                        endpoint['rfContinuity'] is Map &&
-                        ((endpoint['rfContinuity'] as Map)['maxRangeMeters']
-                                    as num? ??
-                                0) >=
-                            variant.rfDistance! - 10,
+                  'rf-continuous' => benchmarkRfContinuityVerified(
+                    endpoint,
+                    variant.rfDistance!,
+                    fixed.physicsStepHz,
+                  ),
                   'rf-regression' => endpoint['controlledRfVerified'] == true,
                   _ => endpoint['maneuversVerified'] == true,
                 };
@@ -1944,6 +2095,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               if (variant.rfDistance != null && endpoint is Map) {
                 result['rfActivationEvidence'] =
                     endpoint['rfActivationEvidence'];
+                result['rfActivationAttempt'] = endpoint['rfActivationAttempt'];
                 final evidence = endpoint['rfPublicationEvidence'];
                 final activation = endpoint['rfActivationEvidence'];
                 if (evidence is List &&
@@ -1959,6 +2111,25 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 }
                 final continuity = endpoint['rfContinuity'];
                 if (continuity is Map) {
+                  final bands = <String, Object?>{};
+                  final rawBands = continuity['distanceBands'];
+                  if (rawBands is Map) {
+                    for (final entry in rawBands.entries) {
+                      final band = entry.value;
+                      if (band is! Map) continue;
+                      final valid = (band['validSteps'] as num?) ?? 0;
+                      final invalid = (band['invalidSteps'] as num?) ?? 0;
+                      bands[entry.key.toString()] = {
+                        ...Map<String, dynamic>.from(band),
+                        'validSimulatedTimeRatio': valid + invalid > 0
+                            ? valid / (valid + invalid)
+                            : null,
+                        'longestInvalidSimulatedSeconds':
+                            ((band['maxInvalidSteps'] as num?) ?? 0) /
+                            fixed.physicsStepHz,
+                      };
+                    }
+                  }
                   final valid = (continuity['validSteps'] as num?) ?? 0;
                   final invalid = (continuity['invalidSteps'] as num?) ?? 0;
                   result['rfContinuity'] = {
@@ -1969,6 +2140,19 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     'longestInvalidSimulatedSeconds':
                         ((continuity['maxInvalidSteps'] as num?) ?? 0) /
                         fixed.physicsStepHz,
+                    'publicationGapTimeBasis': 'wall-ms',
+                    'maxPublicationIntervalSimulatedSeconds':
+                        ((continuity['maxPublicationIntervalSimulatedSteps']
+                                as num?) ??
+                            0) /
+                        fixed.physicsStepHz,
+                    'distanceBandWidthMeters': 1000,
+                    'distanceBandResults': bands,
+                    'continuityVerified': benchmarkRfContinuityVerified(
+                      endpoint,
+                      variant.rfDistance!,
+                      fixed.physicsStepHz,
+                    ),
                   };
                 }
               }
@@ -2243,6 +2427,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       // Do not retain developer measurements after developer mode is disabled.
       WidgetsBinding.instance.removeObserver(this);
       if (!globe.developerMenusEnabled || _disposed) {
+        portableRfHints = [];
         recording.clear();
         runs.clear();
         status = 'idle';

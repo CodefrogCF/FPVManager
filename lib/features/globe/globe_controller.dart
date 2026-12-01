@@ -1406,6 +1406,20 @@ class GlobeController extends ChangeNotifier {
     }, timeout: _bridge.options.terrainTimeout);
   }
 
+  Future<void> setBenchmarkRfHints(List<Map<String, dynamic>> hints) async {
+    if (!_benchmarkActive || !developerMenusEnabled) {
+      throw StateError('Benchmark inactive');
+    }
+    await _request({'type': 'benchmark-rf-package', 'hints': hints});
+  }
+
+  Future<void> setBenchmarkCooldown(bool enabled) async {
+    if (!_benchmarkActive || !developerMenusEnabled) {
+      throw StateError('Benchmark inactive');
+    }
+    await _request({'type': 'benchmark-cooldown', 'enabled': enabled});
+  }
+
   Future<void> setBenchmarkLayers(
     Map<String, bool> layers, {
     Map<String, Object>? structureTuning,

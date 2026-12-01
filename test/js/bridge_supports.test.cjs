@@ -903,3 +903,13 @@ test('discovery v2 republishes validated session piers before a delayed revisit 
         assert.ok(invalidations>invalidated);
     }finally{p.manager.dispose();}
 });
+
+test('benchmark cooldown stops new bridge work and preserves resident support geometry',async()=>{
+    const f=fixture();
+    try{
+        await f.manager.refresh(ORIGIN);const before=f.manager.benchmarkCoverage(),fetches=f.fetches.length,samples=f.samples.length;
+        f.manager.setQuiescent(true);f.setClock(100000);await f.manager.refresh(ORIGIN);f.preUpdate.fire();
+        assert.equal(f.fetches.length,fetches);assert.equal(f.samples.length,samples);assert.deepEqual(f.manager.benchmarkCoverage(),before);
+        f.manager.setQuiescent(false);await f.manager.refresh(ORIGIN);assert.ok(f.manager.benchmarkCoverage().computed.length>=before.computed.length);
+    }finally{f.manager.dispose();}
+});

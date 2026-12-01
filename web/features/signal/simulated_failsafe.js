@@ -34,21 +34,21 @@
     function create(settings=defaults){
         let cfg=configuration(settings),phase='normal',lossTime=0,recoveryTime=0,phaseTime=0;
         let reason=null,quality=null,targetAltitude=null,observationQuality='unknown';
-        let observationId=null,observationAgeSeconds=null,unknownSeconds=0,observationTracking=false;
+        let observationId=null,observationAgeSeconds=null,unknownSeconds=0,observationTracking=false,activationEvidence=null;
         // A confirmed RC restoration stays usable through marginal link quality
         // and short missing terrain results. Do not require the pilot to catch
         // a single frame immediately after the reconnection timer completes.
         // A sustained new loss or stale/unknown RC evidence revokes takeover.
         let recoveryArmed=false,reLossTime=0,unknownRecoveryTime=0;
         const maximumUnknownRecoverySeconds=maximumObservationAgeMs/1000;
-        function reset(){phase='normal';lossTime=0;recoveryTime=0;phaseTime=0;reason=null;quality=null;targetAltitude=null;
+        function reset(){activationEvidence=null;phase='normal';lossTime=0;recoveryTime=0;phaseTime=0;reason=null;quality=null;targetAltitude=null;
             recoveryArmed=false;reLossTime=0;unknownRecoveryTime=0;observationQuality='unknown';
             observationId=null;observationAgeSeconds=null;unknownSeconds=0;observationTracking=false;}
         function setConfiguration(value){cfg=configuration(value);reset();}
         function setPhase(next){if(next!==phase){phase=next;phaseTime=0;}}
         function status(){return {enabled:cfg.enabled,mode:cfg.mode,phase,reason,rcQuality:quality,
             observationQuality,observationAgeMs:observationAgeSeconds===null?null:observationAgeSeconds*1000,
-            lossTimeSeconds:lossTime,uncertain:observationTracking&&quality===null&&unknownSeconds>0,
+            activationEvidence,lossTimeSeconds:lossTime,uncertain:observationTracking&&quality===null&&unknownSeconds>0,
             active:!['normal','pending'].includes(phase),recoveryReady:recoveryArmed&&
                 observationAgeSeconds!==null&&observationAgeSeconds<maximumUnknownRecoverySeconds&&
                 !['normal','pending','landed'].includes(phase),
@@ -103,7 +103,10 @@
                     if(evidenceExpired){setPhase('normal');lossTime=0;reason=null;}
                 }else if(quality>cfg.lossThreshold){setPhase('normal');lossTime=0;reason=null;}
                 else {lossTime+=seconds;setPhase('pending');
-                    if(lossTime>=cfg.activationDelaySeconds)takeControl(context);}
+                    if(lossTime>=cfg.activationDelaySeconds){
+                        activationEvidence=Object.freeze({id:observation?.id??null,manual:observation?.manual===true||assessment?.controlLink?.detail==='manualTraining',ageMs:observationAgeSeconds===null?null:observationAgeSeconds*1000,quality,lossThreshold:cfg.lossThreshold,lossTimeSeconds:lossTime,activationDelaySeconds:cfg.activationDelaySeconds,visibility:assessment?.visibility??null,clearanceMeters:assessment?.minimumClearanceMeters??null,fresnelMarginMeters:assessment?.minimumFresnelMarginMeters??null,terrainLossDb:assessment?.controlLink?.estimatedTerrainLossDb??null,linkMarginDb:assessment?.controlLink?.linkMarginDb??null,estimatedRxPowerDbm:assessment?.controlLink?.estimatedRxPowerDbm??null,controlLinkSource:assessment?.controlLink?.source??null});
+                        takeControl(context);
+                    }}
                 return status();
             }
             phaseTime+=seconds;

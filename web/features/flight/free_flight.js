@@ -156,7 +156,18 @@
         let runtime=null,benchmarkScript=null,benchmarkSteps=0,benchmarkContacts=0,benchmarkBlocked=0,benchmarkFailsafe=0,benchmarkTerrainContacts=0,benchmarkModelContacts=0;
         let benchmarkV2=null,benchmarkGuidance=null;
         const rfPlanCache=new Map();
-        let rfPlanProvider=null;
+        let rfPlanProvider=null,portableHints=[];
+        // Portable packages deliberately contain candidate coordinates/indices only,
+        // never provider elevations, raw profiles, tiles or credentials.
+        function setPortableRfHints(value){
+            if(!Array.isArray(value)||value.length>32)throw Error('Invalid portable RF package');
+            const checked=value.map(h=>{
+                if(h?.schema!==1||h.source!=='standard-swiss-terrain'||typeof h.configuration!=='string'||h.configuration.length>24000||!Number.isInteger(h.center)||h.center<0||h.center>4||!Number.isInteger(h.heading)||h.heading<0||h.heading>15)throw Error('Invalid portable RF candidate');
+                if(!['continuous','vertical','horizontal-vertical'].includes(h.transition)||![h.point,h.clearPoint,h.pilot].every(valid))throw Error('Invalid portable RF geometry');
+                const coordinate=p=>({latitude:p.latitude,longitude:p.longitude});
+                return {schema:1,source:h.source,configuration:h.configuration,center:h.center,heading:h.heading,transition:h.transition,point:coordinate(h.point),clearPoint:coordinate(h.clearPoint),pilot:coordinate(h.pilot)};
+            });portableHints=checked;return {count:checked.length};
+        }
         function clearBenchmarkPlans(){rfPlanCache.clear();rfPlanProvider=null;}
         const targetedBenchmark=()=>benchmarkScript?.script==='acro-targeted-v2';
         function event(type,detail={}){
@@ -244,14 +255,19 @@
                     const anchor={...spawn},cache=new Map(),started=Date.now();
                     const provider=benchmarkTerrainIdentity();
                     if(provider!==rfPlanProvider){clearBenchmarkPlans();rfPlanProvider=provider;}
-                    const key=JSON.stringify([3,anchor,homeHeight,benchmarkScript.heading,dist,antenna,continuous,benchmarkScript.rfFailsafe,benchmarkScript.rfRescue,benchmarkScript.rfProfiles,benchmarkScript.signalGeometry,benchmarkScript.steps,config.physicsStepHz,config.climbSpeed,config.maxSpeed,config.failsafe]);
+                    const key=JSON.stringify([4,anchor,homeHeight,benchmarkScript.heading,dist,antenna,continuous,benchmarkScript.rfFailsafe,benchmarkScript.rfRescue,benchmarkScript.rfProfiles,benchmarkScript.signalGeometry,benchmarkScript.steps,config.physicsStepHz,config.climbSpeed,config.maxSpeed,config.failsafe]);
+                    const portableConfiguration=JSON.stringify([4,anchor,benchmarkScript.heading,dist,antenna,continuous,benchmarkScript.rfFailsafe,benchmarkScript.rfRescue,benchmarkScript.rfProfiles,benchmarkScript.signalGeometry,benchmarkScript.steps,config.physicsStepHz,config.climbSpeed,config.maxSpeed,config.failsafe]);
+                    const imported=portableHints.find(h=>h.configuration===portableConfiguration);
+                    const matchesPortable=p=>!!imported&&p.transition===imported.transition&&['pilot','point','clearPoint'].every(k=>distance(p[k],imported[k])<.2);
                     const savedPlan=provider!=null?rfPlanCache.get(key):null;
+                    diagnostics.portableHintMatched=!!imported;
                     // Bounded planner sampling, independent of live RF accuracy.
                     // At the production 50 km ceiling leave a small margin for
                     // floating point and position hold drift; report the real distance.
                     const plannedRange=dist===50000?dist-4:dist;
                     const count=Math.ceil(plannedRange/Math.max(5,plannedRange/256)),spacing=plannedRange/count;
-                    let deadline=started+45000;
+                    const planningBudget=benchmarkScript.rfFailsafe?65000:55000;
+                    let deadline=started+planningBudget;
                     const withinBudget=()=>Date.now()<deadline;
                     async function cachedProfile(points){
                         const keys=points.map(p=>`${p.latitude.toFixed(9)},${p.longitude.toFixed(9)}`);
@@ -348,26 +364,33 @@
                         }else {rfPlanCache.delete(key);reject('cached-terrain-changed');}
                     }
                     if(!best&&continuous){
-                        for(const index of headings){
+                        for(const index of (imported?[imported.heading,...headings.filter(i=>i!==imported.heading)]:headings)){
                             if(!withinBudget())break;
                             const target=destination(anchor,benchmarkScript.heading+index*Math.PI/8,dist);
                             const n=Math.ceil(dist/25),points=rayBetween(anchor,target,n);
                             diagnostics.attempted++;
                             const heights=await cachedProfile(points);if(!heights)continue;
-                            const cruise=Math.max(...heights)+35;
-                            if(cruise-Math.min(...heights)>1000){reject('clear-altitude-limit');continue;}
-                            const speed=Math.min(config.maxSpeed,15),plannedSeconds=Math.max(benchmarkScript.steps/config.physicsStepHz,Math.ceil((dist/speed+20)*1.5));
+                            // Construct a conservative altitude envelope with lookahead and
+                            // bounded gradients; no physical-state teleportation.
+                            const speed=Math.min(config.maxSpeed,15),step=dist/n;
+                            const slope=Math.max(.01,config.climbSpeed*.45/speed);
+                            const altitudes=heights.map((h,i)=>Math.max(h,heights[Math.max(0,i-1)],heights[Math.min(n,i+1)])+35);
+                            for(let i=n-1;i>=0;i--)altitudes[i]=Math.max(altitudes[i],altitudes[i+1]-step*slope);
+                            for(let i=1;i<=n;i++)altitudes[i]=Math.max(altitudes[i],altitudes[i-1]-step*slope);
+                            if(altitudes.some((h,i)=>h-heights[i]>1000)){reject('terrain-following-envelope-limit');continue;}
+                            const plannedSeconds=Math.max(benchmarkScript.steps/config.physicsStepHz,Math.ceil((dist/speed+20)*1.5));
                             if(plannedSeconds>1800){reject('duration-limit');continue;}
                             const startPoint=destination(anchor,benchmarkScript.heading+index*Math.PI/8,Math.min(20,dist*.1));
-                            const startGround=await cachedProfile([startPoint]);if(!startGround||cruise-startGround[0]<8)continue;
-                            best={pilot:anchor,point:target,clearPoint:startPoint,rangeMeters:dist,pilotGround:heights[0],aircraftGround:heights.at(-1),clearGround:startGround[0],clearHeight:cruise,blockedHeight:cruise,antennaHeight:antenna,plannedSeconds,transition:'continuous',speed,planningVersion:3,sampleSpacingMeters:dist/n};
+                            const startGround=await cachedProfile([startPoint]);if(!startGround)continue;
+                            const startHeight=Math.max(startGround[0]+35,altitudes[0],altitudes[1]);
+                            best={pilot:anchor,point:target,clearPoint:startPoint,rangeMeters:dist,pilotGround:heights[0],aircraftGround:heights.at(-1),clearGround:startGround[0],clearHeight:startHeight,blockedHeight:altitudes[n],antennaHeight:antenna,plannedSeconds,transition:'continuous',speed,planningVersion:4,sampleSpacingMeters:step,altitudeEnvelope:altitudes,portableCandidate:{center:0,heading:index}};
                             bestProbes=[...sentinels(points,heights),{point:startPoint,height:startGround[0]}];diagnostics.accepted++;break;
                         }
                     }
                     // Coarse terrain ranks candidates; final acceptance still
                     // requires the original full-resolution profile.
                     let candidates=centers.flatMap(center=>headings.map(index=>({center,index,station:destination(center,benchmarkScript.heading+index*Math.PI/8,plannedRange)})));
-                    if(!best&&!continuous&&dist>=5000){
+                    if(!best&&!continuous&&dist>=5000&&!imported){
                         deadline=started+15000;
                         const ranked=[], coarseN=8;
                         for(let i=0;i<candidates.length&&withinBudget();i+=7){
@@ -387,12 +410,22 @@
                         ranked.sort((a,b)=>a.score-b.score);
                         const rankedKeys=new Set(ranked.map(c=>`${c.center.latitude},${c.center.longitude},${c.index}`));
                         candidates=[...ranked,...candidates.filter(c=>!rankedKeys.has(`${c.center.latitude},${c.center.longitude},${c.index}`))];
-                        deadline=started+45000;diagnostics.budgetExhausted=false;
+                        deadline=started+planningBudget;diagnostics.budgetExhausted=false;
                     }
+                    if(imported&&!continuous){const match=candidates.find(c=>centers.indexOf(c.center)===imported.center&&c.index===imported.heading);if(match)candidates=[match,...candidates.filter(c=>c!==match)];}
                     if(!best&&!continuous)for(const {center,index,station} of candidates){
                             if(!withinBudget()){diagnostics.budgetExhausted=true;break;}
                             const ray=rayBetween(station,center);
                             diagnostics.attempted++;
+                            // Refine the existing full-resolution grid in a nested
+                            // order. Cached points are reused by the final query.
+                            if(dist>=5000){const scout=ray.filter((_,i)=>i===count||i%16===0);const rough=await cachedProfile(scout);if(!rough)continue;
+                                const pilot=rough[0]+antenna,ground=rough.at(-1);
+                                let lower=-Infinity;
+                                for(let j=1;j<rough.length-1;j++){const f=j*16/count;lower=Math.max(lower,pilot+(rough[j]+dist*dist*f*(1-f)/(2*R)-pilot)/f);}
+                                // An extreme lower bound cannot be made feasible by
+                                // the small nearby arc; do not spend a full profile.
+                                if(lower-ground>1800){reject('coarse-extreme-altitude');continue;}}
                             const heights=await cachedProfile(ray);if(!heights)continue;
                             const stationGround=heights[0],aircraftGround=heights.at(-1),pilot=stationGround+antenna;
                             let blocked=aircraftGround+12,closed=estimateLink(heights,pilot,blocked,station,center);
@@ -405,13 +438,15 @@
                                 reject('rf-loss-threshold-not-qualified');continue;
                             }
                             function candidateFor(clearPoint,clearGround,clearProfile,clear,transitDistance=0){
-                                if(clear-clearGround>350||clear-aircraftGround>350){reject('clear-altitude-limit');return null;}
+                                const altitudeLimit=dist>=5000?1000:350;
+                                if(clear-clearGround>altitudeLimit||clear-aircraftGround>altitudeLimit){reject('clear-altitude-limit');return null;}
                                 const open=estimateLink(clearProfile,pilot,clear,station,clearPoint);
                                 if(open.clearance<=0||open.fresnelMargin<=0){reject('insufficient-sampled-clearance');return null;}
                                 if(needFailsafe&&(open.quality===null||open.quality<config.failsafe.recoveryThreshold)){
                                     reject('rf-recovery-threshold-not-qualified');return null;
                                 }
-                                const estimate=2*(clear-blocked)/config.climbSpeed+2*transitDistance/Math.min(config.maxSpeed,8)+clearDwell+dwell+recoveryDwell+4+(benchmarkScript.rfRescue?15:0);
+                                const traversals=needFailsafe?1:2;
+                                const estimate=traversals*(clear-blocked)/config.climbSpeed+traversals*transitDistance/Math.min(config.maxSpeed,8)+clearDwell+dwell+(needFailsafe?0:recoveryDwell)+4+(benchmarkScript.rfRescue?15:0);
                                 const plannedSeconds=Math.max(benchmarkScript.steps/config.physicsStepHz,Math.ceil(estimate*1.25));
                                 if(plannedSeconds>150){reject('duration-limit');return null;}
                                 diagnostics.accepted++;
@@ -419,7 +454,7 @@
                                     estimatedSeconds:estimate,plannedSeconds,clearDwellSeconds:clearDwell,blockedDwellSeconds:dwell,recoveryDwellSeconds:recoveryDwell,antennaHeight:antenna,
                                     sampledOcclusionMeters:-closed.clearance,sampleSpacingMeters:spacing,profile:heights,plannedRangeMeters:plannedRange,remoteStation:true,
                                     pilotGround:stationGround,aircraftGround,clearGround,clearPrediction:open,blockedPrediction:closed,
-                                    planningVersion:3,transition:transitDistance>1?'horizontal-vertical':'vertical',transitDistanceMeters:transitDistance,
+                                    planningVersion:4,portableCandidate:{center:centers.indexOf(center),heading:index},transition:transitDistance>1?'horizontal-vertical':'vertical',transitDistanceMeters:transitDistance,
                                     spawnOffsetMeters:distance(anchor,clearPoint)};
                             }
                             const clear=Math.max(aircraftGround+35,blocked+10,clearRequirement(heights,pilot)+8);
@@ -443,7 +478,7 @@
                                 }
                             }
                             if(candidate&&(!best||candidate.estimatedSeconds<best.estimatedSeconds)){best=candidate;bestProbes=probes;}
-                            if(best&&(dist>=5000||index===15||(best.estimatedSeconds<=benchmarkScript.steps/config.physicsStepHz-3&&index===12)))break;
+                            if(best&&(matchesPortable(best)||dist>=5000||index===15||(best.estimatedSeconds<=benchmarkScript.steps/config.physicsStepHz-3&&index===12)))break;
                     }
                     if(best&&bestProbes&&provider!=null&&benchmarkTerrainIdentity()===provider){
                         rfPlanCache.set(key,{plan:JSON.parse(JSON.stringify(best)),probes:bestProbes});
@@ -451,6 +486,11 @@
                     }
                     if(provider!=null&&benchmarkTerrainIdentity()!==provider){best=null;reject('terrain-source-changed');}
                     benchmarkV2.geographicRfPlan=best;
+                    if(best?.portableCandidate){
+                        const coordinate=p=>({latitude:p.latitude,longitude:p.longitude});
+                        benchmarkV2.portableRfHint={schema:1,source:'standard-swiss-terrain',configuration:portableConfiguration,...best.portableCandidate,transition:best.transition,point:coordinate(best.point),clearPoint:coordinate(best.clearPoint),pilot:coordinate(best.pilot)};
+                        diagnostics.portablePlanReproduced=imported?matchesPortable(best):null;
+                    }
                     if(best){
                         // Air-start at the verified clear endpoint. This avoids
                         // triggering a real failsafe during the initial climb.
@@ -511,7 +551,14 @@
             if(benchmarkScript.scenario==='rf-continuous'){
                 const plan=b.geographicRfPlan;
                 if(!plan){guidanceAt(spawn,b.initial.height);return;}
-                guidanceAt(plan.point,Math.max(plan.clearHeight,(ground??plan.clearHeight)+(Number.isFinite(ground)?12:0)),plan.speed);
+                const envelope=plan.altitudeEnvelope;
+                const fraction=clamp(distance(plan.pilot,position)*6371008.8/R/plan.rangeMeters,0,1);
+                const index=fraction*((envelope?.length??1)-1);
+                const ahead=Math.min((envelope?.length??1)-1,index+Math.max(1,plan.speed*2/(plan.sampleSpacingMeters??25)));
+                const altitude=envelope?envelope[Math.floor(ahead)]+(envelope[Math.ceil(ahead)]-envelope[Math.floor(ahead)])*(ahead-Math.floor(ahead)):plan.clearHeight;
+                const targetAltitude=Math.max(altitude,Number.isFinite(ground)?ground+20:altitude);
+                const horizontalSpeed=Math.max(0,plan.speed*Math.max(.15,1-Math.max(0,targetAltitude-height-8)/35));
+                guidanceAt(plan.point,targetAltitude,horizontalSpeed);
                 if(distance(position,plan.point)<5&&Math.hypot(velocity.north,velocity.east)<2){
                     if(b.stage!=='rf-arrival')benchmarkStage('rf-arrival');
                     if((benchmarkSteps-b.stageStep)/config.physicsStepHz>=5){b.terminalStep=benchmarkSteps;b.terminalReason='rf-range-reached';}
@@ -610,30 +657,33 @@
                 set(power,.65,0,clamp(-roll*2,-1,1));
             }
         }
-        function continuity(b){return b.rfContinuity??={publications:0,maxRangeMeters:0,maxAgeMs:0,maxSampleGapMeters:0,limitedPublications:0,checkpoints:{},validSteps:0,invalidSteps:0,maxInvalidSteps:0,invalidStreak:0,maxInvalidWallMs:0,invalidSinceWallMs:null,maxPublicationIntervalMs:0,lastPublicationWallMs:null};}
+        function continuity(b){return b.rfContinuity??={publications:0,maxRangeMeters:0,maxAgeMs:0,maxSampleGapMeters:0,limitedPublications:0,checkpoints:{},validSteps:0,invalidSteps:0,maxInvalidSteps:0,invalidStreak:0,maxInvalidWallMs:0,invalidSinceWallMs:null,maxPublicationIntervalMs:0,lastPublicationWallMs:null,distanceBands:{},maxPublicationIntervalSimulatedSteps:0,lastPublicationStep:null};}
         // Consume only an accepted live-radio publication, not HUD samples or
         // synthetic training inputs. Keep the exact ID used by the failsafe.
         function recordBenchmarkRadio(value,publication){
             const b=benchmarkV2,p=b?.geographicRfPlan,o=value?.observation;
-            if(!active||!p||!benchmarkScript.rfDistance||!publication||!o||o.manual||o.quality!=='valid'||!Number.isFinite(o.ageMs)||o.ageMs>=5000||o.id==null)return;
+            if(!active||!p||!benchmarkScript.rfDistance||!publication||!o||o.manual||o.quality!=='valid'||!Number.isFinite(o.ageMs)||o.ageMs<0||o.ageMs>=5000||o.id==null)return;
             const ray=publication.rays?.[0],pilot=publication.pilot,a=publication.assessment;
             if(!valid(ray)||!valid(pilot)||!Number.isFinite(ray.height)||!Number.isFinite(pilot.height)||distance(pilot,p.pilot)>.2||Math.abs(pilot.height-p.pilotGround-p.antennaHeight)>3||a?.source!=='sampledTerrain'||!(a.sampleCount>=3))return;
             const range=distance(pilot,ray)*6371008.8/R;
-            const record={id:o.id,step:benchmarkSteps,stage:b.stage,visibility:a.visibility,confidence:a.confidence,rangeMeters:range,height:ray.height,latitude:ray.latitude,longitude:ray.longitude,clearanceMeters:a.minimumClearanceMeters,ageMs:o.ageMs,samples:a.sampleCount,maximumSampleGapMeters:a.maximumSampleGapMeters,rcQuality:value.controlLink?.quality??null};
+            const record={id:o.id,step:benchmarkSteps,stage:b.stage,visibility:a.visibility,confidence:a.confidence,rangeMeters:range,height:ray.height,latitude:ray.latitude,longitude:ray.longitude,clearanceMeters:a.minimumClearanceMeters,fresnelMarginMeters:a.minimumFresnelMarginMeters??null,terrainLossDb:value.controlLink?.estimatedTerrainLossDb??null,linkMarginDb:value.controlLink?.linkMarginDb??null,ageMs:o.ageMs,samples:a.sampleCount,maximumSampleGapMeters:a.maximumSampleGapMeters,rcQuality:value.controlLink?.quality??null};
             if(benchmarkScript.scenario==='rf-continuous'){
                 const stats=continuity(b);
-                if(stats.lastId===o.id)return;stats.lastId=o.id;
+                if(stats.lastId===o.id)return;stats.lastId=o.id;stats.lastPublicationAgeMs=o.ageMs;
                 const wall=performance.now();if(stats.lastPublicationWallMs!==null)stats.maxPublicationIntervalMs=Math.max(stats.maxPublicationIntervalMs,wall-stats.lastPublicationWallMs);stats.lastPublicationWallMs=wall;
-                stats.publications++;stats.maxRangeMeters=Math.max(stats.maxRangeMeters,range);stats.maxAgeMs=Math.max(stats.maxAgeMs,o.ageMs);stats.maxSampleGapMeters=Math.max(stats.maxSampleGapMeters,a.maximumSampleGapMeters??0);if(a.confidence==='limited')stats.limitedPublications++;
+                if(stats.lastPublicationStep!==null)stats.maxPublicationIntervalSimulatedSteps=Math.max(stats.maxPublicationIntervalSimulatedSteps,benchmarkSteps-stats.lastPublicationStep);stats.lastPublicationStep=benchmarkSteps;
+                stats.publications++;stats.maxRangeMeters=Math.max(stats.maxRangeMeters,range);stats.maxAgeMs=Math.max(stats.maxAgeMs,o.ageMs);stats.maxSampleGapMeters=Math.max(stats.maxSampleGapMeters,a.maximumSampleGapMeters??0);if(a.confidence==='limited')stats.limitedPublications++;const band=Math.min(9,Math.floor(range/1000)),bucket=stats.distanceBands[band]??={validSteps:0,invalidSteps:0,maxAgeMs:0};bucket.publications=(bucket.publications??0)+1;if(a.confidence==='limited')bucket.limitedPublications=(bucket.limitedPublications??0)+1;
                 for(const checkpoint of [100,500,1000,3000,5000,10000])if(range>=checkpoint-5&&range<=checkpoint+100&&!stats.checkpoints[checkpoint])stats.checkpoints[checkpoint]=record;
                 return;
             }
             if(Math.abs(range-p.rangeMeters)>5)return;
             const clear=a.visibility==='clear'&&a.confidence==='approximate'&&a.minimumClearanceMeters>0;
             const blocked=a.visibility==='obstructed'&&a.minimumClearanceMeters < -1;
+            const loss=benchmarkScript.rfFailsafe&&Number.isFinite(record.rcQuality)&&record.rcQuality<=config.failsafe.lossThreshold;
+            b.rfObservationRecords??=new Map();b.rfObservationRecords.set(o.id,record);while(b.rfObservationRecords.size>64)b.rfObservationRecords.delete(b.rfObservationRecords.keys().next().value);
             const e=b.rfEvidence??=[];
             if(!e.length&&clear&&['rf-climb','rf-clear-dwell'].includes(b.stage)&&distance(ray,p.clearPoint)<5&&Math.abs(ray.height-p.clearHeight)<=3)e.push(record);
-            if(e.length===1&&blocked&&['rf-descend','rf-blocked-dwell'].includes(b.stage)){
+            if(e.length===1&&(blocked||loss)&&['rf-descend','rf-blocked-dwell'].includes(b.stage)){
                 if(benchmarkScript.rfFailsafe||distance(ray,p.point)<5&&Math.abs(ray.height-p.blockedHeight)<=3)e.push(record);
             }
             if(e.length>=2&&blocked&&['rf-descend','rf-blocked-dwell'].includes(b.stage))b.latestBlockedEvidence=record;
@@ -1352,8 +1402,12 @@
                 if(fs.phase!==benchmarkV2.lastFailsafePhase){event('failsafe-phase',{phase:fs.phase,controlSource:benchmarkScript.scenario==='rf-regression'?'synthetic-test':'live-rf'});benchmarkV2.lastFailsafePhase=fs.phase;}
                 if(benchmarkScript.rfFailsafe&&fs.phase===(benchmarkScript.rfRescue?'rescueHold':'hold')&&fs.observationQuality==='valid'&&Number.isFinite(fs.rcQuality)&&fs.rcQuality<=config.failsafe.lossThreshold){
                     if(['rf-descend','rf-blocked-dwell'].includes(benchmarkV2.stage)){if(!benchmarkV2.liveHold){benchmarkV2.holdPosition={...position,height};benchmarkV2.liveActivationStep=benchmarkSteps;benchmarkV2.liveActivationQuality=fs.rcQuality;
-                            const blocked=benchmarkV2.latestBlockedEvidence;
-                            if(blocked&&blocked.id===linkAssessment?.observation?.id&&Number.isFinite(fs.observationAgeMs)&&fs.observationAgeMs<5000){benchmarkV2.rfActivationEvidence={...blocked,activationStep:benchmarkSteps,activationAgeMs:fs.observationAgeMs,activationQuality:fs.rcQuality};event('rf-activation-evidence',{observationId:blocked.id,clearanceMeters:blocked.clearanceMeters});}}benchmarkV2.liveHold=true;}
+                            const used=fs.activationEvidence,record=benchmarkV2.rfObservationRecords?.get(used?.id);
+                            benchmarkV2.rfActivationAttempt={...used,stage:benchmarkV2.stage,step:benchmarkSteps,matchedPublication:!!record};
+                            if(record&&used&&!used.manual&&Number.isFinite(used.ageMs)&&used.ageMs>=0&&used.ageMs<5000&&used.quality<=config.failsafe.lossThreshold){
+                                const evidence=benchmarkV2.rfEvidence??=[];
+                                if(evidence.length===1&&evidence[0].id!==record.id)evidence.push(record);
+                                benchmarkV2.rfActivationEvidence={...record,activationStep:benchmarkSteps,activationAgeMs:used.ageMs,activationQuality:used.quality,lossThreshold:used.lossThreshold,lossTimeSeconds:used.lossTimeSeconds,activationDelaySeconds:used.activationDelaySeconds,visibility:used.visibility??record.visibility,clearanceMeters:used.clearanceMeters??record.clearanceMeters,fresnelMarginMeters:used.fresnelMarginMeters??record.fresnelMarginMeters,terrainLossDb:used.terrainLossDb??record.terrainLossDb,linkMarginDb:used.linkMarginDb??record.linkMarginDb,estimatedRxPowerDbm:used.estimatedRxPowerDbm??null,controlLinkSource:used.controlLinkSource??null,authoritative:true};event('rf-activation-evidence',{observationId:record.id,clearanceMeters:record.clearanceMeters});}}benchmarkV2.liveHold=true;}
                     else if(!benchmarkV2.liveHold)benchmarkV2.rfPremature=true;
                 }
                 if(benchmarkScript.rfRescue&&benchmarkV2.liveHold&&['climb','turn','return','landing','landed'].includes(fs.phase)){
@@ -1361,7 +1415,10 @@
                 }
                 if(benchmarkScript.scenario==='rf-continuous'){
                     const stats=continuity(benchmarkV2),o=linkAssessment?.observation;
-                    if(o?.quality==='valid'&&!o.manual&&o.ageMs<5000&&stats.lastId===o.id&&stats.publications>0){stats.validSteps++;stats.invalidStreak=0;if(stats.invalidSinceWallMs!==null){stats.maxInvalidWallMs=Math.max(stats.maxInvalidWallMs,performance.now()-stats.invalidSinceWallMs);stats.invalidSinceWallMs=null;}}else{stats.invalidSteps++;stats.invalidStreak++;stats.maxInvalidSteps=Math.max(stats.maxInvalidSteps,stats.invalidStreak);stats.invalidSinceWallMs??=performance.now();}
+                    const age=stats.lastId===o?.id&&stats.lastPublicationStep!==null?Math.max(o.ageMs??Infinity,(benchmarkSteps-stats.lastPublicationStep)*1000/config.physicsStepHz+(stats.lastPublicationAgeMs??0),performance.now()-stats.lastPublicationWallMs+(stats.lastPublicationAgeMs??0)):Infinity;
+                    const validRf=o?.quality==='valid'&&!o.manual&&Number.isFinite(o.ageMs)&&o.ageMs>=0&&age<5000&&stats.lastId===o.id&&stats.publications>0;
+                    const range=distance(benchmarkV2.geographicRfPlan.pilot,position)*6371008.8/R,band=Math.min(9,Math.floor(range/1000));const bucket=stats.distanceBands[band]??={validSteps:0,invalidSteps:0,maxAgeMs:0};bucket[validRf?'validSteps':'invalidSteps']++;bucket.invalidStreak=validRf?0:(bucket.invalidStreak??0)+1;bucket.maxInvalidSteps=Math.max(bucket.maxInvalidSteps??0,bucket.invalidStreak);if(validRf){bucket.maxAgeMs=Math.max(bucket.maxAgeMs,age);stats.maxAgeMs=Math.max(stats.maxAgeMs,age);}
+                    if(validRf){stats.validSteps++;stats.invalidStreak=0;if(stats.invalidSinceWallMs!==null){stats.maxInvalidWallMs=Math.max(stats.maxInvalidWallMs,performance.now()-stats.invalidSinceWallMs);stats.invalidSinceWallMs=null;}}else{stats.invalidSteps++;stats.invalidStreak++;stats.maxInvalidSteps=Math.max(stats.maxInvalidSteps,stats.invalidStreak);stats.invalidSinceWallMs??=performance.now();}
                 }
                 if(benchmarkScript.rfFailsafe&&benchmarkV2.rfActivationEvidence&&benchmarkV2.rfEvidence?.length>=2&&!benchmarkV2.rfPremature&&(!benchmarkScript.rfRescue||benchmarkV2.liveRescuePhases?.includes('climb'))){
                     benchmarkV2.terminalStep=benchmarkSteps;benchmarkV2.terminalReason=benchmarkScript.rfRescue?'rf-rescue-activated':'rf-hold-activated';
@@ -1511,8 +1568,8 @@
                 ...(detail?{initial:benchmarkV2.initial,simulationConfiguration:benchmarkV2.configuration,events:benchmarkV2.events}:{}),stage:benchmarkV2.stage,
                 ...(detail?{target:benchmarkV2.target,targetContactEvidence:benchmarkV2.targetContactEvidence??null,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
                 measurementKind:['terrain-drop','model-approach'].includes(benchmarkScript.scenario)?'collision-event':benchmarkScript.rfFailsafe?'rf-event':benchmarkScript.scenario==='rf-continuous'?'rf-continuous':'sustained-flight',
-                rfPublicationEvidence:benchmarkV2.rfEvidence??[],rfActivationEvidence:benchmarkV2.rfActivationEvidence??null,rfContinuity:benchmarkV2.rfContinuity?{...benchmarkV2.rfContinuity,maxInvalidWallMs:Math.max(benchmarkV2.rfContinuity.maxInvalidWallMs,benchmarkV2.rfContinuity.invalidSinceWallMs===null?0:performance.now()-benchmarkV2.rfContinuity.invalidSinceWallMs)}:null,
-                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
+                portableRfHint:benchmarkV2.portableRfHint??null,rfActivationAttempt:benchmarkV2.rfActivationAttempt??null,rfPublicationEvidence:benchmarkV2.rfEvidence??[],rfActivationEvidence:benchmarkV2.rfActivationEvidence??null,rfContinuity:benchmarkV2.rfContinuity?{...benchmarkV2.rfContinuity,maxInvalidWallMs:Math.max(benchmarkV2.rfContinuity.maxInvalidWallMs,benchmarkV2.rfContinuity.invalidSinceWallMs===null?0:performance.now()-benchmarkV2.rfContinuity.invalidSinceWallMs)}:null,
+                geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,altitudeEnvelopeFingerprint:benchmarkV2.geographicRfPlan.altitudeEnvelope?.reduce((h,v)=>Math.imul(h^Math.round(v*100),16777619)>>>0,2166136261)??null,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
                 ...(detail?{approachPlan:benchmarkV2.approachPlan}:{}),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,
@@ -1535,7 +1592,7 @@
                 failsafe.setConfiguration(config.failsafe);clearKeys();if(active){pose();publish();}
             },
             linkAssessment(value,publication){linkAssessment=value??null;recordBenchmarkRadio(value,publication);},
-            clearBenchmarkPlans,
+            clearBenchmarkPlans,setPortableRfHints,
             resumeAfterFailsafe(){if(failsafe.recover(linkAssessment)){clearKeys();gpsHeadingTarget=heading;if(active){pose();publish();}return true;}return false;},
             signalHudSettings(value){
                 config={...config,signalHud:signalHud.settings(value)};if(active){pose();publish();}

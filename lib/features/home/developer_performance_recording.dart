@@ -184,6 +184,24 @@ class DeveloperPerformanceRecording {
     final name =
         'fpv-performance-${_started!.millisecondsSinceEpoch}.${csv ? 'csv' : 'json'}';
     final mime = csv ? 'text/csv' : 'application/json';
+    return _saveBytes(bytes, name, mime);
+  }
+
+  static Future<bool> saveRfPackage(String raw) {
+    final bytes = Uint8List.fromList(utf8.encode(raw));
+    if (bytes.length > 1024 * 1024) {
+      throw StateError('RF package exceeds 1 MiB');
+    }
+    final name =
+        'fpv-performance-rf-package-${DateTime.now().millisecondsSinceEpoch}.json';
+    return _saveBytes(bytes, name, 'application/json');
+  }
+
+  static Future<bool> _saveBytes(
+    Uint8List bytes,
+    String name,
+    String mime,
+  ) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return await const MethodChannel('com.codefrog.fpvmanager/route_files')
               .invokeMethod<bool>('savePerformance', {

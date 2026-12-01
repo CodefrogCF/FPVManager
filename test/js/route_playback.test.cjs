@@ -555,3 +555,47 @@ test('early live Hold during descent records the exact fresh blocked observation
     }
     const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-hold-activated');assert.equal(result.liveFailsafeHoldVerified,true);assert.equal(result.rfPublicationEvidence.length,2);assert.ok(result.rfActivationEvidence.id>=result.rfPublicationEvidence[1].id);assert.equal(result.rfActivationEvidence.stage,'rf-descend');assert.ok(result.height>p.blockedHeight+3);assert.equal(result.steps,result.terminalStep);sim.stop();
 });
+
+test('terrain-following plans cross a 10 km terrain height span exceeding the previous fixed-height ceiling and portable hints revalidate',async()=>{
+    const terrain=p=>1000+1300*Math.min(1,distance(p,a)/10000);
+    const sim=createSimulator({sampleHeight:async p=>terrain(p),renderedHeight:terrain,benchmarkTerrainIdentity:()=>provider,
+        benchmarkTerrainProfile:async points=>points.map(terrain),terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    const provider={};
+    const run=async()=>{await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:10,maxSpeed:40},signal(),{benchmarkGround:1000,benchmarkControls:{script:'acro-targeted-v2',scenario:'rf-continuous',rfDistance:10000,antennaHeight:2,heading:0,steps:6000}});const result=sim.benchmarkStatus(true);sim.stop();return result;};
+    const first=await run(),plan=first.geographicRfPlan;
+    assert.ok(plan);assert.ok(plan.altitudeEnvelope.at(-1)-plan.altitudeEnvelope[0]>1000);
+    assert.ok(plan.altitudeEnvelope.every((v,i,arr)=>i===0||Math.abs(v-arr[i-1])<=plan.sampleSpacingMeters*10*.45/plan.speed+.0001));
+    assert.ok(first.portableRfHint);assert.deepEqual(Object.keys(first.portableRfHint).sort(),['center','clearPoint','configuration','heading','pilot','point','schema','source','transition']);assert.ok(['pilot','point','clearPoint'].every(k=>!('height' in first.portableRfHint[k])));
+    sim.clearBenchmarkPlans();assert.throws(()=>sim.setPortableRfHints([{...first.portableRfHint,heading:16}]));
+    sim.setPortableRfHints([first.portableRfHint]);const imported=await run();
+    assert.equal(imported.rfPlanning.portableHintMatched,true);assert.equal(imported.rfPlanning.portablePlanReproduced,true);assert.equal(imported.rfPlanning.cacheReused,false);assert.deepEqual(imported.geographicRfPlan,plan);
+});
+
+test('Fresnel loss activation uses authoritative fresh observation even without geometric blockage',async()=>{
+    const terrain=p=>1000+60*Math.max(0,1-Math.abs(distance(p,a)-500)/100);
+    const sim=createSimulator({sampleHeight:async p=>terrain(p),renderedHeight:terrain,benchmarkTerrainProfile:async points=>points.map(terrain),terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:10,maxSpeed:40,failsafe:{enabled:true,mode:'hold',activationDelaySeconds:.6,lossThreshold:.2,recoveryThreshold:.45}},signal(),{benchmarkGround:terrain(a),benchmarkControls:{script:'acro-targeted-v2',scenario:'ridge-passage',rfDistance:1000,rfFailsafe:true,antennaHeight:2,heading:0,steps:6000}});
+    const p=sim.benchmarkStatus(true).geographicRfPlan;assert.ok(p);
+    let id=0;
+    for(let i=0;i<p.plannedSeconds*60;i++){
+        const state=sim.benchmarkStatus();
+        if(i%12===0&&['rf-clear-dwell','rf-descend'].includes(state.stage)){
+            const clear=state.stage==='rf-clear-dwell',assessment={source:'sampledTerrain',visibility:clear?'clear':'fresnelIntrusion',confidence:'approximate',sampleCount:200,minimumClearanceMeters:.2,minimumFresnelMarginMeters:clear?2:-4,maximumSampleGapMeters:5};
+            sim.linkAssessment({...assessment,controlLink:{source:'rfModel',quality:clear?.9:.02},observation:{id:++id,quality:'valid',ageMs:0}},{pilot:{...p.pilot,height:p.pilotGround+2},rays:[{...state.position,height:state.height}],assessment});
+        }
+        sim.tick(1/60);if(sim.benchmarkStatus().terminalStep!=null)break;
+    }
+    const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-hold-activated');assert.equal(result.rfActivationEvidence.authoritative,true);assert.equal(result.rfActivationEvidence.visibility,'fresnelIntrusion');assert.ok(result.rfActivationEvidence.lossTimeSeconds>=.6);sim.stop();
+});
+
+test('continuous terrain-following flight traverses a sloping 10 km synthetic corridor without teleporting',async()=>{
+    const terrain=p=>1000+1300*Math.min(1,distance(p,a)/10000);
+    const sim=createSimulator({sampleHeight:async p=>terrain(p),renderedHeight:terrain,benchmarkTerrainProfile:async points=>points.map(terrain),terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{}});
+    await sim.start({...a,agl:35,flightMode:'acro',physicsModel:'advanced',physicsStepHz:120,climbSpeed:10,maxSpeed:40},signal(),{benchmarkGround:1000,benchmarkControls:{script:'acro-targeted-v2',scenario:'rf-continuous',rfDistance:10000,antennaHeight:2,heading:0,steps:6000}});
+    const plan=sim.benchmarkStatus(true).geographicRfPlan;assert.ok(plan);let serial=0;
+    for(let i=0;i<plan.plannedSeconds*60;i++){
+        if(i%60===0){const state=sim.status(),ray={...state.position,height:state.height},assessment={source:'sampledTerrain',visibility:'clear',confidence:'approximate',sampleCount:40,minimumClearanceMeters:10,maximumSampleGapMeters:12};sim.linkAssessment({...assessment,observation:{id:++serial,quality:'valid',ageMs:20}},{pilot:{...plan.pilot,height:1002},rays:[ray],assessment});}
+        sim.tick(1/60);if(sim.benchmarkStatus().terminalStep!=null)break;
+    }
+    const result=sim.benchmarkStatus(true);assert.equal(result.terminalReason,'rf-range-reached');assert.equal(result.contacts,0);assert.ok(result.minimumAgl>10);assert.ok(result.height>2300);assert.ok(result.rfContinuity.maxRangeMeters>9990);assert.equal(result.rfContinuity.validSteps+result.rfContinuity.invalidSteps,result.steps);assert.ok(Object.keys(result.rfContinuity.distanceBands).length>=10);sim.stop();
+});

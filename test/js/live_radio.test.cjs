@@ -547,3 +547,12 @@ test('ground station terrain retention works with a hidden marker and clears on 
         p.api.monitor({enabled:false,revision:2});assert.equal(p.api.diagnostics().stationCachedTiles,0);
     }finally{p.api.dispose();}
 });
+
+test('quiescent benchmark suppresses new radio samples and preserves terrain cache',async()=>{
+    const p=setup(),signal=new AbortController().signal;
+    try{
+        await p.api.sample(command,signal);assert.equal(p.calls,1);
+        p.api.setQuiescent(true);await assert.rejects(p.api.sample(command,signal),/cooldown/);assert.equal(p.calls,1);
+        p.api.setQuiescent(false);await p.api.sample(command,signal);assert.equal(p.calls,1);
+    }finally{p.api.dispose();}
+});

@@ -11,7 +11,8 @@
         const names={unknown:'LOS: ?',obstructed:'LOS: obstruction',fresnelIntrusion:'LOS: Fresnel',noSampledObstruction:'LOS: sampled'};
         const translate=source=>language?.translate(source)??source;
         let detailMessage='Aus',rfSettings=rfEstimation.configuration();
-        let stationKey='';
+        let stationKey='',quiescent=false;
+        function setQuiescent(value){quiescent=value;if(value){++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
         function drawStation(position){
             const key=position?`${position.latitude},${position.longitude}`:'';
             if(key===stationKey)return;
@@ -59,7 +60,7 @@
             unknown('unknown',null,true);drawStation(null);tileCache.setStation(null);return {};
         }
         function observe(s){
-            if(!enabled||disposed)return;
+            if(!enabled||disposed||quiescent)return;
             if(enabled&&clock()-resultAt>=5000&&resultAt!==-Infinity)unknown('stale','STALE');
             const mode=`${!!s.active}/${!!s.paused}/${s.flightId}`;
             const speed=Number.isFinite(s.speed)?Math.max(0,s.speed):0;
@@ -109,6 +110,7 @@
             cache.clear();tileCache.reset();sampledProvider=null;
         }
         async function sample(c,signal){
+            if(quiescent)throw error('SUPERSEDED','Benchmark cooldown');
             if(disposed||!ready())throw error('TERRAIN_UNAVAILABLE','Live terrain unavailable');
             // Match the existing shared radio geometry's 4096-point bound.
             // A fast-flight profile may fuse coarse and gap-refinement points
@@ -206,7 +208,7 @@
             }
         }
         function set(c){
-            if(disposed||!Number.isInteger(c.revision)||c.revision<revision||!enabled)return {};
+            if(disposed||quiescent||!Number.isInteger(c.revision)||c.revision<revision||!enabled)return {};
             if(!Object.hasOwn(names,c.state))throw Error('Invalid live radio result');
             recordRemoteDiagnostics(c.diagnostics);
             if(Number.isFinite(c.distanceMeters))lastDistance=c.distanceMeters;
@@ -329,7 +331,7 @@
         const settings=()=>emit('flight-radio-settings-request');
         badge.addEventListener('click',settings);doc.getElementById('configure-flight-radio').addEventListener('click',settings);
         toggle.addEventListener('change',()=>emit('flight-radio-toggle',{enabled:toggle.checked}));
-        return {monitor,observe,sample,set,station,assessment,setTrainingRc,diagnostics,setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
+        return {setQuiescent,monitor,observe,sample,set,station,assessment,setTrainingRc,diagnostics,setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
     }
     return {create};
 });

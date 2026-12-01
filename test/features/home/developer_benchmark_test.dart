@@ -6,6 +6,112 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('continuous RF validation requires range, full step coverage, availability and both time limits', () {
+    final endpoint = <String, Object?>{
+      'terminalReason': 'rf-range-reached',
+      'contacts': 0,
+      'blockedSteps': 0,
+      'steps': 10000,
+      'rfContinuity': <String, Object?>{
+        'validSteps': 9950,
+        'invalidSteps': 50,
+        'maxInvalidSteps': 60,
+        'maxPublicationIntervalMs': 1500,
+        'publications': 20,
+        'maxRangeMeters': 999.0,
+      },
+    };
+    expect(benchmarkRfContinuityVerified(endpoint, 1000, 120), isTrue);
+    Map altered(String key, Object value) => {
+      ...endpoint,
+      'rfContinuity': {...(endpoint['rfContinuity'] as Map), key: value},
+    };
+    expect(
+      benchmarkRfContinuityVerified(altered('maxInvalidSteps', 61), 1000, 120),
+      isFalse,
+    );
+    expect(
+      benchmarkRfContinuityVerified(
+        altered('maxPublicationIntervalMs', 1501),
+        1000,
+        120,
+      ),
+      isFalse,
+    );
+    expect(
+      benchmarkRfContinuityVerified(altered('validSteps', 9800), 1000, 120),
+      isFalse,
+    );
+    expect(
+      benchmarkRfContinuityVerified(altered('maxRangeMeters', 950), 1000, 120),
+      isFalse,
+    );
+    expect(
+      benchmarkRfContinuityVerified({...endpoint, 'contacts': 1}, 1000, 120),
+      isFalse,
+    );
+  });
+  test('authoritative Fresnel activation must meet actual loss threshold and delay', () {
+    final activation = <String, Object?>{
+      'id': 2,
+      'visibility': 'fresnelIntrusion',
+      'ageMs': 100,
+      'activationAgeMs': 300,
+      'activationQuality': .02,
+      'lossThreshold': .2,
+      'lossTimeSeconds': .6,
+      'activationDelaySeconds': .6,
+      'authoritative': true,
+    };
+    final endpoint = <String, Object?>{
+      'contacts': 0,
+      'blockedSteps': 0,
+      'liveRescueActivationVerified': true,
+      'rfPublicationEvidence': [
+        {'id': 1, 'visibility': 'clear', 'ageMs': 100},
+        {'id': 2, 'visibility': 'fresnelIntrusion', 'ageMs': 100},
+      ],
+      'rfActivationEvidence': activation,
+    };
+    expect(
+      benchmarkGeographicRfVerified(endpoint, failsafe: true, rescue: true),
+      isTrue,
+    );
+    expect(
+      benchmarkGeographicRfVerified(
+        {
+          ...endpoint,
+          'rfActivationEvidence': {...activation, 'activationQuality': .3},
+        },
+        failsafe: true,
+        rescue: true,
+      ),
+      isFalse,
+    );
+    expect(
+      benchmarkGeographicRfVerified(
+        {
+          ...endpoint,
+          'rfActivationEvidence': {...activation, 'lossTimeSeconds': .1},
+        },
+        failsafe: true,
+        rescue: true,
+      ),
+      isFalse,
+    );
+    expect(
+      benchmarkGeographicRfVerified(
+        {
+          ...endpoint,
+          'rfActivationEvidence': {...activation, 'activationAgeMs': 5000},
+        },
+        failsafe: true,
+        rescue: true,
+      ),
+      isFalse,
+    );
+  });
+
   test(
     'distance, hold and rescue matrices preserve independent Acro baseline',
     () {

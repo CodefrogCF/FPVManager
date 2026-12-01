@@ -867,3 +867,63 @@ observed power-save and noninteractive states, and whether the screen flag
 was observed. Changed device conditions or mismatched warmup/measurement RF
 plans disqualify automatic timing regression flags. Android thermal status
 and clock samples do not prove a single causal explanation for FPS changes.
+
+### Terrain-following and RF continuity (0.20.55–0.20.60)
+
+The continuous RF matrix is now `geographic-rf-continuous-v2`; the geographic
+Distance/Hold/Rescue matrices use v4. Continuous corridors use terrain samples
+at intervals of at most 25 m, a 35 m nominal planning reserve and a forward/
+backward altitude envelope limited to 45% of the configured climb rate at
+planned cruise speed (up to 15 m/s). Guidance uses altitude lookahead and
+reduces horizontal speed if the required altitude is not attained. Actual
+flight dynamics and collisions remain enabled. Sampled terrain is not a
+certificate that the complete corridor is free of structures or narrow
+terrain features. Candidate bounds and the 1800-second runtime cap remain.
+
+Remote candidates use nested sampling of the original detailed grid, with
+per-plan height reuse. Initial ranking remains coarse and heuristic; extreme
+coarse candidates may be skipped to bound work. Planning budgets are 55 s
+for RF distance and continuous scenarios, 65 s for Hold/Rescue. For long
+range stationary scenarios the clear altitude cap is 1000 m AGL; the
+150-second event duration cap remains. Event duration budgets count the
+outbound transition rather than a mandatory recovery transition for Hold/
+Rescue. Production RF samples and collision geometry are unchanged.
+
+**Export RF package** in the benchmark dialog writes a small JSON candidate
+package; **Import RF package** loads at most 32 candidates into memory. The
+standard Swiss terrain source class, exact planning-configuration key,
+coordinates, transition and candidate indices are exported without terrain
+heights, raw profiles, tile data or provider credentials. Imported candidates
+are prioritized, not trusted: matching configuration and a new full local
+terrain qualification are required. `portableHintMatched` and
+`portablePlanReproduced` distinguish matching input and reproduced geometry.
+Source class is not an immutable provider data revision. Differing local
+terrain data can produce different heights or an unavailable corridor.
+
+The failsafe state machine records the actual activation observation ID,
+quality, age, configured threshold and accumulated loss duration, and modeled
+clearance, Fresnel margin, attenuation and link margin if available. The
+benchmark correlates this with a fresh geographically compatible published
+RF observation. Actual control loss may occur before geometric occlusion;
+Fresnel-related loss can therefore qualify Hold/Rescue without a minimum
+negative clearance. Missing matches are exported as `rfActivationAttempt`
+without claiming success. The RF model estimates link budget, not measured
+SNR or RSSI. Synthetic fixtures remain separate.
+
+Thermally controlled preflight disables the default render loop and adaptive
+cadence polling, pauses new bridge refresh and RF requests, and aborts active
+bridge and radio work without explicitly flushing the resident scene/plan
+caches. Restore in `finally` and benchmark cleanup; timeouts remain visible.
+In-flight provider tile I/O and OS work may finish; the policy does not force
+an OS cooling state or guarantee a thermal recovery. The screen stays on.
+
+Continuous validation requires target arrival, zero contacts/blocked steps,
+complete physics-step accounting, at least 99% valid simulated time, at most
+0.5 s uninterrupted invalid simulated time and at most 1500 ms between
+successive accepted RF publications in wall time. Age is bounded in both
+simulated and wall time. Export 1 km distance bands (index 0 = [0,1000) m,
+last band also includes final arrival tolerance), valid and invalid steps,
+maximum invalid streak and maximum age, publication counts and limited
+profile counts. Band ratios are diagnostic; the acceptance criteria apply
+to the full flight. Limited profiles remain separately identified. No
+production RF sampling resolution is reduced by these benchmark changes.
