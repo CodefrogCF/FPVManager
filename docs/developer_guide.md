@@ -75,4 +75,11 @@ for the separate opt-in BKG/Rüdersdorf test build.
 
 ## Validation
 
+Developer options expose local performance recording, playback matrices,
+active GPS/Acro physics, geographic RF distance/Hold/Rescue and continuous
+flight tests, a thermal-adaptive comparison matrix and JSON comparison.
+Candidate RF packages exchange geographic hints for local revalidation,
+not terrain datasets. See [performance procedures](developer/performance.md)
+for the current matrix IDs, acceptance criteria and export limits.
+
 Follow the canonical [pre-push checks](../CONTRIBUTING.md#checks-and-builds) and [device performance procedure](developer/performance.md).

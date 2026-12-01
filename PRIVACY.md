@@ -15,7 +15,10 @@ automatically.
 
 Personal records remain until you delete them in the app or remove the
 local app data. Exports go to the destination you choose. You can
-encrypt them with a password. Unencrypted exports remain readable.
+encrypt personal backups with a password. Unencrypted exports remain readable.
+Optional developer performance exports are local JSON/CSV files that may
+include geographic positions and device/resource diagnostics; they are not
+automatically uploaded. Review them before sharing.
 On Android the app excludes its data from automatic backup and device
 transfer. On iOS, the system's device backup can include personal
 records. The app excludes its separate iOS store for maps and public

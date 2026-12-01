@@ -12,6 +12,8 @@ changes; individual revision and delivery reports are not maintained guides.
 | Understand height references | [Coordinates and heights](user/coordinates_and_heights.md) |
 | Use weather, wind and radar | [Weather](user/weather.md) |
 | Navigate and inspect information layers | [Mobility and OSINT](user/mobility_osint.md) |
+| Use graphics and automatic Android thermal adaptation | [Flight graphics](user/flight_simulation.md#graphics-quality-and-thermal-adaptation) |
+| Run and compare developer benchmarks | [Performance](developer/performance.md) |
 | Use the experimental local scene | [Scenery](user/scenery.md) |
 | Review personal data and external requests | [Privacy and permissions](user/privacy_and_permissions.md) |
 | Check map sources and rights | [Map sources](user/map_sources_and_attribution.md) |

@@ -21,18 +21,25 @@ provider generation, pause, respawn and disable guards release obsolete work;
 older messages cannot replace newer observations. Expiring a displayed result
 does not cancel a newer in-flight calculation. Timings use a monotonic clock.
 
-| Horizontal distance | Coarse points | Refinement budget | Clear-coverage gap | Minimum tier interval |
-|---|---:|---:|---:|---:|
-| 0–6 km | 256 | 384 | 16 m | 200 ms |
-| >6–15 km | 128 | 128 | 80 m | 450 ms |
-| >15–30 km | 96 | 96 | 165 m | 850 ms |
-| >30–50 km | 96 | 96 down to 64 | 300 m | 1500 ms |
+| Horizontal distance | Coarse points | Refinement budget | Clear-coverage gap | Preferred refinement gap | Minimum tier interval |
+|---|---:|---:|---:|---:|---:|
+| 0–6 km | 256 | 384 | 16 m | 16 m | 200 ms |
+| >6–15 km | 128 | 128 | 80 m | 40 m | 450 ms |
+| >15–30 km | 96 | 96 | 165 m | 82.5 m | 850 ms |
+| >30–50 km | 96 | 96 down to 64 | 300 m | 150 m | 1500 ms |
 
-Speed-dependent scheduling can lengthen these intervals. Fast near-field flight
-can fuse a full midpoint wave into the first query (511 samples near 5–6 km).
-Requests retain the 4096-position geometry bound, bounded provider-aware caches
-and four terrain tile workers. Sampling stops when a measured obstruction or
-adequate clear coverage is available. Sparse clear coverage remains uncertain.
+Speed-dependent scheduling uses estimated end-to-end pose-to-publication
+turnaround (not just terrain request time) to prioritize fresh current-pose
+profiles up to 50 km. Renderer pose capture time is carried across the bridge;
+expired captured poses cannot become fresh observations. Moving aircraft at
+12 m/s or faster emit at 200 ms cadence; slower motion uses 750 ms, with
+immediate state transitions. Urgent RF work protects publication for a bounded
+40 ms grace under rendering pressure. The per-tier point budgets and 4096-point
+bridge limit remain. Midpoint waves may be fused into the initial query
+(511 samples near 5–6 km, up to 255 near 10 km). Further refinement ranks
+relief, Fresnel margin and gap size while the current pose remains eligible.
+Preferred spacing is a target, not a guarantee. Sparse clear coverage remains
+uncertain; qualified obstruction can be accepted without full clear coverage.
 
 Profiles expire within five seconds from the captured aircraft pose, sooner if
 movement/provider changes invalidate them. Near-field position drift is bounded
@@ -81,7 +88,11 @@ Failsafe is opt-in with configured loss/recovery thresholds, delays and hysteres
 GPS Rescue uses home, configured rescue altitude/return/climb speeds, normal
 collision handling and the selected physics model. GPS Rescue handoff requires the existing fresh recovery evidence and deliberate
 pilot action; other failsafe modes retain their configured `autoRecover` option. Manual training input is explicitly labeled and resets independently of
-terrain observations.
+terrain observations. Geographic benchmark activation evidence records the actual
+observation used by the state machine, including threshold, loss duration, age
+and available modeled attenuation. It is correlated with an accepted geographic
+publication; a Fresnel-related loss need not have negative geometric clearance.
+Unmatched activation attempts do not validate the scenario.
 
 ## Checks
 
@@ -182,20 +193,29 @@ node tool/benchmarks/benchmark_scenery_rf.cjs 200
 
 CPU-only reference results are in `tool/benchmarks/reference/scenery_rf_node.json`; see [device measurement](performance.md) for full validation.
 
-### Station-local detailed terrain retention
+### Detailed terrain cache and speculative warming
 
-The decoded-tile cache retains up to 32 requested tiles within 500 m of the
-selected station (spawn or custom antenna) as a separate LRU partition within
-its existing 128-tile total cap. There is no eager network prefetch or persistent
-storage. Station moves discard the station partition; provider changes discard
-both partitions. The 120-second tile TTL, exact-coordinate interpolation,
-highest-available level checks, four tile workers and RF freshness/obstruction
-rules are unchanged. For long rays beyond 7 km, only the station-near subset is
-eligible for this cache; the moving remainder keeps native bulk sampling.
-If native availability discovery reveals finer station data, those positions
-are sampled again. The marker visibility setting does not affect retention.
+Exact-point heights use a separate 4096-entry, 30 s provider-scoped cache.
+Decoded highest-available terrain tiles use a transient 256-entry cache with
+an estimated 48 MiB resident budget and a 120 s TTL. Up to 32 entries within
+500 m of the selected station receive dedicated retention. Station changes
+clear that partition; provider changes clear both partitions. Four workers
+process the complete supported profile distance, without a 7 km path switch.
+Missing/unreadable groups and changed availability use native highest-detail
+fallback in batches of up to 32 positions, up to four waves; recheck availability
+and reject incomplete or unstable results. Providers lacking decoded access
+retain the native path. Reuse interpolates the actual requested coordinates;
+no coarse substitution or persistent tile storage is introduced.
 
-Station retention is covered by deterministic cache and interpolation tests. Compare actual cache hits and frame pacing on the same device and route.
+Speculative warming uses two actual poses to predict 0.5–2 s ahead only for
+terrain tile selection. Require measured spare frame capacity, cache headroom,
+no pending foreground/optional work and matching station/provider. At most two
+new requests per 1.2 s, no retry or native fallback, and no foreground-cache
+eviction. Foreground sampling, station/flight/provider changes and cooldown
+cancel speculative waits; provider cancellation is best-effort. Predicted
+positions never supply an authoritative assessment or failsafe input.
+See [performance diagnostics](performance.md#live-rf-performance) for counters
+and device validation.
 
 ### German terrain height diagnostic
 

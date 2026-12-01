@@ -29,6 +29,11 @@ müssen unabhängig geprüft werden.
 5. Für getrennte Video-/RC-Simulation **SIM RF profiles** auswählen. EU/CE,
    FCC und eigene Werte ändern **nur** die Simulation, nicht den Sender.
 
+Unter **Grafik** liefert festes Quality frühere hochauflösende Satellitenbilder.
+Adaptives Rendering passt die visuelle Qualität an das gewählte FPS-Ziel an;
+unter Android berücksichtigt derselbe Schalter automatisch den Thermal Status.
+Kollisionsprüfung und Funkanalyse behalten ihre eigenen Genauigkeitsregeln.
+
 Die Live-Sichtlinienanalyse unterstützt Strecken bis 50 km. Unvollständige
 Geländedaten werden als unsicher gekennzeichnet. Fehlende Kacheln können dazu
 führen, dass die Drohne weiterfliegt, obwohl die Bodenfreiheit **nicht**

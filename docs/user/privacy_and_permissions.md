@@ -104,3 +104,14 @@ Browsers can clear or evict local storage. Keep a portable personal backup
 independently of any map cache. Terms and attribution are documented in
 [sources and attribution](map_sources_and_attribution.md); controls are in the
 [user guide](../user_guide.md) and [navigation guide](mobility_osint.md).
+
+## Optional developer diagnostics
+
+Performance recording and automated benchmarks are local, opt-in tools.
+Exports may contain route and aircraft coordinates, scene and obstacle
+fingerprints, timings, hardware information and Android resource readings
+(including thermal status). Review exported JSON/CSV before sharing. RF
+candidate packages contain geographic hints and configuration identifiers,
+not raw terrain tiles. Diagnostics are not uploaded automatically. Online
+benchmarks and speculative terrain loading still contact the configured map
+and terrain providers; provider terms and offline restrictions apply.

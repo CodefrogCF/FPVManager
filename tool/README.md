@@ -19,6 +19,15 @@ text for optional arguments. Python tooling dependencies are pinned in
 
 Run the canonical [pre-push checks](../CONTRIBUTING.md#checks-and-builds).
 
+For a local comparison of recorded benchmark exports:
+
+```sh
+dart run tool/benchmarks/compare_device_exports.dart baseline.json candidate.json
+```
+
+See the [benchmark guide](../docs/developer/performance.md) for comparable
+settings, scenario gates and interpretation of raw timing deltas.
+
 ## Generation and packaging
 
 ```sh

@@ -53,6 +53,24 @@ Switch to Legacy if a particular device or configuration behaves poorly.
 The [technical validation report](../developer/performance.md)
 separates measured, synthetic and pending evidence.
 
+## Graphics quality and thermal adaptation
+
+In **Flight settings → Graphics**, choose Quality for maximum visual detail,
+Balanced for a moderate load, or Performance/Compatibility for constrained
+devices. Render scale and physics frequency are separate controls. Fixed Quality
+requests one finer SWISSIMAGE imagery level earlier, including when paused;
+actual detail depends on provider availability and tile loading. Other imagery
+providers may not support the refinement.
+
+Enable **Adaptive rendering** to use measured frame pacing with a target of
+30, 60, 90 or 120 FPS. Additional satellite imagery detail is enabled only at
+the highest adaptive tier (Quality/Balanced) with sufficient headroom. Visual
+reductions preserve RF and collision fidelity. On Android, thermal adaptation
+is automatic with the same switch: moderate status caps the target at 60 FPS,
+severe status at 30 FPS, without raising a lower target. There is no separate
+thermal switch. Fixed Quality is not automatically downgraded. The optional
+thermal cooldown in Developer benchmarks is independent of flight settings.
+
 ## Environmental wind in extended flights
 
 The wind sheet can load Open-Meteo model values for a **local** 3×3 grid.
@@ -104,8 +122,9 @@ and unknown/limited data. Blockage does not automatically mean total RC loss.
 
 A profile expires within five seconds and can become unknown sooner after rapid
 movement, missing terrain or provider changes. `?` is a passive HUD notice; it
-never starts failsafe or GPS Rescue by itself. Fast flight can combine terrain
-sampling passes while retaining the existing precision/freshness requirements.
+never starts failsafe or GPS Rescue by itself. The terrain cache reuses detailed tiles along the full supported link. Fast
+flight and long-range profiles may combine sampling passes; speculative tile
+loading never replaces observations at the actual aircraft position.
 Resident custom scenery collision meshes contribute material-dependent attenuation and estimated Fresnel obstruction. Missing relevant geometry can leave the link uncertain. BKG beta RF is available only in a locally prepared experimental test area; other German coverage remains unavailable.
 Enable Developer options and the optional Performance overlay in Settings for sampling, result age, frame and resource diagnostics. A **SIM free-space
 only** preview cannot replace a terrain observation or establish RC recovery.

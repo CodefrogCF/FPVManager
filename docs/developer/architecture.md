@@ -24,7 +24,11 @@ Typed heights are position-only, explicit absolute references or AGL. Missing/in
 
 Terrain generations invalidate old samples, picks and route calculations. Startup validates required root tiles, uses an explicit ellipsoid fallback if initialization fails and retries within finite budgets. Individual failures preserve loaded terrain and unknown heights; background samples and cancelled requests do not imply global render failure. Ground/flight modes must not invent valid clearance. See [simulation](simulation_and_collision.md), [height references](../user/coordinates_and_heights.md) and [map attribution](../user/map_sources_and_attribution.md).
 
-Aviation obstacles use a separate `fpvmanager_osint_cache` database, validated KMZ/GeoJSON and bounded viewport/category batches. Stage updates transactionally; retain committed data on failure. Nearby regions use camera-local hysteresis; terrain anchors are provider-aware. Optional models use trusted AGL, not guessed top heights. WMS imagery remains independent. Validate KMZ with `dart run tool/quality/check_obstacle_kmz.dart`; regenerate models with `python tool/data/generate_obstacle_models.py`.
+Aviation obstacles use a separate `fpvmanager_osint_cache` database, validated KMZ/GeoJSON and bounded viewport/category batches. Stage updates transactionally; retain committed data on failure. Native clients
+share the database server with a bounded SQLite busy timeout. Resolve active
+snapshot identity atomically during staging cleanup; defer failed maintenance
+and keep legacy data readable. Generated obstacle identities and geometry/content
+fingerprints support matching dataset and coverage reports across devices. Nearby regions use camera-local hysteresis; terrain anchors are provider-aware. Optional models use trusted AGL, not guessed top heights. WMS imagery remains independent. Validate KMZ with `dart run tool/quality/check_obstacle_kmz.dart`; regenerate models with `python tool/data/generate_obstacle_models.py`.
 
 The airspace checker tests horizontal polygon/multipolygon intersections, including holes and boundaries, independently of display visibility. Split antimeridian crossings; altitude/time applicability and gaps remain explicit.
 

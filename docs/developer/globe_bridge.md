@@ -88,7 +88,9 @@ retains received samples across renderer loss. Capture has a 30-minute / 4,096-s
 limit, and reset/exit ends capture. Neither simulated velocity nor a display AGL
 default is converted into a planned speed or an assumed height.
 Live radio uses `set-flight-radio-monitor` and bounded `flight-radio-position`
-events (200/400/750 ms by speed, plus mode transitions). `query-live-radio-terrain` accepts up to 4096
+events (200 ms at speeds >=12 m/s, 750 ms otherwise, plus mode transitions).
+`capturedAtMs` carries the renderer pose capture wall-clock timestamp; the
+controller derives pose age and rejects expired inputs. `query-live-radio-terrain` accepts up to 4096
 positions and returns explicitly labelled WGS84 ellipsoidal heights from the
 most-detailed available terrain (never a fixed low-LOD substitute). Exact-point
 heights are cached for 30 seconds, up to 4,096 entries, and invalidated with
@@ -96,13 +98,17 @@ the terrain provider. `set-live-radio-result` carries a monotonic revision and
 `expiresAtMs`; Flutter and the renderer both expire results within five seconds of pose capture
 or sooner if the flight outruns the sampled path.
 The live layer is independent of route radio analysis and is cleared on interruption.
-Fast flight may fuse the initial and uniform gap-refinement samples into one
-logical request (typically 511 points around 5–6 km). This consumes the existing
+Fast flight and long-range profiles may fuse initial and gap-refinement samples
+into one logical request (typically 511 points around 5–6 km, up to 255 near
+10 km). This consumes the existing
 profile budget; cached terrain tile I/O still has four workers. A partial
 refinement wave retains measured relief/Fresnel priority rather than station-first
 ordering. Observation quality/reason is independent of RC quality; uncertainty
 alone is a passive HUD hint and never initiates autonomous control. BKG beta terrain reports `TERRAIN_UNAVAILABLE` outside its prepared experimental RF height coverage. Optional `set-live-radio-diagnostics` is disabled by default and its
-HUD updates at most once per second.
+HUD updates at most once per second. See [radio scheduling and tile reuse](radio_and_rescue.md).
+`adaptive-thermal-status` carries a nullable Android thermal status (0–6);
+it applies only when adaptive rendering is active. `benchmark-rf-package`
+passes locally validated candidate hints for requalification, not terrain data.
 `navigation-focus` gates device input. Android sends
 coalesced `navigation-input` frames (forward/right/yaw/pitch/vertical in −1…1,
 reset/exit/connected booleans). Frames retain physical axes: forward/right are

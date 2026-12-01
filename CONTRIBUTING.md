@@ -77,7 +77,7 @@ without the manifest supports map caching, but not a verified offline app shell.
 ### Version updates
 
 `pubspec.yaml` is the source of truth for the application version and build
-number. Run `python tool/maintenance/bump_version.py 0.20.1` (replace the
+number. Run `python tool/maintenance/bump_version.py 0.21.0` (replace the
 example version with the next release). This increments the build number,
 generates the runtime Dart constants, updates the README and prepares the
 changelog heading. Add the actual release notes before publishing. Use
@@ -87,7 +87,10 @@ already been edited, run `python tool/maintenance/bump_version.py --sync`.
 Use the pubspec version for builds; do not override it with Flutter build-name
 or build-number flags. Commit the generated file with the other version changes.
 CI detects stale
-metadata; it does not rewrite it. Do not reuse build numbers or decrease
+metadata; it does not rewrite it. A manually inserted changelog entry must
+match the exact current `## [version]` heading; a skipped increment does not
+automatically restore the intended build number. Review all intermediate notes
+and use `--build` to correct an increasing build number where needed. Do not reuse build numbers or decrease
 published semantic versions.
 
 Scenery `minimumAppVersion` describes compatibility, not the application

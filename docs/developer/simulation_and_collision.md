@@ -67,6 +67,16 @@ automatic intermediate pillars, including aligned overlapping source decks.
 Actually mapped pylons/piers remain eligible. Ambiguous/unclassified structures
 are not inferred from imagery.
 
+### Physical geometry and rendering independence
+
+Known schematic obstacles use original source mesh BVHs and geographic
+transforms, independent of visual LOD or readiness. Source, membership and
+terrain changes invalidate affected physical records. Native collision probes
+can reuse exact stationary observations only with matching exclusions, local
+resident tile identities and the existing freshness limit. Unavailable residency
+bounds require conservative invalidation. See [performance](performance.md)
+for preparation stages, admission limits and collision-event benchmarks.
+
 ## HUD and uncertainty
 
 Analog noise is presentation only. Missing video updates may retain its previous
