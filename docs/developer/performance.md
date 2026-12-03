@@ -761,12 +761,80 @@ One repetition does not establish a reproducible optimal FPS target. Repeat
 with controlled brightness/power state, rotated order, longer sustained phases
 and at least three repetitions before claiming thermal or timing superiority.
 
+### Windows validation (v0.21.0, December 1–2, 2026)
+
+Three Windows exports contain 13 completed measured flights, all with zero
+contacts, zero reported dropped physics seconds and arrival at the requested
+range. Eleven meet the RF continuity gate. The renderer identifies an AMD
+Radeon RX 6900 XT via ANGLE/D3D11 (Chromium 158). The two continuous matrices
+share the recorded-route hash and geographic altitude envelopes, but Quality
+uses 240 Hz physics and a 2560 × 1369 render buffer; Balanced uses 120 Hz
+and 2176 × 1163. The effective dynamics fingerprints differ between these
+profiles. Do not attribute their differences to one setting alone.
+
+| Range | Quality FPS | Quality RF availability | Quality gap / publication interval | Balanced FPS | Balanced RF availability | Balanced gap / publication interval |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 km | 54.49 | 99.9618% | 0.029 / 1.076 s | 57.49 | 99.9891% | 0.008 / 1.069 s |
+| 3 km | 54.38 | 99.7915% | 0.229 / 1.601 s | 58.44 | 99.9762% | 0.025 / 1.044 s |
+| 5 km | 53.82 | 99.9235% | 0.104 / 1.314 s | 57.90 | 99.9345% | 0.225 / 1.196 s |
+| 10 km | 54.44 | 99.9963% | 0.025 / 1.151 s | 59.42 | 99.9988% | 0.008 / 1.071 s |
+
+Gaps use simulated time; publication intervals use wall time. Quality passes
+three of four cases (3 km exceeds the 1500 ms publication limit); Balanced
+passes all four. At 10 km the two runs record six invalid steps out of 162481
+and one out of 81242, respectively. No limited RF publications occur in any
+of the 13 cases. The sampled RF cache peaks at approximately 44.79 MiB and
+172 resident tiles, within the estimated 48 MiB/256-entry budget; no sampled
+fallbacks, timeouts or byte evictions are reported. Three prefetch hits are
+observed in the adaptive matrix (counter delta); no benefit is isolated.
+
+| 3 km variant | Median FPS | RF availability | Longest gap | Maximum publication interval | Imagery activity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed Quality | 50.19 | 99.7140% | 0.600 s | 1.063 s | 100% |
+| Adaptive 30 | 48.70 | 99.7855% | 0.450 s | 0.852 s | 85.1% |
+| Adaptive 60 | 50.60 | 99.7458% | 0.429 s | 1.012 s | 0% |
+| Adaptive 90 | 51.38 | 99.7359% | 0.446 s | 1.025 s | 0% |
+| Adaptive 120 | 51.22 | 99.9623% | 0.079 s | 1.042 s | 0% |
+
+All five adaptive-matrix runs have equivalent geographic plans and dynamics.
+Only fixed Quality fails RF continuity (600 ms gap). The Android adaptive
+60 multi-second stall is not reproduced here. All ten thermal preflights
+report unavailable; no thermal or cool-start conclusion is possible on
+Windows. The adaptive 60/90/120 cases spend roughly 95.5% of sampled duration
+at level 2 with no additional imagery bias activity, without a substantial
+FPS gain over fixed Quality. Investigate whether adaptation is responding to
+a cadence or presentation constraint rather than a controllable scene cost.
+
+Across the continuous matrices, median sampled CPU scene p95 falls from 13.90
+to 10.85 ms, GPU render p95 from 14.73 to 10.48 ms, and scene command count
+from 677 to 490.5. CPU and GPU intervals may overlap and must not be summed.
+The Quality buffer contains about 11.7 times as many pixels as the S25 Ultra
+Quality buffer (384 × 783); raw FPS is not a hardware ranking. Display refresh,
+presentation timing and desktop CPU identification are unavailable in these
+exports. Profile the effective presentation cadence, WebView compositor,
+scene submission and GPU work at controlled resolution, physics frequency
+and scene settings before attributing the apparent cadence plateau.
+
+Strict obstacle coverage verification remains false in all 13 cases despite
+successful infrastructure verification and zero observed hash mismatches.
+For example, Quality 10 km has 348/442 complete-near snapshots and 440/442
+near-geometry-ready snapshots; Balanced has 424/444 and 444/444 respectively.
+Physical/visual readiness, revision-pending coverage and RF continuity are
+separate outcomes. Zero contacts do not prove absence of missing geometry.
+Keep collision readiness conservative and investigate visual chunk backlog
+without reducing protected physical coverage.
+
+These are single-repetition observations; caches carry over and desktop
+thermal telemetry is unavailable. Sources: local exports
+`fpv-performance-1796163635788.json`, `fpv-performance-1796167823832.json`
+and `fpv-performance-1796170257174.json`.
+
 ### Remaining validation
 
 Repeat the failing adaptive 60 and S25 Ultra 10 km cases, manual fast turns and
 mountain approaches, targeted contacts and Hold/Rescue cases. Exercise 20/50 km
 event scenarios where a candidate qualifies; report skips honestly. Repeat
-Windows/browser checks, real-telemetry calibration and sustained memory/thermal
+controlled Windows/browser checks, real-telemetry calibration and sustained memory/thermal
 tests separately. Store intentionally retained data under
 `tool/benchmarks/reference/` only with provenance and applicable rights; private
 exports stay local. Report failed and unrun tests as such.

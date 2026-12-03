@@ -64,6 +64,7 @@
 - Expand deterministic JavaScript, Flutter and browser regression coverage for streaming, geometry fidelity, collision, RF, scheduling, storage and lifecycle behavior.
 - Consolidate the user and developer documentation, including the [performance and validation guide](docs/developer/performance.md) and [radio and rescue guide](docs/developer/radio_and_rescue.md). Retain dated benchmark reference evidence separately from current procedures and acceptance criteria.
 - Device validation on v0.20.67 completed 18 continuous/thermal benchmark flights without contacts, with 15 meeting the strict RF continuity criteria. The S22 passed all four continuous distances, reaching 99.331% valid simulated time at 10 km (68.988% on v0.20.60); both devices used 255 samples at the 10 km checkpoint with no limited publications. The S25 Ultra narrowly missed the 10 km interruption limit with power saving observed. Both adaptive 60 FPS thermal cases exhibited multi-second RF gaps; further investigation remains open. See the [device evidence](docs/developer/performance.md#device-acceptance-and-retained-evidence).
+- Windows validation on v0.21.0 completed 13 additional continuous/adaptive flights without contacts or dropped physics time; 11 met the RF gate. Both 10 km cases exceeded 99.99% RF availability (Quality/240 Hz and Balanced/120 Hz). All four adaptive targets passed RF continuity; desktop thermal telemetry was unavailable. Rendering cadence and strict obstacle coverage remain under investigation.
 
 ## [0.20.0] - 2026-11-28
 
