@@ -36,6 +36,7 @@
             if(!Number.isFinite(input[key])||Math.abs(input[key])>limit)throw Error('Invalid scenery '+key);
             config[key]=input[key];
         }
+        if(input.surveyEnu===true)config.surveyEnu=true;
         return config;
     }
 
@@ -51,10 +52,20 @@
 
     // Positive degrees: clockwise around the local ENU up axis. Model rotation
     // is independent of glTF up-axis correction handled by Cesium's Model.
+    function enuFrame(C, value) {
+        const origin=C.Cartesian3.fromDegrees(value.longitude,value.latitude,value.ellipsoidHeightM??value.heightM);
+        if(!value.surveyEnu)return C.Transforms.eastNorthUpToFixedFrame(origin);
+        // Geodetic ENU at longitude/latitude, independent of anchor height.
+        // Cesium's normal evaluated at the elevated ECEF point is not exactly
+        // the ellipsoid normal at the geodetic latitude (or at the poles).
+        const lon=value.longitude*Math.PI/180,lat=value.latitude*Math.PI/180,
+            sl=Math.sin(lon),cl=Math.cos(lon),sp=Math.sin(lat),cp=Math.cos(lat);
+        return C.Matrix4.fromRotationTranslation(C.Matrix3.fromRowMajorArray([
+            -sl,-sp*cl,cp*cl, cl,-sp*sl,cp*sl, 0,cp,sp]),origin);
+    }
     function modelMatrix(Cesium, input) {
         const value = normalize(input);
-        const origin = Cesium.Cartesian3.fromDegrees(value.longitude, value.latitude, value.ellipsoidHeightM);
-        const enu = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
+        const enu = enuFrame(Cesium,value);
         const rotation = Cesium.Matrix4.fromRotationTranslation(
             value.pitchDeg||value.rollDeg?Cesium.Matrix3.fromRowMajorArray(rotationMatrix(value)):
                 Cesium.Matrix3.fromRotationZ(-Cesium.Math.toRadians(value.rotationDeg)));
@@ -198,5 +209,5 @@
         if(value.clipTerrain!==undefined&&typeof value.clipTerrain!=='boolean')throw Error('Invalid terrain replacement switch');
         return {alignment,heightOffsetM,bkgHeightOffsetM,buildingRegions:normalizeRegions(value.buildingRegions,alignment),terrainRegions:normalizeRegions(value.terrainRegions,alignment),replaceBuildings:value.replaceBuildings===true,clipTerrain:value.clipTerrain===true};
     }
-    return {DEFAULT, STORAGE_KEY, normalize, rotationMatrix, modelMatrix, apply, transformed, exportDocument, nudge,fitControlPoints,localPoint,offset,normalizeRegions,normalizeEdit,projectFootprint};
+    return {DEFAULT, STORAGE_KEY, normalize, rotationMatrix, enuFrame, modelMatrix, apply, transformed, exportDocument, nudge,fitControlPoints,localPoint,offset,normalizeRegions,normalizeEdit,projectFootprint};
 });

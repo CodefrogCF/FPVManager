@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -276,6 +277,46 @@ void main() {
       }
     },
   );
+  test('survey provenance changes require a new package revision', () async {
+    final original = await File(
+      'test/fixtures/scenery/survey_open_wall.fpvscenery',
+    ).readAsBytes();
+    final package = await decodeSceneryPackage(original);
+    final entries = readSceneryZip(original);
+    final raw = jsonDecode(utf8.decode(entries['manifest.json']!)) as Map;
+    raw['scenery']['extensions']['survey']['producer']['version'] = '1.1.0';
+    entries['manifest.json'] = Uint8List.fromList(utf8.encode(jsonEncode(raw)));
+    final conflict = await decodeSceneryPackage(writeSceneryZip(entries));
+    raw['revision'] = 2;
+    entries['manifest.json'] = Uint8List.fromList(utf8.encode(jsonEncode(raw)));
+    final update = await decodeSceneryPackage(writeSceneryZip(entries));
+    final db = FpvDatabase(NativeDatabase.memory()), store = MemoryStore();
+    final c = SceneryCatalogController(
+      repository: SceneryRepository(db),
+      storage: store,
+      loadBundled: () async => '{"schemaVersion":1,"sceneries":[]}',
+      canSend: () => true,
+      send: (_) async => {},
+    );
+    try {
+      await c.importPackage(package, replace: false);
+      await expectLater(
+        c.importPackage(conflict, replace: true),
+        throwsStateError,
+      );
+      await c.importPackage(update, replace: true);
+      final stored = (await c.definitions()).single;
+      expect(
+        stored.toJson()['extensions']['survey']['producer']['version'],
+        '1.1.0',
+      );
+      expect(packageInfo(stored)?['revision'], 2);
+    } finally {
+      c.dispose();
+      await c.storageSettled;
+      await db.close();
+    }
+  });
   test('remote import accepts only HTTPS without credentials or fragment', () {
     expect(
       SceneryPackageFiles.validateRemoteUrl(

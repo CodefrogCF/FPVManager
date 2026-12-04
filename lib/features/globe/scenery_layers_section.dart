@@ -403,6 +403,7 @@ class _SceneryLayersSectionState extends State<SceneryLayersSection> {
                         generateCollider: controller.generateSceneryCollider,
                         saveCollision: controller.saveSceneryCollision,
                         saveReplacement: controller.saveSceneryReplacement,
+                        restoreSurvey: controller.restoreSurveyScenery,
                         align: (id) =>
                             controller.alignScenery(id: id, german: german),
                         save: (manifest, create) async {
@@ -578,12 +579,19 @@ class _SceneryLayersSectionState extends State<SceneryLayersSection> {
                   : 'Last contact: triangle ${(item['lastHit'] as Map)['triangle']}',
             ),
           if (controller.developerMenusEnabled &&
+              item['surveyPositioning'] == null &&
               item['heightAlignmentMode'] == 'fixed' &&
               item['effectiveAlignment'] is Map)
             Text(
               german
                   ? 'Höhenbezug: manuell kalibriert (Workbench; nicht vermessen) · Basisanker: ${(item['baseAnchorHeightM'] as num).toStringAsFixed(2)} m · Versatz: ${((item['appliedHeightOffsetM'] as num?) ?? 0).toStringAsFixed(2)} m · wirksamer Anker: ${((item['effectiveAlignment'] as Map)['ellipsoidHeightM'] as num).toStringAsFixed(2)} m'
                   : 'Height: manual workbench calibration (not surveyed) · Base anchor: ${(item['baseAnchorHeightM'] as num).toStringAsFixed(2)} m · Offset: ${((item['appliedHeightOffsetM'] as num?) ?? 0).toStringAsFixed(2)} m · Effective anchor: ${((item['effectiveAlignment'] as Map)['ellipsoidHeightM'] as num).toStringAsFixed(2)} m',
+            ),
+          if (item['surveyPositioning'] is Map)
+            Text(
+              german
+                  ? 'Survey (absolut, WGS84): ${item['surveyPositioning']['state']} · Maßstab ${item['effectiveAlignment']['scale']} · Quell-CRS ${item['surveyPositioning']['sourceReference']['horizontalCrs']} / ${item['surveyPositioning']['sourceReference']['verticalDatum']} · Genauigkeit: ${item['surveyPositioning']['accuracy']['method']} (Erstellerangabe)'
+                  : 'Survey (absolute, WGS84): ${item['surveyPositioning']['state']} · Scale ${item['effectiveAlignment']['scale']} · Source CRS ${item['surveyPositioning']['sourceReference']['horizontalCrs']} / ${item['surveyPositioning']['sourceReference']['verticalDatum']} · Accuracy: ${item['surveyPositioning']['accuracy']['method']} (producer reported)',
             ),
           if (controller.developerMenusEnabled &&
               item['groundHeightM'] is num &&
@@ -807,7 +815,9 @@ class _SceneryLayersSectionState extends State<SceneryLayersSection> {
                 icon: const Icon(Icons.location_on_outlined),
                 label: Text(german ? 'Auf Karte zeigen' : 'Show on map'),
               ),
-              if (controller.developerMenusEnabled && item['remote'] != true)
+              if (controller.developerMenusEnabled &&
+                  item['remote'] != true &&
+                  item['surveyPositioning'] == null)
                 TextButton.icon(
                   onPressed: enabled ? () => _editScenery(item, german) : null,
                   icon: const Icon(Icons.tune),

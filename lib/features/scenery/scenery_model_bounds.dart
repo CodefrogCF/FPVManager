@@ -12,7 +12,10 @@ Map<String, dynamic> transformedSceneryBounds(
   }
   final lon = (a['longitude'] as num) * math.pi / 180,
       lat = (a['latitude'] as num) * math.pi / 180;
-  final height = (a['heightM'] as num).toDouble() + (terrainHeightM ?? 0);
+  final survey = (doc['extensions'] as Map?)?['survey'] != null;
+  final height =
+      (a['heightM'] as num).toDouble() +
+      (a['reference'] == 'TERRAIN_RELATIVE' ? (terrainHeightM ?? 0) : 0);
   final sl = math.sin(lon),
       cl = math.cos(lon),
       sp = math.sin(lat),
@@ -26,7 +29,9 @@ Map<String, dynamic> transformedSceneryBounds(
   ];
   // Cesium builds ENU from the geodetic normal of the ECEF anchor, including
   // its height, rather than using the latitude's zero-height normal directly.
-  final normal = [origin[0], origin[1], origin[2] / (1 - e2)];
+  final normal = survey
+      ? [cp * cl, cp * sl, sp]
+      : [origin[0], origin[1], origin[2] / (1 - e2)];
   final normalLength = math.sqrt(
     normal.fold<double>(0, (sum, v) => sum + v * v),
   );

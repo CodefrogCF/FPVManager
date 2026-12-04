@@ -12,6 +12,7 @@ import 'scenery_alignment_edit.dart';
 import 'scenery_collision_import.dart';
 import 'scenery_replacement.dart';
 import 'scenery_package.dart';
+import 'scenery_survey.dart';
 
 typedef SceneryCommand = Future<Map<String, dynamic>> Function(
   Map<String, dynamic> command,
@@ -209,6 +210,21 @@ final class SceneryCatalogController {
     }
   });
 
+  Future<Map<String, dynamic>> restoreSurveyAlignment(
+    SceneryManifest expected,
+  ) => _serial(() async {
+    final current = (await _database(repository.list))
+        .where((m) => m.id == expected.id)
+        .firstOrNull;
+    if (current == null ||
+        jsonEncode(current.toJson()) != jsonEncode(expected.toJson())) {
+      throw StateError('Scenery changed. Reopen management settings.');
+    }
+    if (!canSend()) throw StateError('Renderer unavailable');
+    await _database(() => repository.update(restoreSurveyPlacement(current)));
+    return _synchronize();
+  });
+
   Future<Map<String, dynamic>> saveReplacement(
     SceneryManifest expected,
     Object? replacement,
@@ -221,6 +237,15 @@ final class SceneryCatalogController {
       throw StateError('Scenery changed. Reopen replacement settings.');
     }
     final next = configureSceneryReplacement(current, replacement);
+    final doc = next.toJson();
+    final survey = (doc['extensions'] as Map?)?['survey'] as Map?;
+    final settings = doc['replacement'] as Map?;
+    if (survey != null &&
+        settings != null &&
+        ['terrain', 'buildings'].any((k) => settings[k]['enabled'] == true)) {
+      validateSurveyPackagePlacement(doc, survey);
+    }
+
     await _database(() async {
       if (!canSend()) {
         throw StateError('Stop navigation before changing replacement regions');
@@ -409,12 +434,16 @@ final class SceneryCatalogController {
       final sameAssets =
           jsonEncode(old.toJson()['assets']) ==
           jsonEncode(next.toJson()['assets']);
+      final sameSurvey =
+          jsonEncode((old.toJson()['extensions'] as Map?)?['survey']) ==
+          jsonEncode((next.toJson()['extensions'] as Map?)?['survey']);
       if (oldInfo == null) {
         // A backup made before/after exporting an original local definition
         // may have no package revision. Restore matching assets only and keep
         // the local definition, rather than replacing an unrelated scenery.
         if (package.metadataOnly ||
             !sameAssets ||
+            !sameSurvey ||
             !old.assets.every((a) => a.provider == 'managed') ||
             jsonEncode(old.toJson()['source']) !=
                 jsonEncode(next.toJson()['source'])) {
@@ -436,12 +465,14 @@ final class SceneryCatalogController {
         final upgradeReference =
             oldInfo['metadataOnly'] == true &&
             !package.metadataOnly &&
-            sameAssets;
+            sameAssets &&
+            sameSurvey;
         // Restore missing bytes at the same revision without overwriting local alignment edits.
         final repair =
             !package.metadataOnly &&
             oldInfo['metadataOnly'] != true &&
             sameAssets &&
+            sameSurvey &&
             oldInfo['redistributionAllowed'] ==
                 packageInfo(next)?['redistributionAllowed'];
         if (package.revision < oldRevision ||
@@ -569,6 +600,11 @@ final class SceneryCatalogController {
       _serial(() async {
         final manifest = (await _database(repository.list))
             .firstWhere((m) => m.id == id);
+        if ((manifest.toJson()['extensions'] as Map?)?['survey'] != null) {
+          throw StateError(
+            'Use absolute survey alignment instead of legacy offsets',
+          );
+        }
         if (!canSend()) throw StateError('Renderer unavailable');
         final reset = _defaults[id]?.toJson()['extensions'] as Map?;
         final base = reset?['cesium'] as Map?;

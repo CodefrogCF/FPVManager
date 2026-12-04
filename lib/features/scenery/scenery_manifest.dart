@@ -6,6 +6,7 @@ import 'scenery_model_bounds.dart';
 import 'scenery_storage.dart';
 import 'scenery_replacement.dart';
 import 'scenery_tileset_options.dart';
+import 'scenery_survey.dart';
 
 /// Application-independent scenery definition. Provider-specific calibration
 /// stays in extensions; asset bytes and runtime readiness never enter the DB.
@@ -174,6 +175,20 @@ final class SceneryManifest {
         doc['replacement'],
         anchor,
       );
+    }
+    if (extensions?.containsKey('survey') == true) {
+      final required = parseSceneryVersion(surveyMinimumAppVersion);
+      final declared = parseSceneryVersion(doc['minimumAppVersion']);
+      for (var i = 0; i < required.length; i++) {
+        if (declared[i] < required[i]) {
+          throw const FormatException(
+            'Survey requires a newer minimumAppVersion',
+          );
+        }
+        if (declared[i] > required[i]) break;
+      }
+      final ext = extensions!;
+      ext['survey'] = validateScenerySurvey(ext['survey'], doc);
     }
     if (assets.any((a) => a.model != null)) {
       final modelBounds = transformedSceneryBounds(doc);

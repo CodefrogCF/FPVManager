@@ -3,6 +3,7 @@ import '../../core/models/application_version.dart';
 import 'scenery_alignment_edit.dart';
 import 'scenery_manifest.dart';
 import 'scenery_storage.dart';
+import 'scenery_survey.dart';
 import 'scenery_tileset_options.dart';
 
 // Legacy name for the generated runtime application version.
@@ -73,13 +74,17 @@ final class SceneryAssetProviders {
         });
         continue;
       }
+      final survey = extensions?['survey'] as Map?;
+      if (survey != null) {
+        reason = surveyPlacementConflict(doc);
+      }
       final lods = extensions?['lods'] as Map?;
       final variantIds = <Object?>{
         if (lods != null)
           for (final levels in lods.values) ...(levels as Map).values,
       };
       if (!_compatible(doc['minimumAppVersion'] as String)) {
-        reason = 'A newer application version is required';
+        reason ??= 'A newer application version is required';
       }
       final resolved = <String, String>{};
       for (final asset in manifest.assets) {
@@ -114,7 +119,11 @@ final class SceneryAssetProviders {
               ((doc['visibility'] as Map)['unloadRadiusM'] as num).toDouble(),
             )
           : doc['bounds'];
-      final options = ((doc['extensions'] as Map?)?['cesium'] as Map?) ?? {};
+      final rawOptions = extensions?['cesium'];
+      final options = rawOptions is Map ? rawOptions : const {};
+      if (rawOptions != null && rawOptions is! Map) {
+        reason ??= 'Invalid scenery placement extension';
+      }
       if ((pose['pitchDeg'] != 0 || pose['rollDeg'] != 0) &&
           (options['heightCalibration'] != null ||
               options['terrainCertificate'] != null)) {
@@ -144,6 +153,7 @@ final class SceneryAssetProviders {
       ];
       final alignment = {
         'schemaVersion': 1,
+        if (survey != null) 'surveyEnu': true,
         'longitude': anchor['longitude'],
         'latitude': anchor['latitude'],
         'ellipsoidHeightM': anchor['reference'] == 'TERRAIN_RELATIVE'
@@ -166,7 +176,24 @@ final class SceneryAssetProviders {
           'attribution': source['attribution'],
           'enabled': manifest.enabled,
           'heightDatum': 'WGS84 ellipsoid',
-          if (doc['replacement'] != null) 'replacement': doc['replacement'],
+          if (doc['replacement'] != null &&
+              (survey == null || surveyPlacementIsOriginal(doc, survey)))
+            'replacement': doc['replacement'],
+          if (survey != null) ...{
+            'surveyPositioning': {
+              'anchor': survey['anchor'],
+              'sourceReference': survey['sourceReference'],
+              'accuracy': survey['accuracy'],
+              'localFrame': survey['localFrame'],
+            },
+            'heightOffsetM': 0,
+            'bkgHeightOffsetM': 0,
+            'requireGroundCalibration': false,
+            'replaceBuildings': false,
+            'clipTerrain': false,
+            'buildingRegions': <Object>[],
+            'terrainRegions': <Object>[],
+          },
           'alignment': alignment,
           if (anchor['reference'] == 'TERRAIN_RELATIVE') ...{
             'heightAlignmentMode': 'terrain',
@@ -254,6 +281,24 @@ final class SceneryAssetProviders {
               {'collisionAsset', 'collisionAssets'}.contains(key),
         ),
       );
+      if (survey != null) {
+        if (doc['replacement'] == null ||
+            !surveyPlacementIsOriginal(doc, survey)) {
+          ready.last.remove('replacement');
+        }
+        // Do not propagate untrusted legacy placement fields.
+        for (final key in [
+          'groundReferenceLocalUp',
+          'heightCalibration',
+          'terrainCertificate',
+          'terrainCertificates',
+          'terrainUnderlay',
+          'draftBuildingFootprintLocal',
+        ]) {
+          ready.last.remove(key);
+        }
+        ready.last['heightAlignmentMode'] = 'fixed';
+      }
       final baseAlignment =
           (doc['extensions'] as Map?)?['bundledAlignment'] as Map?;
       final changedPlacement =

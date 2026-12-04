@@ -1,11 +1,11 @@
-# FPVManager scenery package format 1 (.fpvscenery)
+# FPVScenery interchange format (.fpvscenery)
 
 Status: experimental format. This specification is
 published with the repository; no external service is required to use it.
 
 ## Scope and container
 
-A package is a single ZIP32 archive, named `<id>.fpvscenery`. Version 1 uses
+A package is a single ZIP32 archive, named `<id>.fpvscenery`. Versions 1 and 2 use
 **STORE (method 0) only**. ZIP encryption, ZIP64, split archives, directory
 entries, symlinks, extra fields, comments, data descriptors, prefixes, gaps and
 trailing bytes are unsupported. Local headers must agree with central headers;
@@ -39,7 +39,7 @@ The root `manifest.json` is UTF-8 JSON. Required keys:
 | Field | Type / constraint |
 | --- | --- |
 | `format` | literal `fpvmanager-scenery` |
-| `version` | integer `1` (container/manifest version) |
+| `version` | integer `1` (legacy) or `2` (survey interchange) |
 | `revision` | integer 1–2147483647 (publisher-controlled revision of this scenery ID) |
 | `metadataOnly` | boolean |
 | `redistributionAllowed` | boolean, must be true for a complete package |
@@ -95,14 +95,86 @@ resource validation cannot establish that meshes represent the same real object.
 The renderer loads only the chosen model for each base. The collision geometry
 is not changed. Per-preset texture quality is encoded in the alternative GLBs.
 
-Portable extensions are restricted to the managed LOD map and numeric alignment
-opacity. Arbitrary runtime Cesium extensions, provider-specific underlays and
+Portable extensions are restricted to the managed LOD map, numeric alignment
+opacity and the version-2 survey contract below. Arbitrary runtime Cesium extensions, provider-specific underlays and
 terrain calibration certificates are not imported/exported; they may reference
 unlicensed resources and require independent calibration. The explicit
 `replacement` configuration is preserved. The importer attaches locally stored
 `extensions.package` metadata (revision, redistribution permission,
 metadata-only status, and optional bounded base64 PNG preview). It is not
 necessary to include this local metadata in the archive.
+
+### Survey interchange (package version 2, survey extension version 1)
+
+The shared contract for ScanManager and compatible producers reuses the same
+ZIP32 STORE container, asset keys, checksum validation, resource budgets,
+canonical GLB/FPC importers and scenery schema version 1. Legacy packages
+remain version 1. Version 2 requires `scenery.extensions.survey`; version 1
+must not contain it. Unknown package or survey versions are rejected rather
+than silently dropping survey metadata. Set `minimumAppVersion` to at least
+`0.21.1` for version 2. Old importers reject version 2 explicitly.
+
+The exporter must transform reconstructed coordinates to the local metric
+ENU frame at an absolute WGS84 ellipsoid anchor before building assets. Use
+EPSG:4979 longitude/latitude/ellipsoid height and EPSG:4978 ECEF as appropriate;
+source CRS and vertical datum are recorded separately. Use the existing
+canonical GLB axis mapping (glTF X = north, Y = up, Z = east) and FPC ENU
+coordinates. Do not apply the source transform a second time in FPVManager.
+Package placement must match the original survey anchor, scale 1 and zero
+heading/pitch/roll. Local alignment edits retain survey provenance but must be
+reset to the original metric placement before re-exporting a survey package.
+
+`scenery.extensions.survey` has the following closed, versioned fields:
+
+| Field | Contract |
+| --- | --- |
+| `version` | integer `1` |
+| `producer` | `application`, `version`, `reconstructionId`, `method`: nonempty strings, max 256 characters each |
+| `sourceReference` | `horizontalCrs`, `verticalDatum`, `transformation`: nonempty strings, max 2048 characters each; identify CRS/vertical reference and applied operation or calibration |
+| `anchor` | original `longitude`, `latitude`, `heightM`, `reference: WGS84_ELLIPSOID` |
+| `localFrame` | literal `ENU_METRES` |
+| `accuracy` | `method`: `unverified`, `estimated`, or `checkpoints`; optional `horizontalRmseM`, `verticalRmseM` (0–10000), `controlPointCount` (integer 0–1000000). `unverified` cannot claim RMSE; `checkpoints` requires both RMSE values and at least 3 independently checked points (reported as `controlPointCount`) |
+| `coverage` | nonempty list of geographic polygons |
+| `noData` | list of known missing/unreliable survey polygons; may lie within coverage |
+| `replacementRegions` | object with independent `terrain`, `buildings`, `imagery` polygon lists |
+| `resources` | optional entries `terrainVisual`, `terrainCollision`, `orthophotoVisual`, each a declared managed base asset ID |
+
+Polygons use open rings of 3–64 `[longitude, latitude]` vertices, at most 24
+polygons per list, with the existing local replacement distance (1 km from
+anchor), area (1–250000 m²) and self-intersection constraints. Winding is
+normalized. Duplicate polygons are rejected. Candidate replacement polygons
+must exactly match a declared coverage polygon (cyclic vertex order is
+irrelevant) and must not overlap even the bounding box of any no-data polygon.
+This deliberately conservative rule may require producers to subdivide
+coverage; it does not implement arbitrary polygon subtraction. Larger surveys
+must be split into bounded local packages for now.
+
+Terrain resources are canonical GLB ground meshes and independent FPC assets;
+the orthophoto reference is a base GLB with at least one embedded texture (it
+may be the same ground mesh). These are not raw DEM/GeoTIFF or imagery-tile
+providers. Terrain replacement candidates require both terrain resource
+references; imagery candidates require the orthophoto reference. Collision
+references must occur in `collision.assetIds`. Existing managed LOD maps and
+material assumptions remain supported. Survey coverage and candidate masks are
+metadata, not a certificate of reconstructed geometry or survey accuracy.
+Existing explicit active building/terrain replacement is allowed only for
+matching declared candidate polygons, no feature-ID masks, and enabled
+collision. Imagery replacement is not activated by this contract. Survey
+metadata is preserved in the catalog, backups and portable re-export;
+imported scenery is still initially disabled. No automatic datum conversion,
+coverage clipping, terrain provider replacement or imagery compositing is
+performed by this format extension.
+
+Shared synthetic fixtures (CC0 geometry, not actual ScanManager exports):
+[open wall](../../test/fixtures/scenery/survey_open_wall.fpvscenery) and
+[textured terrain with LOD and separate collision](../../test/fixtures/scenery/survey_textured_terrain.fpvscenery).
+The existing offline conversion pipeline generates both using
+`python tool/scenery/conversion/survey_fixtures.py <empty-output-directory>`.
+Copy these fixtures and this contract to the producer application's validation
+suite; use the same asset hashes, coordinate frame and version rules. The
+FPVManager Dart tests cover import/export and rejection cases. A passing
+producer-side suite and a measured real-world ScanManager reconstruction are
+separate integration requirements, not established by synthetic fixtures.
 
 ### Metadata-only packages
 
@@ -189,3 +261,49 @@ finite and in the inclusive 0–100 dB or dB/m range respectively. Unknown field
 invalid values and RF declarations on visual assets are rejected. A material
 classification applies to one complete collision mesh. These settings are
 simulation assumptions, not measured RF data. See [RF analysis](radio_and_rescue.md).
+
+### Absolute survey positioning and local calibration
+
+Survey extension v1 describes an already calibrated, local metric ENU asset
+set. The package anchor is a WGS84 ellipsoidal position (EPSG:4979); the
+runtime does not interpret the source vertical datum as an additional offset.
+The source CRS, vertical datum and producer accuracy are retained as evidence,
+not as runtime transformation instructions. The canonical GLB basis is
+X=north, Y=up, Z=east; Cesium's pinned Y-up/Z-forward correction maps it to
+ENU exactly once. FPC is already ENU. Local vertex offsets and node transforms
+remain part of the assets; no centering on a bounding box or terrain is applied.
+
+For survey geometry the renderer and editor use the geodetic ENU basis at the
+anchor longitude/latitude, not the ellipsoid normal evaluated at an elevated
+ECEF point. This matches the CPU collision/RF transform and the Dart bounds
+calculation. A terrain provider switch cannot change a survey's absolute
+anchor, scale or orientation. Collision readiness and replacement seam checks
+still depend on the existing terrain safety policy. A mismatch between base
+terrain and survey surfaces can remain visible; automatic terrain/imagery
+replacement is a separate capability, not an implied datum correction.
+
+The existing alignment editor permits optional local absolute translation,
+heading/pitch/roll and uniform scale corrections. The original survey anchor
+and metadata are retained; the management page identifies manual overrides and
+provides **Restore survey placement**. This restores the original unit scale,
+zero rotation and absolute anchor, while preserving assets, opacity and enabled
+state. Geographic replacement settings are removed when the pose changes or
+is restored; review and explicitly configure them again. Producer RMSE is not
+a measurement of the manually adjusted pose. The legacy terrain-relative and
+provider-specific height offset workflow is unavailable for survey packages;
+legacy non-survey scenery retains its existing calibration workflow.
+Noncanonical placements must be restored before portable v2 export. Native
+remote 3D Tiles corrections are not part of this local ENU survey contract.
+
+The shared synthetic reference `test/fixtures/scenery/survey_positioning_reference.json`
+contains independent PROJ topocentric inverse coordinates, nonzero local
+origins, known 10/20/6 m dimensions, elevated, high-latitude and antimeridian
+anchors. Regenerate with `python tool/scenery/conversion/survey_positioning_fixtures.py`
+using the existing conversion dependencies. The Node test compares actual
+Cesium axis correction and matrices against the references (1 micrometre
+ECEF/distance tolerance), collision inverse transform (10 micrometres), and
+provider-switch/preview/restore behavior. The Dart test checks bounds and
+package placement with the same reference data. These tolerances quantify
+numerical import-transform error only; they do not quantify photogrammetry
+accuracy, GPU precision, source datum conversion accuracy or base-terrain
+alignment. Independent physical survey checkpoint validation remains required.

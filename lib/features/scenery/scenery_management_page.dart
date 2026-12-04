@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'scenery_manifest.dart';
+import 'scenery_alignment_edit.dart';
+import 'scenery_survey.dart';
 import 'scenery_model_import.dart';
 import 'scenery_import_files.dart';
 import 'scenery_tileset_dialog.dart';
@@ -34,11 +36,13 @@ class SceneryManagementPage extends StatefulWidget {
     this.saveReplacement,
     this.importPackage,
     this.exportPackage,
+    this.restoreSurvey,
   });
   final Future<List<SceneryManifest>> Function() load, templates;
   final Future<void> Function(SceneryManifest manifest, bool create) save;
   final Future<void> Function(String id) remove;
   final bool german;
+  final Future<void> Function(SceneryManifest)? restoreSurvey;
   final Future<void> Function(SceneryPackage, bool)? importPackage;
   final Future<Uint8List> Function(String, bool, bool, int)? exportPackage;
   final Future<void> Function(SceneryManifest, PreparedSceneryModel)?
@@ -110,6 +114,65 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
     final error = _error;
     await _load();
     if (mounted && error != null) setState(() => _error = error);
+  }
+
+  Future<void> _restoreSurvey(SceneryManifest item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          t('Survey-Ausrichtung zurücksetzen?', 'Restore survey placement?'),
+        ),
+        content: Text(
+          t(
+            'Der ursprüngliche Anker, Maßstab und die Ausrichtung werden wiederhergestellt. Ersatzflächen müssen erneut geprüft werden.',
+            'Restore the original anchor, scale and orientation. Replacement regions must be reviewed again.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t('Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('Wiederherstellen', 'Restore')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.restoreSurvey!(item);
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error.toString();
+        });
+      }
+    }
+  }
+
+  String _surveySummary(SceneryManifest item) {
+    final doc = item.toJson();
+    final survey = (doc['extensions'] as Map?)?['survey'] as Map?;
+    if (survey == null) return '';
+    final a = survey['anchor'] as Map, accuracy = survey['accuracy'] as Map;
+    final reference = survey['sourceReference'] as Map;
+    final original = surveyPlacementIsOriginal(doc, survey);
+    return '${t('Survey-Anker', 'Survey anchor')}: ${a['latitude']}, ${a['longitude']} · ${a['heightM']} m WGS84'
+        '\n${reference['horizontalCrs']} · ${reference['verticalDatum']} · ${t('Erstellerangabe', 'Producer reported')}: ${accuracy['method']}'
+        '${accuracy['horizontalRmseM'] == null ? '' : ' · H RMSE ${accuracy['horizontalRmseM']} m'}'
+        '${accuracy['verticalRmseM'] == null ? '' : ' · V RMSE ${accuracy['verticalRmseM']} m'}'
+        '${accuracy['controlPointCount'] == null ? '' : ' · n=${accuracy['controlPointCount']}'}'
+        '\n${original ? t('Originalposition', 'Original placement') : t('Manuelle Korrektur; Quellgenauigkeit gilt nicht für diese Position.', 'Manual override; source accuracy does not describe this placement.')}'
+        '${surveyPlacementConflict(doc) == null ? '' : '\n${surveyPlacementConflict(doc)}'}';
   }
 
   Future<void> _align(String? id) async {
@@ -460,6 +523,7 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
       final item = package.manifest, source = item.toJson()['source'] as Map;
       final exists = _items.any((m) => m.id == item.id);
       final preview = packageInfo(item)?['previewPng'];
+      final survey = (item.toJson()['extensions'] as Map?)?['survey'] as Map?;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -483,6 +547,30 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
                 Text('${source['author']} · ${source['license']}'),
                 Text('${source['attribution']}'),
                 if (source['url'] != null) Text('${source['url']}'),
+                if (survey != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    t('Georeferenzierte Vermessung', 'Georeferenced survey'),
+                  ),
+                  Text(
+                    '${survey['producer']['application']} · ${survey['producer']['version']}',
+                  ),
+                  Text(
+                    '${survey['sourceReference']['horizontalCrs']} · ${survey['sourceReference']['verticalDatum']}',
+                  ),
+                  Text(
+                    t(
+                      'Genauigkeitsangaben des Erstellers sind nicht unabhängig bestätigt.',
+                      'Producer accuracy metadata is not independently verified.',
+                    ),
+                  ),
+                  Text(
+                    t(
+                      'Abdeckung: ${survey['coverage'].length}; No-Data: ${survey['noData'].length}',
+                      'Coverage regions: ${survey['coverage'].length}; no-data: ${survey['noData'].length}',
+                    ),
+                  ),
+                ],
                 Text(
                   package.metadataOnly
                       ? t(
@@ -711,7 +799,7 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
               ),
             ),
           ),
-        for (final item in _items)
+        for (final item in _items) ...[
           ListTile(
             title: Text(item.name),
             subtitle: Text(
@@ -765,6 +853,33 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
               ],
             ),
           ),
+          if ((item.toJson()['extensions'] as Map?)?['survey'] != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_surveySummary(item)),
+                  if (widget.restoreSurvey != null &&
+                      (!surveyPlacementIsOriginal(
+                            item.toJson(),
+                            item.toJson()['extensions']['survey'] as Map,
+                          ) ||
+                          surveyPlacementConflict(item.toJson()) != null))
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _restoreSurvey(item),
+                      icon: const Icon(Icons.restore),
+                      label: Text(
+                        t(
+                          'Survey-Position zurücksetzen',
+                          'Restore survey placement',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ],
     ),
   );
@@ -877,6 +992,11 @@ class _SceneryDefinitionDialogState extends State<_SceneryDefinitionDialog> {
         number('unloadRadiusM'),
       );
       final previous = _template.toJson();
+      if (widget.existing != null &&
+          (previous['extensions'] as Map?)?['survey'] != null &&
+          _reference != 'WGS84_ELLIPSOID') {
+        throw const FormatException('Survey calibration must remain absolute');
+      }
       final moved =
           ['longitude', 'latitude', 'heightM', 'reference'].any(
             (k) => (doc['anchor'] as Map)[k] != (previous['anchor'] as Map)[k],
@@ -886,6 +1006,29 @@ class _SceneryDefinitionDialogState extends State<_SceneryDefinitionDialog> {
                 (doc['rotation'] as Map)[k] != (previous['rotation'] as Map)[k],
           ) ||
           doc['scale'] != previous['scale'];
+      if (moved &&
+          widget.existing != null &&
+          (doc['extensions'] as Map?)?['survey'] != null) {
+        final edited = applySceneryAlignment(_template, {
+          'transformChanged': true,
+          'reference': _reference,
+          'heightM': number('heightM'),
+          'alignment': {
+            'longitude': number('longitude'),
+            'latitude': number('latitude'),
+            'ellipsoidHeightM': number('heightM'),
+            'rotationDeg': number('headingDeg'),
+            'pitchDeg': number('pitchDeg'),
+            'rollDeg': number('rollDeg'),
+            'scale': number('scale'),
+            'opacity':
+                (previous['extensions']?['cesium']?['alignment']?['opacity']) ??
+                1,
+          },
+        }).toJson();
+        doc['extensions'] = edited['extensions'];
+        doc.remove('replacement');
+      }
       if (moved && doc['replacement'] is Map) {
         ((doc['replacement'] as Map)['buildings'] as Map)['enabled'] = false;
         ((doc['replacement'] as Map)['terrain'] as Map)['enabled'] = false;
@@ -1001,10 +1144,13 @@ class _SceneryDefinitionDialogState extends State<_SceneryDefinitionDialog> {
                     ),
                   ),
                 ),
-                DropdownMenuItem(
-                  value: 'TERRAIN_RELATIVE',
-                  child: Text(t('Über Gelände', 'Above terrain')),
-                ),
+                if ((_template.toJson()['extensions'] as Map?)?['survey'] ==
+                        null ||
+                    _reference == 'TERRAIN_RELATIVE')
+                  DropdownMenuItem(
+                    value: 'TERRAIN_RELATIVE',
+                    child: Text(t('Über Gelände', 'Above terrain')),
+                  ),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _reference = value);

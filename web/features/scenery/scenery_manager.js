@@ -76,6 +76,18 @@
             if(item.enabled!==undefined&&typeof item.enabled!=='boolean')throw Error('Invalid enabled setting');
             if(!item.alignment||!['longitude','latitude','ellipsoidHeightM','scale','rotationDeg','opacity'].every(k=>Object.hasOwn(item.alignment,k)))throw Error('Explicit alignment required');
             const alignment=A.normalize(item.alignment);
+            const survey=item.surveyPositioning;
+            if(survey!==undefined){
+                const a=survey?.anchor,r=survey?.sourceReference,q=survey?.accuracy;
+                if(!a||a.reference!=='WGS84_ELLIPSOID'||![a.longitude,a.latitude,a.heightM].every(Number.isFinite)||
+                    Math.abs(a.longitude)>180||Math.abs(a.latitude)>90||a.heightM< -10000||a.heightM>20000||
+                    survey.localFrame!=='ENU_METRES'||!r||typeof r.horizontalCrs!=='string'||typeof r.verticalDatum!=='string'||
+                    !q||!['unverified','estimated','checkpoints'].includes(q.method)||alignment.surveyEnu!==true||
+                    item.heightAlignmentMode!=='fixed'||item.requireGroundCalibration===true||item.heightCalibration!=null||
+                    item.groundReferenceLocalUp!=null||(item.heightOffsetM??0)!==0||(item.bkgHeightOffsetM??0)!==0||
+                    item.replaceBuildings===true||item.clipTerrain===true||item.terrainCertificate!=null||item.terrainUnderlay!=null||
+                    item.assets?.some?.(x=>x.kind==='3d-tiles'))throw Error('Invalid absolute survey placement');
+            }else if(alignment.surveyEnu===true)throw Error('Survey ENU requires source metadata');
             if(item.heightDatum!=='WGS84 ellipsoid'||typeof item.physicalCollisionsEnabled!=='boolean')throw Error('Unsupported scenery height/collision configuration');
             if(item.physicalCollisionsEnabled&&(!item.collisionAsset||!/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.fpc$/.test(item.collisionAsset)))throw Error('Invalid collision asset');
             if(!item.physicalCollisionsEnabled&&item.collisionAsset!==undefined)throw Error('Unexpected collision asset');
@@ -363,7 +375,7 @@
         tilesetFactory=(url,options,signal)=>Tilesets.load(C,url,options,{signal}),
         probeTileset=(url,options)=>Tilesets.probe(C,url,options),
         canStreamRemote=()=>globalThis.navigator?.onLine!==false,flightPosition=()=>null,routeLookahead=()=>[],maxActiveTilesets=4,streaming={},diagnosticsEnabled=()=>false,
-        modelFactory=(url,config,credit)=>C.Model.fromGltfAsync({url,modelMatrix:A.modelMatrix(C,config),scale:config.scale,allowPicking:true,enableCollision:false,enableDebugWireframe:debugWireframe,debugWireframe,showCreditsOnScreen:true}),
+        modelFactory=(url,config,credit)=>C.Model.fromGltfAsync({url,modelMatrix:A.modelMatrix(C,config),scale:config.scale,...(config.surveyEnu?{upAxis:C.Axis.Y,forwardAxis:C.Axis.Z}:{}),allowPicking:true,enableCollision:false,enableDebugWireframe:debugWireframe,debugWireframe,showCreditsOnScreen:true}),
         collisionFactory=(url,signal)=>Collision.load(url,signal),
         position=()=>{const x=viewer.camera.positionCartographic;return {latitude:C.Math.toDegrees(x.latitude),longitude:C.Math.toDegrees(x.longitude),height:x.height};},
         onStatus=()=>{},storage,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout,timeoutMs=60000,canLoad=()=>true,terrainKey=()=>null,terrainStable=()=>true,sampleGround=async()=>NaN,sampleSeamGround=null,terrainMaskActive=()=>false,regionalHeightMode=()=>false}={}){
@@ -414,7 +426,7 @@
             finally{signal?.removeEventListener?.('abort',cancel);if(probeAbort===abort)probeAbort=null;}
         }
         function disposeModel(model,added){try{if(added)viewer.scene.primitives.remove(model);else if(!model.isDestroyed?.())model.destroy?.();}finally{modelReleases.get(model)?.();modelReleases.delete(model);}}
-        function effectiveOffset(e){return (e.item.heightOffsetM??0)+(regionalHeightMode()?(e.item.bkgHeightOffsetM??0):0);}
+        function effectiveOffset(e){if(e.item.surveyPositioning)return 0;return (e.item.heightOffsetM??0)+(regionalHeightMode()?(e.item.bkgHeightOffsetM??0):0);}
         function aligned(e,height){return terrainAligned({...e.item,heightOffsetM:effectiveOffset(e)},height);}
         function original(e){
             const a=A.normalize({...e.item.alignment,ellipsoidHeightM:e.item.alignment.ellipsoidHeightM+effectiveOffset(e)}),remote=e.item.assets.find(x=>x.kind==='3d-tiles');
@@ -730,6 +742,14 @@
                 updateSeams(e);
             }
         }
+        function surveyDiagnostics(e){
+            const s=e.item.surveyPositioning;if(!s)return {};
+            const a=e.effectiveAlignment??original(e),b=s.anchor;
+            const originalPose=a.longitude===b.longitude&&a.latitude===b.latitude&&a.ellipsoidHeightM===b.heightM&&
+                a.scale===1&&a.rotationDeg===0&&(a.pitchDeg??0)===0&&(a.rollDeg??0)===0;
+            return {surveyPositioning:{...s,state:e.preview?'preview':originalPose?'original':'manual-override',
+                anchorHeightDeltaM:a.ellipsoidHeightM-b.heightM,terrainRelative:false}};
+        }
         function heightDiagnostics(e){
             const a=e.effectiveAlignment??original(e),reference=e.item.groundReferenceLocalUp;
             // Nominal local reference plane used by terrainAligned, not a
@@ -825,6 +845,7 @@
         function retry(id){const e=entries.get(id);if(!e)throw Error('Unknown scenery');remove(e);publish(e,'idle');tick(true);return snapshot();}
         function setEdit(id,value){
             const e=entries.get(id);if(!e)throw Error('Unknown scenery');
+            if(e.item.surveyPositioning)throw Error('Use the absolute survey alignment editor');
             const next=value===null?A.normalizeEdit(e.base,e.base.alignment):A.normalizeEdit(value,e.item.alignment);
             next.terrainRegions=canonicalCertifiedRegions(next.terrainRegions,[...e.base.terrainCertificates,e.base.terrainUnderlay?.certificate]);
             if(e.base.underlayRejected){next.clipTerrain=false;next.terrainRegions=[];}
@@ -1114,7 +1135,7 @@
             }
             return first;
         }
-        function snapshot(){return Array.from(entries.values(),e=>({id:e.item.id,name:e.item.name,enabled:e.enabled,state:e.state,message:e.message??null,...remoteStatus(e),alignment:e.item.alignment,effectiveAlignment:e.effectiveAlignment??e.item.alignment,groundHeightM:e.groundHeightM??null,...heightDiagnostics(e),heightState:e.heightState??'original',heightError:e.heightError??null,heightAlignmentMode:e.item.heightAlignmentMode,calibration:e.item.heightCalibration??null,baseAnchorHeightM:e.base.alignment.ellipsoidHeightM,appliedHeightOffsetM:(e.effectiveAlignment??original(e)).ellipsoidHeightM-e.item.alignment.ellipsoidHeightM,heightOffsetM:e.item.heightOffsetM,bkgHeightOffsetM:e.item.bkgHeightOffsetM??0,buildingRegions:e.item.buildingRegions,terrainRegions:e.item.terrainRegions,replaceBuildings:e.item.replaceBuildings,clipTerrain:e.item.clipTerrain,visualOnly:!collisionReady(e),collisionState:e.collisionState??'idle',collisionError:e.collisionError??null,collisionReady:collisionReady(e),terrainReplacementReady:verifiedPatches(e).length>0,terrainReplacementApproved:verifiedPatches(e).length,terrainReplacementCandidates:candidatePatches(e).length,terrainSeamState:e.seamCheck?.state??'idle',groundUnderlayState:e.base.underlayRejected?'disabled':(e.groundState??'idle'),groundUnderlayVisible:e.groundModel?.show===true,groundUnderlayError:e.base.underlayRejected?'Mismatched DGM underlay: terrain replacement disabled':(e.groundError??null),terrainSeamChecks:Array.from(e.seamCheck?.results.values()??[]),collisionTriangles:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.triangleCount,0):null,collisionIndependent:e.item.collisionIndependent===true,replacementState:e.replacementCheck?.state??(e.item.replacement?.terrain.enabled?'waiting':'disabled'),replacementChecks:e.replacementCheck?.results??[],replacementError:e.replacementCheck?.message??null,replacementApplied:approvedReplacement(e).filter(r=>terrainMaskActive(r.polygon)).length,collisionDebug:e.collisionDebug===true,collisionDebugError:e.collisionDebugError??null,collisionBytes:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.byteLength,0):null,lastHit:e.lastHit??null})).concat(unavailableEntries.map(e=>({...e}))).map(e=>({...e,bundled:initialCatalog?.sceneries.some(item=>item.id===e.id)===true}));}
+        function snapshot(){return Array.from(entries.values(),e=>({id:e.item.id,name:e.item.name,enabled:e.enabled,state:e.state,message:e.message??null,...remoteStatus(e),alignment:e.item.alignment,effectiveAlignment:e.effectiveAlignment??e.item.alignment,groundHeightM:e.groundHeightM??null,...heightDiagnostics(e),...surveyDiagnostics(e),heightState:e.heightState??'original',heightError:e.heightError??null,heightAlignmentMode:e.item.heightAlignmentMode,calibration:e.item.heightCalibration??null,baseAnchorHeightM:e.base.alignment.ellipsoidHeightM,appliedHeightOffsetM:(e.effectiveAlignment??original(e)).ellipsoidHeightM-e.item.alignment.ellipsoidHeightM,heightOffsetM:e.item.heightOffsetM,bkgHeightOffsetM:e.item.bkgHeightOffsetM??0,buildingRegions:e.item.buildingRegions,terrainRegions:e.item.terrainRegions,replaceBuildings:e.item.replaceBuildings,clipTerrain:e.item.clipTerrain,visualOnly:!collisionReady(e),collisionState:e.collisionState??'idle',collisionError:e.collisionError??null,collisionReady:collisionReady(e),terrainReplacementReady:verifiedPatches(e).length>0,terrainReplacementApproved:verifiedPatches(e).length,terrainReplacementCandidates:candidatePatches(e).length,terrainSeamState:e.seamCheck?.state??'idle',groundUnderlayState:e.base.underlayRejected?'disabled':(e.groundState??'idle'),groundUnderlayVisible:e.groundModel?.show===true,groundUnderlayError:e.base.underlayRejected?'Mismatched DGM underlay: terrain replacement disabled':(e.groundError??null),terrainSeamChecks:Array.from(e.seamCheck?.results.values()??[]),collisionTriangles:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.triangleCount,0):null,collisionIndependent:e.item.collisionIndependent===true,replacementState:e.replacementCheck?.state??(e.item.replacement?.terrain.enabled?'waiting':'disabled'),replacementChecks:e.replacementCheck?.results??[],replacementError:e.replacementCheck?.message??null,replacementApplied:approvedReplacement(e).filter(r=>terrainMaskActive(r.polygon)).length,collisionDebug:e.collisionDebug===true,collisionDebugError:e.collisionDebugError??null,collisionBytes:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.byteLength,0):null,lastHit:e.lastHit??null})).concat(unavailableEntries.map(e=>({...e}))).map(e=>({...e,bundled:initialCatalog?.sceneries.some(item=>item.id===e.id)===true}));}
         const off=viewer.scene.preUpdate.addEventListener(()=>tick());
         // Terrain tiles may become resident *after* the first height sample has
         // failed. Retry as soon as Cesium drains its tile queue, without forcing
@@ -1142,7 +1163,7 @@
             previewAlignment(id,status.effectiveAlignment,[]);return status;
         }
         function previewAlignment(id,alignment,corrections){
-            const e=entries.get(id);if(!e?.preview)throw Error('No active scenery edit');const a=A.normalize(alignment),base=e.preview.item;
+            const e=entries.get(id);if(!e?.preview)throw Error('No active scenery edit');const base=e.preview.item,a=A.normalize({...alignment,...(base.surveyPositioning?{surveyEnu:true}:{})});
             let remoteIndex=0;const assets=base.assets.map(asset=>{const edit=asset.kind==='3d-tiles'?corrections[remoteIndex++]:null;return edit?{...asset,options:Tilesets.normalizeOptions({...asset.options,correction:edit.correction})}:asset;});
             e.heightRevision=(e.heightRevision??0)+1;e.heightPending=false;clearTimer(e.heightSampleTimer);e.heightSampleTimer=null;clearSeams(e);releaseUnderlay(e);
             e.item={...base,assets,alignment:hasRemote(e)?{...base.alignment,opacity:a.opacity}:a,heightAlignmentMode:'fixed',heightOffsetM:0,bkgHeightOffsetM:0,requireGroundCalibration:false,replaceBuildings:false,clipTerrain:false,buildingRegions:[],terrainRegions:[]};e.effectiveAlignment=original(e);e.collisionAlignment=null;

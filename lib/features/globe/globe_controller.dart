@@ -2673,6 +2673,14 @@ class GlobeController extends ChangeNotifier {
     return result;
   }
 
+  Future<void> restoreSurveyScenery(SceneryManifest expected) async {
+    final catalog = _sceneryCatalog;
+    if (catalog == null || navigationActive || !_ready || _disposed) {
+      throw StateError('Stop navigation before restoring survey placement');
+    }
+    await catalog.restoreSurveyAlignment(expected);
+  }
+
   Future<Map<String, dynamic>> restoreBundledScenery(String id) {
     final catalog = _sceneryCatalog;
     if (catalog == null || navigationActive || !_ready || _disposed) {

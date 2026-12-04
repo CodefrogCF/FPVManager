@@ -5,7 +5,7 @@
     function normalize(v){return A.normalize({...v,pitchDeg:v.pitchDeg??0,rollDeg:v.rollDeg??0});}
     function xyz(C,p){return C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.ellipsoidHeightM??p.heightM);}
     function geographic(C,p){const c=C.Cartographic.fromCartesian(p);if(!c)throw Error('Position is not on Earth');return {longitude:C.Math.toDegrees(c.longitude),latitude:C.Math.toDegrees(c.latitude),ellipsoidHeightM:c.height};}
-    function frame(C,p){return C.Transforms.eastNorthUpToFixedFrame(xyz(C,p));}
+    function frame(C,p){return A.enuFrame(C,p);}
     function matrix(C,v){return C.Matrix4.multiplyByUniformScale(A.modelMatrix(C,v),v.scale,new C.Matrix4());}
     function point(C,v,local){return C.Matrix4.multiplyByPoint(matrix(C,v),new C.Cartesian3(local.x,local.y,local.z??0),new C.Cartesian3());}
     function local(C,v,world){const p=C.Matrix4.multiplyByPoint(C.Matrix4.inverse(matrix(C,v),new C.Matrix4()),world,new C.Cartesian3());return {x:p.x,y:p.y,z:p.z};}
@@ -52,7 +52,7 @@
         const [[xx,xy,xz],[yx,yy,yz],[zx,zy,zz]]=h,q=eigen([[xx+yy+zz,yz-zy,zx-xz,xy-yx],[yz-zy,xx-yy-zz,xy+yx,zx+xz],[zx-xz,xy+yx,-xx+yy-zz,yz+zy],[xy-yx,zx+xz,yz+zy,-xx-yy+zz]]),r=C.Matrix3.fromQuaternion(C.Quaternion.normalize(new C.Quaternion(q[1],q[2],q[3],q[0]),new C.Quaternion()));
         const scale=centered.reduce((n,p)=>n+C.Cartesian3.dot(p.t,C.Matrix3.multiplyByVector(r,p.s,new C.Cartesian3())),0)/variance;if(!Number.isFinite(scale)||scale<=0)throw Error('Control points do not determine a valid uniform scale');
         const translation=C.Cartesian3.subtract(mt,C.Cartesian3.multiplyByScalar(C.Matrix3.multiplyByVector(r,ms,new C.Cartesian3()),scale,new C.Cartesian3()),new C.Cartesian3()),geo=geographic(C,C.Matrix4.multiplyByPoint(origin,translation,new C.Cartesian3()));
-        const worldRotation=C.Matrix3.multiply(C.Matrix4.getMatrix3(origin,new C.Matrix3()),r,new C.Matrix3()),newR=C.Matrix3.multiply(C.Matrix3.transpose(C.Matrix4.getMatrix3(frame(C,geo),new C.Matrix3()),new C.Matrix3()),worldRotation,new C.Matrix3()),alignment=normalize({...value,...geo,...hpr(C,newR),scale});
+        const worldRotation=C.Matrix3.multiply(C.Matrix4.getMatrix3(origin,new C.Matrix3()),r,new C.Matrix3()),newR=C.Matrix3.multiply(C.Matrix3.transpose(C.Matrix4.getMatrix3(frame(C,{...geo,surveyEnu:value.surveyEnu}),new C.Matrix3()),new C.Matrix3()),worldRotation,new C.Matrix3()),alignment=normalize({...value,...geo,...hpr(C,newR),scale});
         const residualsM=points.map(p=>C.Cartesian3.distance(C.Cartesian3.add(C.Cartesian3.multiplyByScalar(C.Matrix3.multiplyByVector(r,p.s,new C.Cartesian3()),scale,new C.Cartesian3()),translation,new C.Cartesian3()),p.t));
         return {alignment,residualsM,rmsM:Math.sqrt(residualsM.reduce((n,x)=>n+x*x,0)/points.length),maxM:Math.max(...residualsM)};
     }

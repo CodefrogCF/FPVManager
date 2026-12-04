@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'scenery_manifest.dart';
+import 'scenery_survey.dart';
 import 'scenery_tileset_options.dart';
 
 /// Provider masks refer to the original geographic buildings, not the scan.
@@ -90,6 +91,10 @@ SceneryManifest applySceneryAlignment(
   }
   final extension = (doc['extensions'] as Map<String, dynamic>?) ?? {};
   final cesium = (extension['cesium'] as Map<String, dynamic>?) ?? {};
+  final survey = extension['survey'] as Map?;
+  if (survey != null && reference != 'WGS84_ELLIPSOID') {
+    throw const FormatException('Survey calibration must remain absolute');
+  }
   if (edit['transformChanged'] == true) {
     final remote = base.assets
         .where((a) => a.provider == remoteTilesetProvider)
@@ -131,6 +136,10 @@ SceneryManifest applySceneryAlignment(
         });
       }
     }
+    if (survey != null) {
+      // Geographic masks belong to the producer pose, not an edited mesh.
+      doc.remove('replacement');
+    }
     if (doc['replacement'] is Map) {
       final replacement = doc['replacement'] as Map;
       (replacement['buildings'] as Map)['enabled'] = false;
@@ -160,7 +169,7 @@ SceneryManifest applySceneryAlignment(
     ]) {
       cesium.remove(key);
     }
-    if (!keepBuildingFootprints) {
+    if (survey != null || !keepBuildingFootprints) {
       cesium.remove('buildingRegions');
       cesium['replaceBuildings'] = false;
     }
@@ -173,6 +182,39 @@ SceneryManifest applySceneryAlignment(
   extension['cesium'] = cesium;
   doc['extensions'] = extension;
   return SceneryManifest.fromJson(doc);
+}
+
+/// Restores exactly the producer pose, not the currently rendered terrain.
+/// Removed replacement masks must be reviewed and explicitly re-enabled.
+SceneryManifest restoreSurveyPlacement(SceneryManifest base) {
+  final doc = base.toJson();
+  final extensions = doc['extensions'] as Map?;
+  final survey = extensions?['survey'] as Map?;
+  if (survey == null) {
+    throw const FormatException('No original survey placement');
+  }
+  final original = survey['anchor'] as Map;
+  final opacity = (extensions?['cesium'] as Map?)?['alignment'] as Map?;
+  final result = applySceneryAlignment(base, {
+    'transformChanged': true,
+    'reference': 'WGS84_ELLIPSOID',
+    'heightM': original['heightM'],
+    'alignment': {
+      'longitude': original['longitude'],
+      'latitude': original['latitude'],
+      'ellipsoidHeightM': original['heightM'],
+      'rotationDeg': 0,
+      'pitchDeg': 0,
+      'rollDeg': 0,
+      'scale': 1,
+      'opacity': opacity?['opacity'] ?? 1,
+    },
+  });
+  final restored = result.toJson();
+  if (surveyPlacementConflict(restored) != null) {
+    throw const FormatException('Unsupported survey placement resources');
+  }
+  return result;
 }
 
 /// Recover only the old editor's stripped legacy mask, not an explicit disabled

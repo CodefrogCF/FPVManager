@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.21.2] - unreleased
+
+### Precise geographic survey positioning
+
+- Introduce a consistent geodetic ENU coordinate frame for georeferenced survey scenery.
+- Align rendering, collision, RF analysis and transformedscenery bounds with the same geographic reference.
+- Preserve absolute WGS84 ellipsoid anchors across terrain provider changes.
+- Prevent duplicate altitude corrections and terrain-relative repositioning of survey geometry.
+- Preserve metric dimensions, geographic orientation and local model offsets.
+- Validate GLB/glTF axis conventions against the existing collision coordinate system.
+- Introduce reversible manual survey calibration overrides and original placement restoration.
+- Preserve original survey provenance, coordinate references and accuracy metadata.
+- Prevent outdated replacement regions from remaining active after placement changes.
+- Reject incompatible provider-dependent survey calibration and noncanonical portable exports.
+- Extend scenery placement and accuracy diagnostics.
+- Introduce independent PROJ-generated coordinate references and known-dimension regression fixtures.
+- Preserve existing legacy scenery calibration and Ruedersdorf compatibility.
+- Update scenery format documentation and user guides.
+
+## [0.21.1] - unreleased
+
+### Georeferenced survey scenery interchange
+
+- Introduce FPVScenery package version 2 for georeferenced survey reconstruction products.
+- Establish a shared versioned survey interchange contract for ScanManager and compatible applications.
+- Preserve source CRS, vertical datum, reconstruction provenance and survey accuracy metadata.
+- Validate canonical metric ENU placement and absolute WGS84 ellipsoid anchors.
+- Support optional terrain and textured orthophoto mesh references.
+- Introduce validated survey coverage, no-data regions and separate replacement region declarations.
+- Preserve independent collision assets and visual LODs.
+- Extend package compatibility and revision validation.
+- Preserve existing archive security, integrity checks and resource limits.
+- Retain compatibility with legacy version-1 packages.
+- Introduce shared synthetic survey validation fixtures.
+- Extend scenery import diagnostics and documentation.
+
 ## [0.21.0] - 2026-12-01
 
 ### Adaptive rendering and satellite imagery
