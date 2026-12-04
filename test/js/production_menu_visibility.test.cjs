@@ -21,7 +21,7 @@ test('regular builds hide internal menu widgets behind a runtime opt-in preferen
   for(const diagnostic of ['_replacement != null',"item['collisionState'] != null","item['lastHit'] is Map", "item['heightAlignmentMode'] == 'fixed'", "item['id'] == 'de-bb-ruedersdorf-chemical-plant'", "(item['buildingRegions'] as List?)", "(item['terrainRegions'] as List?)", '_editScenery(item, german)']){
     assert.ok(scenery.includes(diagnostic),`missing diagnostic control: ${diagnostic}`);
   }
-  assert.match(scenery,/if \(controller\.developerMenusEnabled && item\['remote'\] != true &&\s*item\['surveyPositioning'\] == null\)\s*TextButton\.icon\(\s*onPressed: enabled \? \(\) => _editScenery/);
+  assert.match(scenery,/if\s*\(\s*controller\.developerMenusEnabled\s*&&\s*item\['remote'\]\s*!=\s*true\s*&&\s*item\['surveyPositioning'\]\s*==\s*null\s*\)\s*TextButton\.icon\(\s*onPressed:\s*enabled\s*\?\s*\(\)\s*=>\s*_editScenery\(item,\s*german\)/);
   assert.match(structures,/if \(controller\.developerMenusEnabled\)\s*ExpansionTile\(\s*key: const PageStorageKey\('map-tunnel-data'\)/);
   assert.match(structures,/if \(controller\.developerMenusEnabled\)\s*TextButton\.icon\(\s*onPressed: enabled && !controller\.tunnelModelPending/);
   assert.match(airspace,/if \(controller\.developerMenusEnabled\)\s*TextButton\.icon\(\s*onPressed: controller\.isReady && controller\.canClearUasCache/);

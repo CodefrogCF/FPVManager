@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.21.3]
+
+## [0.21.3] - 2026-12-04
+
+### Antimeridian scenery availability
+
+- Correct eastward longitude span calculation for wrapped scenery coverage bounds.
+- Unify geographic intersection handling for RF and collision availability fallbacks.
+- Prevent unavailable local scenery at the antimeridian from invalidating unrelated geographic paths.
+- Preserve conservative uncertainty for paths crossing unavailable scenery coverage.
+- Correct Fresnel padding across the antimeridian and explicitly handle full-longitude coverage.
+- Preserve latitude constraints for full-longitude regions.
+- Retain existing missing-bounds fallback policies.
+- Add scenery manager regression tests for ordinary, wrapped, full-longitude and unavailable coverage.
+- Document geographic fallback bounds conventions.
+
 ## [0.21.2] - unreleased
 
 ### Precise geographic survey positioning

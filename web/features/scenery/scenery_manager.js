@@ -1029,9 +1029,31 @@
         function setCollisionDebug(id,enabled){const e=entries.get(id);if(!e)throw Error('Unknown scenery');e.collisionDebug=enabled===true;e.collisionDebugError=null;if(!e.collisionDebug)clearCollisionDebug(e);else syncCollisionDebug(e);viewer.scene.requestRender?.();return snapshot();}
         function validSafetyRegion(b){return !!(b&&[b.west,b.east,b.south,b.north].every(Number.isFinite)&&
             Math.abs(b.west)<=180&&Math.abs(b.east)<=180&&Math.abs(b.south)<=90&&Math.abs(b.north)<=90&&b.south<=b.north);}
-        function crossesRegion(from,to,b){
-            if(!b)return false;const wrap=x=>((x+540)%360)-180,a=[wrap(from.longitude-b.west),from.latitude],q=[a[0]+wrap(to.longitude-from.longitude),to.latitude],span=Math.abs(b.east-b.west)>=359.999?360:(b.east-b.west+360)%360;
-            for(const shift of [-360,0,360]){let low=0,high=1;for(let j=0;j<2;j++){const min=j===0?shift:b.south,max=j===0?shift+span:b.north,d=q[j]-a[j];if(Math.abs(d)<1e-12){if(a[j]<min||a[j]>max){high=-1;break;}}else{const x=(min-a[j])/d,y=(max-a[j])/d;low=Math.max(low,Math.min(x,y));high=Math.min(high,Math.max(x,y));}}if(low<=high)return true;}return false;
+        // Bounds run eastward from west to east. Only [-180, 180] explicitly
+        // covers every longitude; a wrapped interval may be metres wide.
+        function longitudeSpan(b){const delta=b.east-b.west;return delta<0?delta+360:delta;}
+        function crossesRegion(from,to,b,lonPad=0,latPad=0){
+            if(!b)return false;
+            const south=Math.max(-90,b.south-latPad),north=Math.min(90,b.north+latPad);
+            const span=longitudeSpan(b)+2*lonPad;
+            // Preserve full coverage after padding, rather than wrapping the
+            // padded endpoints back into an apparently narrow interval.
+            if(span>=360)return Math.min(from.latitude,to.latitude)<=north&&Math.max(from.latitude,to.latitude)>=south;
+            const wrap=x=>((x%360+540)%360)-180;
+            const a=[wrap(from.longitude-b.west+lonPad),from.latitude];
+            const q=[a[0]+wrap(to.longitude-from.longitude),to.latitude];
+            // Avoid losing inclusive edges to longitude normalization roundoff.
+            const epsilon=1e-10;
+            for(const shift of [-360,0,360]){
+                let low=0,high=1;
+                for(let j=0;j<2;j++){
+                    const min=(j===0?shift:south)-epsilon,max=(j===0?shift+span:north)+epsilon,d=q[j]-a[j];
+                    if(Math.abs(d)<1e-12){if(a[j]<min||a[j]>max){high=-1;break;}}
+                    else{const x=(min-a[j])/d,y=(max-a[j])/d;low=Math.max(low,Math.min(x,y));high=Math.min(high,Math.max(x,y));}
+                }
+                if(low<=high)return true;
+            }
+            return false;
         }
         function collisionAvailability(from,to){
             for(const e of unavailableEntries)if(e.enabled&&crossesRegion(from,to,e.safetyRegion))return {ready:false,id:e.id,state:'unavailable',message:e.message};
@@ -1059,8 +1081,7 @@
             // local alignment changes. Missing geometry is not a clear path.
             function nearRegion(region){
                 if(!region)return false;const latPad=radius/110000,lonPad=latPad/Math.max(.01,Math.cos(Math.max(Math.abs(from.latitude),Math.abs(to.latitude))*Math.PI/180));
-                if(Math.abs(region.east-region.west)>=359.9||lonPad>=180)return true;
-                return crossesRegion(from,to,{west:((region.west-lonPad+540)%360)-180,east:((region.east+lonPad+540)%360)-180,south:Math.max(-90,region.south-latPad),north:Math.min(90,region.north+latPad)});
+                return crossesRegion(from,to,region,lonPad,latPad);
             }
             for(const e of unavailableEntries)if(e.enabled&&e.rfRelevant!==false&&(!e.safetyRegion||nearRegion(e.safetyRegion))){complete=false;reasons.add('Scenery catalog entry unavailable');}
             for(const e of entries.values()){

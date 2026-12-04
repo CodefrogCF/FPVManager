@@ -307,3 +307,24 @@ package placement with the same reference data. These tolerances quantify
 numerical import-transform error only; they do not quantify photogrammetry
 accuracy, GPU precision, source datum conversion accuracy or base-terrain
 alignment. Independent physical survey checkpoint validation remains required.
+
+### Unavailable geometry coverage at the antimeridian
+
+Geographic fallback bounds run eastward from `west` to `east`. A wrapped
+interval such as `179.9999` to `-179.9999` spans 0.0002 degrees, not
+359.9998 degrees. The canonical full-longitude interval is `-180` to `180`;
+identical meridians (including `180` to `-180`) describe zero longitude
+width. The fallback clips the shortest wrapped longitude segment against the
+latitude band and eastward interval. RF expands the interval by the existing
+Fresnel padding before testing coverage; if the expanded span reaches 360
+degrees, it covers all longitudes but still respects the padded latitude band.
+
+Unavailable collision-relevant scenery affects local paths, including either
+side of the dateline, without invalidating unrelated paths. RF with missing
+or invalid catalog bounds remains uncertain when RF relevance is not explicitly
+disabled. Collision availability retains the existing policy: a missing catalog
+region does not invent a global collision exclusion; the local collider and
+other existing collision readiness checks are unchanged. These bounds are
+conservative availability hints, not measured mesh intersections or terrain
+clearance guarantees. Regression tests exercise the actual scenery manager in
+`test/js/scenery_custom_collision.test.cjs`.

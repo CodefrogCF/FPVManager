@@ -147,3 +147,98 @@ test('unknown scan attenuation preserves short range RC reserve without making m
  assert.equal(RF.assess(terrain,from,to,cfg,scene('metal')).controlLink.quality,0);
  assert.equal(RF.assess({...terrain,visibility:'obstructed',minimumClearanceMeters:-100},from,to,cfg,scene('unknown')).controlLink.quality,0);
 });
+
+// Exercise the real catalog/manager paths, not an isolated longitude helper.
+function unavailableRegionFixture(){
+ const f=fixture({fetchCatalog:async()=>({schemaVersion:1,sceneries:[]})});
+ const region=(safetyRegion,extra={})=>f.manager.replaceCatalog({schemaVersion:1,sceneries:[],unavailable:[{
+  id:'survey-unavailable',name:'Unavailable survey',enabled:true,rfRelevant:true,message:'Synthetic survey unavailable',safetyRegion,...extra}]});
+ const point=(longitude,latitude=65)=>({longitude,latitude,height:1200});
+ const check=(a,b,affected,fraction=0,collisionAffected=affected)=>{
+  const rf=f.manager.radioPath(a,b,868,fraction);
+  assert.equal(rf.complete,!affected,JSON.stringify({a,b,fraction,rf}));
+  assert.equal(rf.reason,affected?'Scenery catalog entry unavailable':null);
+  assert.equal(rf.obstructions,0);assert.equal(rf.lossDb,0);
+  const collision=f.manager.collisionAvailability(a,b);
+  assert.equal(collision.ready,!collisionAffected,JSON.stringify({a,b,collision}));
+  if(collisionAffected)assert.equal(collision.id,'survey-unavailable');
+ };
+ return {...f,region,point,check};
+}
+test('unavailable narrow wrapped survey never invalidates unrelated Swiss RF or collision paths',()=>{
+ const f=unavailableRegionFixture();try{
+  f.region({west:179.999,east:-179.981,south:64.999,north:65.001});
+  f.check(f.point(8.2,47.4),f.point(8.201,47.4),false);
+  f.region({west:179.9999,east:-179.9999,south:64.999,north:65.001});
+  f.check(f.point(8.2),f.point(8.201),false);
+  f.check(f.point(179.99991),f.point(179.99998),true);
+  f.check(f.point(-179.99998),f.point(-179.99991),true);
+  f.check(f.point(179.9998),f.point(-179.9998),true);
+  f.check(f.point(-179.9998),f.point(179.9998),true);
+  f.check(f.point(179.998),f.point(179.999),false);
+  f.check(f.point(-179.999),f.point(-179.998),false);
+ }finally{f.manager.dispose();}
+});
+test('unavailable survey Fresnel padding crosses the dateline without widening to the globe',()=>{
+ const f=unavailableRegionFixture();try{
+  f.region({west:179.9999,east:-179.9999,south:64.999,north:65.001});
+  // ~9.4 m outside the eastern edge; ~2.2 km segment at 868 MHz.
+  const a=f.point(-179.9997),b=f.point(-179.95);
+  f.check(a,b,false);f.check(a,b,true,1,false);f.check(b,a,true,1,false);
+  const c=f.point(179.9997),d=f.point(179.95);
+  f.check(c,d,false);f.check(c,d,true,1,false);
+  f.check(f.point(8.2),f.point(8.201),false,1);
+  f.check(f.point(179.9998,65.01),f.point(-179.9998,65.01),false,1);
+ }finally{f.manager.dispose();}
+});
+test('ordinary, almost-global, full-longitude and zero-width safety regions preserve latitude bounds',()=>{
+ const f=unavailableRegionFixture();try{
+  f.region({west:8.2,east:8.201,south:64.999,north:65.001});
+  f.check(f.point(8.199),f.point(8.202),true);
+  f.check(f.point(179.9999),f.point(-179.9999),false);
+  f.region({west:-179.9999,east:179.9999,south:64.999,north:65.001});
+  f.check(f.point(8.2),f.point(8.201),true);
+  // Small excluded dateline gap must not be mistaken for full coverage.
+  f.check(f.point(180),f.point(-180),false);
+  // Fresnel padding closes the small gap without losing latitude clipping.
+  f.check(f.point(180,64.998),f.point(180,65.002),true,1,false);
+  f.check(f.point(180,60),f.point(180,61),false,1);
+  f.region({west:-180,east:180,south:64.999,north:65.001});
+  f.check(f.point(8.2),f.point(8.201),true);
+  f.check(f.point(179.9999),f.point(-179.9999),true);
+  f.check(f.point(8.2,47.4),f.point(8.201,47.4),false,1);
+  f.check(f.point(180,64.998),f.point(-180,65.002),true);
+  f.region({west:180,east:-180,south:64.999,north:65.001});
+  f.check(f.point(179.9999),f.point(-179.9999),true);
+  f.check(f.point(8.2),f.point(8.201),false);
+ }finally{f.manager.dispose();}
+});
+test('missing or invalid coverage retains conservative RF uncertainty and existing collision policy',()=>{
+ const f=unavailableRegionFixture();try{
+  const a=f.point(8.2,47.4),b=f.point(8.201,47.4);
+  for(const bounds of [undefined,{west:181,east:1,south:0,north:1},{west:0,east:1,south:1,north:0}]){
+   f.region(bounds);f.check(a,b,true,0,false);
+   f.region(bounds,{rfRelevant:false});f.check(a,b,false);
+   f.region(bounds,{enabled:false});f.check(a,b,false);
+  }
+ }finally{f.manager.dispose();}
+});
+
+test('unloaded independent collision resources use the same wrapped geographic fallback',()=>{
+ const f=fixture({position:()=>({longitude:8.2,latitude:65,height:1200})});
+ try{
+  const a=item('wrapped-unloaded');
+  a.alignment={...pose,longitude:179.99999,latitude:65};
+  a.collisionAsset='room.fpc';a.collisionAssets=['room.fpc'];
+  a.collisionResources=[{path:'room.fpc',managed:false}];
+  a.collisionRegion={west:179.9999,east:-179.9999,south:64.999,north:65.001};
+  f.manager.replaceCatalog({schemaVersion:1,sceneries:[a],unavailable:[]});
+  const p=(longitude,latitude=65)=>({longitude,latitude,height:1200});
+  assert.equal(f.manager.snapshot()[0].collisionReady,false);
+  assert.equal(f.manager.collisionAvailability(p(8.2),p(8.201)).ready,true);
+  assert.equal(f.manager.radioPath(p(8.2),p(8.201),868,0).complete,true);
+  assert.equal(f.manager.collisionAvailability(p(179.9998),p(-179.9998)).ready,false);
+  const near=f.manager.radioPath(p(179.9998),p(-179.9998),868,0);
+  assert.equal(near.complete,false);assert.equal(near.obstructions,0);
+ }finally{f.manager.dispose();}
+});
