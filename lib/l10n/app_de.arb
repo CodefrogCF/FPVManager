@@ -1058,7 +1058,7 @@
   "mobilityVerkehrsdatenLadenPruefen27aded3f": "Verkehrsdaten laden / prüfen",
   "mobilityVerkehrsmeldungenWerdenAktualisiert10e1b261": "Verkehrsmeldungen werden aktualisiert …",
   "mobilityVeroeffentlichtf559efaf": "Veröffentlicht: {arg0}",
-  "mobilityVhiVWirdLaute6dca0e6": "VHI v100 wird laut swisstopo bis Ende 2026 durch v200 ersetzt. Bis zur verifizierten Umstellung ist der aktuelle Layer eine Übergangslösung.",
+  "mobilityVhiVWirdLaute6dca0e6": "VHI v200: Metadaten gelten nur für die gewählte Produktvariante. Der aktuelle Kartenzeitstand wird dadurch nicht bestätigt.",
   "mobilityViewOsmSource395c9b71": "OSM-Quelle anzeigen",
   "mobilityWebAvailabilityDependsOna0047196": "Web-Verfügbarkeit hängt von der öffentlichen Endpoint-CoRS-Richtlinie ab; direkte Anfragen können in Browsern fehlschlagen. Es wird kein Proxy oder Intermediär konfiguriert.",
   "mobilityWebCorsNichtVerifiziert29e7d189": "Web: CORS nicht verifiziert. Bei Browser-Sperre ist ein eigener Proxy erforderlich; keiner eingerichtet.",

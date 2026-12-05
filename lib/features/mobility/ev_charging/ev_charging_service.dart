@@ -9,8 +9,9 @@ import 'ev_charging_models.dart';
 import 'ev_charging_parser.dart';
 
 /// HTTPS, WGS84 bounding-box query, maximum 200 features. No tile download.
-/// This is the currently documented GeoAdmin Identify service, not the OCPI API
-/// scheduled for December 2026 or the legacy HTTP-only GeoServer.
+/// The 2026-11-25 EOL notice concerns the separate JSON download, not
+/// this Identify endpoint. Keep this adapter until its own contract changes;
+/// do not substitute the Recharge-my-car API without validating its schema.
 Uri geoAdminEvQuery(EvChargingArea area) {
   final bounds = area.envelope.map((n) => n.toStringAsFixed(6)).join(',');
   return Uri.https(

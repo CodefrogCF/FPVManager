@@ -2367,7 +2367,7 @@ String lookupLocalizedMessage(
       return l10n.mobilityVerkehrsmeldungenWerdenAktualisiert10e1b261;
     case "Veröffentlicht: {0}":
       return l10n.mobilityVeroeffentlichtf559efaf(_arg(arguments, 0));
-    case "VHI v100 wird laut swisstopo bis Ende 2026 durch v200 ersetzt. Bis zur verifizierten Umstellung ist der aktuelle Layer eine Übergangslösung.":
+    case "VHI v200: Metadaten gelten nur für die gewählte Produktvariante. Der aktuelle Kartenzeitstand wird dadurch nicht bestätigt.":
       return l10n.mobilityVhiVWirdLaute6dca0e6;
     case "View OSM source":
       return l10n.mobilityViewOsmSource395c9b71;

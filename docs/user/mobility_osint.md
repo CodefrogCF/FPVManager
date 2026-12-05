@@ -129,6 +129,17 @@ expired areas are hidden and unconfirmed/old data are grey. Missing current data
 is not an all-clear or an individual slope rating. See the
 [SLF bulletin and service conditions](https://www.slf.ch/de/services-und-produkte/slf-datenservice/).
 
+**Drought and vegetation health:** the BAFU warning and combined drought index
+remain independent. The two VHI overlays now request swissEO v200 (forest and
+all vegetation). Existing layer visibility and opacity settings are unchanged.
+Choose the matching product before checking STAC metadata. Metadata is not a
+confirmation of the WMS imagery's acquisition date or local pixel coverage.
+Old v100 metadata is not reused; cache-only requests never contact the service.
+The forest and all-vegetation snapshots are separate and retain observation,
+publication and retrieval dates independently. No raster values are inferred
+from missing data. Consult the product-specific official legend for the index
+classes and coverage; no v100 class table is assumed for v200.
+
 Dated imagery discovers published **swissEO Sentinel-2** or **Rapid Mapping**
 acquisitions for the selected area. Acquisition date, publication date, cloud
 coverage and event context remain separate. Supported WMS/COG assets can be
@@ -159,7 +170,10 @@ opening hours, legal access or a facility's existence today.
 service only after consent. Charger/connectivity/status values remain those
 supplied by the source. Cached values are dated; availability is not a reservation
 or guaranteed usable charger. The app uses its supported Identify adapter, not
-an assumed future provider API.
+an assumed future provider API. The [25 November 2026 announcement](https://docs.geo.admin.ch/page/end-of-life.html)
+retires the separate JSON download around 16 December, not explicitly the
+Identify service. The [Recharge-my-car API](https://www.bfe.admin.ch/en/recharge-my-car-api)
+requires a separately validated adapter before any switch.
 
 **Shared Mobility** sends a selected centre/radius to the sharedmobility.ch REST
 Identify service after consent. It does not bulk-download nationwide GBFS feeds

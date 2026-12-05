@@ -47,8 +47,8 @@ function fixture() {
 
 test('only the documented drought product IDs and CDI time steps are accepted', () => {
   assert.equal(definitions['drought-index'].layer,'ch.bafu.trockenheitsindex');
-  assert.equal(definitions['vegetation-vhi'].layer,'ch.swisstopo.swisseo_vhi_v100');
-  assert.equal(definitions['vegetation-vhi-all'].layer,'ch.swisstopo.swisseo_vhi_v100_vegetation');
+  assert.equal(definitions['vegetation-vhi'].layer,'ch.swisstopo.swisseo_vhi_v200');
+  assert.equal(definitions['vegetation-vhi-all'].layer,'ch.swisstopo.swisseo_vhi_v200_vegetation');
   assert.equal(droughtWarning.layer, 'ch.bafu.trockenheitswarnkarte');
   for (const id of ['drought-warning','drought-index','vegetation-vhi','vegetation-vhi-all'])
     validate({id, visible:true, opacity:.5});
@@ -65,7 +65,7 @@ test('CDI published WMS time steps replace imagery without changing warning or v
   await p.manager.set({id:'vegetation-vhi',visible:true,opacity:.3});
   assert.equal(p.wms[0].config.definition.parameters.time,'1');
   assert.equal(p.wms[0].config.definition.maximumLevel,11);
-  assert.equal(p.wms[1].config.definition.layer,'ch.swisstopo.swisseo_vhi_v100');
+  assert.equal(p.wms[1].config.definition.layer,'ch.swisstopo.swisseo_vhi_v200');
   await p.manager.set({id:'drought-index',visible:true,opacity:.4,timeStep:3});
   assert.equal(p.wms[2].config.definition.parameters.time,'3');
   assert.equal(p.destroyed.length,1);
@@ -123,4 +123,21 @@ test('actual WMS factory passes official CDI time parameter and zoom cap to Cesi
   assert.equal(layers[0].imageryProvider.maximumLevel,11);
   wms.dispose();
   assert.equal(layers.length,0);
+});
+
+test('existing preference IDs select independent v200 WMS products with unchanged opacity', async () => {
+  const p = fixture();
+  for (const [id, suffix, opacity] of [['vegetation-vhi','',.25],['vegetation-vhi-all','_vegetation',.75]]) {
+    await p.manager.set({id,visible:true,opacity});
+    const wms = p.wms.at(-1);
+    assert.equal(wms.config.definition.layer, `ch.swisstopo.swisseo_vhi_v200${suffix}`);
+    assert.equal(wms.config.definition.url, 'https://wms.geo.admin.ch/');
+    assert.equal(wms.config.definition.parameters, undefined);
+    assert.equal(wms.command.opacity, opacity);
+    assert.match(wms.config.attribution, /swisstopo.*Copernicus/);
+    await p.manager.set({id,visible:false,opacity});
+    assert.equal(wms.command.visible,false);
+  }
+  assert.equal(p.wms.length,2);
+  p.manager.dispose();
 });

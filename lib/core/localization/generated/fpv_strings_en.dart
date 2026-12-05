@@ -4051,7 +4051,7 @@ class FpvStringsEn extends FpvStrings {
 
   @override
   String get mobilityVhiVWirdLaute6dca0e6 =>
-      'According to swisstopo, VHI v100 will be replaced by v200 by the end of 2026. Until the verified conversion, the current layer is a transitional solution.';
+      'VHI v200: Metadata applies only to the selected product. It does not confirm the date of the displayed map imagery.';
 
   @override
   String get mobilityViewOsmSource395c9b71 => 'View OSM source';

@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+import 'package:drift/native.dart';
+import 'package:fpvmanager/core/osint/osint_cache_database.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,9 +21,9 @@ class FakeMetadataCache implements DroughtMetadataCache {
   }
 }
 
-const collection = '{"id":"ch.swisstopo.swisseo_vhi_v100"}';
+const collection = '{"id":"ch.swisstopo.swisseo_vhi_v200"}';
 const items =
-    '{"features":[{"collection":"ch.swisstopo.swisseo_vhi_v100",'
+    '{"features":[{"collection":"ch.swisstopo.swisseo_vhi_v200",'
     '"properties":{"datetime":"2026-11-01T00:00:00Z"}}]}';
 
 void main() {
@@ -123,6 +127,96 @@ void main() {
       expect(cache.stored!.observedUtc, now.subtract(const Duration(days: 3)));
       await service.dispose();
       transport.dispose();
+    },
+  );
+  test(
+    'vegetation request and cache-only read never use forest metadata',
+    () async {
+      var requests = 0;
+      final cache = FakeMetadataCache()
+        ..stored = DroughtVhiMetadata(
+          collection: swissEoVhiCollection,
+          fetchedUtc: now,
+        );
+      final transport = MobilityHttp(
+        client: MockClient((req) async {
+          requests++;
+          expect(req.url.path, contains('/$swissEoVegetationVhiCollection'));
+          final body = req.url.path.endsWith('/items') ? items : collection;
+          return http.Response(
+            body.replaceAll(
+              swissEoVhiCollection,
+              swissEoVegetationVhiCollection,
+            ),
+            200,
+          );
+        }),
+      );
+      final service = DroughtMetadataService(
+        collection: swissEoVegetationVhiCollection,
+        cache: cache,
+        transport: transport,
+        clock: () => now,
+      );
+      addTearDown(service.dispose);
+      addTearDown(transport.dispose);
+      expect(await service.offline(), isNull);
+      expect(requests, 0);
+      expect(
+        (await service.check()).collection,
+        swissEoVegetationVhiCollection,
+      );
+      expect(requests, 2);
+      expect(
+        (await service.offline())!.collection,
+        swissEoVegetationVhiCollection,
+      );
+      expect(requests, 2);
+    },
+  );
+
+  test(
+    'SQLite migration isolates v100 and both v200 cache namespaces',
+    () async {
+      final db = OsintCacheDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final current = DateTime.now().toUtc();
+      final forest = SqliteDroughtMetadataCache(database: db);
+      final vegetation = SqliteDroughtMetadataCache(
+        database: db,
+        collection: swissEoVegetationVhiCollection,
+      );
+      final legacy = DroughtVhiMetadata(
+        collection: 'ch.swisstopo.swisseo_vhi_v100',
+        fetchedUtc: current,
+      ).encode();
+      await db.writeSnapshot(
+        'drought-swiss-eo-vhi-metadata-v1',
+        legacy,
+        sha256.convert(utf8.encode(legacy)).toString(),
+        current.add(const Duration(days: 30)),
+      );
+      expect(await forest.read(), isNull);
+      expect(await vegetation.read(), isNull);
+      final forestData = DroughtVhiMetadata(
+        collection: swissEoVhiCollection,
+        fetchedUtc: current,
+      );
+      await forest.write(forestData);
+      expect((await forest.read())!.collection, swissEoVhiCollection);
+      expect(await vegetation.read(), isNull);
+      await expectLater(vegetation.write(forestData), throwsFormatException);
+      await vegetation.write(
+        DroughtVhiMetadata(
+          collection: swissEoVegetationVhiCollection,
+          fetchedUtc: current,
+        ),
+      );
+      expect(
+        (await vegetation.read())!.collection,
+        swissEoVegetationVhiCollection,
+      );
+      expect((await forest.read())!.collection, swissEoVhiCollection);
     },
   );
 }

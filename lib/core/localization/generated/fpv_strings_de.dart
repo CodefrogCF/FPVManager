@@ -4075,7 +4075,7 @@ class FpvStringsDe extends FpvStrings {
 
   @override
   String get mobilityVhiVWirdLaute6dca0e6 =>
-      'VHI v100 wird laut swisstopo bis Ende 2026 durch v200 ersetzt. Bis zur verifizierten Umstellung ist der aktuelle Layer eine Übergangslösung.';
+      'VHI v200: Metadaten gelten nur für die gewählte Produktvariante. Der aktuelle Kartenzeitstand wird dadurch nicht bestätigt.';
 
   @override
   String get mobilityViewOsmSource395c9b71 => 'OSM-Quelle anzeigen';

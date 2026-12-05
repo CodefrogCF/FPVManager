@@ -158,10 +158,17 @@ video redistribution, and CC BY-NC does not permit commercial reuse of the
 Rüdersdorf scan without separate permission. Check the terms before publishing
 recordings; add full source/license details to the video description or credits.
 
-The swissEO overlay appends the acquisition year to the provider's
+The dated swissEO overlay appends the acquisition year to the provider's
 Copernicus notice. The dated Blatten overlays credit BAFU/FOEN and
 swisstopo for Rapid Mapping and swisstopo for the September follow-up.
 [swissEO terms](https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-s2-sr#terms-of-use)
+
+The separate live VHI WMS overlays use v200 forest and vegetation products and
+retain swisstopo and modified Copernicus Sentinel data attribution. Their
+acquisition year is not established by the WMS tile response; confirm the
+applicable year before publishing captured imagery. STAC metadata is separate
+and does not date the default WMS image. See [VHI product information](https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-vhi)
+and the [October 2026 migration announcement](https://www.geo.admin.ch/de/neue-daten-28102026).
 
 Preserve bundled `web/cesium/LICENSE.md`, `web/cesium/ThirdParty.json` and embedded
 notices. CesiumJS uses Apache-2.0; its dependencies retain their own terms. The

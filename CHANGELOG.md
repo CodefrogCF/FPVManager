@@ -1,8 +1,24 @@
 # Changelog
 
-## [0.21.3]
+## [0.21.4] - unreleased
 
-## [0.21.3] - 2026-12-04
+### Swiss geospatial dataset migration
+
+- Migrate swissEO forest and vegetation VHI overlays from generation v100 to v200.
+- Preserve existing internal overlay identifiers, visibility settings and opacity controls.
+- Introduce independent STAC metadata selection for both vegetation health products.
+- Validate collection identity across STAC responses and cached metadata.
+- Introduce generation-specific and product-specific metadata cache namespaces.
+- Invalidate incompatible legacy v100 metadata without removing unrelated OSINT caches.
+- Preserve observation periods, source timestamps, cache-only access and bounded request budgets.
+- Reject incompatible metadata and inconsistent observation intervals.
+- Update product-specific legend references, attribution documentation and localized notices.
+- Review existing Sentinel-2 v200 and special-flight imagery integrations.
+- Evaluate the announced Recharge-my-car OCPI API while preserving the existing GeoAdmin Identify charging provider.
+- Review official Swiss dataset end-of-life notices.
+- Add dataset migration and provider regression tests.
+
+## [0.21.3] - unreleased
 
 ### Antimeridian scenery availability
 

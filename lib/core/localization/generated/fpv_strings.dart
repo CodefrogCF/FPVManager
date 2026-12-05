@@ -6551,10 +6551,10 @@ abstract class FpvStrings {
   /// **'Published: {arg0}'**
   String mobilityVeroeffentlichtf559efaf(String arg0);
 
-  /// Legacy key: VHI v100 wird laut swisstopo bis Ende 2026 durch v200 ersetzt. Bis zur verifizierten Umstellung ist der aktuelle Layer eine Übergangslösung.
+  /// Legacy key: VHI v200: Metadaten gelten nur für die gewählte Produktvariante. Der aktuelle Kartenzeitstand wird dadurch nicht bestätigt.
   ///
   /// In en, this message translates to:
-  /// **'According to swisstopo, VHI v100 will be replaced by v200 by the end of 2026. Until the verified conversion, the current layer is a transitional solution.'**
+  /// **'VHI v200: Metadata applies only to the selected product. It does not confirm the date of the displayed map imagery.'**
   String get mobilityVhiVWirdLaute6dca0e6;
 
   /// Legacy key: View OSM source

@@ -2,7 +2,18 @@ import 'dart:convert';
 
 import '../../../core/osint/osint_provider_state.dart';
 
-const swissEoVhiCollection = 'ch.swisstopo.swisseo_vhi_v100';
+const swissEoVhiCollection = 'ch.swisstopo.swisseo_vhi_v200';
+const swissEoVegetationVhiCollection =
+    'ch.swisstopo.swisseo_vhi_v200_vegetation';
+
+String requireVhiCollection(String collection) {
+  if (collection != swissEoVhiCollection &&
+      collection != swissEoVegetationVhiCollection) {
+    throw const FormatException('Unsupported swissEO VHI collection');
+  }
+  return collection;
+}
+
 const droughtWarningLayer = 'ch.bafu.trockenheitswarnkarte';
 const droughtIndexLayer = 'ch.bafu.trockenheitsindex';
 
@@ -84,13 +95,17 @@ class DroughtVhiMetadata {
 
   String encode() => jsonEncode(toJson());
 
-  factory DroughtVhiMetadata.decode(String value) {
+  factory DroughtVhiMetadata.decode(
+    String value, {
+    String expectedCollection = swissEoVhiCollection,
+  }) {
+    requireVhiCollection(expectedCollection);
     if (value.length > 12000) {
       throw const FormatException('Cache too large');
     }
     final data = jsonDecode(value);
     if (data is! Map ||
-        data['collection'] != swissEoVhiCollection ||
+        data['collection'] != expectedCollection ||
         data['fetchedUtc'] is! String) {
       throw const FormatException('Invalid saved VHI metadata');
     }
@@ -99,7 +114,7 @@ class DroughtVhiMetadata {
       throw const FormatException('Invalid saved fetch time');
     }
     return DroughtVhiMetadata(
-      collection: swissEoVhiCollection,
+      collection: expectedCollection,
       fetchedUtc: fetched,
       observedUtc: _date(data['observedUtc']),
       publishedUtc: _date(data['publishedUtc']),
@@ -124,14 +139,16 @@ DroughtVhiMetadata parseDroughtVhiStac(
   String collectionJson,
   String itemsJson, {
   required DateTime fetchedUtc,
+  String expectedCollection = swissEoVhiCollection,
 }) {
+  requireVhiCollection(expectedCollection);
   if (collectionJson.length > 100000 || itemsJson.length > 600000) {
     throw const FormatException('STAC metadata exceeds size limit');
   }
   final collection = jsonDecode(collectionJson);
   final page = jsonDecode(itemsJson);
   if (collection is! Map ||
-      collection['id'] != swissEoVhiCollection ||
+      collection['id'] != expectedCollection ||
       page is! Map ||
       page['features'] is! List) {
     throw const FormatException('Unrecognized swissEO VHI STAC response');
@@ -143,13 +160,18 @@ DroughtVhiMetadata parseDroughtVhiStac(
   DateTime? observed, published, first, last;
   for (final item in features) {
     if (item is! Map ||
-        item['collection'] != swissEoVhiCollection ||
+        item['collection'] != expectedCollection ||
         item['properties'] is! Map) {
-      continue;
+      throw const FormatException(
+        'VHI STAC item collection or properties mismatch',
+      );
     }
     final props = item['properties'] as Map;
     final start = _date(props['start_datetime']);
     final end = _date(props['end_datetime']);
+    if (start != null && end != null && start.isAfter(end)) {
+      continue;
+    }
     final stamp = _date(props['datetime']) ?? end;
     if (stamp == null) {
       continue;
@@ -162,7 +184,7 @@ DroughtVhiMetadata parseDroughtVhiStac(
     }
   }
   return DroughtVhiMetadata(
-    collection: swissEoVhiCollection,
+    collection: expectedCollection,
     fetchedUtc: fetchedUtc.toUtc(),
     observedUtc: observed,
     publishedUtc: published,

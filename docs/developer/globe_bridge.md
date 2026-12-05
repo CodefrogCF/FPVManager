@@ -155,6 +155,40 @@ plain-text characters per selected warning. `situational-status` reports imagery
 loading or failure; `situational-selected` carries bounded plain-text details. See
 [Mobility & OSINT](../user/mobility_osint.md) for sources and limits.
 
+### Swiss dataset lifecycle (reviewed 2026-12-05)
+
+The stable renderer IDs `vegetation-vhi` and `vegetation-vhi-all` map to
+`ch.swisstopo.swisseo_vhi_v200` and `ch.swisstopo.swisseo_vhi_v200_vegetation`.
+Retain IDs, opacity and visibility in existing commands; do not migrate them
+into provider identifiers. VHI uses the default WMS image, without borrowing
+CDI's relative week parameter. STAC metadata uses the corresponding v200
+collection, separate per-product cache keys, bounded item pages and the existing
+shared request budget. The old v100 cache key is no longer read; its row can
+expire through normal OSINT cache retention. Never use an STAC item date as
+proof of the currently displayed WMS tile date.
+
+The [official lifecycle notices](https://docs.geo.admin.ch/page/end-of-life.html)
+announce removal of first-generation swissEO layers by the end of 2026,
+legacy Rapid Mapping WMS/STAC in Q1 2027 and the separate EV JSON download around
+16 December 2026. Existing dated imagery already uses Sentinel-2 v200 and the
+special-flight STAC collection. The EV adapter uses GeoAdmin Identify, not the
+retiring JSON download. The announced [OCPI API](https://www.bfe.admin.ch/en/recharge-my-car-api)
+uses different location/EVSE/status records and pagination; do not silently
+substitute it or introduce nationwide background downloads. The retained full
+aviation obstacle KMZ format remains supported; outdoor route overlays use WMS,
+not the retiring downloadable Shapefile or File Geodatabase assets. No active
+references to the announced legacy GeoCover, herd-protection or 2G layers were
+found in the inspected source.
+
+Live qualification is separate from local provider tests. For each VHI product,
+inspect its official WMS 1.3.0 capabilities, legend, coverage and default time,
+then render a tile and compare the corresponding STAC collection and bounded
+item response. Confirm units, no-data semantics and observation period from the
+v200 product itself; do not transfer an old legend or infer missing values.
+Check dated Sentinel-2 and special-flight imagery and EV Identify independently.
+These live checks could not be completed in the migration environment; the
+network responses and browser/device behavior remain unverified.
+
 `set-road-navigation` carries `active`, `follow`, `cameraDistanceMeters`
 (60–1,800 m, default 550 m) and an optional WGS84
 `position: {latitude, longitude, heading}`. A null position hides an unreliable

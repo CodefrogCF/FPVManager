@@ -8,15 +8,21 @@ import '../../../core/osint/osint_provider_state.dart';
 import '../road_routing.dart';
 import 'drought_metadata.dart';
 
-final droughtVhiCollectionUrl = Uri.https(
+Uri droughtVhiCollectionEndpoint(String collection) => Uri.https(
   'data.geo.admin.ch',
-  '/api/stac/v1/collections/$swissEoVhiCollection',
+  '/api/stac/v1/collections/${requireVhiCollection(collection)}',
 );
-final droughtVhiItemsUrl = Uri.https(
+
+Uri droughtVhiItemsEndpoint(String collection) => Uri.https(
   'data.geo.admin.ch',
-  '/api/stac/v1/collections/$swissEoVhiCollection/items',
+  '/api/stac/v1/collections/${requireVhiCollection(collection)}/items',
   {'limit': '12', 'sortby': '-datetime'},
 );
+
+final droughtVhiCollectionUrl = droughtVhiCollectionEndpoint(
+  swissEoVhiCollection,
+);
+final droughtVhiItemsUrl = droughtVhiItemsEndpoint(swissEoVhiCollection);
 
 abstract interface class DroughtMetadataCache {
   Future<DroughtVhiMetadata?> read();
@@ -26,12 +32,17 @@ abstract interface class DroughtMetadataCache {
 /// Only small metadata records are persisted, never remote WMS/WMTS raster
 /// tiles. OSINT cache is not part of user/profile backup exports.
 class SqliteDroughtMetadataCache implements DroughtMetadataCache {
-  SqliteDroughtMetadataCache({OsintCacheDatabase? database})
-    : database = database ?? OsintCacheDatabase.open(),
-      ownsDatabase = database == null;
+  SqliteDroughtMetadataCache({
+    OsintCacheDatabase? database,
+    String collection = swissEoVhiCollection,
+  }) : collection = requireVhiCollection(collection),
+       database = database ?? OsintCacheDatabase.open(),
+       ownsDatabase = database == null;
   final OsintCacheDatabase database;
   final bool ownsDatabase;
-  static const _key = 'drought-swiss-eo-vhi-metadata-v1';
+  final String collection;
+  // Never reuse v100 metadata for v200 imagery, or forest for vegetation.
+  String get _key => 'drought-vhi-metadata-v2-$collection';
 
   @override
   Future<DroughtVhiMetadata?> read() async {
@@ -41,7 +52,10 @@ class SqliteDroughtMetadataCache implements DroughtMetadataCache {
           sha256.convert(utf8.encode(row.$1)).toString() != row.$2) {
         return null;
       }
-      final metadata = DroughtVhiMetadata.decode(row.$1);
+      final metadata = DroughtVhiMetadata.decode(
+        row.$1,
+        expectedCollection: collection,
+      );
       if (DateTime.now().toUtc().difference(metadata.fetchedUtc) >
           const Duration(days: 30)) {
         await database.removeSnapshot(_key);
@@ -55,6 +69,9 @@ class SqliteDroughtMetadataCache implements DroughtMetadataCache {
 
   @override
   Future<void> write(DroughtVhiMetadata metadata) async {
+    if (metadata.collection != collection) {
+      throw const FormatException('VHI cache collection mismatch');
+    }
     final payload = metadata.encode();
     if (utf8.encode(payload).length > 12000) {
       throw const FormatException('Metadata cache exceeds limit');
@@ -99,12 +116,14 @@ class DroughtRequestBudget {
 class DroughtMetadataService {
   DroughtMetadataService({
     DroughtMetadataCache? cache,
+    String collection = swissEoVhiCollection,
     MobilityHttp? transport,
     DroughtRequestBudget? budget,
     DateTime Function()? clock,
     Uri? collectionUrl,
     Uri? itemsUrl,
-  }) : cache = cache ?? SqliteDroughtMetadataCache(),
+  }) : collection = requireVhiCollection(collection),
+       cache = cache ?? SqliteDroughtMetadataCache(collection: collection),
        _transport = transport ?? MobilityHttp(),
        _ownsTransport = transport == null,
        _clock = clock ?? DateTime.now,
@@ -113,9 +132,11 @@ class DroughtMetadataService {
            (clock == null
                ? DroughtRequestBudget.shared
                : DroughtRequestBudget(clock: clock)),
-       collectionUrl = collectionUrl ?? droughtVhiCollectionUrl,
-       itemsUrl = itemsUrl ?? droughtVhiItemsUrl;
+       collectionUrl =
+           collectionUrl ?? droughtVhiCollectionEndpoint(collection),
+       itemsUrl = itemsUrl ?? droughtVhiItemsEndpoint(collection);
 
+  final String collection;
   final DroughtMetadataCache cache;
   final MobilityHttp _transport;
   final bool _ownsTransport;
@@ -125,7 +146,10 @@ class DroughtMetadataService {
   Future<DroughtVhiMetadata>? _pending;
   bool _disposed = false;
 
-  Future<DroughtVhiMetadata?> offline() => cache.read();
+  Future<DroughtVhiMetadata?> offline() async {
+    final data = await cache.read();
+    return data?.collection == collection ? data : null;
+  }
 
   Future<DroughtVhiMetadata> check({bool refresh = false}) {
     if (_disposed) {
@@ -151,7 +175,7 @@ class DroughtMetadataService {
   }
 
   Future<DroughtVhiMetadata> _check({required bool refresh}) async {
-    final cached = await cache.read();
+    final cached = await offline();
     if (!refresh &&
         cached != null &&
         cached.state(_clock()) == OsintDataState.fresh &&
@@ -161,7 +185,7 @@ class DroughtMetadataService {
     }
     try {
       _budget.reserve();
-      final collection = await _transport.text(
+      final collectionJson = await _transport.text(
         collectionUrl,
         maxBytes: 100000,
         headers: const {'Accept': 'application/json'},
@@ -175,9 +199,10 @@ class DroughtMetadataService {
         throw StateError('Metadata service disposed');
       }
       final parsed = parseDroughtVhiStac(
-        collection,
+        collectionJson,
         items,
         fetchedUtc: _clock().toUtc(),
+        expectedCollection: collection,
       );
       await cache.write(parsed);
       return parsed;

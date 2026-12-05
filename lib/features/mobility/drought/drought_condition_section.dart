@@ -32,10 +32,19 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
   String? _message;
   DroughtVhiMetadata? _metadata;
   int _generation = 0;
-  DroughtMetadataService? _ownedService;
+  final _ownedServices = <String, DroughtMetadataService>{};
+  String _collection = swissEoVhiCollection;
 
-  DroughtMetadataService get _service =>
-      widget.metadataService ?? (_ownedService ??= DroughtMetadataService());
+  DroughtMetadataService get _service {
+    final injected = widget.metadataService;
+    if (injected != null && injected.collection == _collection) {
+      return injected;
+    }
+    return _ownedServices.putIfAbsent(
+      _collection,
+      () => DroughtMetadataService(collection: _collection),
+    );
+  }
 
   Future<void> _set(
     String id,
@@ -82,9 +91,10 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
       });
     } catch (_) {
       if (mounted && generation == _generation) {
-        setState(
-          () => _message = 'Offizielle STAC-Metadaten nicht erreichbar; Datenstand nicht bestätigt.',
-        );
+        setState(() {
+          _metadata = null;
+          _message = 'Offizielle STAC-Metadaten nicht erreichbar; Datenstand nicht bestätigt.';
+        });
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -202,8 +212,8 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
   @override
   void dispose() {
     _generation++;
-    if (_ownedService != null) {
-      unawaited(_ownedService!.dispose());
+    for (final service in _ownedServices.values) {
+      unawaited(service.dispose());
     }
     super.dispose();
   }
@@ -256,21 +266,23 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
           ),
           _layer(
             'vegetation-vhi',
-            'swissEO Vegetation Health Index (VHI)',
+            'swissEO VHI v200 (forest)',
             'swisstopo · WMS · relativer Vegetationsstressindex · '
-                'Satellitendaten der letzten sieben Tage, Wolken-/Schattenmasken',
-            'https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-vhi',
+                'v200 · Beobachtungszeitraum siehe STAC / Produktinformation',
+            'https://api3.geo.admin.ch/rest/services/api/MapServer/'
+                '$swissEoVhiCollection/legend',
           ),
           _layer(
             'vegetation-vhi-all',
-            'swissEO VHI – alle Vegetationsflächen',
+            'swissEO VHI v200 – alle Vegetationsflächen',
             'swisstopo · WMS · relativer Vegetationsstressindex · '
                 'landwirtschaftliche Flächen können nutzungsbedingt abweichen',
-            'https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-vhi',
+            'https://api3.geo.admin.ch/rest/services/api/MapServer/'
+                '$swissEoVegetationVhiCollection/legend',
           ),
           Text(
             context.localized(
-              "VHI v100 wird laut swisstopo bis Ende 2026 durch v200 ersetzt. Bis zur verifizierten Umstellung ist der aktuelle Layer eine Übergangslösung.",
+              "VHI v200: Metadaten gelten nur für die gewählte Produktvariante. Der aktuelle Kartenzeitstand wird dadurch nicht bestätigt.",
               (l10n) => l10n.mobilityVhiVWirdLaute6dca0e6,
             ),
           ),
@@ -279,6 +291,31 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
               "STAC-Metadaten für swissEO VHI werden nur auf Wunsch abgefragt. Der Abrufzeitpunkt und der Beobachtungszeitraum werden getrennt gespeichert. WMS-/WMTS-Kacheln werden nicht als Offline-Datensatz archiviert.",
               (l10n) => l10n.mobilityStacMetadatenFuerSwisseofe06af42,
             ),
+          ),
+          DropdownButton<String>(
+            key: const ValueKey('drought_metadata_collection'),
+            isExpanded: true,
+            value: _collection,
+            items: const [
+              DropdownMenuItem(
+                value: swissEoVhiCollection,
+                child: Text('swissEO VHI v200 (forest)'),
+              ),
+              DropdownMenuItem(
+                value: swissEoVegetationVhiCollection,
+                child: Text('swissEO VHI v200 (vegetation)'),
+              ),
+            ],
+            onChanged: _checking
+                ? null
+                : (value) {
+                    if (value == null || value == _collection) return;
+                    setState(() {
+                      _collection = value;
+                      _metadata = null;
+                      _message = null;
+                    });
+                  },
           ),
           if (_checking) const LinearProgressIndicator(),
           Wrap(
@@ -309,6 +346,7 @@ class _DroughtConditionSectionState extends State<DroughtConditionSection> {
           ),
           if (_message != null) Text(_message!),
           if (data != null) ...[
+            Text(data.collection),
             Text(
               context.localizedWithArgs(
                 "swissEO VHI · Datenstatus: {0}",
