@@ -1458,30 +1458,34 @@ class GlobeController extends ChangeNotifier {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
     }
-    await _request({
-      ...RoutePlaybackRequest(route, settings).command,
-      'benchmark': true,
-      if (activePhysics) 'activePhysics': true,
-      if (activePhysics && thermalAdaptive) 'benchmarkThermalAdaptive': true,
-      if (activePhysics && acroPhysics)
-        'physicsInputScript': 'acro-targeted-v2',
-      if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
-      if (activePhysics && acroPhysics && rfDistance != null)
-        'benchmarkRfDistance': rfDistance,
-      if (activePhysics && acroPhysics && rfFailsafe) 'benchmarkRfFailsafe': true,
-      if (activePhysics && acroPhysics && rfRescue) 'benchmarkRfRescue': true,
-      if (activePhysics && acroPhysics)
-        'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
-      if (activePhysics && acroPhysics && rfDistance != null)
-        'benchmarkRfProfiles': liveRadio.settings.rfProfiles.toJson(),
-      if (activePhysics && acroPhysics && rfDistance != null)
-        'benchmarkSignalGeometry': {
-          'frequencyMhz': liveRadio.settings.signal.frequencyMhz,
-          'clearanceFraction': liveRadio.settings.signal.clearanceFraction,
-        },
-    }, timeout: rfDistance != null
-        ? const Duration(seconds: 120)
-        : _bridge.options.terrainTimeout);
+    await _request(
+      {
+        ...RoutePlaybackRequest(route, settings).command,
+        'benchmark': true,
+        if (activePhysics) 'activePhysics': true,
+        if (activePhysics && thermalAdaptive) 'benchmarkThermalAdaptive': true,
+        if (activePhysics && acroPhysics)
+          'physicsInputScript': 'acro-targeted-v2',
+        if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
+        if (activePhysics && acroPhysics && rfDistance != null)
+          'benchmarkRfDistance': rfDistance,
+        if (activePhysics && acroPhysics && rfFailsafe)
+          'benchmarkRfFailsafe': true,
+        if (activePhysics && acroPhysics && rfRescue) 'benchmarkRfRescue': true,
+        if (activePhysics && acroPhysics)
+          'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
+        if (activePhysics && acroPhysics && rfDistance != null)
+          'benchmarkRfProfiles': liveRadio.settings.rfProfiles.toJson(),
+        if (activePhysics && acroPhysics && rfDistance != null)
+          'benchmarkSignalGeometry': {
+            'frequencyMhz': liveRadio.settings.signal.frequencyMhz,
+            'clearanceFraction': liveRadio.settings.signal.clearanceFraction,
+          },
+      },
+      timeout: rfDistance != null
+          ? const Duration(seconds: 120)
+          : _bridge.options.terrainTimeout,
+    );
   }
 
   Future<void> endBenchmark() async {

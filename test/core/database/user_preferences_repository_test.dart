@@ -170,9 +170,9 @@ void main() {
       final updatedRows = await database.select(database.appSettings).get();
       expect(updatedRows, hasLength(38));
       expect(
-        updatedRows.singleWhere(
-          (row) => row.key == 'map.scene.buildingAppearance',
-        ).value,
+        updatedRows
+            .singleWhere((row) => row.key == 'map.scene.buildingAppearance')
+            .value,
         'legacy',
       );
       final resetToDefaults = await repository.getPreferences();
