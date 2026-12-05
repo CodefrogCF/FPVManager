@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../core/geo/geo_coordinate_service.dart';
 import '../../core/geo/polygon_intersections.dart';
 import '../../core/models/outdoor_layer.dart';
@@ -345,9 +346,9 @@ class OutdoorContextProvider extends CachedOsintProvider<Map<String, dynamic>> {
     name: 'Amtlicher Outdoor-Kontext',
     publisher: 'BAFU / ASTRA / Kantone',
     dataUri: Uri.parse(
-      'https://api3.geo.admin.ch/rest/services/all/MapServer/identify',
+      '${SwissGeoSources.api}/rest/services/all/MapServer/identify',
     ),
-    metadataUri: Uri.parse('https://api3.geo.admin.ch/'),
+    metadataUri: Uri.parse('${SwissGeoSources.api}/'),
     attribution: 'BAFU / ASTRA / Kantone · geo.admin.ch',
     coordinateReference:
         'EPSG:4326; begrenzter Auszug, keine schweizweite Vollständigkeit',

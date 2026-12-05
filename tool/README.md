@@ -69,3 +69,7 @@ only when empty. The older migration helpers are retained for previous overlay
 formats; the current plan is applied with `cleanup_repository.py`.
 
 For an obstacle GLB catalog update, run `python tool/data/generate_obstacle_batch_meshes.py` to regenerate the corresponding classic-script batch meshes. The `--check` option verifies synchronization.
+
+### Swiss geospatial provider configuration
+
+`python tool/data/generate_swiss_geospatial_sources.py --register-asset` regenerates local source descriptors and registers the native asset; `--check` verifies them offline. `python tool/data/check_swiss_geospatial_providers.py` lists the inventory without network access; use `--live` only for explicit metadata probes. See [provider migration guide](../docs/developer/geospatial_providers.md).

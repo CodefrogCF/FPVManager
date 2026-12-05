@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_cache_database.dart';
 import '../../mobility/road_routing.dart';
 import '../../observations/meteo_station_provider.dart' show decodeStationCsv;
@@ -152,14 +153,11 @@ class PollenService {
   bool _disposed = false;
 
   static final Uri stationsUri = Uri.parse(
-    'https://data.geo.admin.ch/ch.meteoschweiz.ogd-pollen/'
+    '${SwissGeoSources.pollenDownload}'
     'ogd-pollen_meta_stations.csv',
   );
-  static Uri itemUri(String id) => Uri.https(
-    'data.geo.admin.ch',
-    '/api/stac/v1/collections/ch.meteoschweiz.ogd-pollen/items/'
-        '${id.toLowerCase()}',
-  );
+  static Uri itemUri(String id) =>
+      Uri.parse('${SwissGeoSources.pollenStac}/items/${id.toLowerCase()}');
 
   Future<String> _downloadText(Uri uri, {int maxBytes = 700000}) =>
       _transport.read<String>(

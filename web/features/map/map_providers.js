@@ -4,6 +4,7 @@
     else root.FPVMapProviders = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
 
     // Cesium deduplicates equal static credits on add, but removes by object
     // identity. Keep one registered representative until all our layer owners
@@ -86,38 +87,38 @@
         return controls;
     }
 
-    const terms = "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices";
+    const terms = Swiss.services.swisstopoTerms;
     function source(id, name, attribution, metadataUri) {
         return Object.freeze({ id, name, publisher: "swisstopo", attribution,
             licenseName: "swisstopo OGD terms (with product-specific notices)",
             licenseUri: terms, metadataUri, validity: null });
     }
-    const productPage = "https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10";
+    const productPage = Swiss.datasets.satellite.metadataEndpoint;
     const imagery = Object.freeze({
         satellite: Object.freeze({
-            source: source("ch.swisstopo.swissimage", "SWISSIMAGE Background",
+            source: source(Swiss.datasets.satellite.datasetId, "SWISSIMAGE Background",
                 "© swisstopo · © CNES, Spot Image, NPOC · " +
                 "Includes material © (2016-2018) Planet. All rights reserved", productPage),
-            url: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg",
+            url: (Swiss.datasets.satellite.services.wmts+"{z}/{x}/{y}.jpeg"),
             maximumLevel: 19
         }),
         topographic: Object.freeze({
-            source: source("ch.swisstopo.pixelkarte-farbe", "National map", "© swisstopo",
-                "https://map.geo.admin.ch/?layers=ch.swisstopo.pixelkarte-farbe"),
-            url: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
+            source: source(Swiss.datasets.topographic.datasetId, "National map", "© swisstopo",
+                (Swiss.services.mapViewer+"?layers=ch.swisstopo.pixelkarte-farbe")),
+            url: (Swiss.datasets.topographic.services.wmts+"{z}/{x}/{y}.jpeg"),
             maximumLevel: 19
         }),
         relief: Object.freeze({
-            source: source("ch.swisstopo.swissalti3d-reliefschattierung", "swissALTI3D hillshade", "© swisstopo",
-                "https://map.geo.admin.ch/?layers=ch.swisstopo.swissalti3d-reliefschattierung"),
-            url: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissalti3d-reliefschattierung/default/current/3857/{z}/{x}/{y}.png",
+            source: source(Swiss.datasets.relief.datasetId, "swissALTI3D hillshade", "© swisstopo",
+                (Swiss.services.mapViewer+"?layers=ch.swisstopo.swissalti3d-reliefschattierung")),
+            url: (Swiss.datasets.relief.services.wmts+"{z}/{x}/{y}.png"),
             maximumLevel: 18
         })
     });
     const terrain = Object.freeze({
-        source: source("ch.swisstopo.terrain.3d", "swisstopo 3D terrain", "© swisstopo",
+        source: source(Swiss.datasets.terrain.datasetId, "swisstopo 3D terrain", "© swisstopo",
             "https://docs.geo.admin.ch/visualize-data/terrain-service.html"),
-        url: "https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/"
+        url: Swiss.datasets.terrain.services.terrain
     });
 
     // Official LGB WMS services cover Berlin AND Brandenburg. Rectangles keep

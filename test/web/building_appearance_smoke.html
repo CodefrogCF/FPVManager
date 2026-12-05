@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><title>Building appearance shader regression</title>
+<script src="../../web/cesium/Cesium.js"></script>
+<script src="../../web/core/swiss_geospatial_sources.generated.js"></script>
+<script src="../../web/features/scene/scene_environment.js"></script>
+<canvas id="canvas" width="320" height="320"></canvas><div id="credits"></div><pre id="result">pending</pre>
+<script>
+(async()=>{
+ const C=Cesium,checks=[],check=(condition,message)=>{if(!condition)throw Error(message);checks.push(message);};
+ let scene,model,shader;const errors=[];
+ // Reuse the redistributable textured fixture, with explicit surface normals
+ // so Cesium actually executes the vertex shader on the synthetic wall.
+ const original=await (await fetch('../fixtures/scenery/imported_triangle.glb')).arrayBuffer();
+ function fixture(textured){
+  const view=new DataView(original),size=view.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(original.slice(20,20+size)));
+  const data=new Uint8Array(original.slice(28+size)),offset=(doc.buffers[0].byteLength+3)&~3;
+  const bin=new Uint8Array(offset+36);bin.set(data.subarray(0,doc.buffers[0].byteLength));
+  new Float32Array(bin.buffer,offset,9).set([0,0,1,0,0,1,0,0,1]);
+  doc.bufferViews.push({buffer:0,byteOffset:offset,byteLength:36});doc.accessors.push({bufferView:3,componentType:5126,count:3,type:'VEC3'});
+  doc.meshes[0].primitives[0].attributes.NORMAL=2;doc.buffers[0].byteLength=bin.length;
+  const material=doc.materials[0];material.alphaMode='OPAQUE';material.pbrMetallicRoughness.baseColorFactor=[1,1,1,1];
+  if(!textured)delete material.pbrMetallicRoughness.baseColorTexture;
+  const json=new TextEncoder().encode(JSON.stringify(doc)),len=(json.length+3)&~3;
+  const out=new Uint8Array(28+len+bin.length),d=new DataView(out.buffer);
+  d.setUint32(0,0x46546c67,true);d.setUint32(4,2,true);d.setUint32(8,out.length,true);d.setUint32(12,len,true);d.setUint32(16,0x4e4f534a,true);out.fill(32,20,20+len);out.set(json,20);
+  d.setUint32(20+len,bin.length,true);d.setUint32(24+len,0x004e4942,true);out.set(bin,28+len);return out;
+ }
+ try{
+  scene=new C.Scene({canvas:document.getElementById('canvas'),creditContainer:document.getElementById('credits'),contextOptions:{webgl:{preserveDrawingBuffer:true}}});
+  scene.backgroundColor=C.Color.BLACK;scene.renderError.addEventListener((_,error)=>errors.push(String(error)));
+  const origin=C.Cartesian3.fromDegrees(8.2,46.8,500),matrix=C.Transforms.eastNorthUpToFixedFrame(origin);
+  scene.camera.lookAt(C.Cartesian3.fromDegrees(8.2,46.8,506),new C.HeadingPitchRange(C.Math.toRadians(35),C.Math.toRadians(-15),26));
+  async function render(){scene.initializeFrame();scene.render(C.JulianDate.now());if(errors.length)throw Error(errors.join('; '));await new Promise(requestAnimationFrame);}
+  function pixels(){const p=new Uint8Array(320*320*4),gl=scene.context._gl;gl.readPixels(0,0,320,320,gl.RGBA,gl.UNSIGNED_BYTE,p);return p;}
+  function difference(a,b){let count=0;for(let i=0;i<a.length;i+=4){if(Math.max(...[0,1,2].map(j=>Math.abs(a[i+j]-b[i+j])))>3)count++;}return count;}
+  async function snapshot(){for(let i=0;i<12;i++)await render();return pixels();}
+  for(const textured of [false,true]){
+   model=await C.Model.fromGltfAsync({gltf:fixture(textured),modelMatrix:matrix});scene.primitives.add(model);
+   for(let i=0;i<200&&!model.ready;i++)await render();check(model.ready,'fixture ready '+textured);
+   const before=await snapshot();let visible=0;for(let i=0;i<before.length;i+=4)if(before[i]>20||before[i+1]>20||before[i+2]>20)visible++;
+   check(visible>100,'source pixels visible '+textured);
+   shader=new C.CustomShader(FPVSceneEnvironment.enhancedBuildingShaderSource(C,'quality','detail'));model.customShader=shader;
+   const after=await snapshot(),delta=difference(before,after);
+   check(textured?delta===0:delta>100,'source texture preserved / untextured material changed '+textured+' ('+delta+' pixels)');
+   shader.setUniform('u_fpv_close',0);const noDetail=await snapshot();
+   if(!textured)check(difference(after,noDetail)>0,'near detail changes only material appearance');
+   model.customShader=undefined;const restored=await snapshot();check(difference(before,restored)===0,'source appearance restored '+textured);
+   shader.destroy();shader=null;scene.primitives.remove(model);model=null;
+  }
+  document.body.dataset.status='pass';document.getElementById('result').textContent=JSON.stringify({status:'pass',checks});
+ }catch(error){document.body.dataset.status='fail';document.getElementById('result').textContent=JSON.stringify({status:'fail',checks,message:String(error.stack||error),errors});}
+ finally{if(model)model.customShader=undefined;if(shader)shader.destroy();if(scene&&!scene.isDestroyed())scene.destroy();}
+})();
+</script>

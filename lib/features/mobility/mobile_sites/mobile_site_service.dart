@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../road_routing.dart';
 import 'mobile_site_models.dart';
 import 'mobile_site_stac.dart';
@@ -10,7 +11,7 @@ import 'mobile_site_store.dart';
 Uri mobileSitesIdentifyUrl(MobileSiteArea area) {
   final bounds = area.lv95Envelope.map((n) => n.toStringAsFixed(2)).join(',');
   return Uri.https(
-    'api3.geo.admin.ch',
+    SwissGeoSources.apiHost,
     '/rest/services/ech/MapServer/identify',
     {
       'geometryType': 'esriGeometryEnvelope',
@@ -28,18 +29,12 @@ Uri mobileSitesIdentifyUrl(MobileSiteArea area) {
   );
 }
 
-final mobileSitesStacCollectionUrl = Uri.https(
-  'data.geo.admin.ch',
-  '/api/stac/v1/collections/$mobileSiteCollectionId',
-);
-final mobileSitesStacItemsUrl = Uri.https(
-  'data.geo.admin.ch',
-  '/api/stac/v1/collections/$mobileSiteCollectionId/items',
-  {'limit': '20'},
-);
-final mobileSitesStacAssetsUrl = Uri.https(
-  'data.geo.admin.ch',
-  '/api/stac/v1/collections/$mobileSiteCollectionId/assets',
+final mobileSitesStacCollectionUrl = Uri.parse(SwissGeoSources.mobileSitesStac);
+final mobileSitesStacItemsUrl = Uri.parse(
+  '${SwissGeoSources.mobileSitesStac}/items',
+).replace(queryParameters: {'limit': '20'});
+final mobileSitesStacAssetsUrl = Uri.parse(
+  '${SwissGeoSources.mobileSitesStac}/assets',
 );
 
 class MobileSitesBudget {

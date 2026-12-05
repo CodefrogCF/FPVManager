@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/geo/stac_discovery.dart';
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../mobility/road_routing.dart';
 import 'offline_region.dart';
 
@@ -85,11 +87,9 @@ class SwissOfflineSources {
   SwissOfflineSources({http.Client? client, DateTime Function()? now})
     : _http = MobilityHttp(client: client),
       _now = now ?? DateTime.now;
-  static const terrainCollection = 'ch.swisstopo.swissalti3d';
-  static const imageryCollection = 'ch.swisstopo.pixelkarte-farbe-pk25.noscale';
-  static const terms =
-      'https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
-  static const _root = 'https://data.geo.admin.ch/api/stac/v1/collections/';
+  static const terrainCollection = SwissGeoSources.terrainRasterId;
+  static const imageryCollection = SwissGeoSources.topographicRasterId;
+  static const terms = SwissGeoSources.swisstopoTerms;
   final MobilityHttp _http;
   final DateTime Function() _now;
   bool _disposed = false;
@@ -121,12 +121,9 @@ class SwissOfflineSources {
     final assets = <SwissOfflineAsset>[], notices = <String>[];
     for (final collection in [terrainCollection, imageryCollection]) {
       final selected = <String, SwissOfflineAsset>{};
-      final first = Uri.parse('$_root$collection/items').replace(
-        queryParameters: {
-          'bbox':
-              '${region.west},${region.south},${region.east},${region.north}',
-          'limit': '100',
-        },
+      final first = StacDiscovery().items(
+        collection,
+        bounds: [region.west, region.south, region.east, region.north],
       );
       Uri? next = first;
       final seen = <String>{};
@@ -203,7 +200,7 @@ class SwissOfflineSources {
             final url = Uri.tryParse(a['href'] is String ? a['href'] : '');
             if (url == null ||
                 url.scheme != 'https' ||
-                url.host != 'data.geo.admin.ch' ||
+                url.host != SwissGeoSources.dataHost ||
                 url.hasPort ||
                 url.userInfo.isNotEmpty ||
                 url.hasQuery ||
@@ -265,34 +262,7 @@ class SwissOfflineSources {
             );
           }
         }
-        final links = body['links'];
-        if (links is! List) {
-          throw const FormatException('STAC pagination links missing');
-        }
-        final more = links
-            .where((l) => l is Map && l['rel'] == 'next')
-            .toList();
-        if (more.length > 1) {
-          throw const FormatException('Ambiguous STAC pagination');
-        }
-        next = more.isEmpty
-            ? null
-            : Uri.tryParse(
-                more.single['href'] is String ? more.single['href'] : '',
-              );
-        if (more.isNotEmpty &&
-            (next == null ||
-                next.scheme != 'https' ||
-                next.host != first.host ||
-                next.hasPort ||
-                next.userInfo.isNotEmpty ||
-                next.hasFragment ||
-                next.path != first.path ||
-                !next.queryParameters.keys.every(
-                  {'bbox', 'limit', 'cursor'}.contains,
-                ))) {
-          throw const FormatException('Untrusted STAC pagination');
-        }
+        next = StacDiscovery.nextPage(body['links'], first);
       }
       if (selected.isEmpty) {
         throw const FormatException(

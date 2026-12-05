@@ -1,4 +1,5 @@
 const version=new URL(self.location.href).searchParams.get('v');
+importScripts('core/swiss_geospatial_sources.generated.js'+(version?'?v='+encodeURIComponent(version):''));
 importScripts('offline_maps.js'+(version?'?v='+encodeURIComponent(version):''));
 const scope=self.registration.scope,root=new URL('offline/maps/',scope).href;
 const appPrefix='fpvmanager-app:'+scope+':',controlName='fpvmanager-app-control:'+scope;

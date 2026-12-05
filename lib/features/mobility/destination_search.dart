@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../core/localization/app_localizations.dart';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class DestinationSearch {
     }
     final raw = jsonDecode(
       await _http.text(
-        Uri.https('api3.geo.admin.ch', '/rest/services/ech/SearchServer', {
+        Uri.https(SwissGeoSources.apiHost, '/rest/services/ech/SearchServer', {
           'type': 'locations',
           'searchText': query,
           'origins': 'address,zipcode,gg25,gazetteer',

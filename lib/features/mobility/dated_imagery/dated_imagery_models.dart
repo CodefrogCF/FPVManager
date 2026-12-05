@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
+
 /// All sources here are historical/delayed acquisitions, never live imagery.
 enum DatedImageryProduct {
-  swissEo('ch.swisstopo.swisseo_s2-sr_v200', 'swissEO Sentinel-2 (v200)'),
-  rapidMapping('ch.swisstopo.spezialbefliegungen', 'Rapid Mapping / Blatten');
+  swissEo(SwissGeoSources.sentinelId, 'swissEO Sentinel-2 (v200)'),
+  rapidMapping(SwissGeoSources.specialFlightsId, 'Rapid Mapping / Blatten');
 
   const DatedImageryProduct(this.collection, this.label);
   final String collection, label;
@@ -307,7 +309,7 @@ DatedImagerySnapshot parseDatedImageryStac(
         0,
         ImageryAsset(
           key: 'official-true-colour-wms',
-          href: 'https://wms.geo.admin.ch/',
+          href: SwissGeoSources.wms,
           type: 'image/png',
           renderKind: DatedImageryRenderKind.swissEoWms,
         ),
@@ -404,7 +406,7 @@ List<ImageryAsset> _parseAssets(
     final url = Uri.tryParse(value);
     if (url == null ||
         url.scheme != 'https' ||
-        !(url.host == 'data.geo.admin.ch' ||
+        !(url.host == SwissGeoSources.dataHost ||
             url.host == 'download.geo.admin.ch')) {
       continue; // No untrusted STAC endpoint may be sent to the browser.
     }

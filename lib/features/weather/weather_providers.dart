@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 
 import 'weather_models.dart';
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
+
 /// Free, non-commercial API. Never use the paid customer endpoint or a paid key.
 class OpenMeteoWeatherProvider implements WeatherProvider {
   OpenMeteoWeatherProvider({http.Client? client})
@@ -170,8 +172,8 @@ class MeteoSwissWeatherProvider implements WeatherProvider {
   }
 
   final http.Client _client;
-  static const base = 'https://data.geo.admin.ch';
-  static const collection = 'ch.meteoschweiz.ogd-local-forecasting';
+  static const base = SwissGeoSources.data;
+  static const collection = SwissGeoSources.forecastId;
   static const codes = <String, String>{
     'fu3010h0': 'wind',
     'fu3010h1': 'gust',
@@ -209,7 +211,7 @@ class MeteoSwissWeatherProvider implements WeatherProvider {
   DateTime? _catalogFetched;
 
   Future<String> _getText(Uri url, {int maxBytes = 36 * 1024 * 1024}) async {
-    if (url.scheme != 'https' || url.host != 'data.geo.admin.ch') {
+    if (url.scheme != 'https' || url.host != SwissGeoSources.dataHost) {
       throw const WeatherException('Unexpected MeteoSwiss asset host');
     }
     http.Response response;
@@ -254,7 +256,7 @@ class MeteoSwissWeatherProvider implements WeatherProvider {
 
   Future<MeteoSwissForecastRun> _loadCatalog() async {
     final text = await _getText(
-      Uri.parse('$base/api/stac/v1/collections/$collection/items?limit=12'),
+      Uri.parse('${SwissGeoSources.forecastStac}/items?limit=12'),
       maxBytes: 3 * 1024 * 1024,
     );
     Object? listing;
@@ -277,7 +279,7 @@ class MeteoSwissWeatherProvider implements WeatherProvider {
     String pointType,
     String code,
   ) async {
-    if (uri.scheme != 'https' || uri.host != 'data.geo.admin.ch') {
+    if (uri.scheme != 'https' || uri.host != SwissGeoSources.dataHost) {
       throw const WeatherException('Unexpected MeteoSwiss asset host');
     }
     http.StreamedResponse reply;
@@ -503,7 +505,7 @@ MeteoSwissForecastRun selectMeteoSwissForecastRun(
           issued.isAfter(nowUtc.add(const Duration(minutes: 5))) ||
           uri == null ||
           uri.scheme != 'https' ||
-          uri.host != 'data.geo.admin.ch' ||
+          uri.host != SwissGeoSources.dataHost ||
           uri.userInfo.isNotEmpty ||
           uri.port != 443) {
         continue;

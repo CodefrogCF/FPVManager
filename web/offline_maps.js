@@ -1,16 +1,17 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.FPVOfflineMaps=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('./core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
  const budget=256*1024*1024,cacheName='fpvmanager-offline-maps-v1';
  function source(key){
-  if(key==='terrain/layer.json')return 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/layer.json';
+  if(key==='terrain/layer.json')return Swiss.datasets.terrain.services.terrain+'layer.json';
   let m=key.match(/^terrain\/(?:(20[0-9]{6})\/)?(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.terrain$/);
   if(m){const [,date,z,x,y]=m;if(+z>18||+x>=2*2**+z||+y>=2**+z)return null;
-   return `https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/${date?date+'/':''}${z}/${x}/${y}.terrain`;}
+   return `${Swiss.datasets.terrain.services.terrain}${date?date+'/':''}${z}/${x}/${y}.terrain`;}
   m=key.match(/^imagery\/(topographic|relief)\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.(jpeg|png)$/);
   if(!m)return null;
   const [,style,z,x,y,ext]=m,relief=style==='relief';
   if(+z>19||+x>=2**+z||+y>=2**+z||ext!==(relief?'png':'jpeg'))return null;
-  return `https://wmts.geo.admin.ch/1.0.0/${relief?'ch.swisstopo.swissalti3d-reliefschattierung':'ch.swisstopo.pixelkarte-farbe'}/default/current/3857/${z}/${x}/${y}.${ext}`;
+  return `${(relief?Swiss.datasets.relief:Swiss.datasets.topographic).services.wmts}${z}/${x}/${y}.${ext}`;
  }
  function includes(region,key){
   if(region.packageId){const prefix=`prepared/${region.packageId}/`;if(!key.startsWith(prefix))return false;key=key.slice(prefix.length);}

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_provider_state.dart';
 
-const swissEoVhiCollection = 'ch.swisstopo.swisseo_vhi_v200';
-const swissEoVegetationVhiCollection =
-    'ch.swisstopo.swisseo_vhi_v200_vegetation';
+const swissEoVhiCollection = SwissGeoSources.forestVhiId;
+const swissEoVegetationVhiCollection = SwissGeoSources.vegetationVhiId;
 
 String requireVhiCollection(String collection) {
   if (collection != swissEoVhiCollection &&
@@ -14,8 +14,32 @@ String requireVhiCollection(String collection) {
   return collection;
 }
 
-const droughtWarningLayer = 'ch.bafu.trockenheitswarnkarte';
-const droughtIndexLayer = 'ch.bafu.trockenheitsindex';
+// The existing collection parameter identifies the selected WMS product,
+// not necessarily the STAC collection. Both VHI products share one catalog.
+String vhiStacCollection(String product) =>
+    requireVhiCollection(product) == swissEoVhiCollection
+    ? SwissGeoSources.forestVhiStacCollectionId
+    : SwissGeoSources.vegetationVhiStacCollectionId;
+
+bool _hasVhiAsset(Object? assets, String product) {
+  if (assets is! Map) return false;
+  final pattern = RegExp(
+    product == swissEoVhiCollection
+        ? SwissGeoSources.forestVhiStacAssetPattern
+        : SwissGeoSources.vegetationVhiStacAssetPattern,
+  );
+  return assets.entries.any((entry) {
+    final value = entry.value;
+    final type = value is Map ? value['type'] : null;
+    return entry.key is String &&
+        pattern.hasMatch(entry.key as String) &&
+        type is String &&
+        type.split(';').first.trim().toLowerCase() == 'image/tiff';
+  });
+}
+
+const droughtWarningLayer = SwissGeoSources.droughtWarningId;
+const droughtIndexLayer = SwissGeoSources.droughtIndexId;
 
 /// The source defines CDI steps as relative *weeks*, not absolute dates.
 /// Positive steps are forecast products, never measurements or legal orders.
@@ -85,6 +109,7 @@ class DroughtVhiMetadata {
 
   Map<String, Object?> toJson() => {
     'collection': collection,
+    'metadataVersion': 3,
     'fetchedUtc': fetchedUtc.toIso8601String(),
     'observedUtc': observedUtc?.toIso8601String(),
     'publishedUtc': publishedUtc?.toIso8601String(),
@@ -105,6 +130,7 @@ class DroughtVhiMetadata {
     }
     final data = jsonDecode(value);
     if (data is! Map ||
+        data['metadataVersion'] != 3 ||
         data['collection'] != expectedCollection ||
         data['fetchedUtc'] is! String) {
       throw const FormatException('Invalid saved VHI metadata');
@@ -148,7 +174,7 @@ DroughtVhiMetadata parseDroughtVhiStac(
   final collection = jsonDecode(collectionJson);
   final page = jsonDecode(itemsJson);
   if (collection is! Map ||
-      collection['id'] != expectedCollection ||
+      collection['id'] != vhiStacCollection(expectedCollection) ||
       page is! Map ||
       page['features'] is! List) {
     throw const FormatException('Unrecognized swissEO VHI STAC response');
@@ -160,11 +186,14 @@ DroughtVhiMetadata parseDroughtVhiStac(
   DateTime? observed, published, first, last;
   for (final item in features) {
     if (item is! Map ||
-        item['collection'] != expectedCollection ||
+        item['collection'] != vhiStacCollection(expectedCollection) ||
         item['properties'] is! Map) {
       throw const FormatException(
         'VHI STAC item collection or properties mismatch',
       );
+    }
+    if (!_hasVhiAsset(item['assets'], expectedCollection)) {
+      continue;
     }
     final props = item['properties'] as Map;
     final start = _date(props['start_datetime']);

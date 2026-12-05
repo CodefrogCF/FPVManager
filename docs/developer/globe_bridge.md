@@ -161,10 +161,12 @@ The stable renderer IDs `vegetation-vhi` and `vegetation-vhi-all` map to
 `ch.swisstopo.swisseo_vhi_v200` and `ch.swisstopo.swisseo_vhi_v200_vegetation`.
 Retain IDs, opacity and visibility in existing commands; do not migrate them
 into provider identifiers. VHI uses the default WMS image, without borrowing
-CDI's relative week parameter. STAC metadata uses the corresponding v200
-collection, separate per-product cache keys, bounded item pages and the existing
-shared request budget. The old v100 cache key is no longer read; its row can
-expire through normal OSINT cache retention. Never use an STAC item date as
+CDI's relative week parameter. Both products use the shared v200 forest-named
+STAC collection and require a matching product TIFF asset (10 m or historical
+30 m). The runtime requests the last 30 days with a bounded item page and the
+existing shared request budget. Older v100 and pre-asset-validation v200
+cache keys are no longer read; their rows can expire through normal OSINT
+cache retention. Separate product cache keys preserve the selected overlay. Never use an STAC item date as
 proof of the currently displayed WMS tile date.
 
 The [official lifecycle notices](https://docs.geo.admin.ch/page/end-of-life.html)
@@ -223,3 +225,9 @@ after reload without a download; animation uses elapsed time, expiry wall time.
 See [architecture](architecture.md) for provider/terrain recovery,
 [Contributing](../../CONTRIBUTING.md) for tests, and the [user guide](../user_guide.md)
 for controls and display limitations.
+
+For shared Swiss source descriptors, optional compatibility probes and future migrations, see [Swiss geospatial provider configuration](geospatial_providers.md).
+
+### Building appearance preference
+
+`set-scene-environment` accepts optional `buildingAppearance`: `source`, `legacy`, `materials`, `detail`. Omission retains the current value; new sessions default to `legacy`. Changes update or replace the owned building shader without reloading tiles. Performance and Compatibility bypass decoration; tunnel aperture clipping remains independent. `resourceStats().buildingAppearance` reports the requested preset, owned shader mode and whether appearance modulation is active; `closeDetail` indicates the configured Quality detail gate, not the number of visible facade pixels. Benchmark map settings retain the requested preset for comparison qualification.

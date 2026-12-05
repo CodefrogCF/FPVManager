@@ -480,6 +480,7 @@ class GlobeController extends ChangeNotifier {
   bool get sceneModelCollisionsEnabled =>
       _benchmarkModelCollisionsOverride ??
       _preferences.sceneModelCollisionsEnabled;
+  BuildingAppearance get buildingAppearance => _preferences.buildingAppearance;
   double get structuresOpacity => _preferences.structuresOpacity;
   double get tunnelRoutesOpacity => _preferences.tunnelRoutesOpacity;
   // Retired overlays remain readable in older preference snapshots, but must
@@ -844,12 +845,14 @@ class GlobeController extends ChangeNotifier {
     'structures': structures3dVisible,
     'modelCollisions': sceneModelCollisionsEnabled,
     'structuresOpacity': structuresOpacity,
+    'buildingAppearance': buildingAppearance.name,
     'lighting': realisticLighting,
     'retry': ?retry,
   };
 
   Future<void> setSceneEnvironment({
     bool? buildings,
+    BuildingAppearance? buildingAppearance,
     bool? vegetation,
     bool? structures,
     bool? modelCollisions,
@@ -869,6 +872,7 @@ class GlobeController extends ChangeNotifier {
       throw ArgumentError.value(structuresOpacity, 'structuresOpacity');
     }
     if (buildings != null ||
+        buildingAppearance != null ||
         vegetation != null ||
         structures != null ||
         modelCollisions != null ||
@@ -877,6 +881,7 @@ class GlobeController extends ChangeNotifier {
       await _savePreferences(
         _preferences.copyWith(
           buildings3dVisible: buildings,
+          buildingAppearance: buildingAppearance,
           vegetation3dVisible: vegetation,
           structures3dVisible: structures,
           sceneModelCollisionsEnabled: modelCollisions,
@@ -1314,6 +1319,7 @@ class GlobeController extends ChangeNotifier {
     'obstacleBufferMeters': obstacles.bufferMeters,
     'obstacleWmsOpacity': obstacles.wmsOpacity,
     'structuresOpacity': structuresOpacity,
+    'buildingAppearance': buildingAppearance.name,
     'preferredBuildings': buildings3dVisible,
     'preferredStructures': structures3dVisible,
     'preferredVegetation': vegetation3dVisible,
@@ -1452,34 +1458,30 @@ class GlobeController extends ChangeNotifier {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
     }
-    await _request(
-      {
-        ...RoutePlaybackRequest(route, settings).command,
-        'benchmark': true,
-        if (activePhysics) 'activePhysics': true,
-        if (activePhysics && thermalAdaptive) 'benchmarkThermalAdaptive': true,
-        if (activePhysics && acroPhysics)
-          'physicsInputScript': 'acro-targeted-v2',
-        if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
-        if (activePhysics && acroPhysics && rfDistance != null)
-          'benchmarkRfDistance': rfDistance,
-        if (activePhysics && acroPhysics && rfFailsafe)
-          'benchmarkRfFailsafe': true,
-        if (activePhysics && acroPhysics && rfRescue) 'benchmarkRfRescue': true,
-        if (activePhysics && acroPhysics)
-          'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
-        if (activePhysics && acroPhysics && rfDistance != null)
-          'benchmarkRfProfiles': liveRadio.settings.rfProfiles.toJson(),
-        if (activePhysics && acroPhysics && rfDistance != null)
-          'benchmarkSignalGeometry': {
-            'frequencyMhz': liveRadio.settings.signal.frequencyMhz,
-            'clearanceFraction': liveRadio.settings.signal.clearanceFraction,
-          },
-      },
-      timeout: rfDistance != null
-          ? const Duration(seconds: 120)
-          : _bridge.options.terrainTimeout,
-    );
+    await _request({
+      ...RoutePlaybackRequest(route, settings).command,
+      'benchmark': true,
+      if (activePhysics) 'activePhysics': true,
+      if (activePhysics && thermalAdaptive) 'benchmarkThermalAdaptive': true,
+      if (activePhysics && acroPhysics)
+        'physicsInputScript': 'acro-targeted-v2',
+      if (activePhysics && acroPhysics) 'physicsScenario': physicsScenario,
+      if (activePhysics && acroPhysics && rfDistance != null)
+        'benchmarkRfDistance': rfDistance,
+      if (activePhysics && acroPhysics && rfFailsafe) 'benchmarkRfFailsafe': true,
+      if (activePhysics && acroPhysics && rfRescue) 'benchmarkRfRescue': true,
+      if (activePhysics && acroPhysics)
+        'benchmarkAntennaHeight': liveRadio.settings.signal.antennaHeight,
+      if (activePhysics && acroPhysics && rfDistance != null)
+        'benchmarkRfProfiles': liveRadio.settings.rfProfiles.toJson(),
+      if (activePhysics && acroPhysics && rfDistance != null)
+        'benchmarkSignalGeometry': {
+          'frequencyMhz': liveRadio.settings.signal.frequencyMhz,
+          'clearanceFraction': liveRadio.settings.signal.clearanceFraction,
+        },
+    }, timeout: rfDistance != null
+        ? const Duration(seconds: 120)
+        : _bridge.options.terrainTimeout);
   }
 
   Future<void> endBenchmark() async {

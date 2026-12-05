@@ -24,7 +24,9 @@ class FakeMetadataCache implements DroughtMetadataCache {
 const collection = '{"id":"ch.swisstopo.swisseo_vhi_v200"}';
 const items =
     '{"features":[{"collection":"ch.swisstopo.swisseo_vhi_v200",'
-    '"properties":{"datetime":"2026-11-01T00:00:00Z"}}]}';
+    '"properties":{"datetime":"2026-11-01T00:00:00Z"},"assets":{'
+    '"swisseo_vhi_v200_mosaic_2026-11-01t000000_forest-10m.tif":{"type":"image/tiff"},'
+    '"swisseo_vhi_v200_mosaic_2026-11-01t000000_vegetation-10m.tif":{"type":"image/tiff"}}}]}';
 
 void main() {
   final now = DateTime.utc(2026, 11, 3, 12);
@@ -141,15 +143,13 @@ void main() {
       final transport = MobilityHttp(
         client: MockClient((req) async {
           requests++;
-          expect(req.url.path, contains('/$swissEoVegetationVhiCollection'));
+          expect(req.url.path, isNot(contains(swissEoVegetationVhiCollection)));
+          expect(req.url.path, contains('/$swissEoVhiCollection'));
+          if (req.url.path.endsWith('/items')) {
+            expect(req.url.queryParameters['datetime'], isNotNull);
+          }
           final body = req.url.path.endsWith('/items') ? items : collection;
-          return http.Response(
-            body.replaceAll(
-              swissEoVhiCollection,
-              swissEoVegetationVhiCollection,
-            ),
-            200,
-          );
+          return http.Response(body, 200);
         }),
       );
       final service = DroughtMetadataService(
@@ -202,6 +202,17 @@ void main() {
         collection: swissEoVhiCollection,
         fetchedUtc: current,
       );
+      final previous = forestData.encode().replaceAll(
+        '"metadataVersion":3,',
+        '',
+      );
+      await db.writeSnapshot(
+        'drought-vhi-metadata-v2-$swissEoVhiCollection',
+        previous,
+        sha256.convert(utf8.encode(previous)).toString(),
+        current.add(const Duration(days: 30)),
+      );
+      expect(await forest.read(), isNull);
       await forest.write(forestData);
       expect((await forest.read())!.collection, swissEoVhiCollection);
       expect(await vegetation.read(), isNull);

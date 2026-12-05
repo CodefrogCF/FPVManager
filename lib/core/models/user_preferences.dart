@@ -7,6 +7,8 @@ import '../../features/simulation/failsafe_settings.dart';
 
 enum GlobeMapStyle { satellite, topographic, relief }
 
+enum BuildingAppearance { source, legacy, materials, detail }
+
 enum GlobeOverlay { uasZones, savedSpots }
 
 enum NavigationEnvironmentMode {
@@ -41,6 +43,7 @@ class UserPreferences {
     this.avalancheVisible = false,
     this.avalancheOpacity = .35,
     this.buildings3dVisible = false,
+    this.buildingAppearance = BuildingAppearance.legacy,
     this.vegetation3dVisible = false,
     this.structures3dVisible = false,
     this.sceneModelCollisionsEnabled = false,
@@ -77,6 +80,7 @@ class UserPreferences {
   final double roadsOpacity;
   final bool avalancheVisible;
   final double avalancheOpacity;
+  final BuildingAppearance buildingAppearance;
   final bool buildings3dVisible, vegetation3dVisible, realisticLighting;
   final bool structures3dVisible, tunnelRoutesVisible, tunnelExplorationEnabled;
   final bool schematicTunnel3dEnabled;
@@ -111,6 +115,7 @@ class UserPreferences {
     bool? avalancheVisible,
     double? avalancheOpacity,
     bool? buildings3dVisible,
+    BuildingAppearance? buildingAppearance,
     bool? vegetation3dVisible,
     bool? structures3dVisible,
     bool? sceneModelCollisionsEnabled,
@@ -149,6 +154,7 @@ class UserPreferences {
     avalancheVisible: avalancheVisible ?? this.avalancheVisible,
     avalancheOpacity: avalancheOpacity ?? this.avalancheOpacity,
     buildings3dVisible: buildings3dVisible ?? this.buildings3dVisible,
+    buildingAppearance: buildingAppearance ?? this.buildingAppearance,
     vegetation3dVisible: vegetation3dVisible ?? this.vegetation3dVisible,
     structures3dVisible: structures3dVisible ?? this.structures3dVisible,
     sceneModelCollisionsEnabled:

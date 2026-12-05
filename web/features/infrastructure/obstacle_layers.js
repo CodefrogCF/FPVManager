@@ -3,10 +3,11 @@
     else root.FPVObstacles = factory(root.FPVObstacleModels,root.FPVMapProviders,root.FPVObstacleBatches);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Models,Credits,Batches) {
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
     const creditApi=Credits??{retainStaticCredit:(d,c)=>d?.addStaticCredit(c),releaseStaticCredit:(d,c)=>d?.removeStaticCredit(c)};
-    const WMS = Object.freeze({url: 'https://wms.geo.admin.ch/',
-        layer: 'ch.bazl.luftfahrthindernis', bounds: [3.329595,44.074747,14.278255,49.200438],
-        legend: 'https://api3.geo.admin.ch/static/images/legends/ch.bazl.luftfahrthindernis_de.png'});
+    const WMS = Object.freeze({url: Swiss.services.wms,
+        layer: Swiss.datasets.obstacles.datasetId, bounds: [3.329595,44.074747,14.278255,49.200438],
+        legend: (Swiss.services.api+'/static/images/legends/ch.bazl.luftfahrthindernis_de.png')});
 
     function createWms(C, viewer, emit, {timeoutMs = 12000, timers = globalThis,
         definition = WMS, statusEvent = 'obstacle-wms-status', label = 'Obstacle',

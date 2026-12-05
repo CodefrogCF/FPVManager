@@ -4,9 +4,10 @@
     else root.FPVVegetationModels = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
 
-    const sourcePath = '/ch.swisstopo.vegetation.3d/v1/';
-    const source = `https://3d.geo.admin.ch${sourcePath}`;
+    const source = Swiss.datasets.vegetation.services.tiles3d.replace(/tileset\.json$/, '');
+    const sourcePath = new URL(source).pathname;
     const registries = new WeakMap();
     const degrees = 180 / Math.PI;
 

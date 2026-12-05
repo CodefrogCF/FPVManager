@@ -38,6 +38,7 @@ bool backupSetting(String key) =>
       'map.labels.visible',
       'map.roads.opacity',
       'map.scene.buildings',
+      'map.scene.buildingAppearance',
       'map.scene.vegetation',
       'map.scene.lighting',
       'navigation.scene.buildings',

@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../core/osint/osint_cache_database.dart';
 import '../../core/osint/osint_dataset.dart';
 import '../../core/osint/osint_provider.dart';
@@ -29,7 +30,7 @@ class SwissObstacleProvider extends ChangeNotifier
        _ownsCache = cache == null && cacheFactory == null,
        _clock = clock ?? DateTime.now;
   static final stacUri = Uri.parse(
-    'https://data.geo.admin.ch/api/stac/v1/collections/ch.bazl.luftfahrthindernis/items?limit=10',
+    '${SwissGeoSources.obstaclesStac}/items?limit=10',
   );
   static final obstacleSource = OsintSource(
     id: 'swiss-obstacles',
@@ -324,7 +325,7 @@ class SwissObstacleProvider extends ChangeNotifier
 
   static bool _official(Uri uri) =>
       uri.scheme == 'https' &&
-      uri.host == 'data.geo.admin.ch' &&
+      uri.host == SwissGeoSources.dataHost &&
       !uri.hasPort &&
       uri.userInfo.isEmpty;
   Future<_Asset> _discover() async {

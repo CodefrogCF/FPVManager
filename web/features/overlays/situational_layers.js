@@ -3,27 +3,28 @@
     else root.FPVSituationalLayers=factory();
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
     const definitions={
-        roads:{layer:'ch.swisstopo.swisstlm3d-strassen',label:'Roads and paths',attribution:'© swisstopo · geo.admin.ch',bounds:[3.329595,44.074747,14.278255,49.200438]},
-        heliports:{layer:'ch.bazl.flugplaetze-heliports',label:'Aerodrome / heliport',attribution:'BAZL / FOCA · geo.admin.ch'},
-        wildfire:{layer:'ch.bafu.gefahren-waldbrand_warnung',label:'Wildfire warning',attribution:'BAFU / FOEN · geo.admin.ch'},
-        'drought-index':{layer:'ch.bafu.trockenheitsindex',label:'BAFU combined drought index (CDI)',attribution:'BAFU · Nationale Trockenheitsplattform · geo.admin.ch',maximumLevel:11},
-        'vegetation-vhi':{layer:'ch.swisstopo.swisseo_vhi_v200',label:'swissEO VHI v200 forest',attribution:'© swisstopo, Contains modified Copernicus Sentinel data · geo.admin.ch',maximumLevel:12},
-        'vegetation-vhi-all':{layer:'ch.swisstopo.swisseo_vhi_v200_vegetation',label:'swissEO VHI v200 all vegetation',attribution:'© swisstopo, Contains modified Copernicus Sentinel data · geo.admin.ch',maximumLevel:12},
-        'wildfire-prevention':{layer:'ch.bafu.gefahren-waldbrand_praeventionsmassnahmen_kantone',label:'Cantonal forest-fire prevention measures',attribution:'BAFU / Kantone · geo.admin.ch · kantonale Vorschriften massgebend'},
-        'outdoor-wildlife':{layer:'ch.bafu.wrz-wildruhezonen_portal',label:'Wildruhezonen',attribution:'BAFU / Kantone · geo.admin.ch'},
-        'outdoor-hiking':{layer:'ch.swisstopo.swisstlm3d-wanderwege',label:'Wanderwege',attribution:'swisstopo / Kantone · geo.admin.ch'},
-        'outdoor-cycling':{layer:'ch.astra.veloland',label:'Velorouten',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
-        'outdoor-mountainBiking':{layer:'ch.astra.mountainbikeland',label:'Mountainbike-Routen',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
-        'outdoor-winterWalking':{layer:'ch.astra.winterwanderwege',label:'Winterwanderwege',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
-        'outdoor-snowshoe':{layer:'ch.swisstopo-karto.schneeschuhrouten',label:'Schneeschuhrouten',attribution:'swisstopo · geo.admin.ch'},
-        'outdoor-skiTouring':{layer:'ch.swisstopo-karto.skitouren',label:'Skitouren',attribution:'swisstopo · geo.admin.ch'},
-        'outdoor-hikingClosures':{layer:'ch.astra.wanderland-sperrungen_umleitungen',label:'Sperrungen Wandern',attribution:'ASTRA / Schweizer Wanderwege · geo.admin.ch'},
-        'outdoor-cyclingClosures':{layer:'ch.astra.veloland-sperrungen_umleitungen',label:'Sperrungen Velo',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
-        'outdoor-mtbClosures':{layer:'ch.astra.mountainbikeland-sperrungen_umleitungen',label:'Sperrungen Mountainbike',attribution:'ASTRA / SchweizMobil · geo.admin.ch'}
+        roads:{layer:Swiss.datasets.roads.datasetId,label:'Roads and paths',attribution:'© swisstopo · geo.admin.ch',bounds:[3.329595,44.074747,14.278255,49.200438]},
+        heliports:{layer:Swiss.datasets.heliports.datasetId,label:'Aerodrome / heliport',attribution:'BAZL / FOCA · geo.admin.ch'},
+        wildfire:{layer:Swiss.datasets.wildfire.datasetId,label:'Wildfire warning',attribution:'BAFU / FOEN · geo.admin.ch'},
+        'drought-index':{layer:Swiss.datasets.droughtIndex.datasetId,label:'BAFU combined drought index (CDI)',attribution:'BAFU · Nationale Trockenheitsplattform · geo.admin.ch',maximumLevel:11},
+        'vegetation-vhi':{layer:Swiss.datasets.forestVhi.datasetId,label:'swissEO VHI v200 forest',attribution:'© swisstopo, Contains modified Copernicus Sentinel data · geo.admin.ch',maximumLevel:12},
+        'vegetation-vhi-all':{layer:Swiss.datasets.vegetationVhi.datasetId,label:'swissEO VHI v200 all vegetation',attribution:'© swisstopo, Contains modified Copernicus Sentinel data · geo.admin.ch',maximumLevel:12},
+        'wildfire-prevention':{layer:Swiss.datasets.wildfirePrevention.datasetId,label:'Cantonal forest-fire prevention measures',attribution:'BAFU / Kantone · geo.admin.ch · kantonale Vorschriften massgebend'},
+        'outdoor-wildlife':{layer:Swiss.datasets.wildlife.datasetId,label:'Wildruhezonen',attribution:'BAFU / Kantone · geo.admin.ch'},
+        'outdoor-hiking':{layer:Swiss.datasets.hiking.datasetId,label:'Wanderwege',attribution:'swisstopo / Kantone · geo.admin.ch'},
+        'outdoor-cycling':{layer:Swiss.datasets.cycling.datasetId,label:'Velorouten',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
+        'outdoor-mountainBiking':{layer:Swiss.datasets.mountainBiking.datasetId,label:'Mountainbike-Routen',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
+        'outdoor-winterWalking':{layer:Swiss.datasets.winterWalking.datasetId,label:'Winterwanderwege',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
+        'outdoor-snowshoe':{layer:Swiss.datasets.snowshoe.datasetId,label:'Schneeschuhrouten',attribution:'swisstopo · geo.admin.ch'},
+        'outdoor-skiTouring':{layer:Swiss.datasets.skiTouring.datasetId,label:'Skitouren',attribution:'swisstopo · geo.admin.ch'},
+        'outdoor-hikingClosures':{layer:Swiss.datasets.hikingClosures.datasetId,label:'Sperrungen Wandern',attribution:'ASTRA / Schweizer Wanderwege · geo.admin.ch'},
+        'outdoor-cyclingClosures':{layer:Swiss.datasets.cyclingClosures.datasetId,label:'Sperrungen Velo',attribution:'ASTRA / SchweizMobil · geo.admin.ch'},
+        'outdoor-mtbClosures':{layer:Swiss.datasets.mtbClosures.datasetId,label:'Sperrungen Mountainbike',attribution:'ASTRA / SchweizMobil · geo.admin.ch'}
     };
     // Warning map is published as WMTS, unlike the CDI and swissEO WMS.
-    const droughtWarning={id:'drought-warning',layer:'ch.bafu.trockenheitswarnkarte',credit:'BAFU · Nationale Trockenheitsplattform · geo.admin.ch'};
+    const droughtWarning={id:'drought-warning',layer:Swiss.datasets.droughtWarning.datasetId,credit:'BAFU · Nationale Trockenheitsplattform · geo.admin.ch'};
     const credits={road:'OSRM / FOSSGIS · © OpenStreetMap contributors · ODbL 1.0',
         traffic:'Datenquelle: Verkehrsdaten-Plattform (VDP) ASTRA','traffic-counters':'Datenquelle: Verkehrsdaten-Plattform (VDP) ASTRA · Messstellen',aircraft:'adsb.lol community · ODbL 1.0 · incomplete reception',
         avalanche:'<a href="https://www.slf.ch" target="_blank" rel="noopener">WSL-Institut für Schnee- und Lawinenforschung SLF</a> · CC BY 4.0',
@@ -121,7 +122,7 @@
                 if(!wms.has(command.id)){
                     wmsTimeSteps.set(command.id,step);
                     wms.set(command.id,wmsFactory(C,viewer,(_,state)=>emit('situational-status',{id:command.id,...state}),{
-                        definition:{url:'https://wms.geo.admin.ch/',layer:d.layer,bounds:d.bounds??[5.8,45.7,10.7,47.9],
+                        definition:{url:Swiss.services.wms,layer:d.layer,bounds:d.bounds??[5.8,45.7,10.7,47.9],
                             maximumLevel:d.maximumLevel,parameters:step===null?undefined:{time:String(step)}},
                         label:d.label,attribution:d.attribution,statusEvent:'situational-status'}));
                 }
@@ -138,7 +139,7 @@
                     const report=(state)=>emit('situational-status',{id:command.id,state,visible:true});
                     try{
                         const provider=new C.UrlTemplateImageryProvider({
-                            url:`https://wmts.geo.admin.ch/1.0.0/${droughtWarning.layer}/default/current/3857/{z}/{x}/{y}.png`,
+                            url:`${Swiss.datasets.droughtWarning.services.wmts}{z}/{x}/{y}.png`,
                             tilingScheme:new C.WebMercatorTilingScheme(),
                             rectangle:C.Rectangle.fromDegrees(5.8,45.7,10.7,47.9),
                             maximumLevel:11,minimumLevel:0,enablePickFeatures:false,

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
+
 /// Only ground precipitation estimates and one-hour accumulations are supported.
 /// TZC side views and nowcasting products are deliberately excluded.
 enum MeteoRadarProduct {
@@ -52,10 +54,7 @@ class MeteoRadarCatalog {
       _ownsClient = client == null,
       _now = now ?? DateTime.now;
 
-  static final Uri collection = Uri.parse(
-    'https://data.geo.admin.ch/api/stac/v1/collections/'
-    'ch.meteoschweiz.ogd-radar-precip',
-  );
+  static final Uri collection = Uri.parse(SwissGeoSources.radarStac);
   static const maxFrames = 12;
   static const maxItems = 3;
   static const cacheDuration = Duration(minutes: 2);
@@ -168,7 +167,7 @@ class MeteoRadarCatalog {
         final url = Uri.tryParse(href);
         if (url == null ||
             url.scheme != 'https' ||
-            url.host != 'data.geo.admin.ch' ||
+            url.host != SwissGeoSources.dataHost ||
             url.userInfo.isNotEmpty) {
           continue;
         }

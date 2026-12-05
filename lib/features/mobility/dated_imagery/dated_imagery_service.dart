@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/geo/stac_discovery.dart';
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_cache_database.dart';
 import '../road_routing.dart';
 import 'dated_imagery_models.dart';
@@ -110,9 +112,7 @@ class DatedImageryService {
            (clock == null
                ? DatedImageryRequestBudget.shared
                : DatedImageryRequestBudget(clock: clock)),
-       stacRoot =
-           stacRoot ??
-           Uri.https('data.geo.admin.ch', '/api/stac/v1/collections');
+       stacRoot = stacRoot ?? Uri.parse(SwissGeoSources.stac);
 
   final DatedImageryCache cache;
   final MobilityHttp _transport;
@@ -196,9 +196,7 @@ class DatedImageryService {
     }
     try {
       _budget.reserve();
-      final base = stacRoot.replace(
-        path: '${stacRoot.path}/${product.collection}',
-      );
+      final base = StacDiscovery(root: stacRoot).collection(product.collection);
       final params = <String, String>{
         'bbox': area.join(','),
         'limit': '16',

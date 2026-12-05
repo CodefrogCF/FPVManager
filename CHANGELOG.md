@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.21.6]
+
+### Enhanced 3D building visualization
+
+- Extend the existing procedural Swiss building shader.
+- Introduce independently configurable building appearance presets for source materials, legacy shading, procedural materials and decorative facade details.
+- Improve roof and facade classification using transformed surface normals.
+- Introduce geographically anchored procedural colour fields independent of individual tile-local coordinate origins.
+- Add representative plaster, concrete, wood, brick, natural stone, metal and roof tile colour palettes.
+- Introduce distance-faded decorative windows, surface grain, facade joints and roof seams.
+- Preserve source geometry, geographic placement, textures and vertex colours.
+- Restrict additional close-range details to Quality mode.
+- Preserve lightweight Performance and Compatibility fallbacks.
+- Maintain independent tunnel aperture clipping and existing scenery replacement behavior.
+- Persist appearance preferences and include them in portable backups and benchmark metadata.
+- Add shader lifecycle, preference persistence and browser pixel regression tests.
+- Document visual limitations and controlled device benchmark procedures.
+- Record successful VHI v200 STAC validation and the remaining WMS service availability finding.
+
+## [0.21.5] - unreleased
+
+### SWISSGEO transition preparation
+
+- Introduce a versioned Swiss geospatial source registry covering 43 existing datasets and their service roles.
+- Consolidate shared provider configuration across Dart, JavaScript and Python offline preparation tools.
+- Generate local provider constants and immutable renderer source descriptors.
+- Preserve existing official GeoAdmin endpoints and STAC API v1 integrations.
+- Document SWISSGEO, geocat.ch and geodienste.ch discovery and migration boundaries.
+- Introduce a configurable collection-scoped STAC discovery adapter.
+- Support spatial, temporal, asset-format and coordinate reference filtering.
+- Strengthen native and browser STAC pagination validation and preserve original query scope.
+- Reject foreign, ambiguous and unsupported continuation requests.
+- Introduce opt-in metadata-only provider compatibility checks with bounded response sizes and retries.
+- Report compatible, incomplete, unavailable and unsupported provider contracts.
+- Support offline inspection of saved provider reports with explicit stale-data indicators.
+- Preserve existing source attribution, dataset-specific restrictions, offline policies and resource budgets.
+- Add deterministic provider contract regression tests.
+- Integrate generated registry verification into CI.
+- Document a reproducible future provider migration procedure without introducing speculative endpoints.
+- Correct shared swissEO VHI STAC collection mapping for forest and all-vegetation WMS products.
+- Validate product-specific 10 m and historical 30 m TIFF asset metadata.
+- Restrict recent VHI metadata discovery to a bounded 30-day observation window.
+- Invalidate previously unqualified v200 metadata while preserving independent product caches.
+- Introduce a separate bounded WMS capabilities response budget for explicit provider health checks.
+- Reuse shared WMS capabilities responses within individual compatibility check invocations.
+- Extend deterministic provider and cache migration regression coverage.
+
 ## [0.21.4] - unreleased
 
 ### Swiss geospatial dataset migration

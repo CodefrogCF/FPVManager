@@ -297,6 +297,12 @@ test('loaded structures and building walls follow shared tunnel apertures and re
     assert.ok(structures.customShader instanceof actual.CustomShader);
     assert.match(buildings.customShader.fragmentShaderText,/fpvBuildingDetail/);
     assert.match(buildings.customShader.fragmentShaderText,/fpvPortalClips/);
+    p.set({buildings:true,structures:true,buildingAppearance:'detail'});
+    assert.match(buildings.customShader.fragmentShaderText,/fpvMaterialHash/);
+    assert.match(buildings.customShader.fragmentShaderText,/fpvPortalClips/);
+    p.set({buildings:true,structures:true,buildingAppearance:'source'});
+    assert.doesNotMatch(buildings.customShader.fragmentShaderText,/fpvBuildingDetail/);
+    assert.match(buildings.customShader.fragmentShaderText,/fpvPortalClips/);
     const shader=structures.customShader;
     specs=[{...specs[0],grade:.15}];clock=1000;p.viewer.scene.preUpdate.fire();
     assert.equal(structures.customShader,shader,'only uniforms change while the mask layout is stable');
@@ -461,4 +467,40 @@ test('adaptive Structures SSE updates only visual traversal, preserving tile ide
     f.manager.setAdaptiveSse(48);assert.equal(visual,1);
     f.manager.setAdaptiveSse(null);assert.equal(tile.maximumScreenSpaceError,base);assert.equal(visual,2);assert.equal(f.requests.length,1);
     f.manager.dispose();
+});
+
+test('building appearance presets retain geometry, update uniforms, and respect source and performance modes',async()=>{
+    const actual=require('../../web/cesium/index.cjs');
+    const p=fixture();
+    for(const name of ['CustomShader','UniformType','VaryingType'])p.C[name]=actual[name];
+    p.set({buildings:true,buildingAppearance:'materials'});await flush();
+    const building=p.primitives[0],shader=building.customShader;
+    assert.ok(shader instanceof actual.CustomShader);
+    assert.match(shader.vertexShaderText,/czm_model\[3\]/);
+    assert.match(shader.fragmentShaderText,/HAS_BASE_COLOR_TEXTURE/);
+    assert.doesNotMatch(shader.fragmentShaderText,/discard|material\.alpha|gl_FragDepth/);
+    assert.equal(shader.uniforms.u_fpv_close.value,0);
+    p.set({buildings:true,buildingAppearance:'detail'});
+    assert.equal(building.customShader,shader);
+    p.manager.performance('quality');assert.equal(shader.uniforms.u_fpv_close.value,1);
+    p.manager.performance('balanced');assert.equal(shader.uniforms.u_fpv_close.value,0);
+    assert.equal(p.requests.length,1);
+    assert.equal(p.manager.resourceStats().buildingAppearance.requested,'detail');
+    p.set({buildings:true,buildingAppearance:'source'});
+    assert.equal(building.customShader,undefined);assert.ok(shader.isDestroyed());
+    p.set({buildings:true,buildingAppearance:'materials'});
+    assert.ok(building.customShader);p.manager.performance('performance');
+    assert.equal(building.customShader,undefined);assert.equal(p.requests.length,1);
+    assert.throws(()=>p.set({buildings:true,buildingAppearance:'unknown'}),/Invalid building appearance/);
+    p.manager.dispose();
+});
+test('enhanced building appearance leaves third-party shaders alone and falls back without required shader types',async()=>{
+    const actual=require('../../web/cesium/index.cjs'),p=fixture();
+    p.C.CustomShader=actual.CustomShader;p.C.UniformType=actual.UniformType;
+    p.C.VaryingType={FLOAT:actual.VaryingType.FLOAT};
+    p.set({buildings:true,buildingAppearance:'detail'});await flush();
+    const building=p.primitives[0];assert.equal(building.customShader,undefined);
+    const external={};building.customShader=external;p.C.VaryingType=actual.VaryingType;
+    p.manager.performance('quality');assert.equal(building.customShader,external);
+    p.manager.dispose();assert.equal(building.customShader,external);
 });

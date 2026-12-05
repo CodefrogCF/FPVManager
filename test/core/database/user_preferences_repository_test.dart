@@ -41,6 +41,7 @@ void main() {
     expect(defaults.savedSpotsVisible, isTrue);
     expect(defaults.obstacleModelsVisible, isFalse);
     expect(defaults.sceneModelCollisionsEnabled, isFalse);
+    expect(defaults.buildingAppearance, BuildingAppearance.legacy);
     expect(defaults.navigationBuildings, NavigationEnvironmentMode.inherit);
     expect(defaults.navigationVegetation, NavigationEnvironmentMode.inherit);
     expect(defaults.overlayOrder, [
@@ -71,6 +72,7 @@ void main() {
           avalancheVisible: true,
           avalancheOpacity: .4,
           buildings3dVisible: true,
+          buildingAppearance: BuildingAppearance.detail,
           vegetation3dVisible: true,
           structures3dVisible: true,
           sceneModelCollisionsEnabled: true,
@@ -98,6 +100,7 @@ void main() {
       expect(queue.current.avalancheVisible, true);
       expect(queue.current.avalancheOpacity, .4);
       expect(queue.current.buildings3dVisible, isTrue);
+      expect(queue.current.buildingAppearance, BuildingAppearance.detail);
       expect(queue.current.vegetation3dVisible, isTrue);
       expect(queue.current.structures3dVisible, isTrue);
       expect(queue.current.sceneModelCollisionsEnabled, isTrue);
@@ -112,6 +115,7 @@ void main() {
       expect(reopened.navigationBuildings, NavigationEnvironmentMode.disabled);
       expect(reopened.navigationVegetation, NavigationEnvironmentMode.enabled);
       expect(reopened.structures3dVisible, isTrue);
+      expect(reopened.buildingAppearance, BuildingAppearance.detail);
       expect(reopened.sceneModelCollisionsEnabled, isTrue);
       expect(reopened.structuresOpacity, .65);
       expect(reopened.tunnelRoutesVisible, isTrue);
@@ -129,10 +133,12 @@ void main() {
       expect(queue.current.obstacleBufferMeters, 75);
       expect(queue.current.overlayOrder.first, GlobeOverlay.savedSpots);
       final rows = await database.select(database.appSettings).get();
-      // 36 FPVManager-owned keys, including the complete simulator settings,
-      // failsafe, signal HUD and scene model collision, plus the unrelated key.
-      expect(rows, hasLength(37));
+      // 37 FPVManager-owned keys, including the complete simulator settings,
+      // failsafe, signal HUD, scene collision and building appearance,
+      // plus the unrelated key.
+      expect(rows, hasLength(38));
       final stored = {for (final row in rows) row.key: row.value};
+      expect(stored['map.scene.buildingAppearance'], 'detail');
       expect(stored['map.scene.structures'], 'true');
       expect(stored['map.scene.modelCollisions'], 'true');
       expect(stored['map.scene.structures.opacity'], '0.65');
@@ -161,11 +167,19 @@ void main() {
         (await repository.getPreferences()).mapStyle,
         GlobeMapStyle.topographic,
       );
-      expect(await database.select(database.appSettings).get(), hasLength(37));
+      final updatedRows = await database.select(database.appSettings).get();
+      expect(updatedRows, hasLength(38));
+      expect(
+        updatedRows.singleWhere(
+          (row) => row.key == 'map.scene.buildingAppearance',
+        ).value,
+        'legacy',
+      );
       final resetToDefaults = await repository.getPreferences();
       expect(resetToDefaults.structures3dVisible, isFalse);
       expect(resetToDefaults.sceneModelCollisionsEnabled, isFalse);
       expect(resetToDefaults.structuresOpacity, 1.0);
+      expect(resetToDefaults.buildingAppearance, BuildingAppearance.legacy);
       expect(resetToDefaults.tunnelRoutesVisible, isFalse);
       expect(resetToDefaults.schematicTunnel3dEnabled, isFalse);
       expect(resetToDefaults.tunnelRoutesOpacity, .85);

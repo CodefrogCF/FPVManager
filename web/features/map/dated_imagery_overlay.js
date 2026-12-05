@@ -3,9 +3,10 @@
     else root.FPVDatedImagery = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
 
-    const SWISSEO = 'ch.swisstopo.swisseo_s2-sr_v200';
-    const RAPID = 'ch.swisstopo.spezialbefliegungen';
+    const SWISSEO = Swiss.datasets.sentinel.datasetId;
+    const RAPID = Swiss.datasets.specialFlights.datasetId;
     const MAX_TILE = 512;
     const MAX_COG_BYTES = 8 * 1024 * 1024;
     const MAX_COG_REQUESTS = 64;
@@ -242,7 +243,7 @@
             try {
                 let provider;
                 if(command.mode==='swiss-eo-wms'){
-                    const uri=`https://wms.geo.admin.ch/?item=${command.wmsItem}`;
+                    const uri=`${Swiss.services.wms}?item=${command.wmsItem}`;
                     provider=new C.WebMapServiceImageryProvider({url:uri,layers:SWISSEO,
                         maximumLevel:12,enablePickFeatures:false,
                         rectangle:C.Rectangle.fromDegrees(...CH),

@@ -3,20 +3,29 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_cache_database.dart';
 import '../../../core/osint/osint_provider_state.dart';
 import '../road_routing.dart';
 import 'drought_metadata.dart';
 
-Uri droughtVhiCollectionEndpoint(String collection) => Uri.https(
-  'data.geo.admin.ch',
-  '/api/stac/v1/collections/${requireVhiCollection(collection)}',
+Uri droughtVhiCollectionEndpoint(String collection) => Uri.parse(
+  requireVhiCollection(collection) == swissEoVhiCollection
+      ? SwissGeoSources.forestVhiStac
+      : SwissGeoSources.vegetationVhiStac,
 );
 
-Uri droughtVhiItemsEndpoint(String collection) => Uri.https(
-  'data.geo.admin.ch',
-  '/api/stac/v1/collections/${requireVhiCollection(collection)}/items',
-  {'limit': '12', 'sortby': '-datetime'},
+Uri droughtVhiItemsEndpoint(
+  String collection, {
+  DateTime? now,
+}) => Uri.parse('${droughtVhiCollectionEndpoint(collection)}/items').replace(
+  queryParameters: {
+    'limit': '12',
+    'sortby': '-datetime',
+    if (now != null)
+      'datetime':
+          '${now.toUtc().subtract(const Duration(days: 30)).toIso8601String()}/${now.toUtc().toIso8601String()}',
+  },
 );
 
 final droughtVhiCollectionUrl = droughtVhiCollectionEndpoint(
@@ -42,7 +51,7 @@ class SqliteDroughtMetadataCache implements DroughtMetadataCache {
   final bool ownsDatabase;
   final String collection;
   // Never reuse v100 metadata for v200 imagery, or forest for vegetation.
-  String get _key => 'drought-vhi-metadata-v2-$collection';
+  String get _key => 'drought-vhi-metadata-v3-$collection';
 
   @override
   Future<DroughtVhiMetadata?> read() async {
@@ -134,7 +143,8 @@ class DroughtMetadataService {
                : DroughtRequestBudget(clock: clock)),
        collectionUrl =
            collectionUrl ?? droughtVhiCollectionEndpoint(collection),
-       itemsUrl = itemsUrl ?? droughtVhiItemsEndpoint(collection);
+       itemsUrl = itemsUrl ?? droughtVhiItemsEndpoint(collection),
+       _customItemsUrl = itemsUrl != null;
 
   final String collection;
   final DroughtMetadataCache cache;
@@ -143,6 +153,7 @@ class DroughtMetadataService {
   final DateTime Function() _clock;
   final DroughtRequestBudget _budget;
   final Uri collectionUrl, itemsUrl;
+  final bool _customItemsUrl;
   Future<DroughtVhiMetadata>? _pending;
   bool _disposed = false;
 
@@ -191,7 +202,9 @@ class DroughtMetadataService {
         headers: const {'Accept': 'application/json'},
       );
       final items = await _transport.text(
-        itemsUrl,
+        _customItemsUrl
+            ? itemsUrl
+            : droughtVhiItemsEndpoint(collection, now: _clock()),
         maxBytes: 600000,
         headers: const {'Accept': 'application/geo+json, application/json'},
       );

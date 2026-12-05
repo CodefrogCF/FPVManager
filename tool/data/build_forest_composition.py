@@ -6,6 +6,7 @@ dataset remains Opendata BY and is attributed to BAFU / WSL (LFI).
 
 from pathlib import Path
 import hashlib
+import json
 import struct
 from urllib.request import Request, urlopen
 import zlib
@@ -13,8 +14,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'web/assets/vegetation/forest_composition.bin'
+_SWISS_SOURCES = json.loads(Path(__file__).with_name('swiss_geospatial_sources.json').read_text(encoding='utf-8'))
+_FOREST_DOWNLOAD = _SWISS_SOURCES['datasets']['forestComposition']['services']['download']
 SOURCE = (
-    'https://data.geo.admin.ch/ch.bafu.landesforstinventar-waldmischungsgrad/'
+    _SWISS_SOURCES['services'][_FOREST_DOWNLOAD['root']] + _FOREST_DOWNLOAD['suffix'] +
     'landesforstinventar-waldmischungsgrad/landesforstinventar-waldmischungsgrad_2056.tif'
 )
 SOURCE_BYTES = 170_912_760

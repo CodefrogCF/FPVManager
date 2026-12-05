@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_cache_database.dart';
 import '../road_routing.dart';
 import 'ev_charging_models.dart';
@@ -15,7 +16,7 @@ import 'ev_charging_parser.dart';
 Uri geoAdminEvQuery(EvChargingArea area) {
   final bounds = area.envelope.map((n) => n.toStringAsFixed(6)).join(',');
   return Uri.https(
-    'api3.geo.admin.ch',
+    SwissGeoSources.apiHost,
     '/rest/services/ech/MapServer/identify',
     {
       'geometryType': 'esriGeometryEnvelope',
@@ -25,7 +26,7 @@ Uri geoAdminEvQuery(EvChargingArea area) {
       'tolerance': '0',
       'sr': '4326',
       'geometryFormat': 'geojson',
-      'layers': 'all:ch.bfe.ladestellen-elektromobilitaet',
+      'layers': 'all:${SwissGeoSources.chargingId}',
       'limit': '200',
       'returnGeometry': 'true',
       'lang': 'de',

@@ -7,9 +7,10 @@
     else root.FPVBridgeSource=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
     const DEG=Math.PI/180,R=6378137,RADIUS=600,MAX_BYTES=2*1024*1024;
-    const ENDPOINT='https://api3.geo.admin.ch/rest/services/api/MapServer/identify';
-    const SOURCE='ch.swisstopo.swisstlm3d.3d';
+    const ENDPOINT=(Swiss.services.api+'/rest/services/api/MapServer/identify');
+    const SOURCE=Swiss.datasets.structures.datasetId;
     // swissTLM3D object catalogue, TLM_STRASSE_KUNSTBAUTE_CD:
     // bridge, bridge with gallery, covered bridge, bridge with steps, footbridge.
     const BRIDGE_CODES=new Set([200,300,400,450,600]);

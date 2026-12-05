@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/osint_cache_database.dart';
 import '../road_routing.dart';
 import 'prevention_models.dart';
@@ -17,7 +18,7 @@ Uri preventionIdentifyUrl(double latitude, double longitude) {
     throw const FormatException('Select a point in Switzerland.');
   }
   return Uri.https(
-    'api3.geo.admin.ch',
+    SwissGeoSources.apiHost,
     '/rest/services/ech/MapServer/identify',
     {
       'geometryType': 'esriGeometryPoint',
@@ -34,7 +35,7 @@ Uri preventionIdentifyUrl(double latitude, double longitude) {
 }
 
 final Uri preventionLegendUrl = Uri.https(
-  'api3.geo.admin.ch',
+  SwissGeoSources.apiHost,
   '/rest/services/api/MapServer/$preventionLayerId/legend',
   {'lang': 'de'},
 );

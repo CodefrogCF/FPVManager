@@ -1,8 +1,9 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./map_providers.js'):root.FPVMapProviders);if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVMapLabels=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(Credits){
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
     const creditApi=Credits??{retainStaticCredit:(d,c)=>d?.addStaticCredit(c),releaseStaticCredit:(d,c)=>d?.removeStaticCredit(c)};
-    const sources={place:'ch.swisstopo.swissnames3d',street:'ch.swisstopo.amtliches-strassenverzeichnis'};
+    const sources={place:Swiss.datasets.places.datasetId,street:Swiss.datasets.streets.datasetId};
     const valid=(lat,lon)=>Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
     function normalize(raw,kind,bounds){
         if(!raw||!Array.isArray(raw.results)||raw.results.length>650)throw Error('Invalid label response');
@@ -31,7 +32,7 @@
             geometryType:'esriGeometryEnvelope',sr:'4326',tolerance:'0',returnGeometry:'true',geometryFormat:'geojson',limit:'100',lang:'de'});
         // No mapExtent/imageDisplay: that source's scale-dependent geometry can
         // otherwise omit names. Only the small requested envelope is queried.
-        return 'https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?'+params;
+        return (Swiss.services.api+'/rest/services/ech/MapServer/identify?')+params;
     }
     function create(C,viewer,emit=()=>{},{fetcher=globalThis.fetch,online=()=>globalThis.navigator?.onLine!==false,
         cachedOnly=false,timers=globalThis,now=()=>Date.now(),cacheEntries=24}={}){

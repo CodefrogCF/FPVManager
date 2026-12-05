@@ -1,8 +1,9 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVOfflinePreparation=api;})(globalThis,function(){
 
 'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
 
-const collections={terrain:'ch.swisstopo.swissalti3d',topographic:'ch.swisstopo.pixelkarte-farbe-pk25.noscale',satellite:'ch.swisstopo.swissimage-dop10'};
+const collections={terrain:Swiss.datasets.terrainRaster.datasetId,topographic:Swiss.datasets.topographicRaster.datasetId,satellite:Swiss.datasets.satelliteRaster.datasetId};
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rad=Math.PI/180;
 
@@ -44,7 +45,7 @@ function rangeClient(GeoTIFF,url,versions=new Map()){let etag=versions.get(url)?
 
 async function discover(c,kind,{signal,progress,json=boundedJson}={}){
 
- const collection=collections[kind],path='/api/stac/v1/collections/'+collection+'/items',first=new URL('https://data.geo.admin.ch'+path);
+ const collection=collections[kind],first=new URL(Swiss.services.stac+'/'+collection+'/items'),path=first.pathname;
 
  // Padding includes adjacent raster sheets despite approximate LV95 conversion.
 
@@ -58,7 +59,7 @@ async function discover(c,kind,{signal,progress,json=boundedJson}={}){
 
    for(const [id,a] of Object.entries(item.assets)){if(!String(a.type).startsWith('image/tiff')||a['proj:epsg']!==2056||a.gsd!==(kind==='topographic'?1.25:2)||(kind==='topographic'&&a['geoadmin:variant']!=='komb')||(kind==='terrain'&&!id.endsWith('_2056_5728.tif')))continue;
 
-    if(!/^[a-z0-9_.-]+\.tif$/.test(id)||id.includes('..')||!id.startsWith(item.id+'_'))throw Error('Ungültiger Quelldateiname.');const expected='https://data.geo.admin.ch/'+collection+'/'+item.id+'/'+id;if(a.href!==expected||!/^1220[0-9a-f]{64}$/i.test(a['file:checksum']??''))throw Error('Nicht unterstützte Downloadquelle.');const b=item.bbox;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw Error('Ungültige Quellenabdeckung.');supported.push({kind,id,itemId:item.id,url:expected,sha256:a['file:checksum'].slice(4),time:new Date(time).toISOString(),bounds:b,resolution:a.gsd});
+    if(!/^[a-z0-9_.-]+\.tif$/.test(id)||id.includes('..')||!id.startsWith(item.id+'_'))throw Error('Ungültiger Quelldateiname.');const expected=(Swiss.services.data+'/')+collection+'/'+item.id+'/'+id;if(a.href!==expected||!/^1220[0-9a-f]{64}$/i.test(a['file:checksum']??''))throw Error('Nicht unterstützte Downloadquelle.');const b=item.bbox;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw Error('Ungültige Quellenabdeckung.');supported.push({kind,id,itemId:item.id,url:expected,sha256:a['file:checksum'].slice(4),time:new Date(time).toISOString(),bounds:b,resolution:a.gsd});
 
    }
 
@@ -66,7 +67,7 @@ async function discover(c,kind,{signal,progress,json=boundedJson}={}){
 
   }
 
-  const links=page.links?.filter(l=>l.rel==='next');if(!links||links.length>1)throw Error('Ungültige Katalogseiten.');next=links[0]?.href??null;if(next){const u=new URL(next);if(u.origin!==first.origin||u.pathname!==path||u.username||u.password||u.hash||[...u.searchParams.keys()].some(k=>!['bbox','limit','cursor'].includes(k)))throw Error('Ungültige Katalogverknüpfung.');}
+  const links=Array.isArray(page.links)?page.links.filter(l=>l?.rel==='next'):null;if(!links||links.length>1)throw Error('Ungültige Katalogseiten.');next=null;if(links.length){const link=links[0];if(typeof link.href!=='string'||(link.method!==undefined&&link.method!=='GET')||'body' in link||'headers' in link)throw Error('Ungültige Katalogverknüpfung.');const u=new URL(link.href),query=new URLSearchParams(first.search);if(u.origin!==first.origin||u.pathname!==path||u.username||u.password||u.hash)throw Error('Ungültige Katalogverknüpfung.');const keys=new Set();for(const [k,v] of u.searchParams){if(keys.has(k)||(!query.has(k)&&k!=='cursor')||(query.has(k)&&query.get(k)!==v))throw Error('Ungültige Katalogverknüpfung.');keys.add(k);query.set(k,v);}u.search=query.toString();next=u.href;}
 
   progress?.({phase:'Quellen prüfen · '+kind+' · '+selected.size+' Kartenblätter',done:pages,total:null});
 
@@ -174,7 +175,7 @@ async function prepare(c,{GeoTIFF,storage,grid,progress=()=>{},signal,discoverSo
 
  const resourceCount=(c.includeTerrain?available.reduce((n,level)=>n+level.reduce((n,r)=>n+(r.endX-r.startX+1)*(r.endY-r.startY+1),0),0)+1:0)+count(c,false)*c.maps.length+Math.ceil(assets.length/100);
 
- const dates=assets.map(a=>a.time).sort(),region={...c,id:c.id,name:c.name,style:c.maps[0]??'relief',packageId:job.id,packageActive:true,preparedAtUtc:new Date().toISOString(),packageTiles:resourceCount,sourceDates:dates[0]+' – '+dates.at(-1),provenance:{attribution:'© swisstopo',sourceCount:assets.length,sourcePlanRetrievedAtUtc:new Date().toISOString(),sourceHeightReference:'LN02',heightReference:'WGS84 ellipsoid (CHGeo2004; ETRS89 approximation)',sourceIntegrity:'Official HTTPS range reads; expected full-file SHA-256 retained in source index, not verified for partial downloads',coverage:'Published source coverage within selected area; border and NoData gaps remain unavailable',missingTerrainTiles:missingTerrain,collections:[...new Set(assets.map(a=>a.kind))].map(kind=>'https://data.geo.admin.ch/api/stac/v1/collections/'+collections[kind])}};
+ const dates=assets.map(a=>a.time).sort(),region={...c,id:c.id,name:c.name,style:c.maps[0]??'relief',packageId:job.id,packageActive:true,preparedAtUtc:new Date().toISOString(),packageTiles:resourceCount,sourceDates:dates[0]+' – '+dates.at(-1),provenance:{attribution:'© swisstopo',sourceCount:assets.length,sourcePlanRetrievedAtUtc:new Date().toISOString(),sourceHeightReference:'LN02',heightReference:'WGS84 ellipsoid (CHGeo2004; ETRS89 approximation)',sourceIntegrity:'Official HTTPS range reads; expected full-file SHA-256 retained in source index, not verified for partial downloads',coverage:'Published source coverage within selected area; border and NoData gaps remain unavailable',missingTerrainTiles:missingTerrain,collections:[...new Set(assets.map(a=>a.kind))].map(kind=>(Swiss.services.stac+'/')+collections[kind])}};
 
  region.id=job.regionId??region.id;const saved=await storage.commit(region);if(saved)Object.assign(region,saved);progress({phase:'Offline-Bereich gespeichert',done:expected.tiles,total:expected.tiles});return region;
 

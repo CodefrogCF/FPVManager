@@ -30,7 +30,8 @@ MAX_PACKAGE = 64 * 1024 * 1024
 MAX_SOURCE = 512 * 1024 * 1024
 MAX_CACHE = 2 * 1024 * 1024 * 1024
 GRID_SHA = '533558782c5c30159264e1628de215a2446a9524f8e49af8deb8dcc83d370ae8'
-COLLECTIONS = {'ch.swisstopo.swissalti3d', 'ch.swisstopo.pixelkarte-farbe-pk25.noscale'}
+_SWISS_SOURCES = json.loads(Path(__file__).with_name('swiss_geospatial_sources.json').read_text(encoding='utf-8'))
+COLLECTIONS = {_SWISS_SOURCES['datasets'][key]['datasetId'] for key in ('terrainRaster', 'topographicRaster')}
 
 
 def digest(path):
@@ -69,7 +70,7 @@ def validate_plan(plan, terrain_level):
         url = urlsplit(asset['url'])
         parts = url.path.strip('/').split('/')
         sha = asset.get('sha256', '')
-        if (url.scheme != 'https' or url.netloc != 'data.geo.admin.ch' or url.query or url.fragment or
+        if (url.scheme != 'https' or url.netloc != urlsplit(_SWISS_SOURCES['services']['data']).netloc or url.query or url.fragment or
                 len(parts) != 3 or parts[0] not in COLLECTIONS or parts[0] != asset['collection'] or
                 parts[1] != asset['itemId'] or parts[2] != asset['assetId'] or not parts[2].endswith('.tif') or
                 len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha) or asset['url'] in urls or

@@ -134,8 +134,12 @@ remain independent. The two VHI overlays now request swissEO v200 (forest and
 all vegetation). Existing layer visibility and opacity settings are unchanged.
 Choose the matching product before checking STAC metadata. Metadata is not a
 confirmation of the WMS imagery's acquisition date or local pixel coverage.
-Old v100 metadata is not reused; cache-only requests never contact the service.
-The forest and all-vegetation snapshots are separate and retain observation,
+Both overlays share one STAC collection, but only their own matching TIFF
+assets qualify. The bounded metadata check covers the last 30 days; no
+historical archive search is started automatically when current data is absent.
+Old v100 and pre-asset-validation v200 metadata are not reused; cache-only
+requests never contact the service. The forest and all-vegetation snapshots
+are separate and retain observation,
 publication and retrieval dates independently. No raster values are inferred
 from missing data. Consult the product-specific official legend for the index
 classes and coverage; no v100 class table is assumed for v200.
@@ -192,3 +196,7 @@ truncated into a complete-looking result.
 Network triggers and credential storage are summarized once in
 [privacy and permissions](privacy_and_permissions.md). The map's **Sources**
 control and [sources guide](map_sources_and_attribution.md) retain attribution.
+
+### VHI provider live verification (2026-12-05)
+
+Both v200 products passed STAC collection and recent product-asset discovery (31 items, 30 matching TIFF assets per product in the 30-day window). The WMS GetCapabilities probe completed within its dedicated budget but did not advertise either v200 layer. This is a separate unresolved rendering-service availability finding, not proof of a different collection ID or a raster failure. Keep the announced layer identifiers; do not silently substitute v100 imagery or use STAC asset downloads as a rendering fallback. Verify GetMap and official service metadata before qualifying rendering availability.

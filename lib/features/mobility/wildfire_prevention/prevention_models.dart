@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
+
 enum PreventionCategory {
   none,
   caution,
@@ -263,8 +265,7 @@ PreventionSnapshot parsePreventionIdentify(
   );
 }
 
-const preventionLayerId =
-    'ch.bafu.gefahren-waldbrand_praeventionsmassnahmen_kantone';
+const preventionLayerId = SwissGeoSources.wildfirePreventionId;
 
 /// Legend provides an optional publication/data-status calendar value.
 /// If it changes format, this returns null rather than inventing a timestamp.

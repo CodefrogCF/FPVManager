@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/geo/geo_coordinate_service.dart';
 
-const mobileSiteCollectionId = 'ch.bakom.standorte-mobilfunkanlagen';
+const mobileSiteCollectionId = SwissGeoSources.mobileSitesId;
 const mobileSiteSource = 'Bundesamt für Kommunikation BAKOM / geo.admin.ch';
 
 /// The coordinate of the first mast at a *station*, not a measured antenna

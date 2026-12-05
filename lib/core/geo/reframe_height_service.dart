@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 
 import 'geo_coordinate_service.dart';
 
+import 'swiss_geospatial_sources.g.dart';
+
 // Official swisstopo REFRAME height transformations.
 //
 // Requires an internet connection.
@@ -16,7 +18,7 @@ class ReframeHeightService {
   final http.Client _client;
   final bool _ownsClient;
 
-  static const _host = 'geodesy.geo.admin.ch';
+  static const _host = SwissGeoSources.geodesyHost;
 
   String _endpoint(VerticalReference from, VerticalReference to) {
     return switch ((from, to)) {

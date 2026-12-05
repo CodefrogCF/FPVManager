@@ -11,9 +11,12 @@ const itemsFixture =
     '"datetime":"2026-11-01T00:00:00Z",'
     '"start_datetime":"2026-10-26T00:00:00Z",'
     '"end_datetime":"2026-11-01T00:00:00Z",'
-    '"updated":"2026-11-02T12:00:00Z"}},'
+    '"updated":"2026-11-02T12:00:00Z"},"assets":{'
+    '"swisseo_vhi_v200_mosaic_2026-11-01t000000_forest-10m.tif":{"type":"image/tiff"},'
+    '"swisseo_vhi_v200_mosaic_2026-11-01t000000_vegetation-10m.tif":{"type":"image/tiff"}}},'
     '{"collection":"ch.swisstopo.swisseo_vhi_v200","properties":{'
-    '"datetime":"2026-10-30T00:00:00Z"}}]}';
+    '"datetime":"2026-10-30T00:00:00Z"},"assets":{'
+    '"swisseo_vhi_v200_mosaic_2026-10-30t000000_forest-10m.tif":{"type":"image/tiff"}}}]}';
 
 void main() {
   final now = DateTime.utc(2026, 11, 3, 12);
@@ -115,14 +118,8 @@ void main() {
   );
   test('v200 products remain isolated; v100 is rejected', () {
     final vegetation = parseDroughtVhiStac(
-      collectionFixture.replaceAll(
-        swissEoVhiCollection,
-        swissEoVegetationVhiCollection,
-      ),
-      itemsFixture.replaceAll(
-        swissEoVhiCollection,
-        swissEoVegetationVhiCollection,
-      ),
+      collectionFixture,
+      itemsFixture,
       fetchedUtc: now,
       expectedCollection: swissEoVegetationVhiCollection,
     );
@@ -168,12 +165,50 @@ void main() {
       collectionFixture,
       '{"features":[{"collection":"$swissEoVhiCollection","properties":{'
       '"datetime":null,"start_datetime":"2026-10-26T00:00:00Z",'
-      '"end_datetime":"2026-11-01T00:00:00Z"}}],"links":[{"rel":"next"}]}',
+      '"end_datetime":"2026-11-01T00:00:00Z"},"assets":{'
+      '"swisseo_vhi_v200_mosaic_2026-11-01t000000_forest-10m.tif":{"type":"image/tiff"}}}],"links":[{"rel":"next"}]}',
       fetchedUtc: now,
     );
     expect(data.observedUtc, DateTime.utc(2026, 11, 1));
     expect(data.periodStartUtc, DateTime.utc(2026, 10, 26));
     expect(data.publishedUtc, isNull);
     expect(data.incompletePage, isTrue);
+  });
+
+  test('selects only matching product raster and accepts historic 30m assets', () {
+    const page =
+        '{"features":['
+        '{"collection":"$swissEoVhiCollection","properties":{"datetime":"2026-11-02T00:00:00Z"},'
+        '"assets":{"swisseo_vhi_v200_mosaic_2026-11-02t000000_forest-10m.tif":{"type":"image/tiff; application=geotiff"},'
+        '"swisseo_vhi_v200_2026-11-02t000000_vegetation-warnregions.csv":{"type":"text/csv"}}},'
+        '{"collection":"$swissEoVhiCollection","properties":{"datetime":"1991-01-01T23:59:59Z"},'
+        '"assets":{"swisseo_vhi_v200_mosaic_1991-01-01t235959_vegetation-30m.tif":{"type":"image/tiff; application=geotiff"}}}]}';
+    final forest = parseDroughtVhiStac(
+      collectionFixture,
+      page,
+      fetchedUtc: now,
+    );
+    final vegetation = parseDroughtVhiStac(
+      collectionFixture,
+      page,
+      fetchedUtc: now,
+      expectedCollection: swissEoVegetationVhiCollection,
+    );
+    expect(forest.observedUtc, DateTime.utc(2026, 11, 2));
+    expect(vegetation.observedUtc, DateTime.utc(1991, 1, 1, 23, 59, 59));
+    final absent = parseDroughtVhiStac(
+      collectionFixture,
+      page.replaceAll('vegetation-30m.tif', 'forest-30m.tif'),
+      fetchedUtc: now,
+      expectedCollection: swissEoVegetationVhiCollection,
+    );
+    expect(absent.observedUtc, isNull);
+    expect(absent.state(now), OsintDataState.unavailable);
+    expect(
+      () => DroughtVhiMetadata.decode(
+        forest.encode().replaceAll('"metadataVersion":3,', ''),
+      ),
+      throwsFormatException,
+    );
   });
 }

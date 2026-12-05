@@ -7,11 +7,12 @@
     else root.FPVSceneEnvironment=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(Credits,SceneTileLoading,VegetationModels,VegetationShaderSeed){
     'use strict';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
     const creditApi=Credits??{retainStaticCredit:(d,c)=>d?.addStaticCredit(c),releaseStaticCredit:(d,c)=>d?.removeStaticCredit(c)};
     const sources=Object.freeze({
-        buildings:'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json',
-        vegetation:'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json',
-        structures:'https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/tileset.json'
+        buildings:Swiss.datasets.buildings.services.tiles3d,
+        vegetation:Swiss.datasets.vegetation.services.tiles3d,
+        structures:Swiss.datasets.structures.services.tiles3d
     });
     const budgets=Object.freeze({quality:[12,24,48,24,8],balanced:[24,40,32,16,4],performance:[40,64,24,12,2],compatibility:[52,72,16,8,2],navigation:[32,56,24,12,2]});
     // Conservative pre-optimization budgets. The larger cache admitted more
@@ -20,6 +21,7 @@
         quality:[24,16,8],balanced:[24,16,4],performance:[40,16,2],
         compatibility:[52,16,2],navigation:[32,16,2]
     });
+    const buildingAppearances=new Set(['source','legacy','materials','detail']);
     const benchmarkSse=new Set([24,32,40,48,64]),benchmarkCache=new Set([16,24,32,48]);
     function validateStructureTuning(value){
         if(value==null)return null;
@@ -66,6 +68,80 @@
                 ${detail?'fpvBuildingDetail(fsInput, material);':''}
             }`};
     }
+    // Swiss-wide fixed metric basis: independent of per-tile/model origins.
+    // Spatial colour fields are synthetic, not building identity or semantics.
+    function enhancedBuildingShaderSource(C,profile,appearance){
+        return {
+            varyings:{v_fpv_roof:C.VaryingType.FLOAT,v_fpv_grid:C.VaryingType.VEC3,v_fpv_side:C.VaryingType.FLOAT},
+            uniforms:{u_fpv_detail:{type:C.UniformType.FLOAT,value:profile==='quality'?.85:.50},
+                u_fpv_close:{type:C.UniformType.FLOAT,value:profile==='quality'&&appearance==='detail'?1:0}},
+            vertexShaderText:`void vertexMain(VertexInput vsInput, inout czm_modelVertexOutput vsOutput) {
+                vec3 offset = (czm_model[3].xyz - vec3(4329203.999028861,623847.826299891,4626573.039215522)) + mat3(czm_model) * vsInput.attributes.positionMC;
+                vec3 normalWC = normalize(czm_inverseViewRotation * (czm_normal * vsInput.attributes.normalMC));
+                vec3 up = normalize(offset + vec3(4329203.999028861,623847.826299891,4626573.039215522));
+                v_fpv_roof = abs(dot(normalWC, up));
+                v_fpv_grid = vec3(dot(offset,vec3(-0.142628934,0.989776231,0.000000000)),dot(offset,vec3(-0.721515820,-0.103972018,0.684547106)),dot(offset,vec3(0.677548454,0.097636224,0.728968627)));
+                v_fpv_side = abs(dot(normalWC,vec3(-0.142628934,0.989776231,0.000000000))) - abs(dot(normalWC,vec3(-0.721515820,-0.103972018,0.684547106)));
+            }`,
+            fragmentShaderText:`
+                float fpvMaterialHash(vec2 p) {
+                    vec3 q = fract(vec3(p.xyx) * 0.1031);
+                    q += dot(q, q.yzx + 33.33);
+                    return fract((q.x + q.y) * q.z);
+                }
+                float fpvField(vec2 p) {
+                    vec2 cell=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+                    return mix(mix(fpvMaterialHash(cell),fpvMaterialHash(cell+vec2(1,0)),f.x),
+                               mix(fpvMaterialHash(cell+vec2(0,1)),fpvMaterialHash(cell+vec2(1,1)),f.x),f.y);
+                }
+                void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+                    #if !defined(HAS_BASE_COLOR_TEXTURE) && !defined(HAS_COLOR_0)
+                    vec3 p=v_fpv_grid;
+                    float roof=smoothstep(0.55,0.82,v_fpv_roof);
+                    float seed=fpvField(p.xy/37.0);
+                    // Representative synthetic plaster, concrete, wood, brick,
+                    // natural stone and metal tones; smooth spatial transitions.
+                    vec3 wall=mix(vec3(0.92,0.88,0.80),vec3(0.69,0.70,0.72),smoothstep(0.08,0.26,seed));
+                    wall=mix(wall,vec3(0.61,0.43,0.29),smoothstep(0.26,0.40,seed));
+                    wall=mix(wall,vec3(0.66,0.36,0.27),smoothstep(0.42,0.55,seed));
+                    wall=mix(wall,vec3(0.70,0.66,0.57),smoothstep(0.58,0.73,seed));
+                    wall=mix(wall,vec3(0.65,0.70,0.73),smoothstep(0.80,0.95,seed));
+                    vec3 roofColor=mix(vec3(0.60,0.29,0.20),vec3(0.48,0.52,0.55),smoothstep(0.35,0.75,seed));
+                    vec3 shade=mix(wall,roofColor,roof);
+                    // Distance fading, no new geometry, alpha or depth writes.
+                    if(u_fpv_close>0.5){
+                        float dist=length(fsInput.attributes.positionEC);
+                        float detail=1.0-smoothstep(45.0,110.0,dist);
+                        float horizontal=mix(p.x,p.y,step(0.0,v_fpv_side));
+                        vec2 uv=vec2(horizontal/2.8,p.z/3.1);
+                        vec2 aa=clamp(fwidth(uv),vec2(0.002),vec2(0.25));
+                        vec2 f=abs(fract(uv)-0.5);
+                        vec2 windowMask=1.0-smoothstep(vec2(0.22,0.25)-aa,vec2(0.22,0.25)+aa,f);
+                        float windows=windowMask.x*windowMask.y*(1.0-roof)*(1.0-smoothstep(0.20,0.45,v_fpv_roof));
+                        float roofUv=p.x/0.6;
+                        float roofAA=clamp(fwidth(roofUv),0.002,0.25);
+                        float seam=1.0-smoothstep(0.04,0.10+roofAA,abs(fract(roofUv)-0.5));
+                        // Subtle decorative grain and joints; not a measured material.
+                        vec2 wallUv=vec2(horizontal,p.z);
+                        vec2 brickUv=wallUv/vec2(0.40,0.20);
+                        brickUv.x+=0.5*mod(floor(brickUv.y),2.0);
+                        vec2 mortarAA=clamp(fwidth(brickUv),vec2(0.005),vec2(0.25));
+                        vec2 mortar=1.0-smoothstep(vec2(0.025),vec2(0.025)+mortarAA,abs(fract(brickUv)-0.5));
+                        float brickWeight=smoothstep(0.40,0.52,seed)*(1.0-smoothstep(0.57,0.65,seed));
+                        float woodWeight=smoothstep(0.25,0.36,seed)*(1.0-smoothstep(0.39,0.47,seed));
+                        float woodUv=horizontal/0.18;
+                        float woodAA=clamp(fwidth(woodUv),0.005,0.25);
+                        float board=1.0-smoothstep(0.025,0.025+woodAA,abs(fract(woodUv)-0.5));
+                        float grain=fpvMaterialHash(floor(wallUv*8.0));
+                        float grainFade=1.0-smoothstep(0.04,0.18,max(fwidth(horizontal),fwidth(p.z)));
+                        float wallPattern=0.07*brickWeight*max(mortar.x,mortar.y)+0.06*woodWeight*board+0.035*grain*grainFade;
+                        shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
+                    }
+                    material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail);
+                    #endif
+                }`
+        };
+    }
     function collisionTileScope(C,tiles,point,id){
         if(!Array.isArray(tiles)||!tiles.length||tiles.length>512)return null;
         const origin=point&&C.Cartesian3?.fromDegrees?.(point.longitude,point.latitude,0);
@@ -104,6 +180,7 @@
         const layers=Object.fromEntries(Object.keys(sources).map(key=>[key,{requested:false,tileset:null,pending:null,revision:0,
             phase:'hidden',failed:false,removers:[],lastStatus:null,timer:null,appliedOpacity:null,detailShader:null}]));
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
+        let buildingAppearance='legacy';
         let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null,adaptiveSse=null;
         let portalApertures=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null;
         const mapLayers={buildings:false,vegetation:false,structures:false},navigationLayers={buildings:null,vegetation:null};
@@ -149,6 +226,9 @@
         // Cesium 3D Tiles CustomShader is not available for every tile format;
         // fall back to untouched source materials if unsupported.
         function buildingShaderSource(){
+            if(buildingAppearance==='materials'||buildingAppearance==='detail'){
+                return enhancedBuildingShaderSource(C,profile,buildingAppearance);
+            }
             return {
                 varyings:{v_fpv_roof:C.VaryingType.FLOAT},
                 uniforms:{u_fpv_detail:{type:C.UniformType.FLOAT,value:profile==='quality'?.85:.50}},
@@ -160,6 +240,7 @@
                 fragmentShaderText:`
                     float fpvHash(vec2 p) {return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
                     void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+                        #if !defined(HAS_BASE_COLOR_TEXTURE) && !defined(HAS_COLOR_0)
                         vec3 p = fsInput.attributes.positionMC;
                         float grain = fpvHash(floor(p.xy*2.0));
                         float band = smoothstep(0.07,0.12,fract(p.z*0.72));
@@ -169,28 +250,34 @@
                         float wallDetail = (0.72+0.20*band+0.12*grain);
                         float modulation = mix(wallDetail,roofDetail,roof);
                         material.diffuse *= mix(vec3(1.0),vec3(modulation),u_fpv_detail);
+                        #endif
                     }`
             };
         }
         function applyModelShader(key){
             const layer=layers[key],tileset=layer.tileset;
             if(!tileset)return;
-            const detailed=key==='buildings'&&(profile==='quality'||profile==='balanced')&&
-                C.CustomShader&&C.UniformType?.FLOAT&&C.VaryingType?.FLOAT;
+            const enhanced=buildingAppearance==='materials'||buildingAppearance==='detail';
+            const detailed=key==='buildings'&&buildingAppearance!=='source'&&(profile==='quality'||profile==='balanced')&&
+                C.CustomShader&&C.UniformType?.FLOAT&&C.VaryingType?.FLOAT&&(!enhanced||C.VaryingType?.VEC3);
             const clip=portalApertures.length>0&&C.CustomShader&&C.UniformType?.VEC3&&C.UniformType?.VEC4;
             if(!detailed&&!clip){
                 if(layer.detailShader){
                     if(tileset.customShader===layer.detailShader)tileset.customShader=undefined;
                     try{layer.detailShader.destroy?.();}catch(_){/* 3D tiles own their source resources */}
-                    layer.detailShader=null;scene.requestRender?.();
+                    layer.detailShader=null;layer.shaderMode=null;scene.requestRender?.();
                 }
                 return;
             }
             // Respect a shader installed by another owner.
             if(tileset.customShader&&tileset.customShader!==layer.detailShader)return;
-            const mode=`${Boolean(detailed)}:${Boolean(clip)}`;
+            const mode=`${detailed?(enhanced?'enhanced':'legacy'):'source'}:${Boolean(clip)}`;
             if(layer.detailShader&&layer.shaderMode===mode){
-                if(detailed)layer.detailShader.setUniform?.('u_fpv_detail',profile==='quality'?.85:.50);
+                if(detailed){
+                    layer.detailShader.setUniform?.('u_fpv_detail',profile==='quality'?.85:.50);
+                    if(enhanced)layer.detailShader.setUniform?.('u_fpv_close',profile==='quality'&&buildingAppearance==='detail'?1:0);
+                    scene.requestRender?.();
+                }
                 if(clip&&layer.portalSignature!==portalSignature){
                     const options=modelPortalShaderOptions(C,portalApertures,null,viewer.camera.viewMatrix);
                     if(options)for(const [name,uniform] of Object.entries(options.uniforms))
@@ -279,7 +366,7 @@
             if(l.tileset){
                 if(l.detailShader&&l.tileset.customShader===l.detailShader)l.tileset.customShader=undefined;
                 if(l.detailShader){try{l.detailShader.destroy?.();}catch(_){}}
-                l.detailShader=null;scene.primitives.remove(l.tileset);l.tileset=null;
+                l.detailShader=null;l.shaderMode=null;scene.primitives.remove(l.tileset);l.tileset=null;
             }
             l.appliedOpacity=null;
         }
@@ -407,6 +494,7 @@
             },
             set(command){
                 if(disposed)return {};
+                if(command.buildingAppearance!==undefined&&!buildingAppearances.has(command.buildingAppearance))throw Error('Invalid building appearance');
                 for(const key of ['buildings','vegetation','lighting'])if(typeof command[key]!=='boolean')throw Error('Invalid scene preference');
                 if(command.structures!==undefined&&typeof command.structures!=='boolean')throw Error('Invalid structures preference');
                 if(command.structuresOpacity!==undefined&&(!Number.isFinite(command.structuresOpacity)||command.structuresOpacity<.2||command.structuresOpacity>1))throw Error('Invalid structures opacity');
@@ -415,6 +503,9 @@
                     if(applyStructureStyle())scene.requestRender();
                 }
                 if(command.retry!==undefined&&command.retry!==null&&!Object.hasOwn(layers,command.retry))throw Error('Invalid scene layer retry');
+                if(command.buildingAppearance!==undefined&&buildingAppearance!==command.buildingAppearance){
+                    buildingAppearance=command.buildingAppearance;applyBuildingDetail();
+                }
                 lighting=command.lighting;applyTime();
                 for(const key of Object.keys(layers))mapLayers[key]=key==='structures'?(command.structures??mapLayers.structures):command[key];
                 applyLayers(command.retry);return {};
@@ -467,7 +558,7 @@
                     if(['string','number','boolean'].includes(typeof value))
                         props[key]=String(value).slice(0,160);
                 }
-                send('infrastructure-selected',{kind:'structure',datasetSource:'ch.swisstopo.swisstlm3d.3d',
+                send('infrastructure-selected',{kind:'structure',datasetSource:Swiss.datasets.structures.datasetId,
                     attributes:props,mode:'official-3d-tiles',heightReference:'source-geometry'});
                 return true;
             },
@@ -532,6 +623,9 @@
                         ...tileLoader.ownerStats?.(t)}];
                 })):null;
                 return {resident,visible,pending,estimatedTilesetBytes,layerStats,
+                    buildingAppearance:{requested:buildingAppearance,shaderMode:layers.buildings.shaderMode??null,
+                        active:!!layers.buildings.detailShader&&layers.buildings.tileset?.customShader===layers.buildings.detailShader&&layers.buildings.shaderMode?.startsWith("source:")===false,
+                        closeDetail:buildingAppearance==='detail'&&profile==='quality'},
                     sceneTileLoading:diagnostics?tileLoader.status?.()??null:null,
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
@@ -570,7 +664,7 @@
         mode.addEventListener('change',change);value.addEventListener('change',change);
         update({enabled:false});return {update};
     }
-    return {sources,budgets,time,create,bindTimeControls,modelPortalShaderOptions,collisionTileScope};
+    return {sources,budgets,time,create,bindTimeControls,modelPortalShaderOptions,collisionTileScope,enhancedBuildingShaderSource};
 });
 
 
@@ -582,12 +676,13 @@
     else root.FPVTunnelInfrastructure = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
-    const ENDPOINT = 'https://api3.geo.admin.ch/rest/services/ech/MapServer/identify';
+    const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
+    const ENDPOINT = (Swiss.services.api+'/rest/services/ech/MapServer/identify');
     const OSM_ENDPOINT = 'https://overpass.private.coffee/api/interpreter';
     const OSM_BACKUP_ENDPOINT = 'https://overpass-api.de/api/interpreter';
     const LAYERS = Object.freeze({
-        road: 'ch.swisstopo.swisstlm3d-strassen',
-        railway: 'ch.swisstopo.swisstlm3d-eisenbahnnetz'
+        road: Swiss.datasets.roads.datasetId,
+        railway: Swiss.datasets.railways.datasetId
     });
     const MAX_FEATURES = 160, MAX_VERTICES = 4096, MAX_RESPONSE = 2 * 1024 * 1024;
     const BOUNDS = Object.freeze({west: 5.8, east: 10.7, south: 45.6, north: 47.9});

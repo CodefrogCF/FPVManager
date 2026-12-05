@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../core/osint/cached_osint_provider.dart';
 import '../../core/osint/osint_dataset.dart';
 import '../../core/osint/osint_source.dart';
@@ -211,7 +212,7 @@ class MeteoStationProvider extends CachedOsintProvider<Map<String, dynamic>> {
     name: 'MeteoSwiss Stationsmessungen',
     publisher: 'MeteoSchweiz',
     dataUri: Uri.parse(
-      'https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv',
+      '${SwissGeoSources.weatherObservationsDownload}VQHA80.csv',
     ),
     metadataUri: Uri.parse(
       'https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations',
@@ -250,7 +251,7 @@ class MeteoStationProvider extends CachedOsintProvider<Map<String, dynamic>> {
         time.difference(metadataTime) >= const Duration(days: 1)) {
       metadata = await _csv(
         Uri.parse(
-          'https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv',
+          '${SwissGeoSources.weatherStationsDownload}ogd-smn_meta_stations.csv',
         ),
         onHeaders: (h) => metadataCacheable = !(h['cache-control'] ?? '')
             .toLowerCase()

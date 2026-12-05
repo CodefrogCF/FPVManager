@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'geo_coordinate_service.dart';
 import 'reframe_height_service.dart';
 
+import 'swiss_geospatial_sources.g.dart';
+
 class SwissHeightResult {
   const SwissHeightResult({
     required this.position,
@@ -35,7 +37,7 @@ class ReframeWgs84Service {
 
   late final ReframeHeightService _heightService;
 
-  static const _host = 'geodesy.geo.admin.ch';
+  static const _host = SwissGeoSources.geodesyHost;
 
   Future<SwissHeightResult> toLn02({
     required Wgs84Coordinate coordinate,

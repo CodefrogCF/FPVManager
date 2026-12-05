@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../../core/osint/geojson_osint_provider.dart';
 import '../../../core/osint/osint_source.dart';
 import '../uas_dataset_assessment.dart';
@@ -19,7 +20,7 @@ class SwissUasProvider extends GeoJsonOsintProvider {
        );
 
   static final Uri datasetUri = Uri.parse(
-    'https://data.geo.admin.ch/ch.bazl.einschraenkungen-drohnen/'
+    '${SwissGeoSources.uasDownload}'
     'einschraenkungen-drohnen/einschraenkungen-drohnen_4326.geojson',
   );
 

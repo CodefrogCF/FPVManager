@@ -49,6 +49,8 @@ jobs:
         run: python tool/build/vendor_cesium.py --check
       - name: Verify obstacle batch mesh catalog
         run: python tool/data/generate_obstacle_batch_meshes.py --check
+      - name: Verify Swiss geospatial source registry
+        run: python tool/data/generate_swiss_geospatial_sources.py --check
       - name: Verify application version
         run: python tool/quality/check_version.py
       - name: Verify documentation links

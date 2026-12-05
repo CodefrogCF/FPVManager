@@ -1,65 +1,67 @@
 import 'dart:convert';
 
+import '../geo/swiss_geospatial_sources.g.dart';
+
 enum OutdoorLayerGroup { nature, networks, closures }
 
 enum OutdoorLayer {
   wildlife(
     'Wildruhezonen',
-    'ch.bafu.wrz-wildruhezonen_portal',
+    SwissGeoSources.wildlifeId,
     OutdoorLayerGroup.nature,
     'BAFU / Kantone',
   ),
   hiking(
     'Wanderwege',
-    'ch.swisstopo.swisstlm3d-wanderwege',
+    SwissGeoSources.hikingId,
     OutdoorLayerGroup.networks,
     'swisstopo / Kantone',
   ),
   cycling(
     'Velorouten',
-    'ch.astra.veloland',
+    SwissGeoSources.cyclingId,
     OutdoorLayerGroup.networks,
     'ASTRA / SchweizMobil',
   ),
   mountainBiking(
     'Mountainbike-Routen',
-    'ch.astra.mountainbikeland',
+    SwissGeoSources.mountainBikingId,
     OutdoorLayerGroup.networks,
     'ASTRA / SchweizMobil',
   ),
   winterWalking(
     'Winterwanderwege',
-    'ch.astra.winterwanderwege',
+    SwissGeoSources.winterWalkingId,
     OutdoorLayerGroup.networks,
     'ASTRA / SchweizMobil',
   ),
   snowshoe(
     'Schneeschuhrouten',
-    'ch.swisstopo-karto.schneeschuhrouten',
+    SwissGeoSources.snowshoeId,
     OutdoorLayerGroup.networks,
     'swisstopo',
   ),
   skiTouring(
     'Skitouren',
-    'ch.swisstopo-karto.skitouren',
+    SwissGeoSources.skiTouringId,
     OutdoorLayerGroup.networks,
     'swisstopo',
   ),
   hikingClosures(
     'Sperrungen und Umleitungen · Wandern',
-    'ch.astra.wanderland-sperrungen_umleitungen',
+    SwissGeoSources.hikingClosuresId,
     OutdoorLayerGroup.closures,
     'ASTRA / Schweizer Wanderwege',
   ),
   cyclingClosures(
     'Sperrungen und Umleitungen · Velo',
-    'ch.astra.veloland-sperrungen_umleitungen',
+    SwissGeoSources.cyclingClosuresId,
     OutdoorLayerGroup.closures,
     'ASTRA / SchweizMobil',
   ),
   mtbClosures(
     'Sperrungen und Umleitungen · Mountainbike',
-    'ch.astra.mountainbikeland-sperrungen_umleitungen',
+    SwissGeoSources.mtbClosuresId,
     OutdoorLayerGroup.closures,
     'ASTRA / SchweizMobil',
   );
@@ -69,7 +71,7 @@ enum OutdoorLayer {
   final OutdoorLayerGroup group;
   String get rendererId => 'outdoor-$name';
   Uri get legend => Uri.https(
-    'api3.geo.admin.ch',
+    SwissGeoSources.apiHost,
     '/rest/services/api/MapServer/$serviceLayer/legend',
   );
 }

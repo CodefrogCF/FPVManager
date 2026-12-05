@@ -5,6 +5,7 @@ import '../../core/localization/app_localizations.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/models/user_preferences.dart';
 import 'globe_controller.dart';
 
 class SceneLayersSection extends StatelessWidget {
@@ -137,6 +138,46 @@ class SceneLayersSection extends StatelessWidget {
           controller.buildings3dVisible,
           (value) => controller.setSceneEnvironment(buildings: value),
         ),
+        if (controller.buildings3dVisible) ...[
+          DropdownButtonFormField<BuildingAppearance>(
+            key: ValueKey(controller.buildingAppearance),
+            initialValue: controller.buildingAppearance,
+            decoration: InputDecoration(
+              labelText: german ? 'Gebäudeoptik' : 'Building appearance',
+            ),
+            isExpanded: true,
+            items: [
+              for (final value in BuildingAppearance.values)
+                DropdownMenuItem(
+                  value: value,
+                  child: Text(switch (value) {
+                    BuildingAppearance.source => german ? 'Original' : 'Source',
+                    BuildingAppearance.legacy => german ? 'Bisherig' : 'Legacy',
+                    BuildingAppearance.materials =>
+                      german ? 'Materialien' : 'Materials',
+                    BuildingAppearance.detail =>
+                      german ? 'Materialien & Details' : 'Materials & details',
+                  }),
+                ),
+            ],
+            onChanged: enabled
+                ? (value) {
+                    if (value != null) {
+                      change(
+                        () => controller.setSceneEnvironment(
+                          buildingAppearance: value,
+                        ),
+                      );
+                    }
+                  }
+                : null,
+          ),
+          Text(
+            german
+                ? 'Synthetische Farben und Fassadendetails, keine vermessenen Fenster oder Öffnungen. Details nur im Qualitätsprofil; Leistungs- und Kompatibilitätsprofil verwenden Originalmaterialien.'
+                : 'Synthetic colours and facade details, not surveyed windows or openings. Detail requires Quality; Performance and Compatibility use source materials.',
+          ),
+        ],
         layer(
           'vegetation',
           'Bäume und Wälder',

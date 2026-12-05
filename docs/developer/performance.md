@@ -838,3 +838,9 @@ controlled Windows/browser checks, real-telemetry calibration and sustained memo
 tests separately. Store intentionally retained data under
 `tool/benchmarks/reference/` only with provenance and applicable rights; private
 exports stay local. Report failed and unrun tests as such.
+
+### Building appearance validation
+
+The optional `materials` and `detail` presets extend the existing Swiss building shader. The default `legacy` keeps the previous workload. No new draw calls, tile requests, geometry or textures are introduced. The source preset and Performance/Compatibility profiles bypass procedural modulation. Detail is enabled only in Quality, fades from 45 to 110 m eye distance, and is antialiased using derivatives. Spatial colours use a fixed Swiss metric basis rather than tile-local coordinates; this is a smooth synthetic spatial field, not a stable per-building identifier. LOD geometry changes may still move the surface samples. No semantic or orthophoto inference is claimed. Textured/vertex-coloured surfaces bypass modulation. Tunnel clipping is composed independently.
+
+For device evaluation, repeat the same urban route with the same physics frequency, map layers, render resolution, camera path and cache warmup using Source, Legacy, Materials and Materials & details. Capture median FPS, frame p95, CPU scene and GPU render time, actual appearance preset, and collision/RF validity. Run at least three counterbalanced repetitions for each profile on S22, S25 Ultra and desktop. Compare against the retained v0.20.0 reference where settings and route are comparable; otherwise use a new controlled legacy baseline. Do not claim a mobile budget pass until device results are available. Inspect roof/facade transitions, textures, reloads and near/far fades visually.

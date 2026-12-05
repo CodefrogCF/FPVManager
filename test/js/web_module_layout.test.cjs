@@ -42,7 +42,7 @@ test('all moved CommonJS dependencies resolve without legacy root shims', () => 
     }
   };
   for (const folder of features) visit(folder);
-  assert.equal(checked, 70);
+  assert.equal(checked, 71);
 });
 
 test('offline preparation HTML and workers resolve moved helpers from web root', () => {
@@ -52,7 +52,7 @@ test('offline preparation HTML and workers resolve moved helpers from web root',
   }
   for (const entry of ['web/offline_preparation_worker.js','web/offline_service_worker.js']) {
     const worker = read(entry);
-    const deps = [...worker.matchAll(/['"]((?:features\/|vendor\/|offline_)[^'"+]+\.js)['"]/g)]
+    const deps = [...worker.matchAll(/['"]((?:core\/|features\/|vendor\/|offline_)[^'"+]+\.js)['"]/g)]
       .map(match => match[1]);
     assert.ok(deps.length >= 1, `Expected worker dependencies in ${entry}`);
     for (const dep of deps) {

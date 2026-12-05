@@ -69,6 +69,8 @@ Normalized names stay in a bounded session cache; no bulk download or persistent
 offline-label package is provided. Cached-only/offline mode makes no remote
 label fallback. Source attribution remains available while the layer is shown.
 
+The **Building appearance** setting is independent of the building visibility switch. Source leaves supplied materials unchanged; Legacy retains the existing lightweight shader (default); Materials adds synthetic spatial colour variation for untextured Swiss buildings; Materials & details additionally adds distance-faded decorative facade grids and roof seams in Quality. Balanced uses colour only, Performance and Compatibility use source materials. Source textures and vertex colours are excluded from modulation. These colours and patterns do not identify actual materials, floors, windows or physical openings. They do not alter geometry, collision or RF attenuation. BKG and imported scenery remain untouched.
+
 Optional 3D buildings and vegetation use the official GeoAdmin 3D Tiles services:
 `https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json` and
 `https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json` (© swisstopo).
@@ -166,8 +168,9 @@ swisstopo for Rapid Mapping and swisstopo for the September follow-up.
 The separate live VHI WMS overlays use v200 forest and vegetation products and
 retain swisstopo and modified Copernicus Sentinel data attribution. Their
 acquisition year is not established by the WMS tile response; confirm the
-applicable year before publishing captured imagery. STAC metadata is separate
-and does not date the default WMS image. See [VHI product information](https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-vhi)
+applicable year before publishing captured imagery. Both VHI layers share
+one STAC collection with separate product raster assets. STAC metadata is
+separate and does not date the default WMS image. See [VHI product information](https://www.swisstopo.admin.ch/en/satelliteimage-swisseo-vhi)
 and the [October 2026 migration announcement](https://www.geo.admin.ch/de/neue-daten-28102026).
 
 Preserve bundled `web/cesium/LICENSE.md`, `web/cesium/ThirdParty.json` and embedded
@@ -191,3 +194,5 @@ Nearby obstacle models stay in a padded camera region while you turn or look
 across the horizon. Small movements and temporary tile absence reuse the loaded
 batch. Moving away, disabling the layer or changing its data/provider can still
 remove or invalidate it; crowded regions keep the reported display limit.
+
+The bundled [Swiss geospatial provider configuration](../developer/geospatial_providers.md) documents shared endpoints, dataset metadata and the future SWISSGEO migration procedure. Existing source-specific notices and cache/redistribution restrictions still apply.

@@ -137,6 +137,7 @@ final class DriftUserPreferencesRepository
   static const _avalancheVisible = 'map.avalanche.visible';
   static const _avalancheOpacity = 'map.avalanche.opacity';
   static const _buildings = 'map.scene.buildings';
+  static const _buildingAppearance = 'map.scene.buildingAppearance';
   static const _vegetation = 'map.scene.vegetation';
   static const _structures = 'map.scene.structures';
   static const _sceneModelCollisions = 'map.scene.modelCollisions';
@@ -175,6 +176,7 @@ final class DriftUserPreferencesRepository
     _avalancheVisible,
     _avalancheOpacity,
     _buildings,
+    _buildingAppearance,
     _vegetation,
     _structures,
     _sceneModelCollisions,
@@ -327,6 +329,10 @@ final class DriftUserPreferencesRepository
         ),
         avalancheOpacity: avalancheOpacity,
         buildings3dVisible: readBool(_buildings, defaults.buildings3dVisible),
+        buildingAppearance: BuildingAppearance.values.firstWhere(
+          (value) => value.name == values[_buildingAppearance],
+          orElse: () => defaults.buildingAppearance,
+        ),
         vegetation3dVisible: readBool(
           _vegetation,
           defaults.vegetation3dVisible,
@@ -433,6 +439,7 @@ final class DriftUserPreferencesRepository
             _avalancheVisible: snapshot.avalancheVisible.toString(),
             _avalancheOpacity: snapshot.avalancheOpacity.toString(),
             _buildings: snapshot.buildings3dVisible.toString(),
+            _buildingAppearance: snapshot.buildingAppearance.name,
             _vegetation: snapshot.vegetation3dVisible.toString(),
             _structures: snapshot.structures3dVisible.toString(),
             _sceneModelCollisions: snapshot.sceneModelCollisionsEnabled

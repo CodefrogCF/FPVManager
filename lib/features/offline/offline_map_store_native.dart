@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/geo/swiss_geospatial_sources.g.dart';
 import '../../core/osint/osint_cache_database.dart';
 import 'offline_region.dart';
 import 'offline_region_package.dart';
@@ -447,9 +448,7 @@ Uint8List withoutTerrainMetadata(Uint8List bytes) {
 
 Uri? offlineSourceUri(String key) {
   if (key == 'terrain/layer.json') {
-    return Uri.parse(
-      'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/layer.json',
-    );
+    return Uri.parse('${SwissGeoSources.terrainTerrain}layer.json');
   }
   final terrain = RegExp(
     r'^terrain/(?:(20[0-9]{6})/)?(\d{1,2})/(\d{1,7})/(\d{1,7})\.terrain$',
@@ -460,7 +459,7 @@ Uri? offlineSourceUri(String key) {
         y = int.parse(terrain[4]!);
     if (z > 18 || x >= 2 * (1 << z) || y >= (1 << z)) return null;
     return Uri.parse(
-      'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/${terrain[1] == null ? '' : '${terrain[1]}/'}$z/$x/$y.terrain',
+      '${SwissGeoSources.terrainTerrain}${terrain[1] == null ? '' : '${terrain[1]}/'}$z/$x/$y.terrain',
     );
   }
   final image = RegExp(
@@ -478,7 +477,7 @@ Uri? offlineSourceUri(String key) {
     return null;
   }
   return Uri.parse(
-    'https://wmts.geo.admin.ch/1.0.0/${relief ? 'ch.swisstopo.swissalti3d-reliefschattierung' : 'ch.swisstopo.pixelkarte-farbe'}/default/current/3857/$z/$x/$y.${image[5]}',
+    '${relief ? SwissGeoSources.reliefWmts : SwissGeoSources.topographicWmts}$z/$x/$y.${image[5]}',
   );
 }
 
