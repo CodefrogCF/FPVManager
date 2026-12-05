@@ -212,5 +212,96 @@
         const primitive=new C.Primitive({geometryInstances:new C.GeometryInstance({geometry,attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.ORANGE.withAlpha(.8))}}),appearance:new C.PerInstanceColorAppearance({flat:true,translucent:true}),modelMatrix:matrix,asynchronous:false,allowPicking:false});
         viewer.scene.primitives.add(primitive);return primitive;
     }
-    return {parse,parseAsync,load,sweep,transform,contact,visualize,maxBytes,rfTrace,rfBoxInterval,normalizeRf,rfLoss,rfCrossing,rfPathLoss};
+    // Explicitly imported, regional RF-only proxies. The declared coverage is
+    // producer evidence, not proof of survey completeness. No renderer or network.
+    function createBuildingRf(){
+        const cell=250,maxBuildings=4096,maxCells=256,maxCandidates=128,maxResident=256;
+        let enabled=false,data=null,revision=0,pending=new Set(),scheduled=false;
+        const cache=new Map();let hits=0,misses=0,evictions=0,queries=0,incomplete=0;
+        const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+        const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=512;
+        const box=v=>Array.isArray(v)&&v.length===4&&v.every(x=>finite(x,-5000,5000))&&v[0]<v[2]&&v[1]<v[3];
+        const contains=(b,x,y,pad=0)=>x>=b[0]+pad&&x<=b[2]-pad&&y>=b[1]+pad&&y<=b[3]-pad;
+        const corners=b=>[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]];
+        function cells(b){const result=[];for(let x=Math.floor(b[0]/cell);x<=Math.floor(b[2]/cell);x++)for(let y=Math.floor(b[1]/cell);y<=Math.floor(b[3]/cell);y++)result.push(`${x}:${y}`);return result;}
+        function convex(p){
+            if(!Array.isArray(p)||p.length<3||p.length>8||p.some(v=>!Array.isArray(v)||v.length!==2||!v.every(x=>finite(x,-5000,5000))))return false;
+            // Every other vertex must be strictly left of every directed edge.
+            // This rejects clockwise, concave, duplicate and self-crossing rings.
+            return p.every((a,i)=>{const b=p[(i+1)%p.length];return p.every((c,j)=>j===i||j===(i+1)%p.length||(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>1e-6);});
+        }
+        function inside(b,p){return p[2]>=b.baseM&&p[2]<=b.roofM&&b.footprint.every((a,i)=>{const q=b.footprint[(i+1)%b.footprint.length];return (q[0]-a[0])*(p[1]-a[1])-(q[1]-a[1])*(p[0]-a[0])>=0;});}
+        function meshFor(b){
+            const n=b.footprint.length,vertices=new Float64Array([...b.footprint.flatMap(([x,y])=>[x,y,b.baseM]),...b.footprint.flatMap(([x,y])=>[x,y,b.roofM])]);
+            const triangles=[];for(let i=0;i<n;i++){const j=(i+1)%n;triangles.push(i,j,j+n,i,j+n,i+n);}
+            for(let i=1;i<n-1;i++)triangles.push(n,n+i,n+i+1,0,i+1,i);
+            const indices=new Uint32Array(triangles),bounds=[],children=[];
+            function visit(start,count){const node=children.length/2;children.push(0,0);const bb=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+                for(let i=start*3;i<(start+count)*3;i++)for(let j=0;j<3;j++){const v=vertices[indices[i]*3+j];bb[j]=Math.min(bb[j],v);bb[j+3]=Math.max(bb[j+3],v);}bounds.push(...bb);
+                if(count<=16){children[node*2]=-start-1;children[node*2+1]=count;}
+                else{const left=Math.floor(count/2);children[node*2]=visit(start,left);children[node*2+1]=visit(start+left,count-left);}return node;
+            }
+            visit(0,indices.length/3);return {vertices,indices,bounds:new Float64Array(bounds),children:new Int32Array(children)};
+        }
+        function reset(){revision++;cache.clear();pending.clear();scheduled=false;hits=misses=evictions=queries=incomplete=0;}
+        async function install(input,signal){
+            const token=revision;const a=input?.anchor,s=input?.source;
+            if(input?.schemaVersion!==1||input.frame!=='WGS84_ENU_METRES'||!a||!finite(a.longitude,-180,180)||!finite(a.latitude,-85,85)||!finite(a.heightM,-10000,20000)||
+                !s||!['dataset','edition','attribution','license','horizontalReference','verticalReference'].every(k=>text(s[k]))||typeof input.coverageComplete!=='boolean'||!box(input.coverage)||!Array.isArray(input.noData)||input.noData.length>64||input.noData.some(b=>!box(b)||!corners(b).every(p=>contains(input.coverage,...p)))||
+                !Array.isArray(input.buildings)||input.buildings.length>maxBuildings)throw Error('Invalid building RF region (schema, source, coverage or limits)');
+            const frame=transform({longitude:a.longitude,latitude:a.latitude,ellipsoidHeightM:a.heightM,rotationDeg:0,pitchDeg:0,rollDeg:0,scale:1,surveyEnu:true});
+            const index=new Map(),ids=new Set(),buildings=[];let memberships=0;
+            for(const raw of input.buildings){
+                if(!raw||!text(raw.id)||ids.has(raw.id)||!convex(raw.footprint)||!raw.footprint.every(p=>contains(input.coverage,...p))||!finite(raw.baseM,-5000,5000)||!finite(raw.roofM,-5000,5000)||raw.roofM<=raw.baseM||raw.roofM-raw.baseM>1000)throw Error('Invalid building RF footprint or verified height');
+                const footprint=raw.footprint.map(p=>p.slice()),xs=footprint.map(p=>p[0]),ys=footprint.map(p=>p[1]);
+                const rect=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+                const b={id:raw.id,footprint,baseM:raw.baseM,roofM:raw.roofM,material:normalizeRf({material:raw.material??'unknown'}),rect,bounds:[rect[0],rect[1],raw.baseM,rect[2],rect[3],raw.roofM]};
+                const keys=cells(rect);if(keys.length>64||(memberships+=keys.length)>16384)throw Error('Building RF spatial index budget exceeded');
+                ids.add(b.id);buildings.push(b);for(const key of keys){if(!index.has(key))index.set(key,[]);index.get(key).push(b);}
+                if(buildings.length%128===0){await new Promise(r=>setTimeout(r,0));signal?.throwIfAborted?.();if(token!==revision)throw Error('Building RF configuration changed');}
+            }
+            signal?.throwIfAborted?.();if(token!==revision)throw Error('Building RF configuration changed');
+            reset();data={frame,source:{dataset:s.dataset,edition:s.edition,attribution:s.attribution,license:s.license,horizontalReference:s.horizontalReference,verticalReference:s.verticalReference},coverage:input.coverage.slice(),coverageComplete:input.coverageComplete,noData:input.noData.map(b=>b.slice()),buildings,index};return status();
+        }
+        function configure(value){if(typeof value!=='boolean')throw Error('Invalid building RF setting');if(enabled!==value){enabled=value;reset();}return status();}
+        function clear(){reset();data=null;return status();}
+        function status(){return {enabled,loaded:!!data,source:data?.source??null,coverage:data?.coverage??null,coverageComplete:data?.coverageComplete??false,buildings:data?.buildings.length??0,indexCells:data?.index.size??0,resident:cache.size,pending:pending.size,hits,misses,evictions,queries,incomplete};}
+        function load(b){let mesh=cache.get(b.id);if(mesh){cache.delete(b.id);cache.set(b.id,mesh);return mesh;}
+            if(cache.size>=maxResident){cache.delete(cache.keys().next().value);evictions++;}mesh=meshFor(b);cache.set(b.id,mesh);return mesh;}
+        function schedule(){if(scheduled||!pending.size)return;scheduled=true;const token=revision;setTimeout(()=>{if(token!==revision)return;scheduled=false;for(let i=0;i<8&&pending.size;i++){const b=pending.values().next().value;pending.delete(b);load(b);}schedule();},0);}
+        function select(from,to,frequency,fraction){
+            if(!data)return {complete:false,reason:'No building RF region loaded',candidates:[]};
+            const p=data.frame.local(from),q=data.frame.local(to),d=q.map((v,i)=>v-p[i]),distance=Math.hypot(...d),pad=fraction*Math.sqrt(299.792458/frequency*distance/4);
+            if(!Number.isFinite(pad)||distance<1||distance>50000||Math.hypot(...p)>100000||Math.hypot(...q)>100000)return {complete:false,reason:'Building RF path outside supported geometry',candidates:[]};
+            const rect=[Math.min(p[0],q[0])-pad,Math.min(p[1],q[1])-pad,Math.max(p[0],q[0])+pad,Math.max(p[1],q[1])+pad];
+            // Clamp to coverage before enumerating cells: far-away paths must not
+            // create a global grid. Coverage tests use the whole ECEF ray envelope.
+            let complete=data.coverageComplete&&contains(data.coverage,p[0],p[1],pad)&&contains(data.coverage,q[0],q[1],pad),reason=complete?null:'Building RF coverage incomplete';
+            if(data.noData.some(b=>rfBoxInterval([b[0],b[1],-1e12,b[2],b[3],1e12],0,p,d,pad))){complete=false;reason='Building RF no-data region';}
+            const clipped=[Math.max(rect[0],data.coverage[0]),Math.max(rect[1],data.coverage[1]),Math.min(rect[2],data.coverage[2]),Math.min(rect[3],data.coverage[3])];
+            if(clipped[0]>clipped[2]||clipped[1]>clipped[3])return {complete:false,reason,candidates:[]};
+            const keys=cells(clipped).filter(key=>{const [x,y]=key.split(':').map(Number);return rfBoxInterval([x*cell,y*cell,-1e12,(x+1)*cell,(y+1)*cell,1e12],0,p,d,pad);}),seen=new Set(),candidates=[];let checked=0;
+            outer:for(const key of keys.slice(0,maxCells))for(const b of data.index.get(key)??[]){if(seen.has(b.id))continue;seen.add(b.id);if(++checked>1024){complete=false;reason='Building RF index budget';break outer;}
+                const interval=rfBoxInterval(b.bounds,0,p,d,pad);if(interval){if(candidates.length>=maxCandidates){complete=false;reason='Building RF candidate budget';break outer;}candidates.push({b,interval});}}
+            if(keys.length>maxCells){complete=false;reason='Building RF cell budget';}return {complete,reason,candidates,p,q,distance};
+        }
+        async function warm(from,to,frequency,fraction,signal){if(!enabled)return;const token=revision;const {candidates}=select(from,to,frequency,fraction);let n=0;
+            for(const {b} of candidates){signal?.throwIfAborted?.();if(token!==revision)throw Error('Building RF configuration changed');pending.delete(b);load(b);if(++n%8===0)await new Promise(r=>setTimeout(r,0));}}
+        function trace(from,to,frequency,fraction,budget,overlaps=[]){
+            if(!enabled)return null;queries++;const selected=select(from,to,frequency,fraction),crossings=[];let {complete,reason}=selected,fresnel=false,suppressed=0;
+            for(const {b,interval} of selected.candidates){
+                if(overlaps.some(r=>r[0]<=interval[1]&&r[1]>=interval[0])){suppressed++;complete=false;reason='Building RF overlaps custom scenery; proxy omitted';continue;}
+                if(budget.nodes<=0||budget.triangles<=0||performance.now()>=budget.deadline){complete=false;reason='Building RF work limit';break;}
+                const mesh=cache.get(b.id);if(!mesh){misses++;if(pending.size<maxResident)pending.add(b);complete=false;reason='Building RF geometry pending';continue;}
+                hits++;cache.delete(b.id);cache.set(b.id,mesh);
+                if(inside(b,selected.p)||inside(b,selected.q)){complete=false;reason='Building RF endpoint inside proxy';}
+                const result=rfTrace(mesh,selected.p,selected.q,1,frequency,fraction,budget);if(!result.complete){complete=false;reason='Building RF work limit';}fresnel||=result.fresnel;
+                for(const hit of result.hits){if(crossings.length>=128){complete=false;reason='Building RF crossing limit';break;}crossings.push({id:b.id,material:b.material.material,at:hit.fraction*selected.distance,...rfCrossing(b.material,frequency,hit.cosine)});}
+                if(crossings.length>=128){complete=false;reason='Building RF crossing limit';break;}
+            }
+            schedule();if(!complete)incomplete++;return {complete,reason,crossings,fresnel,suppressed,candidates:selected.candidates.length};
+        }
+        return {install,configure,clear,status,warm,trace};
+    }
+    return {parse,parseAsync,load,sweep,transform,contact,visualize,maxBytes,rfTrace,rfBoxInterval,normalizeRf,rfLoss,rfCrossing,rfPathLoss,createBuildingRf};
 });

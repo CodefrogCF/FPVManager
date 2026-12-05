@@ -11,6 +11,7 @@ import '../../core/models/signal_settings.dart';
 import 'radio_analysis.dart';
 import 'radio_analysis_controller.dart';
 import 'surface_csv.dart';
+import 'building_rf_section.dart';
 
 Future<void> showRadioAnalysis(
   BuildContext context,
@@ -158,6 +159,10 @@ class _RadioSheetState extends State<_RadioSheet> {
                       (l10n) =>
                           l10n.commonGeometricVisibilityAndFresnelcc5d61f4,
                     ),
+                  ),
+                  BuildingRfSection(
+                    globe: c.editor.globe,
+                    disabled: c.loading || _importing,
                   ),
                   ExpansionTile(
                     initiallyExpanded: c.result == null,
@@ -450,6 +455,8 @@ class _RadioSheetState extends State<_RadioSheet> {
       [
         'SIM Scenery: ${report.obstructions} ${t('Schnittpunkte', 'crossings')}',
         '${report.lossDb.toStringAsFixed(1)} dB ${t('geschätzt', 'estimated')}',
+        if (report.buildingRfComplete != null)
+          'SIM Building RF: ${report.buildingRfObstructions} ${t('Schnittpunkte', 'crossings')} · ${report.buildingRfComplete! ? t('Abdeckung deklariert', 'declared coverage') : t('unvollständig', 'incomplete')}',
         if (report.fresnelIntrusion)
           t('Mögliche Fresnel-Abschattung', 'Possible Fresnel intrusion'),
         if (!report.complete)

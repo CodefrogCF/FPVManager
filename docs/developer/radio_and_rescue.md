@@ -258,3 +258,88 @@ python tool/scenery/reference/prepare_bkg_rf_grid.py --grid "$HOME/Downloads/de_
 ```
 
 Rebuild the app after generation. The unprepared default asset is null and fails closed. The grid covers 13.775–13.800° E, 52.481–52.491° N; positions outside return unavailable. GCG2016 is credited to BKG, CC BY 4.0 (local interpolated derivative). Eight independent DGM control heights are checked once against the current terrain provider before RF sampling; a failed check is retried after a cooldown. The existing RF cache retains native heights; query responses and live poses are converted to ellipsoid heights, while rendered RF paths and scenery RF intersections use the native scene frame. No per-sample network request is added. General elevation queries, absolute route preview/playback and recording semantics are unchanged; do not use unverified recordings as absolute RF targets. Device and regional coverage validation remain required.
+
+## Experimental standard-building RF proxies
+
+Both Live Radio and saved-route Radio Path dialogs expose the same experimental
+**Building RF model** section. It defaults to off, is session-local, and never
+loads or renders a 3D tileset. Import a qualified region JSON, then enable the
+option. Stop navigation before changing or removing the region. Renderer reload
+or restart discards the region and resets the setting to off. Neither backups
+nor map caches contain this imported data. A synthetic, not real-world, example
+is [building_rf_region.json](../../test/fixtures/scenery/building_rf_region.json).
+
+### Source selection and qualification
+
+[swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta)
+provides roof and building geometry plus attributes (including EGID where
+available). [swissBUILDINGS3D 2.0](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-2-0)
+is also a candidate. The visual 3D Tiles stream is not a qualified RF source:
+view-dependent residency and LOD cannot prove coverage. TLM footprints alone
+do not establish building heights. Do not infer construction material from
+appearance, building usage, or EGID. The raw official-product reader and
+region discovery/downloader are not implemented yet. Obtain source files
+separately and verify [swisstopo OGD terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)
+and source-specific restrictions before processing or sharing. No automatic
+network, bulk downloads or redistribution is enabled by this feature.
+
+The offline converter accepts a qualified WGS84 GeoJSON FeatureCollection
+with simple convex closed 2D Polygon footprints (3–8 unique vertices, no holes),
+unique `id`, `baseEllipsoidM`, `roofEllipsoidM` (absolute WGS84 ellipsoid heights)
+and optional known `material` properties. Obtain base and roof heights from
+verified source geometry, not guessed storey counts or unrelated terrain.
+Transform original LV95/LN02/LHN95 heights correctly before export; this tool
+only converts EPSG:4979 to local geodetic ENU. Preserve original datum metadata
+in the source arguments. The existing scenery conversion dependencies provide
+pyproj. Use the tool's `--help` for required arguments:
+
+```text
+python tool/data/prepare_building_rf.py --help
+```
+
+The output uses an explicit WGS84 anchor and metres, with conservative flat-roof
+prisms and a local height envelope, not exact roof shapes or surveyed material
+properties. Concave footprints, holes, missing heights and over-budget data are
+rejected, not silently simplified. `coverageComplete` defaults to false in the
+converter; set `--confirm-coverage` only after checking that all buildings in
+the stated ENU rectangle are represented, except explicit `--no-data` boxes.
+Even qualified coverage is an estimate, not a guarantee of a clear real-world
+radio path. The import stores source, edition, attribution, licence and original
+horizontal/vertical references; these are producer assertions, not an automatic
+license or survey certification.
+
+### Runtime and bounds
+
+- One region per renderer session, maximum 2 MiB JSON in the file picker, 4096
+  descriptors, each within +/-5 km of its anchor and with at most eight footprint
+  vertices. A 250 m spatial grid limits admission to 16,384 memberships total.
+- Query uses the ECEF antenna segment transformed to local ENU, a Fresnel-padded
+  horizontal search envelope, and slab tests; only intersecting candidate prisms
+  are admitted. At most 256 grid cells, 1024 unique descriptors and 128 candidates
+  per query. A 256-mesh LRU reuses warm geometry across nearby station rays.
+- Cache misses are queued and built eight per event-loop turn; route analysis
+  can explicitly warm a ray asynchronously. No physics tick, GPU or camera
+  query is used. Direct walls and roofs use the existing RF triangle/BVH and
+  frequency-dependent material functions. Missing material uses the existing
+  unknown effective NLOS model. Known material does not imply known thickness.
+- Custom and proxy RF queries share the existing 8192-node, 4096-triangle,
+  128-crossing and nominal six-millisecond trace budget. Missing coverage,
+  pending geometry, no-data, inside-proxy endpoints and exhausted work report
+  incomplete; no unavailable data is interpreted as confirmed clearance.
+- Overlapping custom collider intervals suppress corresponding standard proxies
+  and mark the result incomplete because no reliable building identity mapping
+  has yet been established. Where a configured building replacement polygon
+  intersects the Fresnel envelope, suppress proxies for that ray conservatively.
+  This may omit distinct buildings, but does not add duplicate attenuation.
+  The existing combined terrain/custom loss uses the maximum rather than adding
+  potentially overlapping estimates. Distinct terrain/building attenuation is
+  not yet independently calibrated; no unqualified additive dB rule is applied.
+- Live results include `buildingRf` coverage and crossing diagnostics for both
+  frequencies; the renderer benchmark resource snapshot includes cache state.
+  Route results retain the same incomplete-state behavior and estimated loss.
+  Existing failsafe consumes the existing qualified modeled evidence only.
+
+Before production use, validate real official buildings (datum and roof/footprint
+accuracy), add provider-backed spatial region loading, exact replacement identity
+mapping and run matched Android/desktop RF continuity and rendering benchmarks.
+The synthetic example is not suitable for navigation or actual link assessment.

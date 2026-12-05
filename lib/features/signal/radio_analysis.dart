@@ -33,11 +33,15 @@ class SceneryRadioReport {
     required this.fresnelIntrusion,
     required this.lossDb,
     required this.materials,
+    this.buildingRfComplete,
+    this.buildingRfObstructions,
   });
   final bool complete, fresnelIntrusion;
   final int obstructions;
   final double lossDb;
   final List<String> materials;
+  final bool? buildingRfComplete;
+  final int? buildingRfObstructions;
 
   factory SceneryRadioReport.fromJson(Object? value) {
     if (value is! Map ||
@@ -67,7 +71,20 @@ class SceneryRadioReport {
         )) {
       throw const FormatException('Invalid scenery radio report');
     }
+    final building = value['buildingRf'];
+    if (building != null &&
+        (building is! Map ||
+            building['complete'] is! bool ||
+            building['obstructions'] is! int ||
+            (building['obstructions'] as int) < 0 ||
+            (building['obstructions'] as int) > 128)) {
+      throw const FormatException('Invalid building RF report');
+    }
     return SceneryRadioReport(
+      buildingRfComplete: building is Map ? building['complete'] as bool : null,
+      buildingRfObstructions: building is Map
+          ? building['obstructions'] as int
+          : null,
       complete: value['complete'] as bool,
       obstructions: value['obstructions'] as int,
       fresnelIntrusion: value['fresnelIntrusion'] as bool,

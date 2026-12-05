@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "frame": "WGS84_ENU_METRES",
+  "anchor": {"longitude": 8.2, "latitude": 47.4, "heightM": 450},
+  "source": {
+    "dataset": "Synthetic building RF fixture — not real buildings",
+    "edition": "1",
+    "attribution": "FPVManager synthetic test geometry",
+    "license": "CC0",
+    "horizontalReference": "WGS84",
+    "verticalReference": "WGS84 ellipsoid"
+  },
+  "coverage": [-500, -500, 500, 500],
+  "coverageComplete": true,
+  "noData": [[300, 300, 400, 400]],
+  "buildings": [
+    {"id": "test-brick", "footprint": [[-20,-5],[-10,-5],[-10,5],[-20,5]], "baseM": 0, "roofM": 20, "material": "brick"},
+    {"id": "test-unknown", "footprint": [[20,-5],[30,-5],[30,5],[20,5]], "baseM": 0, "roofM": 20, "material": "unknown"}
+  ]
+}

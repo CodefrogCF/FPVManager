@@ -2391,6 +2391,19 @@ class GlobeController extends ChangeNotifier {
     );
   }
 
+  /// Session-only, explicitly imported RF proxies. No automatic network access.
+  Future<Map<String, dynamic>> buildingRfStatus() =>
+      _request({'type': 'building-rf-status'});
+
+  Future<Map<String, dynamic>> configureBuildingRf(bool enabled) =>
+      _request({'type': 'configure-building-rf', 'enabled': enabled});
+
+  Future<Map<String, dynamic>> installBuildingRf(Map<String, dynamic> region) =>
+      _request({'type': 'install-building-rf', 'region': region});
+
+  Future<Map<String, dynamic>> clearBuildingRf() =>
+      _request({'type': 'clear-building-rf'});
+
   /// FPC geometry is renderer-resident. No download or physics tick is needed.
   Future<List<SceneryRadioReport>> querySceneryRadio({
     required Wgs84Coordinate pilot,
@@ -2512,6 +2525,9 @@ class GlobeController extends ChangeNotifier {
       'restore-scenery-edits',
       'restore-scenery-preferences',
       'retry-scenery',
+      'configure-building-rf',
+      'install-building-rf',
+      'clear-building-rf',
     }.contains(command['type'])) {
       return result.then((value) {
         if (!_disposed) {

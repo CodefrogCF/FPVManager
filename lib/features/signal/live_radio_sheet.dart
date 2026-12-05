@@ -16,6 +16,7 @@ import 'live_radio_controller.dart';
 import 'rf_profile_settings.dart';
 import 'rf_equipment_adapter.dart';
 import 'surface_csv.dart';
+import 'building_rf_section.dart';
 
 class LiveRadioLauncher extends StatelessWidget {
   const LiveRadioLauncher({
@@ -377,6 +378,7 @@ class _LiveRadioSheetState extends State<_LiveRadioSheet> {
                             l10n.signalPeriodicGeometricPreviewBetweenb75cb376,
                       ),
                     ),
+                    BuildingRfSection(globe: widget.globe, disabled: _working),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: Text(

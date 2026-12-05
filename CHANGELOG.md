@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.21.7]
+
+### Experimental standard-building radio propagation
+
+- Introduce an optional regional building RF model, disabled by default.
+- Evaluate official Swiss building datasets as independent sources of radio obstruction geometry.
+- Introduce a bounded georeferenced building proxy format with metric ENU geometry and absolute ellipsoid anchors.
+- Preserve source attribution, dataset editions and horizontal and vertical reference metadata.
+- Introduce a spatial grid index and bounded LRU cache for independently generated building RF geometry.
+- Generate lightweight wall and roof proxies asynchronously along relevant radio paths.
+- Reuse existing BVH intersections, Fresnel checks and frequency-dependent RF material profiles.
+- Support multiple consecutive building obstructions and conservative unknown-material assumptions.
+- Integrate building RF geometry into live control and video link estimation and saved-route radio analysis.
+- Preserve independence from visual LOD, camera visibility, building shaders and graphics quality.
+- Introduce conservative custom scenery overlap suppression.
+- Preserve incomplete coverage and no-data uncertainty.
+- Preserve existing terrain attenuation, failsafe and GPS Rescue evidence requirements.
+- Expose building coverage, cache and work diagnostics.
+- Introduce an offline qualified-footprint conversion tool and synthetic regional RF validation fixture.
+- Add deterministic geometry, material, cache, live-link and conversion regression tests.
+- Document experimental limitations and real-world provider validation requirements.
+
 ## [0.21.6]
 
 ### Enhanced 3D building visualization

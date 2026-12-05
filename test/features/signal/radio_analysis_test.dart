@@ -69,6 +69,39 @@ void main() {
       throwsFormatException,
     );
   });
+  test(
+    'Optional building RF metadata preserves explicit incomplete coverage',
+    () {
+      final json = <String, Object?>{
+        'complete': false,
+        'obstructions': 0,
+        'fresnelIntrusion': false,
+        'lossDb': 0,
+        'materials': <String>[],
+        'buildingRf': {'complete': false, 'obstructions': 0},
+      };
+      final report = SceneryRadioReport.fromJson(json);
+      expect(report.buildingRfComplete, isFalse);
+      expect(report.buildingRfObstructions, 0);
+      const path = RadioPathResult(
+        target: pilot,
+        state: RadioPathState.noSampledObstruction,
+      );
+      expect(path.withScenery(report).state, RadioPathState.unknown);
+      expect(
+        () => SceneryRadioReport.fromJson({
+          ...json,
+          'buildingRf': {'complete': true, 'obstructions': -1},
+        }),
+        throwsFormatException,
+      );
+      expect(
+        SceneryRadioReport.fromJson({...json}..remove('buildingRf'))
+            .buildingRfComplete,
+        isNull,
+      );
+    },
+  );
   test('Fresnel SI formula and frequency scaling', () {
     expect(fresnelRadius(5800, 500, 500), closeTo(3.5947335, .0001));
     expect(

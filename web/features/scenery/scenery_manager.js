@@ -379,6 +379,7 @@
         collisionFactory=(url,signal)=>Collision.load(url,signal),
         position=()=>{const x=viewer.camera.positionCartographic;return {latitude:C.Math.toDegrees(x.latitude),longitude:C.Math.toDegrees(x.longitude),height:x.height};},
         onStatus=()=>{},storage,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout,timeoutMs=60000,canLoad=()=>true,terrainKey=()=>null,terrainStable=()=>true,sampleGround=async()=>NaN,sampleSeamGround=null,terrainMaskActive=()=>false,regionalHeightMode=()=>false}={}){
+        const buildingRf=Collision.createBuildingRf();
         let unavailableEntries=[],initialCatalog=null;
         let disposed=false,entries=new Map(),lastTick=-Infinity,catalogRevision=0,rfCatalogReady=false,tileReadyRetryTimer=null,probeAbort=null;
         const policy=streamingOptions(streaming);
@@ -1076,37 +1077,38 @@
             if(!valid(from)||!valid(to)||!Number.isFinite(frequency)||frequency<10||frequency>100000||!Number.isFinite(fraction)||fraction<0||fraction>1)throw Error('Invalid scenery radio path');
             const start=performance.now(),budget={nodes:8192,triangles:4096,deadline:start+6};let complete=rfCatalogReady,fresnel=false;
             const reasons=new Set();if(!rfCatalogReady)reasons.add('Scenery catalog not ready');
-            const crossings=[];const radius=fraction*Math.sqrt(299.792458/frequency*Math.hypot(distanceM(from,to),to.height-from.height)/4);
+            const crossings=[],customIntervals=[];const buildingsEnabled=buildingRf.status().enabled;if(buildingsEnabled&&!rfCatalogReady)customIntervals.push([0,1]);const radius=fraction*Math.sqrt(299.792458/frequency*Math.hypot(distanceM(from,to),to.height-from.height)/4);
             // Geographic bounds are coverage hints only, padded for Fresnel and
             // local alignment changes. Missing geometry is not a clear path.
             function nearRegion(region){
                 if(!region)return false;const latPad=radius/110000,lonPad=latPad/Math.max(.01,Math.cos(Math.max(Math.abs(from.latitude),Math.abs(to.latitude))*Math.PI/180));
                 return crossesRegion(from,to,region,lonPad,latPad);
             }
-            for(const e of unavailableEntries)if(e.enabled&&e.rfRelevant!==false&&(!e.safetyRegion||nearRegion(e.safetyRegion))){complete=false;reasons.add('Scenery catalog entry unavailable');}
+            for(const e of unavailableEntries)if(e.enabled&&e.rfRelevant!==false&&(!e.safetyRegion||nearRegion(e.safetyRegion))){complete=false;reasons.add('Scenery catalog entry unavailable');if(buildingsEnabled)customIntervals.push([0,1]);}
             for(const e of entries.values()){
                 if(!e.enabled||!e.item.physicalCollisionsEnabled)continue;
-                if(e.preview){complete=false;reasons.add('Scenery alignment in progress');continue;}
+                if(e.preview){complete=false;reasons.add('Scenery alignment in progress');if(buildingsEnabled)customIntervals.push([0,1]);continue;}
                 const frame=frameFor(e),p=frame.local(from),q=frame.local(to),d=q.map((x,i)=>x-p[i]),distance=Math.hypot(...d)*frame.scale;
                 if(distance<1)continue;
                 if(!e.collider||!heightReady(e)||!terrainStable()){
                     const boxes=(e.item.collisionResources??[]).map(r=>r.metadata?.localBounds);
                     if(!boxes.length&&e.item.rfLocalBounds&&(e.item.collisionAssets??[e.item.collisionAsset]).length===1)boxes.push(e.item.rfLocalBounds);
                     if(boxes.length&&boxes.every(Boolean)&&heightReady(e)){
-                        if(boxes.some(box=>Collision.rfBoxInterval(box,0,p,d,radius/frame.scale))){complete=false;reasons.add('Scenery collision geometry unavailable');}
+                        for(const box of boxes){const interval=Collision.rfBoxInterval(box,0,p,d,radius/frame.scale);if(interval){complete=false;reasons.add('Scenery collision geometry unavailable');if(buildingsEnabled)customIntervals.push(interval);}}
                     }else{
                         // Bundled legacy assets have no explicit bounding box.
                         // Use their configured geographic coverage, or an anchor
                         // envelope; no forced loading outside the streaming budget.
                         const r=e.item.unloadRadiusM;
                         const near=nearRegion(e.item.collisionRegion)||Collision.rfBoxInterval([-r/frame.scale,-r/frame.scale,-1000000,r/frame.scale,r/frame.scale,1000000],0,p,d,radius/frame.scale);
-                        if(near){complete=false;reasons.add('Scenery collision geometry or calibration unavailable');}
+                        if(near){complete=false;reasons.add('Scenery collision geometry or calibration unavailable');if(buildingsEnabled)customIntervals.push([0,1]);}
                     }
                     continue;
                 }
                 const paths=e.item.collisionAssets??[e.item.collisionAsset];
                 for(const [i,mesh] of (e.colliders??[e.collider]).entries()){
-                    if(crossings.length>=128){complete=false;reasons.add('Scenery RF work limit');break;}
+                    if(crossings.length>=128){complete=false;reasons.add('Scenery RF work limit');if(buildingsEnabled)customIntervals.push([0,1]);break;}
+                    if(buildingsEnabled){const interval=Collision.rfBoxInterval(mesh.bounds,0,p,d,radius/frame.scale);if(interval)customIntervals.push(interval);}
                     const trace=Collision.rfTrace(mesh,p,q,frame.scale,frequency,fraction,budget);
                     complete=complete&&trace.complete;if(!trace.complete)reasons.add('Scenery RF work limit');fresnel=fresnel||trace.fresnel;
                     const material=Collision.normalizeRf(e.item.rfMaterials?.[paths[i]]);
@@ -1122,17 +1124,28 @@
                     }
                 }
             }
+            // Suppress proxy geometry wherever custom collision bounds overlap the
+            // radio envelope. Unknown correspondence remains incomplete, not clear.
+            // Explicit replacement regions can extend beyond the custom mesh.
+            if(buildingsEnabled){for(const e of entries.values())if(e.enabled&&e.item.physicalCollisionsEnabled){
+                const polygons=[...(e.item.replaceBuildings?e.item.buildingRegions??[]:[]),...(e.item.replacement?.buildings.enabled?e.item.replacement.buildings.regions:[])];
+                for(const polygon of polygons){if(!Array.isArray(polygon)||!polygon.length)continue;
+                    const ref=polygon[0][0],wrap=x=>((x+540)%360)-180,lons=polygon.map(v=>ref+wrap(v[0]-ref)),lats=polygon.map(v=>v[1]);if(lons.every(Number.isFinite)&&lats.every(Number.isFinite)&&nearRegion({west:wrap(Math.min(...lons)),east:wrap(Math.max(...lons)),south:Math.min(...lats),north:Math.max(...lats)}))customIntervals.push([0,1]);}
+            }}
+            const building=buildingRf.trace(from,to,frequency,fraction,budget,customIntervals);
+            if(building){complete&&=building.complete;fresnel||=building.fresnel;if(building.reason)reasons.add(building.reason);
+                const remaining=128-crossings.length;if(building.crossings.length>remaining){complete=false;reasons.add('Combined RF crossing limit');}crossings.push(...building.crossings.slice(0,remaining));}
             // Coincident replacement/duplicate faces must not multiply loss.
             crossings.sort((a,b)=>a.at-b.at);const hits=[];
             for(const hit of crossings){const last=hits.at(-1);if(last&&Math.abs(hit.at-last.at)<=.01){if(hit.lossDb>last.lossDb)hits[hits.length-1]=hit;}else hits.push(hit);}
             const loss=Collision.rfPathLoss(hits,frequency,fresnel);
             return {complete,reason:[...reasons].join('; ')||null,obstructions:hits.length,fresnelIntrusion:fresnel,...loss,materials:[...new Set(hits.map(h=>h.material))],
-                nodes:8192-budget.nodes,triangles:4096-budget.triangles,durationMs:performance.now()-start};
+                nodes:8192-budget.nodes,triangles:4096-budget.triangles,durationMs:performance.now()-start,...(building?{buildingRf:{complete:building.complete,obstructions:building.crossings.length,suppressed:building.suppressed,candidates:building.candidates,reason:building.reason,estimated:true}}:{})};
         }
         async function radioPaths(command,signal){
             if(!Array.isArray(command.rays)||command.rays.length>16)throw Error('Invalid scenery radio batch');
             const revision=catalogRevision,paths=[];
-            for(const ray of command.rays){signal?.throwIfAborted?.();paths.push(radioPath(command.pilot,ray,command.frequencyMhz,command.fraction));
+            for(const ray of command.rays){signal?.throwIfAborted?.();if(buildingRf.status().enabled)await buildingRf.warm(command.pilot,ray,command.frequencyMhz,command.fraction,signal);paths.push(radioPath(command.pilot,ray,command.frequencyMhz,command.fraction));
                 // Yield between rays rather than monopolizing the render loop.
                 if(paths.length<command.rays.length)await new Promise(resolve=>setTimeout(resolve,0));}
             signal?.throwIfAborted?.();if(revision!==catalogRevision)throw Error('Scenery catalog changed during RF analysis');return {paths};
@@ -1176,7 +1189,7 @@
                 tick(true);
             },0);
         });
-        function dispose(){if(disposed)return;disposed=true;probeAbort?.abort();probeAbort=null;catalogRevision++;off?.();offTerrain?.();clearTimer(tileReadyRetryTimer);tileReadyRetryTimer=null;for(const e of entries.values())remove(e);entries.clear();unavailableEntries=[];maskState=[];maskScratch=[];maskPlan=[];maskPlanRevision=-1;}
+        function dispose(){if(disposed)return;disposed=true;buildingRf.clear();probeAbort?.abort();probeAbort=null;catalogRevision++;off?.();offTerrain?.();clearTimer(tileReadyRetryTimer);tileReadyRetryTimer=null;for(const e of entries.values())remove(e);entries.clear();unavailableEntries=[];maskState=[];maskScratch=[];maskPlan=[];maskPlanRevision=-1;}
         function previewModels(id){const e=entries.get(id);return e?.enabled?[...e.models]:[];}
         function beginAlignment(id){
             const e=entries.get(id);if(!e||e.preview)throw Error('Scenery is unavailable or already being edited');
@@ -1199,7 +1212,7 @@
         }
         function selectedScenery(primitive){return Array.from(entries.values()).find(e=>e.models.includes(primitive))?.item.id??null;}
         function setPreviewHidden(id,hidden){const e=entries.get(id);if(!e)throw Error('Unknown scenery');e.previewHidden=Boolean(hidden);syncCalibrationVisibility(e);viewer.scene.requestRender?.();}
-        return {initialize,beginPhysicsFrame,endPhysicsFrame,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).filter(e=>replacementReady(e)&&e.item.replacement?.buildings.enabled).flatMap(e=>e.item.replacement.buildings.features),replacementHeight,replacementPassage,collision,radioPath,radioPaths,retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
+        return {initialize,beginPhysicsFrame,endPhysicsFrame,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).filter(e=>replacementReady(e)&&e.item.replacement?.buildings.enabled).flatMap(e=>e.item.replacement.buildings.features),replacementHeight,replacementPassage,collision,radioPath,radioPaths,buildingRfStatus:buildingRf.status,async installBuildingRf(data,signal){const status=await buildingRf.install(data,signal);catalogRevision++;return status;},configureBuildingRf(enabled){const status=buildingRf.configure(enabled);catalogRevision++;return status;},clearBuildingRf(){const status=buildingRf.clear();catalogRevision++;return status;},retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
     }
     return {sceneryCredits,validate,presets,streamingOptions,predictPoint,qualityOptions,distanceM,terrainAligned,fitGroundReference,pickRenderedGroundHeights,sampleAnchorGround,create,catalogUrl,managedModelUrl,insideGroundPatch,groundLocal,normalizeTerrainCertificate,verifyTerrainAsset,segmentCovered,seamPoints,evaluateSeam};
 });

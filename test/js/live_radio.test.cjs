@@ -557,3 +557,17 @@ test('quiescent benchmark suppresses new radio samples and preserves terrain cac
         p.api.setQuiescent(false);await p.api.sample(command,signal);assert.equal(p.calls,1);
     }finally{p.api.dispose();}
 });
+
+test('optional building RF uses both band profiles and incomplete coverage cannot establish recovery',()=>{
+    const calls=[];let mode='incomplete';
+    const p=setup({sceneryPath:(_a,_b,frequency)=>{calls.push(frequency);return mode==='off'?{complete:true,lossDb:0,obstructions:0,fresnelIntrusion:false}:
+        {complete:mode==='ready',lossDb:mode==='ready'?(frequency>1000?60:35):0,obstructions:mode==='ready'?2:0,fresnelIntrusion:false,buildingRf:{complete:mode==='ready',obstructions:mode==='ready'?2:0}};}});
+    try{
+        p.api.monitor({enabled:true,revision:1});p.api.observe({active:true,paused:false,flightId:1});
+        const send=revision=>p.api.set({revision,flightId:1,expiresAtMs:105000,state:'noSampledObstruction',distanceMeters:100,observation:{quality:'valid',ageMs:0},pilot:{latitude:47,longitude:8,height:500},rays:[{latitude:47,longitude:8.001,height:500,state:'noSampledObstruction'}],assessment:{visibility:'clear',source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',sampleCount:8,minimumClearanceMeters:30,minimumFresnelMarginMeters:25}});
+        send(2);assert.deepEqual(calls,[868,5800]);assert.equal(p.api.assessment().controlLink,'unknown');assert.equal(p.api.assessment().videoLink,'unknown');assert.equal(p.api.assessment().observation.quality,'unknown');
+        mode='ready';send(3);assert.equal(p.api.assessment().visibility,'obstructed');assert.equal(p.api.assessment().controlLink.estimatedSceneryLossDb,35);assert.equal(p.api.assessment().videoLink.estimatedSceneryLossDb,60);
+        p.api.invalidateBuildingRf();assert.equal(p.api.assessment().controlLink,'unknown');
+        mode='off';send(4);assert.equal(p.api.assessment().visibility,'clear');assert.equal(p.api.assessment().controlLink.estimatedSceneryLossDb,0);
+    }finally{p.api.dispose();}
+});

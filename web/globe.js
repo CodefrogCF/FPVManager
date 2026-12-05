@@ -1111,6 +1111,15 @@ function postToFlutter(message) {
             case 'set-scene-time': return sceneEnvironment.setTime(command);
             case "exit-ground-view": stopNavigation(); return {};
             case "set-route-editor": stopNavigation(); return routeEditor.set(command, signal);
+            case 'building-rf-status': return sceneryManager?.buildingRfStatus()??{enabled:false,loaded:false};
+            case 'configure-building-rf':
+            case 'install-building-rf':
+            case 'clear-building-rf': {
+                if(navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.loaded)throw Error('Stop navigation before changing building RF');
+                await sceneryCatalogReady;signal?.throwIfAborted?.();if(!sceneryManager)throw Error('Scenery RF unavailable');
+                const result=command.type==='install-building-rf'?await sceneryManager.installBuildingRf(command.region,signal):command.type==='clear-building-rf'?sceneryManager.clearBuildingRf():sceneryManager.configureBuildingRf(command.enabled);
+                liveRadio?.invalidateBuildingRf();return result;
+            }
             case 'query-scenery-radio': await sceneryCatalogReady; if(!sceneryManager)throw Error('Scenery RF unavailable');return sceneryManager.radioPaths(rfSceneCommand(command),signal);
             case "set-signal-analysis": return signalAnalysis.set(rfSceneCommand(command));
             case "set-visible-routes": return routeOverlays.set(command, signal);
@@ -1434,7 +1443,7 @@ function postToFlutter(message) {
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{

@@ -340,6 +340,7 @@
 
             if(scenery){
                 const v=scenery.video,r=scenery.control;
+                if(v.buildingRf||r.buildingRf)detailMessage+=` · SIM building RF: ${Math.max(v.buildingRf?.obstructions??0,r.buildingRf?.obstructions??0)} crossings${v.buildingRf?.complete&&r.buildingRf?.complete?'':' · incomplete coverage'} (estimated)`;
                 detailMessage+=` · SIM scenery: ${Math.max(v.obstructions,r.obstructions)} crossings; Video ${v.lossDb.toFixed(1)} dB / RC ${r.lossDb.toFixed(1)} dB${v.assumedCrossings||r.assumedCrossings?' · unclassified scan: effective NLOS estimate':''}${v.fresnelIntrusion||r.fresnelIntrusion?' · possible Fresnel intrusion':''}${!v.complete||!r.complete?' · incomplete scenery coverage':''} (estimated, not measured)`;
             }
             if(currentAssessment.videoLink!=='unknown'||currentAssessment.controlLink!=='unknown'){
@@ -363,7 +364,7 @@
         const settings=()=>emit('flight-radio-settings-request');
         badge.addEventListener('click',settings);doc.getElementById('configure-flight-radio').addEventListener('click',settings);
         toggle.addEventListener('change',()=>emit('flight-radio-toggle',{enabled:toggle.checked}));
-        return {setQuiescent,monitor,observe,sample,set,station,assessment,setTrainingRc,diagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
+        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set,station,assessment,setTrainingRc,diagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
     }
     return {create};
 });
