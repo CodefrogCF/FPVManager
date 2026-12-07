@@ -8,3 +8,5 @@ lxml>=5,<7
 scipy==1.17.0
 trimesh==4.11.1
 laspy[lazrs]>=2.6,<3
+
+fiona==1.10.1

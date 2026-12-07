@@ -73,3 +73,9 @@ For an obstacle GLB catalog update, run `python tool/data/generate_obstacle_batc
 ### Swiss geospatial provider configuration
 
 `python tool/data/generate_swiss_geospatial_sources.py --register-asset` regenerates local source descriptors and registers the native asset; `--check` verifies them offline. `python tool/data/check_swiss_geospatial_providers.py` lists the inventory without network access; use `--live` only for explicit metadata probes. See [provider migration guide](../docs/developer/geospatial_providers.md).
+
+### Regional scenery preparation
+
+`python tool/scenery/conversion/regional.py --help` exposes explicit STAC
+discovery, acquisition, locked recipes and offline conversion. See the
+[regional conversion workflow](../docs/developer/scenery_conversion.md#regional-official-data-preparation-experimental).

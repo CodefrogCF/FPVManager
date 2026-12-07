@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "area": {
+    "centerRadius": [
+      8.2,
+      47.4,
+      150
+    ]
+  },
+  "selectedAssets": [
+    "https://data.geo.admin.ch/ch.swisstopo.swissbuildings3d_3_0/swissbuildings3d_3_0_2024_1090-13/swissbuildings3d_3_0_2024_1090-13_2056_5728.gdb.zip"
+  ],
+  "datasets": {
+    "buildingDownload3": {
+      "author": "Federal Office of Topography swisstopo",
+      "license": "swisstopo OGD terms (published 2022-08-26)",
+      "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+      "licenseReviewedOn": "REVIEW_DATE",
+      "attribution": "©swisstopo",
+      "downloadAllowed": false
+    }
+  }
+}

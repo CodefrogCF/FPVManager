@@ -8,7 +8,7 @@ const fs=require('node:fs');
 
 test('generated provider descriptors are immutable and preserve explicit usage restrictions',()=>{
   assert.equal(Sources.schemaVersion,1);
-  assert.equal(Object.keys(Sources.datasets).length,43);
+  assert.equal(Object.keys(Sources.datasets).length,46);
   const ids=new Set();
   for(const entry of Object.values(Sources.datasets)){
     assert.ok(!ids.has(entry.datasetId));ids.add(entry.datasetId);

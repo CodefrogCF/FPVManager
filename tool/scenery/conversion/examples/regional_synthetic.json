@@ -1,0 +1,46 @@
+{
+  "id": "regional-synthetic",
+  "name": "Synthetic regional scenery",
+  "anchor": [
+    8.2,
+    47.4,
+    450
+  ],
+  "area": {
+    "bbox": [
+      8.199,
+      47.399,
+      8.201,
+      47.401
+    ]
+  },
+  "coverageConfirmed": true,
+  "rfCoverageEnu": [
+    -50,
+    -80,
+    50,
+    80
+  ],
+  "buildingReplacement": false,
+  "buildings": [
+    {
+      "path": "regional_synthetic.geojson",
+      "sha256": "b4a6bd56470006cd087589a6557eb120a9dd55acf9d76322e3039ce9eb57914c",
+      "dataset": "synthetic",
+      "edition": "1",
+      "author": "FPVManager contributors",
+      "license": "CC0-1.0",
+      "attribution": "Synthetic regional building test data",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licenseReviewedOn": "2026-12-05",
+      "redistributionAllowed": true,
+      "crs": "EPSG:4326",
+      "vertical": "ellipsoidal",
+      "geometryMode": "footprint",
+      "idField": "buildingId",
+      "baseField": "baseEllipsoidM",
+      "roofField": "roofEllipsoidM"
+    }
+  ],
+  "producerMethod": "synthetic"
+}

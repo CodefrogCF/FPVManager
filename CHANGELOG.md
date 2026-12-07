@@ -1,6 +1,48 @@
 # Changelog
 
-## [0.21.7]
+## [0.21.8] - unreleased
+
+### Automated regional scenery preparation
+
+- Extend the existing developer-side scenery conversion pipeline with regional geodata preparation.
+- Support geographic area selection using centre and radius, bounding boxes and GeoJSON polygons.
+- Extend the Swiss geospatial registry with official building and landscape download collections.
+- Introduce bounded STAC API v1 dataset discovery and explicit reviewed acquisition plans.
+- Support resumable downloads, source checksum validation and reuse of verified local source files.
+- Introduce locked conversion recipes with dataset editions, acquisition metadata and source licence declarations.
+- Introduce Fiona/OpenFileGDB building source adapters.
+- Support qualified building footprints and planar three-dimensional building surfaces.
+- Preserve canonical metric ENU placement and explicit horizontal and vertical coordinate references.
+- Require verified transformation grids and independent checkpoints for compound vertical CRS conversion.
+- Deduplicate identical building geometry across sources and reject conflicting building identifiers.
+- Generate FPVScenery v2 packages with detailed visual geometry, simplified LODs and independent FPC colliders.
+- Generate compatible building RF regions from the same source geometry and building identifiers.
+- Introduce bounded DEM and orthophoto clipping with preserved no-data masks.
+- Support deterministic material palettes and optional orthophoto-derived building colours.
+- Generate reviewed building replacement candidates while preserving existing terrain by default.
+- Generate reproducible conversion reports and output checksums.
+- Preserve existing scenery package and RF resource limits.
+- Add synthetic regional scenery and RF integration fixtures.
+- Extend deterministic conversion and provider regression tests and CI coverage.
+- Separate metadata-only regional dataset discovery from reviewed source acquisition.
+- Support optional STAC edition, item and asset filters.
+- Introduce explicit acquisition reviews bound to geographic areas and selected source URLs.
+- Separate download permission from redistribution approval and conversion configuration.
+- Introduce verified local FileGDB schema inspection.
+- Report available layers, geometry types, attribute fields, coordinate references and feature counts.
+- Strengthen acquired source verification during conversion recipe locking.
+- Preserve strict redistribution requirements for portable scenery packages.
+- Add a reviewed Aargau reference region preparation workflow using a specific official building tile.
+- Extend deterministic acquisition and inspection regression coverage.
+
+### Developer tooling fixes
+
+- Verify native geospatial registry asset registration without overwriting local application version metadata.
+- Move repository cleanup test directories outside the Flutter project.
+- Introduce bounded retries for transient Windows filesystem sharing violations.
+- Preserve strict cleanup and release asset validation.
+
+## [0.21.7] - unreleased
 
 ### Experimental standard-building radio propagation
 
@@ -22,7 +64,7 @@
 - Add deterministic geometry, material, cache, live-link and conversion regression tests.
 - Document experimental limitations and real-world provider validation requirements.
 
-## [0.21.6]
+## [0.21.6] - unreleased
 
 ### Enhanced 3D building visualization
 

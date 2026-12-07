@@ -331,13 +331,25 @@ def load(spec,frame,base):
     if kind=='citygml': return citygml(path,spec,frame)
     if kind=='dem': return dem(path,spec,frame,base)
     if kind=='las': return cloud(path,spec,frame)
-    if kind=='mesh': return external(path,spec,frame)
+    if kind=='mesh':
+        meshes=external(path,spec,frame)
+        if 'baseColor' in spec:
+            color=spec['baseColor']
+            require(isinstance(color,list) and len(color)==3 and all(type(v) in (float,int) and math.isfinite(v) and 0<=v<=1 for v in color),'Invalid base colour')
+            for mesh in meshes:
+                require(mesh.image is None,'Do not replace existing texture with a procedural colour')
+                mesh.base_color=color
+        if spec.get('lighting') == 'flat-pbr':
+            for mesh in meshes:
+                require(mesh.image is None,'Flat building lighting is only for untextured meshes')
+                mesh.flat_lit=True
+        return meshes
     raise ValueError('Unknown source adapter')
 
 
 def glb(meshes):
-    doc={'asset':{'version':'2.0','generator':'FPVManager scenery converter v1'},'buffers':[], 'bufferViews':[], 'accessors':[], 'meshes':[{'primitives':[]}], 'nodes':[{'mesh':0}], 'scenes':[{'nodes':[0]}], 'scene':0, 'materials':[], 'extensionsUsed':['KHR_materials_unlit']}
-    binary=bytearray(); texbytes=0
+    doc={'asset':{'version':'2.0','generator':'FPVManager scenery converter v1'},'buffers':[], 'bufferViews':[], 'accessors':[], 'meshes':[{'primitives':[]}], 'nodes':[{'mesh':0}], 'scenes':[{'nodes':[0]}], 'scene':0, 'materials':[]}
+    binary=bytearray(); texbytes=0; vertices=0
     def view(b):
         binary.extend(b'\0'*(-len(binary)%4)); offset=len(binary); binary.extend(b)
         doc['bufferViews'].append({'buffer':0,'byteOffset':offset,'byteLength':len(b)}); return len(doc['bufferViews'])-1
@@ -348,8 +360,27 @@ def glb(meshes):
         doc['accessors'].append(o); return len(doc['accessors'])-1
     for m in meshes:
         # Cesium default correction maps glTF (x,y,z) -> ENU (z,x,y).
-        p={'attributes':{'POSITION':acc(np.ascontiguousarray(m.v[:,[1,2,0]]),'VEC3',5126,True)},'indices':acc(m.f.reshape(-1),'SCALAR',5125),'material':len(doc['materials'])}
-        material={'doubleSided':True,'extensions':{'KHR_materials_unlit':{}},'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':1}}
+        if getattr(m,'flat_lit',False):
+            # Split render vertices at triangle edges for correct flat normals.
+            # Positions and triangle winding are not changed; collision is separate.
+            positions=m.v[m.f].reshape(-1,3)
+            tris=positions.astype(float).reshape(-1,3,3)
+            normals=np.cross(tris[:,1]-tris[:,0],tris[:,2]-tris[:,0])
+            normals/=np.linalg.norm(normals,axis=1)[:,None]
+            normals=np.repeat(normals,3,axis=0).astype('<f4')
+            indices=np.arange(len(positions),dtype='<u4')
+        else:
+            positions=m.v; indices=m.f.reshape(-1); normals=None
+        vertices+=len(positions)
+        p={'attributes':{'POSITION':acc(np.ascontiguousarray(positions[:,[1,2,0]]),'VEC3',5126,True)},'indices':acc(indices,'SCALAR',5125),'material':len(doc['materials'])}
+        material={'doubleSided':True,'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':1}}
+        if normals is not None:
+            p['attributes']['NORMAL']=acc(np.ascontiguousarray(normals[:,[1,2,0]]),'VEC3',5126)
+        else:
+            material['extensions']={'KHR_materials_unlit':{}}
+            doc['extensionsUsed']=['KHR_materials_unlit']
+        if hasattr(m,'base_color'):
+            material['pbrMetallicRoughness']['baseColorFactor']=[*m.base_color,1]
         if m.image is not None:
             buf=io.BytesIO()
             if 'A' in m.image.getbands():
@@ -360,7 +391,7 @@ def glb(meshes):
             material['pbrMetallicRoughness']['baseColorTexture']={'index':len(doc['textures'])-1}; p['attributes']['TEXCOORD_0']=acc(m.uv,'VEC2',5126)
             texbytes+=math.ceil(im.width*im.height*16/3)
         doc['materials'].append(material); doc['meshes'][0]['primitives'].append(p)
-    vertices=sum(len(m.v) for m in meshes); triangles=sum(len(m.f) for m in meshes)
+    triangles=sum(len(m.f) for m in meshes)
     require(vertices<=ELEMENTS and triangles<=ELEMENTS and len(meshes)<=1024,'Model element limit exceeded')
     doc['buffers']=[{'byteLength':len(binary)}]; estimate=len(binary)+vertices*32+texbytes
     require(estimate<=128*MIB,'Decoded model budget exceeded')

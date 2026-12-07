@@ -3,7 +3,7 @@ description: "Open-source FPV flight planning and situational awareness app with
 
 publish_to: 'none'
 
-version: 0.21.7+127
+version: 0.21.8+128
 
 environment:
   sdk: ^3.13.0
@@ -107,6 +107,7 @@ flutter:
     # END CESIUM ASSETS
     - web/globe.js
     - web/core/globe_bridge.js
+    - web/core/swiss_geospatial_sources.generated.js
     - web/features/terrain/terrain_service.js
     - web/features/map/map_providers.js
     - web/features/scenery/scenery_alignment.js

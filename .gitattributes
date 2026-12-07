@@ -4,3 +4,5 @@ web/cesium/** -text
 web/vendor/geotiff/** -text
 web/vendor/h5wasm/** -text
 assets/geo/*.bin -text
+# Preserve the exact source bytes referenced by the synthetic regional recipe.
+tool/scenery/conversion/examples/regional_synthetic.geojson -text

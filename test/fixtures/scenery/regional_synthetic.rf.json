@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "frame": "WGS84_ENU_METRES",
+  "anchor": {
+    "longitude": 8.2,
+    "latitude": 47.4,
+    "heightM": 450
+  },
+  "source": {
+    "dataset": "synthetic",
+    "edition": "1",
+    "attribution": "Synthetic regional building test data (1); https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0-1.0",
+    "horizontalReference": "EPSG:4326",
+    "verticalReference": "ellipsoidal EPSG:4326"
+  },
+  "coverage": [
+    -50,
+    -80,
+    50,
+    80
+  ],
+  "coverageComplete": true,
+  "noData": [],
+  "buildings": [
+    {
+      "id": "synthetic-a",
+      "footprint": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          7.549183402539147,
+          4.849659713495502e-06
+        ],
+        [
+          7.5491691180042135,
+          11.11865437640207
+        ],
+        [
+          8.027630035151977e-11,
+          11.11864952699102
+        ]
+      ],
+      "baseM": -1.4161786697225322e-05,
+      "roofM": 12.000000000018266,
+      "material": "unknown"
+    },
+    {
+      "id": "synthetic-b",
+      "footprint": [
+        [
+          22.647464500216284,
+          22.237342890909314
+        ],
+        [
+          30.196619333474565,
+          22.237376835871128
+        ],
+        [
+          30.19656219535638,
+          33.35602675111262
+        ],
+        [
+          22.647421646580472,
+          33.35599280572094
+        ]
+      ],
+      "baseM": -0.00015867247714058987,
+      "roofM": 17.99992105673912,
+      "material": "unknown"
+    }
+  ]
+}

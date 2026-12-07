@@ -1,0 +1,14 @@
+{
+  "area": {
+    "centerRadius": [
+      8.2,
+      47.4,
+      150
+    ]
+  },
+  "datasets": [
+    {
+      "key": "buildingDownload3"
+    }
+  ]
+}

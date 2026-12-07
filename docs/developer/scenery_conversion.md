@@ -272,3 +272,285 @@ using the actual app importer. Hardware and real public dataset import must
 still be verified, including georeferencing, visible textures, independent
 collision/LOD and license display on Windows and Android. No performance or
 accuracy results from real devices or public datasets are claimed here.
+
+## Regional official-data preparation (experimental)
+
+`python tool/scenery/conversion/regional.py --help` exposes a four-stage
+workflow. It runs exclusively on a developer computer, not in the app.
+Discovery uses the locally generated Swiss source registry and STAC API v1;
+no rendering tile requests or automatic bulk downloads occur. Acquisition is
+explicit and requires a reviewed download plan. The offline build consumes
+pinned local files. It emits a v2 scenery package, a separate building RF JSON
+region, optional clipped rasters, a saved recipe and a checksum-bound report.
+The package remains subject to the existing native import validator.
+
+### Reproduce without network access
+
+Install the conversion requirements including Fiona/OpenFileGDB as described
+above. From the repository root:
+
+```powershell
+.\.venv-scenery\Scripts\python.exe tool/scenery/conversion/regional.py build tool/scenery/conversion/examples/regional_synthetic.json regional-test-output
+```
+
+The two source buildings are artificial CC0 fixtures, not Swiss survey data.
+Import `regional-synthetic.fpvscenery` through Manage scenery; separately
+import `regional-synthetic.rf.json` through the experimental building RF
+section. The RF region has a reviewed synthetic interior rectangle. To test
+RF by itself, leave the overlapping scenery disabled. The existing custom
+scenery overlap handling conservatively suppresses overlapping RF proxies;
+it does not yet map EGIDs to FPC components. The exported RF region is still
+session-bound; persistent tiled RF storage and automatic live acquisition
+are not implemented.
+
+### Regional building appearance and vertical-datum comparison
+
+Regional builds default to `buildingAppearance: "lit"`: rough, non-metallic
+PBR materials, flat face normals and deterministic, inclination-based roof
+and facade colours. Orthophoto-derived colours, when explicitly selected,
+are applied only to estimated roof surfaces. This is decorative classification,
+not surveyed construction-material metadata. No windows or new openings are
+created. Existing generic textured/unlit mesh exports are unchanged. Use
+`buildingAppearance: "legacy"` to reproduce the previous unlit regional
+style. For regions with at most 25,000 detailed triangles, the low visual LOD
+references the same detailed GLB to preserve roofs. Larger regions retain the
+bounded simplified envelope LOD. Collision and RF geometry are independent
+of these visual settings. To update an already installed package, retain its
+ID and increment the recipe's package `revision`; build into a new directory.
+
+Do not shift a qualified ellipsoidal scenery anchor to match an unverified
+streamed terrain surface. Compare terrain-only heights at the **same**
+coordinates using the explicit developer diagnostic:
+
+```powershell
+python tool/scenery/conversion/compare_swiss_terrain.py --lon 8.179810 --lat 47.387235 --rendered-height 405.2 --live
+```
+
+The command verifies the installed LN02 grid, performs one bounded official
+point-height request, records its raw response and computes the ellipsoidal
+reference locally. The point-height response is interpreted as LN02; this
+assumption is explicit in the report. Alternatively pass `--ln02-height`
+with an independently known ground height instead of `--live`. The comparison
+reports both residuals and a tentative point-level match within 3 m. Repeat at
+several nearby open-ground points and record the actual active terrain provider
+and whether terrain is prepared offline or streamed. A point match is not a
+provider-wide datum certification. No offsets, replacement regions, terrain,
+collision or RF state are changed by the diagnostic. A display label alone is
+not proof of the provider's vertical reference.
+
+### Official acquisition
+
+Use `area: {"centerRadius":[lon,lat,radiusMetres]}` (up to 250 m),
+`area: {"bbox":[west,south,east,north]}` or
+`area: {"polygon": {"type":"Polygon","coordinates":[...]}}`.
+An explicit nearby `anchor: [lon,lat,ellipsoidHeightM]` is required for build.
+The single-package area limit is 200,000 m² and 650 m per projected axis;
+large regional partitioning belongs to the later regional storage work.
+
+The `datasets` list uses registry keys `buildingDownload3`,
+`buildingDownload2`, `terrainRaster`, `satelliteRaster`, `tlmDownload`.
+Discovery requires only `area` and the dataset `key`. Optional `datetime`,
+full-match `itemPattern` and `assetPattern` narrow the candidates. Discovery
+is metadata-only, does not certify usage rights, and returns a schema-2
+candidate plan (including item ID, dates, footprint bounds, format and
+available size/checksum). It does not select a preferred edition or format.
+
+The first real reference example deliberately uses a 150 m radius around
+8.2 E, 47.4 N in Aargau and the 2024 tile `1090-13`, reported by an actual
+STAC query on 2026-12-05. The annual aggregate archives and older tile
+editions are excluded by the exact item filter. Building inventory inside
+the smaller AOI, actual file size and FileGDB schema remain to be checked.
+
+Activate the scenery virtual environment before **every** stage, including
+discovery and acquisition. Use new output paths or explicitly remove obsolete
+reports; the tools never silently overwrite existing outputs.
+
+```powershell
+.\.venv-scenery\Scripts\Activate.ps1
+$examples = "tool/scenery/conversion/examples"
+python tool/scenery/conversion/regional.py discover "$examples/aargau_reference_discovery.json" aargau-plan.json
+Copy-Item "$examples/aargau_reference_acquisition_review.json" aargau-review.json
+code aargau-review.json
+```
+
+Read the official OGD terms and review the exact asset URL against the
+candidate plan. Enter the actual licence review date and set `downloadAllowed`
+to true only after review. The review is bound to the same area and exact
+selected URLs; it does not require a final adapter, anchor, source edition
+or redistribution approval. Do not select multiple asset formats or overlapping
+historical editions. The following commands are separate opt-in stages:
+
+```powershell
+python tool/scenery/conversion/regional.py acquire aargau-plan.json aargau-acquired.json --cache regional-cache --review aargau-review.json
+python tool/scenery/conversion/regional.py inspect aargau-acquired.json aargau-schema.json
+Copy-Item "$examples/aargau_reference_recipe.json" aargau-recipe.json
+code aargau-recipe.json
+```
+
+Store working files under `scenery-references/<region>/` (see the
+[local reference workspace](../../scenery-references/README.md)); raw source
+archives, local reviews, plans and generated packages are excluded from Git.
+Keep external backups of reviewed recipes and reports. Existing acquisition
+reports use absolute cache paths: if relocating a cache, rerun acquisition
+with the original plan and review and a new report filename to verify/reuse
+the local files, then regenerate any locked recipe.
+
+`inspect` rehashes local files and reports FileGDB layer names, geometry
+schema, fields, CRS and feature counts without guessing the complete building
+layer or performing a coordinate transformation. Fiona 1.10.1 may report
+OGR geometry code 2147483648 (unknown with Z flag) as a missing schema key.
+The inspection-only fallback reports `Unknown 3D`, `geometryStatus:
+unclassified` and the original code; it does not qualify that layer for
+mesh conversion or assume it contains a supported polygon/solid. Complete the recipe using
+this evidence and independently qualified reference coordinates. Supply the
+actual edition per item in `editions`, and an explicit boolean decision per
+dataset in `redistributionAllowed`. A negative decision is supported for
+recipe locking but cannot produce a portable FPVScenery package under the
+existing package contract. Unknown ellipsoid anchor height is deliberately
+left null in the example. Only after review and adapter qualification:
+
+```powershell
+python tool/scenery/conversion/regional.py recipe aargau-recipe.json aargau-locked.json --acquired aargau-acquired.json
+python tool/scenery/conversion/regional.py build aargau-locked.json aargau-output
+```
+
+For the inspected Aargau FileGDB, use the dedicated preparation command instead
+of manually completing the anchor and checkpoint fields. The official solid
+model stores building bodies and roof overhangs separately; the first reference
+uses `Building_solid` only, with `UUID` as the feature identity. EGID and
+GEBAEUDEEINHEIT are retained in the inspection report, not assumed unique mesh
+identifiers. Separate roof overhangs are not imported yet. The local inspector
+reads actual XYZ faces intersecting the reviewed AOI and reports unsupported
+geometry, missing/duplicate IDs and source height ranges. It does not certify
+solid topology or survey accuracy. No additional building tiles are downloaded.
+
+```powershell
+$ref = "scenery-references/aargau-1090-13"
+python tool/scenery/conversion/qualify_swiss_reference.py "$ref/acquired.json" "$ref/locked.json" --report "$ref/qualification.json" --install-grid --live-reframe --approve-redistribution
+python tool/scenery/conversion/regional.py build "$ref/locked.json" "$ref/output"
+```
+
+Run these commands separately, proceeding only on success. Use
+`--approve-redistribution` only after reviewing the source terms. To examine
+actual feature geometry without any network access or creating a recipe, use
+`--inspect-only` instead of the three approval flags, and a fresh report path.
+The optional grid installation uses the same pinned CHGeo2004 LN02 GeoTIFF
+and SHA-256 as the bundled offline terrain grid. A mismatching existing file
+is not overwritten. The explicit live step compares three non-collinear local
+reference positions with swisstopo REFRAME (`ln02tobessel`, then `lv95towgs84`),
+recording the responses. The offline PROJ transform must agree within 0.5 m.
+The anchor is the projected AOI centroid with a height derived from the median
+source minimum height, converted to ellipsoidal height. It is a numeric origin,
+not a ground survey. Reference calculations are not independently surveyed
+building checkpoints; the package continues to report unverified accuracy.
+The locked recipe records the source hash, reference checks and grid digest;
+the offline build rechecks these. Coverage and replacement remain disabled
+until reviewed. The initial solid-body package intentionally excludes roof
+overhangs and retains the globe terrain. The build fails on unsupported faces
+rather than substituting flat buildings; it identifies failing surface meshes
+by UUID. The RF envelope remains an estimate. Existing output files are never
+silently overwritten. If preparation fails, read the qualification report and
+use new output filenames for the next attempt.
+
+Review `aargau-plan.json` before acquisition. Legacy schema-1 plans retain
+their earlier strict redistribution/edition gate; rediscover to use the new
+review workflow. STAC pages are bounded to 16 per
+collection, 512 items overall and 64 selected assets. The downloader allows
+only official HTTPS `data.geo.admin.ch/<collection>/...` files, without
+redirects or URL credentials. It downloads sequentially, caps a source at
+512 MiB and total acquired bytes at 1 GiB, uses a 30 s socket timeout and
+15-minute streaming deadline per asset. Strong ETags and Range/If-Range
+permit resumable transfers; otherwise restart. A file is published only
+at the expected length with a SHA-256 digest; STAC SHA-256 multihash is
+checked when present. Unsupported checksums fail closed. Reused files are
+rehash-checked; URL-identical tiles are acquired once per plan. A local
+checksum alone does not establish source authenticity. Cache files and
+reports are developer artifacts, not distributable app assets.
+
+The `adapters` object in the recipe maps each selected dataset key to
+its reviewed local conversion parameters. The `recipe` command copies the
+acquisition paths, SHA-256, date, URL, item ID, asset name and source rights
+into the locked recipe. For manually prepared files, specify `buildings`
+and optionally `rasters` directly; see the synthetic recipe. Each local
+source requires exact SHA-256, original source reference and review fields.
+A manually provided source may lack a known acquisition date; do not invent
+one. The locked recipe uses the original resolved acquisition file paths;
+relocation requires updating paths while retaining hashes.
+
+### Source adapters and height validation
+
+- `geometryMode: "footprint"`: Fiona reads local GeoJSON/GPKG or ZIP with a
+  single FileGDB; specify `layer` when applicable, `idField`, `baseField`,
+  `roofField` and explicit horizontal CRS/vertical mode. These fields must
+  represent absolute source heights, not building height relative to ground.
+  Closed simplified prisms preserve concave outlines and holes. A single
+  Polygon or single-part MultiPolygon is supported; multipart footprints
+  require preprocessing. Missing heights or conflicting IDs fail, not guess.
+- `geometryMode: "surfaces"`: one building per feature with explicit planar
+  PolygonZ/MultiPolygonZ faces. Select the complete building layer, not only
+  a roof layer. Closed three-vertex faces are exported directly, preserving
+  vertex order, including valid faces below 1 cm². The existing binary
+  millimetre mesh lattice remains unchanged. Only zero-area triangles and
+  collapsed triangles of at most 1 cm² are omitted; counts and area are
+  recorded in `surfaceDiagnostics`. Such cleanup disables confirmed coverage
+  and replacement. Invalid polygons and meaningful collapsed faces fail.
+  Use `build <recipe> <output> --diagnostics <new-json-file>` to retain
+  bounded face-index and source-coordinate diagnostics even on failure.
+  The reader rejects unsupported/nonplanar surface types; actual
+  Swiss multipatch/solid, separate-component and CityGML tile mapping still
+  needs provider-specific validation. The existing `convert.py` CityGML/OBJ
+  adapters remain available for manual local preprocessing. Do not silently
+  flatten 3D source surfaces to 2D. Intersecting whole buildings are retained
+  rather than cutting open walls at the selected polygon boundary.
+- `crs: "EPSG:2056+5728"`, `vertical: "compound"` for verified LV95/LN02;
+  `EPSG:2056+5729` for LHN95. Install the corresponding official PROJ grids
+  locally. Each compound building source also needs `checkpoints` containing
+  at least three non-collinear independently qualified `source` XYZ and `wgs84`
+  lon/lat/ellipsoid XYZ pairs. The explicit REFRAME method checks software
+  agreement only; field survey accuracy remains unverified. `checkpointToleranceM` defaults to 0.5 m, max 1 m. The build rejects
+  missing best-operation grids or residuals outside the tolerance. A valid
+  transform is not evidence of actual source survey accuracy.
+- `rasters`: specify `kind` (`terrain`/`orthophoto`), `crs`, and for DEM an
+  explicit `vertical`. Matching GeoTIFFs are clipped/mosaicked to the AOI
+  with a mask; use `resolutionM` to coarsen, never upsample. No terrain mesh or
+  imagery replacement is automatically activated. Clipped rasters are
+  separate developer resources for the existing textured DEM converter.
+  `orthophotoRoofColors: true` uses quantized sample colours on building
+  primitives and includes the raster's source attribution; these are not
+  surveyed façade materials or UV-mapped orthophoto textures. Synthetic
+  deterministic palette is the default. TLM assets are retained as context
+  sources only; no automatic 3D extrusion from TLM is performed.
+
+The existing GLB and FPC encoders are reused with a canonical geodetic ENU
+frame. The low visual LOD and RF model use conservative convex, flat height
+envelopes (bounding rectangle if >8 hull vertices); neither adds physical
+openings. Detailed visual and FPC geometry is stored separately. The region
+is capped at 1,024 buildings and 250,000 detailed triangles; the existing
+64 MiB package, 128 MiB decoded model, and RF 2 MiB/16,384-membership limits
+remain enforced. Material colours do not influence RF, which defaults to
+unknown material. An explicit `coverageConfirmed: true` is the operator's
+inventory assertion; without it the survey AOI is also marked no-data.
+Even with that assertion the RF rectangle must lie wholly within the AOI and
+contain every proxy, otherwise coverage remains incomplete. Provide optional
+`rfCoverageEnu` for a reviewed interior rectangle. Building replacement
+candidates require `buildingReplacement: true`, confirmed inventory and
+at most 24 exact convex footprints without holes wholly inside the AOI.
+The candidates are not activated automatically. Terrain is preserved.
+
+### Source permissions and open validation
+
+Official product documentation: [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta),
+[swissALTI3D](https://www.swisstopo.admin.ch/en/height-model-swissalti3d),
+[swissTLM3D](https://www.swisstopo.admin.ch/en/landscape-model-swisstlm3d),
+[STAC API](https://docs.geo.admin.ch/download-data/stac-api/overview.html),
+[swisstopo OGD terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices).
+OGD terms permit use/processing/distribution subject to attribution and
+applicable conditions (e.g. ©swisstopo). Do not equate the STAC `license`
+string or registry presence with permission. The [OBJ and terrain FBX samples](https://www.swisstopo.admin.ch/en/various-services-3d-geodata)
+are explicitly offered for testing; do not include them in redistributable
+packages without separate permission. Commercial/custom formats, raw source
+archives, sample data and external grids are not bundled. The synthetic tests
+exercise real GDAL FileGDB reading, planar surfaces, clipping, source hashes,
+resuming HTTP and deterministic packaging; real official tile downloads,
+independent Swiss vertical-control validation, app import and device
+performance are still required before publishing real reference environments.

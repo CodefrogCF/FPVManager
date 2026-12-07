@@ -1,0 +1,19 @@
+{
+  "id": "aargau-reference-1090-13",
+  "name": "Aargau reference region 1090-13",
+  "area": {
+    "centerRadius": [
+      8.2,
+      47.4,
+      150
+    ]
+  },
+  "datasets": [
+    {
+      "key": "buildingDownload3",
+      "itemPattern": "swissbuildings3d_3_0_2024_1090-13",
+      "assetPattern": ".*\\.gdb\\.zip",
+      "datetime": "2024-01-01T00:00:00Z/2024-12-31T23:59:59Z"
+    }
+  ]
+}

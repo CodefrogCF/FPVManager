@@ -60,3 +60,11 @@ test('real scenery manager live and route path share geometry, camera independen
  m.configureBuildingRf(false);const off=m.radioPath(...ray,868,0);assert.equal(off.complete,original.complete);assert.equal(off.lossDb,original.lossDb);assert.equal(off.buildingRf,undefined);
  }finally{m.dispose();}
 });
+
+test('regional converter fixture installs in the actual RF runtime',async()=>{
+ const fs=require('node:fs');const input=JSON.parse(fs.readFileSync('test/fixtures/scenery/regional_synthetic.rf.json','utf8'));
+ const s=await ready(input);assert.equal(s.status().buildings,2);assert.equal(s.status().coverageComplete,true);
+ const b=input.buildings[0], y=b.footprint.reduce((sum,p)=>sum+p[1],0)/b.footprint.length;
+ const result=await query(s,geo(-40,y,5),geo(40,y,5));assert.equal(result.complete,true);assert.ok(result.crossings.length>=2);
+ const outside=await query(s,geo(-100,y,5),geo(40,y,5));assert.equal(outside.complete,false);
+});

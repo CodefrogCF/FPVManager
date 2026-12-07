@@ -172,7 +172,7 @@ function postToFlutter(message) {
     const floatingChrome = new URLSearchParams(window.location.search).get('chrome') === 'floating';
     if (floatingChrome) document.documentElement.classList.add('floating-map-chrome');
     let currentMapStyle = "satellite";
-    let mapProviders = FPVMapProviders.createAdapters(Cesium, window.FPVMapProviderConfig);
+    let mapProviders = FPVMapProviders.createAdapters(Cesium, {...window.FPVMapProviderConfig,swissTerrainDatumTest:new URLSearchParams(window.location.search).get('swissTerrainDatumTest')==='1'});
     const terrainAvailable = () => terrainManager?.status().state === "ready";
     const offlineReason = () => offline ? "diagnosticOffline" :
         navigator.onLine === false && !window.FPVMapProviderConfig?.cacheRoot ? "networkOffline" : null;
@@ -1245,10 +1245,10 @@ function postToFlutter(message) {
 
     async function initializeGlobe() {
         await window.FPVPreparedOfflineReady;
-        mapProviders=FPVMapProviders.createAdapters(Cesium,window.FPVMapProviderConfig);
+        mapProviders=FPVMapProviders.createAdapters(Cesium,{...window.FPVMapProviderConfig,swissTerrainDatumTest:new URLSearchParams(window.location.search).get('swissTerrainDatumTest')==='1'});
         const info = document.getElementById("info");
         let selectedPointInfo = null;
-        const pointLabel = () => regionalTerrain ? "BKG 3D-Beta · experimental terrain; native heights" : selectedPointInfo[2] === undefined
+        const pointLabel = () => terrainManager?.provider?.fpvSwissDatumTest && selectedPointInfo?.length===3 ? `CH LN02 test · ${selectedPointInfo[0]}, ${selectedPointInfo[1]} · ${selectedPointInfo[2]} m (rendered mesh; LOD-dependent)` : regionalTerrain ? "BKG 3D-Beta · experimental terrain; native heights" : selectedPointInfo[2] === undefined
             ? translate('Lat: {0} | Lon: {1} | Flat map — terrain height unavailable', ...selectedPointInfo)
             : translate('Lat: {0} | Lon: {1} | Height: {2} m (WGS84 ellipsoid, rendered terrain)', ...selectedPointInfo);
 
@@ -1443,7 +1443,7 @@ function postToFlutter(message) {
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            resources:()=>({...sceneEnvironment?.resourceStats(),adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),swissTerrainDatumTest:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
@@ -2138,7 +2138,7 @@ function postToFlutter(message) {
                     latitude: latitude,
                     longitude: longitude,
                     altitude: altitude,
-                    heightReference: terrainAvailable() && !regionalTerrain ? "wgs84Ellipsoid" : "unverified"
+                    heightReference: terrainAvailable() && !regionalTerrain && !terrainManager?.provider?.fpvSwissDatumTest ? "wgs84Ellipsoid" : "unverified"
                 });
             },
             Cesium.ScreenSpaceEventType.LEFT_CLICK

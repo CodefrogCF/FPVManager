@@ -15,6 +15,9 @@ String globePagePath({
     // BKG service terms currently restrict the service to test operation.
     if (const bool.fromEnvironment('FPV_SCENERY_COLLISION_DEBUG'))
       'sceneryCollisionDebug': '1',
+    // Explicit diagnostic build; do not normalize unverified sources by default.
+    if (const bool.fromEnvironment('FPV_SWISS_LN02_TERRAIN_TEST'))
+      'swissTerrainDatumTest': '1',
     if (const bool.fromEnvironment('FPV_REGIONAL_3D_TEST'))
       'regional3DTest': '1',
   };

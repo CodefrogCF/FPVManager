@@ -71,3 +71,19 @@ app.*.map.json
 
 # Python tool caches
 __pycache__/
+
+# Local scenery preparation environments, source archives and generated outputs.
+/.venv-scenery/
+/scenery-references/*
+!/scenery-references/README.md
+
+# Legacy root-level regional work files (move into scenery-references).
+/region.json
+/plan.json
+/acquisition.json
+/locked-region.json
+/aargau-*.json
+/regional-cache/
+/regional-test-output/
+/regional-output/
+/aargau-output/

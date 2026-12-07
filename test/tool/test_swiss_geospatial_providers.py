@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import sys
 import unittest
+import tempfile
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +21,17 @@ class SwissProviderTests(unittest.TestCase):
         for path, text in registry.outputs(self.config).items():
             self.assertEqual((ROOT / path).read_text(encoding='utf-8'), text)
         self.assertIn(registry.ASSET, (ROOT / 'pubspec.yaml').read_text())
+
+    def test_asset_registration_preserves_existing_version_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pubspec = root / 'pubspec.yaml'
+            original = 'name: fpvmanager\nversion: 0.21.7+127\nflutter:\n  assets:\n    - web/core/globe_bridge.js\n'
+            pubspec.write_text(original, encoding='utf-8')
+            with patch.object(registry, 'ROOT', root):
+                registry.register_asset()
+                registry.register_asset()
+            self.assertEqual(pubspec.read_text(encoding='utf-8'), original + f'    - {registry.ASSET}\n')
 
     def test_discovery_preserves_filters_and_never_downloads_assets(self):
         seen = []

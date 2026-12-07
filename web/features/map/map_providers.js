@@ -285,8 +285,13 @@
                 const official=elevation.url===terrain.url&&elevation.source?.id===terrain.source.id;
                 if(cached()&&!local)throw new Error('Offline caching unavailable for this terrain provider');
                 const url=local?new Cesium.Resource({url:cacheRoot+'terrain/',queryParameters:{cacheOnly:cached()?'1':'0'}}):elevation.url;
-                return Cesium.CesiumTerrainProvider.fromUrl(url,
-                    { ellipsoid: Cesium.Ellipsoid.WGS84, credit: credit(Cesium, elevation.source, official) });
+                const datumTest=official&&configuration.swissTerrainDatumTest===true;
+                const source=datumTest?{...elevation.source,attribution:elevation.source.attribution+' · CHGeo2004/Htrans (LN02 datum experiment; modified)'}:elevation.source;
+                const promise=Cesium.CesiumTerrainProvider.fromUrl(url,
+                    { ellipsoid: Cesium.Ellipsoid.WGS84, credit: credit(Cesium, source, official) });
+                if(!datumTest)return promise;
+                const adapter=typeof module==='object'&&module.exports?require('../terrain/terrain_service.js'):globalThis.FPVTerrain;
+                return Promise.all([promise,adapter.loadSwissHeightGrid()]).then(([provider,grid])=>adapter.wrapSwissTerrainProvider(Cesium,provider,grid));
             },
             // Descriptors have no fabricated download/validity timestamps: a
             // tile service is not a fetched whole-dataset snapshot.

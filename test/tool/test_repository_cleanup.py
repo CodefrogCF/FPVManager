@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
 
@@ -21,14 +22,30 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def cleanup_scratch(temp):
+    # Windows scanners/indexers can briefly retain handles. Never ignore a
+    # persistent failure; retry only sharing/access violations on Windows.
+    import os
+    import shutil
+    for attempt in range(6):
+        try:
+            shutil.rmtree(temp, ignore_errors=False)
+            return
+        except FileNotFoundError:
+            if not Path(temp).exists():
+                return
+            raise
+        except PermissionError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 5:
+                raise
+            time.sleep(.1 * (attempt + 1))
+
+
 class RepositoryCleanupTest(unittest.TestCase):
     def setUp(self):
-        scratch = ROOT / '.dart_tool/repository-cleanup-tests'
-        scratch.mkdir(parents=True, exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=scratch)
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name).resolve()
-        self.assertTrue(self.root.is_relative_to(scratch.resolve()))
+        self.root = Path(tempfile.mkdtemp(prefix='fpv-repository-cleanup-')).resolve()
+        self.addCleanup(cleanup_scratch, self.root)
+        self.assertFalse(self.root.is_relative_to(ROOT))
         (self.root / 'pubspec.yaml').write_text('name: fpvmanager\n')
         (self.root / 'tool/maintenance').mkdir(parents=True)
         (self.root / 'docs/developer/obsolete').mkdir(parents=True)
@@ -126,19 +143,17 @@ class RepositoryLayoutTest(unittest.TestCase):
         self.assertEqual(LAYOUT.check(ROOT), [])
 
     def test_new_flat_tool_and_stale_ci_command_are_detected(self):
-        scratch = ROOT / '.dart_tool/repository-layout-tests'
-        scratch.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=scratch) as name:
-            root = Path(name)
-            (root / 'tool/maintenance').mkdir(parents=True)
-            (root / 'tool/maintenance/repository_cleanup.json').write_text(json.dumps({'version': 1, 'files': []}))
-            (root / 'tool/README.md').write_text('# Tools\n')
-            (root / 'tool/stray.py').write_text('')
-            (root / '.github/workflows').mkdir(parents=True)
-            (root / '.github/workflows/check.yml').write_text('run: python tool/missing.py\n')
-            errors = LAYOUT.check(root)
-            self.assertTrue(any('Unclassified tool' in error for error in errors), errors)
-            self.assertTrue(any('stale tool path' in error for error in errors), errors)
+        root = Path(tempfile.mkdtemp(prefix='fpv-repository-layout-'))
+        self.addCleanup(cleanup_scratch, root)
+        (root / 'tool/maintenance').mkdir(parents=True)
+        (root / 'tool/maintenance/repository_cleanup.json').write_text(json.dumps({'version': 1, 'files': []}))
+        (root / 'tool/README.md').write_text('# Tools\n')
+        (root / 'tool/stray.py').write_text('')
+        (root / '.github/workflows').mkdir(parents=True)
+        (root / '.github/workflows/check.yml').write_text('run: python tool/missing.py\n')
+        errors = LAYOUT.check(root)
+        self.assertTrue(any('Unclassified tool' in error for error in errors), errors)
+        self.assertTrue(any('stale tool path' in error for error in errors), errors)
 
 
 if __name__ == '__main__':

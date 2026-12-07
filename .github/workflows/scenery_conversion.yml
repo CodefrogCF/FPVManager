@@ -36,5 +36,6 @@ jobs:
           cache-dependency-path: tool/scenery/conversion/requirements.txt
       - run: >-
           python -m pip install --only-binary=:all: --requirement tool/scenery/conversion/requirements.txt
-      - run: python -c "import laspy, lazrs, shapely, rasterio, trimesh, scipy, lxml"
+      - run: python -c "import laspy, lazrs, shapely, rasterio, trimesh, scipy, lxml, fiona"
       - run: python -m unittest discover -s test/tool -p test_scenery_conversion.py -v
+      - run: python -m unittest discover -s test/tool -p test_regional_scenery.py -v

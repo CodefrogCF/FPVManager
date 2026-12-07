@@ -1,0 +1,42 @@
+{
+  "id": "aargau-reference-1090-13",
+  "name": "Aargau reference region 1090-13",
+  "area": {
+    "centerRadius": [
+      8.2,
+      47.4,
+      150
+    ]
+  },
+  "datasets": [
+    {
+      "key": "buildingDownload3",
+      "itemPattern": "swissbuildings3d_3_0_2024_1090-13",
+      "assetPattern": ".*\\.gdb\\.zip",
+      "datetime": "2024-01-01T00:00:00Z/2024-12-31T23:59:59Z"
+    }
+  ],
+  "anchor": [
+    8.2,
+    47.4,
+    null
+  ],
+  "coverageConfirmed": false,
+  "buildingReplacement": false,
+  "editions": {
+    "swissbuildings3d_3_0_2024_1090-13": "2024, tile 1090-13 (STAC observation 2024-01-01)"
+  },
+  "redistributionAllowed": {
+    "buildingDownload3": false
+  },
+  "adapters": {
+    "buildingDownload3": {
+      "layer": "Building_solid",
+      "idField": "UUID",
+      "geometryMode": "surfaces",
+      "crs": "EPSG:2056+5728",
+      "vertical": "compound",
+      "checkpoints": []
+    }
+  }
+}

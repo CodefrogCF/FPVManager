@@ -26,7 +26,7 @@ The first command regenerates the Dart constants/descriptor JSON and the immutab
 | geodesy.geo.admin.ch | Explicit REFRAME transformations | Horizontal and vertical reference conversion |
 | SWISSGEO / geocat.ch / geodienste.ch | Documented discovery entry points; no new production dependency | Future adapter only after published contract and dataset rights review |
 
-The registry currently describes 43 datasets, including the cantonal themes already accessed via federal services. No direct cantonal geodienste.ch service is introduced. Dataset IDs, publisher/provider, endpoints, edition, horizontal and vertical reference, attribution, license reference, cache and redistribution restrictions and expected formats are represented. Unknown values stay null; `current` and service API versions are not survey acquisition dates. Some metadata links are documentation references rather than machine-readable endpoints. The inventory is a configuration aid, not a complete authoritative licence register. Specific existing source notices, feature-specific rights, coordinate transformations, checksums, source host allowlists, download limits and no-store policies remain authoritative. A descriptor does not authorize any new caching, downloading or redistribution. See [map sources and attribution](../user/map_sources_and_attribution.md).
+The registry currently describes 46 datasets, including the cantonal themes already accessed via federal services. No direct cantonal geodienste.ch service is introduced. Dataset IDs, publisher/provider, endpoints, edition, horizontal and vertical reference, attribution, license reference, cache and redistribution restrictions and expected formats are represented. Unknown values stay null; `current` and service API versions are not survey acquisition dates. Some metadata links are documentation references rather than machine-readable endpoints. The inventory is a configuration aid, not a complete authoritative licence register. Specific existing source notices, feature-specific rights, coordinate transformations, checksums, source host allowlists, download limits and no-store policies remain authoritative. A descriptor does not authorize any new caching, downloading or redistribution. See [map sources and attribution](../user/map_sources_and_attribution.md).
 
 ## Discovery, pagination and compatibility
 
@@ -85,3 +85,41 @@ oversized, invalid and untrusted XML documents. No runtime raster or
 metadata download limits are increased. See the
 [WMS documentation](https://docs.geo.admin.ch/visualize-data/wms.html) and
 [SATROMO v2 product contract](https://github.com/swisstopo/topo-satromo-v2#products).
+
+### Experimental Swiss live terrain datum normalization
+
+Five developer-controlled samples (Lenzburg, Birrfeld, Gotthardpass,
+Grimselpass and Foroglio, 2026-12-05) agreed with the official point-height
+service interpreted as LN02 within 0.5 m, but differed from transformed
+ellipsoidal heights by roughly 48–52 m. This is empirical evidence for the
+sampled live provider, not a published provider-wide vertical CRS contract.
+
+Use a separate test build with
+`--dart-define=FPV_SWISS_LN02_TERRAIN_TEST=true` to exercise the live official
+Swiss quantized-mesh adapter. The existing bundled CHGeo2004/HTRANS grid
+(CC0, see the adjacent asset NOTICE) is loaded once per provider connection
+from the local app assets, without per-point network queries. For the pinned
+Cesium 1.145 decoded mesh layout, fully grid-covered tiles are reconstructed
+with bilinearly corrected vertex heights, updated bounds and horizon data,
+and preserved indices, masks, skirts and encoded source normals. All normal
+consumers of the corrected terrain data see that same mesh. The raw tile
+cache is not rewritten. Prepared offline packages already use ellipsoidal
+heights; custom providers and the separate BKG provider are excluded.
+
+This is a diagnostic build, not a production datum migration. Coarse or
+border tiles lacking full valid grid coverage remain visible as raw context;
+their direct interpolation reports unavailable in the test adapter. This
+can cause transitions between raw and corrected rendering/upsampling, and
+does not certify the datum of the visible mesh or of foreign territory.
+No grid extrapolation is performed. The map point readout explicitly marks
+the experiment and is not accepted as a qualified picked ellipsoid height.
+The existing standard building tiles, Rüdersdorf, imported survey packages,
+and RF proxy coordinates are not moved. Do not change the survey anchor to
+compensate for legacy terrain. Disable streamed standard buildings for the
+first survey-scene comparison. Check fully loaded terrain at all five
+control locations, tile edges, visual/queried height agreement, and the
+Lenzburg package before any flight/AGL/collision/RF acceptance or benchmarks.
+Experimental terrain statistics are included in renderer resource diagnostics.
+Rebuild without the define to restore the legacy provider. Production
+activation requires validating the streamed building datum, border and LOD
+transitions, renderer mesh/physics/RF consumers and device costs.
