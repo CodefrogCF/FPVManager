@@ -73,3 +73,19 @@ test('bundled scan has short capture attribution and full linked non-commercial 
     const generic=M.sceneryCredits(C,{...item,id:'custom',attribution:`${item.author} · ${item.license}`})[0];
     assert.equal(generic.showOnScreen,true);assert.equal(generic.html.match(/Andrea Spognetta/g).length,1);
 });
+test('known pure swisstopo regional attribution is compact; third-party terms stay visible',()=>{
+    const M=require('../../web/features/scenery/scenery_manager.js');
+    const author='Federal Office of Topography swisstopo',license='swisstopo OGD terms (published 2022-08-26)',url='https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
+    const building=`©swisstopo (swissbuildings3d_3_0_2024_1090-13 (STAC 2024-01-01T00:00:00Z)); ${url}`;
+    const ortho=`©swisstopo (swissimage-dop10_2024_2655-1248 (STAC 2024-01-01T00:00:00Z)); ${url}`;
+    const item={name:'Lenzburg',author,license,surveyPositioning:{}};
+    for(const base of [building,`${building} | ${ortho}`]){
+        const attribution=`${base} | ${author}; ${license}; ${base}; CRS=LOCAL_ENU; vertical=local`;
+        const [short,full]=M.sceneryCredits(C,{...item,attribution});
+        assert.equal(short.html,'©swisstopo');assert.equal(short.showOnScreen,true);assert.equal(full.showOnScreen,false);assert.match(full.html,/swissbuildings3d_3_0/);assert.match(full.html,/terms-of-use-free-geodata/);
+        if(base.includes('swissimage'))assert.match(full.html,/swissimage-dop10/);
+        for(const changed of [attribution+' | Other author notice',attribution.replace('©swisstopo','Third-party <notice>')]){
+            const credits=M.sceneryCredits(C,{...item,attribution:changed});assert.equal(credits.length,1);assert.equal(credits[0].showOnScreen,true);
+        }
+    }
+});

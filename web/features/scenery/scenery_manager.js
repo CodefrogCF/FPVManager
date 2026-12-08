@@ -27,6 +27,21 @@
         const attribution=item.attribution?.trim();
         const extra=attribution&&attribution!==defaultAttribution?` · ${escape(attribution)}`:'';
         const known=item.id==='de-bb-ruedersdorf-chemical-plant'&&item.sourceUrl==='https://sketchfab.com/3d-models/abandoned-chemical-plant-rudersdorf-rawscan-d2464ec36fb644f28e904e5517f1da64'&&item.author==='Andrea Spognetta (spogna)'&&item.license==='CC BY-NC 4.0 (original GLB metadata)'&&item.name==='Abandoned Chemical plant Rüdersdorf – RAWscan'&&!extra;
+        // Only compact the known converter's pure swisstopo OGD provenance.
+        // Unknown third-party notices remain on screen, even on survey imports.
+        const ogdAuthor='Federal Office of Topography swisstopo';
+        const ogdLicense='swisstopo OGD terms (published 2022-08-26)';
+        const ogdUrl='https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
+        const officialEntry=/^©\s?swisstopo \((?:swissbuildings3d_3_0|swissimage-dop10)_[a-zA-Z0-9_.-]+ \(STAC [0-9TZ:.+-]+\)\); https:\/\/www\.swisstopo\.admin\.ch\/en\/terms-of-use-free-geodata-and-geoservices$/;
+        const expectedPrefix=`${ogdAuthor}; ${ogdLicense}; `;
+        const provenanceSuffix='; CRS=LOCAL_ENU; vertical=local';
+        const cut=(attribution??'').indexOf(` | ${expectedPrefix}`);
+        const base=cut>=0?attribution.slice(0,cut):'';
+        const pureOgd=base.length>0&&base.split(' | ').every(p=>officialEntry.test(p))&&
+            attribution===`${base} | ${expectedPrefix}${base}${provenanceSuffix}`;
+        if(item.surveyPositioning&&item.author===ogdAuthor&&item.license===ogdLicense&&pureOgd){
+            return [new C.Credit('©swisstopo',true),new C.Credit(`${escape(item.author)} · ${title} · ${link(ogdUrl,ogdLicense)} · ${escape(attribution)} · georeferenced, modified; experimental simulation only`,false)];
+        }
         if(!known)return [new C.Credit(`${escape(item.author)} · ${title} · ${escape(item.license)}${extra} · georeferenced placement; experimental simulation only`,true)];
         const license=link('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0');
         // Keep a short source on captures; complete title, author, modification

@@ -9,8 +9,8 @@ For testing without pyosmium/network:
   python tool/data/build_ch_tunnel_index.py --osm-xml test/tool/fixtures/ch_tunnels.osm
 
 The app loads the generated asset locally and sends no coordinates to Overpass.
-Only explicitly tagged tunnel/covered ways become tunnel meshes; ordinary
-grade-separated traffic beneath bridges remains unobstructed.
+Only explicitly tagged tunnel/covered ways outside buildings become tunnel meshes;
+ordinary grade-separated traffic beneath bridges remains unobstructed.
 The exported OSM-derived dataset is subject to ODbL 1.0; see attribution.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ import json
 import math
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import urllib.request
 from xml.etree import ElementTree
@@ -33,19 +34,26 @@ WEST, SOUTH, STEP = 5.8, 45.6, .25
 BOUNDS = (5.6, 45.4, 11.0, 48.0)
 MAX_POINTS_PER_PART = 512
 OUTPUT = Path(__file__).resolve().parents[2] / 'web/data/tunnels/ch_tunnels_v1.json'
+CLASSIFICATION_POLICY = 'exclude-building-passages-v1'
+
+
+def building_passage(tags: dict[str, str]):
+    # Only the explicit OSM building-passage type is unambiguous.
+    # Indoor alone can also describe underground pedestrian infrastructure.
+    return tags.get('tunnel', '').strip().lower() == 'building_passage'
 
 
 def classified(tags: dict[str, str]):
     transport = 'railway' if tags.get('railway') else 'road' if tags.get('highway') else None
-    if not transport:
+    if not transport or building_passage(tags):
         return None
-    tunnel = tags.get('tunnel', '').lower()
+    tunnel = tags.get('tunnel', '').strip().lower()
     if tunnel in ('yes', 'true', '1'):
         return ('tunnel', transport)
     # Covered passages and avalanche galleries are not necessarily below
     # terrain. Treating them as underground bores caused their 3D geometry to
     # fail the roof-under-terrain test and silently disappear.
-    if tunnel in ('building_passage', 'avalanche_protector') or tags.get('covered', '').lower() in ('yes', 'arcade', 'colonnade'):
+    if tunnel == 'avalanche_protector' or tags.get('covered', '').strip().lower() in ('yes', 'arcade', 'colonnade'):
         return ('underpass', transport)
     return None
 
@@ -123,7 +131,7 @@ def attach_connected_road_approaches(tunnel_ways, road_ways):
         if not node_ids or len(coords) < 2:
             continue
         transport = 'road' if tags.get('highway') else 'railway' if tags.get('railway') else None
-        if not transport or tags.get('tunnel') or tags.get('covered') in ('yes', 'arcade', 'colonnade'):
+        if not transport or building_passage(tags) or tags.get('tunnel') or tags.get('covered') in ('yes', 'arcade', 'colonnade'):
             continue
         for j, node in enumerate(node_ids):
             if node not in endpoints:
@@ -229,6 +237,7 @@ def index_from_ways(ways, snapshot_date_utc):
         raise RuntimeError('Tunnel catalogue exceeds the mobile safety budget.')
     index = {'schemaVersion': 1, 'generated': True, 'tileDegrees': STEP,
              'source': SOURCE_LABEL, 'snapshotDateUtc': snapshot_date_utc,
+             'classificationPolicy': CLASSIFICATION_POLICY,
              'license': 'ODbL-1.0', 'attribution': '© OpenStreetMap contributors; extract © Geofabrik',
              'routes': entries, 'tiles': {k: sorted(v) for k, v in sorted(tiles.items())}}
     return index, skipped
@@ -257,18 +266,25 @@ def choose_location_index(available_types, temporary_dir, requested='auto'):
     return requested
 
 
-def pbf_ways(path, location_index='auto'):
+def _pbf_pass(path, index, *, endpoint_ids=None):
+    """Read one pass inside a disposable process owning the native index."""
     try:
         import osmium
     except ImportError as exc:
         raise RuntimeError('PBF processing needs pyosmium: python -m pip install osmium') from exc
     rows = []
+
     class Reader(osmium.SimpleHandler):
         def way(self, way):
             tags = dict(way.tags)
-            wanted = bool(classified(tags))
-            if not wanted:
-                return
+            if endpoint_ids is None:
+                if not classified(tags):
+                    return
+            else:
+                if not (tags.get('highway') or tags.get('railway')) or classified(tags):
+                    return
+                if not any(int(n.ref) in endpoint_ids for n in way.nodes):
+                    return
             coords = []
             try:
                 for node in way.nodes:
@@ -278,38 +294,60 @@ def pbf_ways(path, location_index='auto'):
             except (ValueError, RuntimeError):
                 return
             rows.append((int(way.id), tags, coords, [int(n.ref) for n in way.nodes]))
-    reader = Reader()
-    # mmap stores are not available in all Windows pyosmium wheels. Select
-    # from the types actually compiled into the running binary, and remove any
-    # temporary disk index when the PBF has been processed.
-    with tempfile.TemporaryDirectory(prefix='fpvmanager-osmium-', dir=path.parent) as temp_dir:
-        index = choose_location_index(osmium.index.map_types(), temp_dir, location_index)
-        print(f'Osmium location index: {index.split(",", 1)[0]}', flush=True)
-        reader.apply_file(str(path), locations=True, idx=index)
+
+    Reader().apply_file(str(path), locations=True, idx=index)
+    return rows
+
+
+def _pbf_worker(args):
+    """Private subprocess entry point; the parent owns all scratch files."""
+    path, index, output, endpoints = args
+    endpoint_ids = (set(json.loads(Path(endpoints).read_text(encoding='utf-8')))
+                    if endpoints else None)
+    rows = _pbf_pass(Path(path), index, endpoint_ids=endpoint_ids)
+    Path(output).write_text(json.dumps(rows, ensure_ascii=False, separators=(',', ':')),
+                            encoding='utf-8')
+
+
+def _run_pbf_pass(path, available_types, location_index, *, endpoint_ids=None):
+    # Some Windows pyosmium/libosmium builds retain a native file handle after
+    # apply_file returns. Waiting for the worker to exit (including on failure)
+    # releases OS handles before TemporaryDirectory removes the index. Keep
+    # only one disk-backed index at a time, even for the two-pass build.
+    prefix = 'fpvmanager-osmium-' if endpoint_ids is None else 'fpvmanager-osmium-roads-'
+    with tempfile.TemporaryDirectory(prefix=prefix, dir=path.parent) as temp_dir:
+        scratch = Path(temp_dir)
+        index = choose_location_index(available_types, scratch, location_index)
+        result = scratch / 'rows.json'
+        endpoints = ''
+        if endpoint_ids is not None:
+            endpoint_file = scratch / 'endpoints.json'
+            endpoint_file.write_text(json.dumps(sorted(endpoint_ids)), encoding='utf-8')
+            endpoints = str(endpoint_file)
+        stage = 'tunnels' if endpoint_ids is None else 'connected approaches'
+        print(f'Osmium location index: {index.split(",", 1)[0]} ({stage})', flush=True)
+        command = [sys.executable, str(Path(__file__).resolve()), '--_pbf-worker',
+                   str(path.resolve()), index, str(result), endpoints]
+        completed = subprocess.run(command, check=False)
+        if completed.returncode:
+            raise RuntimeError(f'Osmium {stage} worker failed (exit {completed.returncode}); '
+                               'existing tunnel catalogue was not changed')
+        return json.loads(result.read_text(encoding='utf-8'))
+
+
+def pbf_ways(path, location_index='auto'):
+    try:
+        import osmium
+    except ImportError as exc:
+        raise RuntimeError('PBF processing needs pyosmium: python -m pip install osmium') from exc
+    path = Path(path).resolve()
+    available_types = osmium.index.map_types()
+    rows = _run_pbf_pass(path, available_types, location_index)
     # A second pass inspects only ways connected through a shared OSM node.
-    # This is deliberately done at RELEASE PREPARATION, never on a phone.
     endpoint_ids = {r[3][end] for r in rows for end in (0, -1) if r[3]}
-    roads = []
-    class RoadReader(osmium.SimpleHandler):
-        def way(self, way):
-            tags = dict(way.tags)
-            if not tags.get('highway') and not tags.get('railway'):
-                return
-            if classified(tags):
-                return
-            for_approach = any(int(n.ref) in endpoint_ids for n in way.nodes)
-            if not for_approach:
-                return
-            try:
-                coords = [[n.location.lon, n.location.lat] for n in way.nodes]
-            except (ValueError, RuntimeError):
-                return
-            row = (int(way.id), tags, coords, [int(n.ref) for n in way.nodes])
-            roads.append(row)
-    with tempfile.TemporaryDirectory(prefix='fpvmanager-osmium-roads-', dir=path.parent) as temp_dir:
-        index = choose_location_index(osmium.index.map_types(), temp_dir, location_index)
-        road_reader = RoadReader()
-        road_reader.apply_file(str(path), locations=True, idx=index)
+    if not endpoint_ids:
+        return []
+    roads = _run_pbf_pass(path, available_types, location_index, endpoint_ids=endpoint_ids)
     return attach_connected_road_approaches(rows, roads)
 
 
@@ -397,6 +435,8 @@ def main():
             doc = json.loads(args.output.read_text(encoding='utf-8'))
             if doc.get('schemaVersion') != 1 or doc.get('generated') is not True or not doc.get('routes'):
                 raise RuntimeError('Only the ungenerated placeholder is bundled; generate the Swiss tunnel index first.')
+            if doc.get('classificationPolicy') != CLASSIFICATION_POLICY:
+                raise RuntimeError('Legacy catalogue lacks building-passage exclusion; rebuild from original PBF with --download or --pbf.')
             print(f'Bundled tunnel index verified: {len(doc["routes"]):,} route parts, {args.output.stat().st_size:,} bytes')
             return
         if args.download:
@@ -409,4 +449,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:2] == ['--_pbf-worker']:
+        _pbf_worker(sys.argv[2:])
+    else:
+        main()

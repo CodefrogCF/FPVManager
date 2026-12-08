@@ -1,7 +1,10 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 
 FILE = Path(__file__).resolve().parents[2] / 'tool/data' / 'build_ch_tunnel_index.py'
@@ -30,9 +33,9 @@ class TunnelIndexBuildTest(unittest.TestCase):
         self.assertTrue(document['tiles'])
         self.assertEqual(document['license'], 'ODbL-1.0')
 
-    def test_covered_passages_and_avalanche_protection_are_not_buried_tunnels(self):
+    def test_building_passages_excluded_but_avalanche_protection_retained(self):
         rows = [
-            (101, {'highway': 'service', 'tunnel': 'building_passage'},
+            (101, {'highway': 'service', 'tunnel': 'building_passage', 'covered': 'yes'},
              [(8.2, 46.8), (8.2001, 46.8)]),
             (102, {'highway': 'primary', 'tunnel': 'avalanche_protector'},
              [(8.3, 46.8), (8.3001, 46.8)]),
@@ -43,8 +46,33 @@ class TunnelIndexBuildTest(unittest.TestCase):
         ]
         doc, skipped = builder.index_from_ways(rows, '2026-11-07T00:00:00Z')
         self.assertEqual(skipped, 0)
+        self.assertEqual([entry[0] for entry in doc['routes']], [102, 103, 104])
         self.assertEqual([entry[2] for entry in doc['routes']],
-                         ['underpass', 'underpass', 'underpass', 'tunnel'])
+                         ['underpass', 'underpass', 'tunnel'])
+        self.assertEqual(doc['classificationPolicy'], builder.CLASSIFICATION_POLICY)
+
+    def test_building_evidence_takes_precedence_but_real_transport_tunnels_remain(self):
+        for transport in ({'highway': 'footway'}, {'highway': 'primary'}, {'railway': 'rail'}):
+            for tags in ({'tunnel': 'building_passage'}, {'tunnel': 'building_passage', 'covered': 'yes'}):
+                self.assertIsNone(builder.classified({**transport, **tags}))
+            self.assertEqual(builder.classified({**transport, 'tunnel': 'yes'})[0], 'tunnel')
+            self.assertEqual(builder.classified({**transport, 'tunnel': 'yes', 'indoor': 'yes'})[0], 'tunnel')
+            self.assertEqual(builder.classified({**transport, 'tunnel': 'avalanche_protector'})[0], 'underpass')
+            self.assertEqual(builder.classified({**transport, 'covered': 'yes'})[0], 'underpass')
+
+    def test_verify_requires_rebuilt_catalogue(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td) / 'tunnel-index.json'
+            doc, _ = builder.index_from_ways([(1, {'highway': 'footway', 'tunnel': 'yes'},
+                [(8.2, 46.8), (8.2001, 46.8)])], '2026-11-07T00:00:00Z')
+            command = [sys.executable, str(FILE), '--verify', '--output', str(dest)]
+            dest.write_text(json.dumps(doc), encoding='utf-8')
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            del doc['classificationPolicy']
+            dest.write_text(json.dumps(doc), encoding='utf-8')
+            rejected = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn('rebuild from original PBF', rejected.stderr)
 
     def test_long_way_is_split_without_losing_edges(self):
         points = [(8.2 + i / 100000, 46.6) for i in range(1030)]
@@ -91,6 +119,55 @@ class TunnelIndexBuildTest(unittest.TestCase):
             self.assertEqual(len(doc['routes']), 1)
             self.assertEqual(len(doc['routes'][0][6][0]), 5)
             self.assertIsNone(doc['routes'][0][6][1])
+
+    def test_pbf_workers_exit_before_index_cleanup_and_preserve_catalogue_on_failure(self):
+        # Exercise real subprocesses with a stand-in for native pyosmium. The
+        # stand-in intentionally holds its index file open until process exit.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'osmium.py').write_text('''import os
+from pathlib import Path
+from types import SimpleNamespace as NS
+index = NS(map_types=lambda: ['sparse_file_array'])
+held = []
+class SimpleHandler:
+    def apply_file(self, path, locations, idx):
+        assert locations
+        scratch = Path(idx.split(',', 1)[1])
+        assert not list(scratch.parent.parent.glob('fpvmanager-osmium-*/locations.idx'))
+        held.append(scratch.open('wb'))
+        if 'roads-' in scratch.parent.name and os.getenv('FAIL_ROAD_PASS'):
+            raise RuntimeError('simulated second-pass failure')
+        def node(ref, lon):
+            return NS(ref=ref, location=NS(lon=lon, lat=46.8, valid=lambda: True))
+        self.way(NS(id=1, tags={'highway':'primary', 'tunnel':'yes'},
+                    nodes=[node(1,8.2), node(2,8.2004)]))
+        self.way(NS(id=2, tags={'highway':'primary'},
+                    nodes=[node(3,8.1995), node(1,8.2)]))
+        self.way(NS(id=3, tags={'highway':'service', 'tunnel':'building_passage', 'covered':'yes'},
+                    nodes=[node(4,8.3), node(5,8.3004)]))
+''', encoding='utf8')
+            source = root / 'swiss.osm.pbf'
+            source.touch()
+            output = root / 'tunnels.json'
+            command = [sys.executable, str(FILE), '--pbf', str(source), '--output', str(output)]
+            env = dict(os.environ, PYTHONPATH=str(root))
+            run = subprocess.run(command, env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn('(tunnels)', run.stdout)
+            self.assertIn('(connected approaches)', run.stdout)
+            document = json.loads(output.read_text(encoding='utf8'))
+            self.assertEqual([row[0] for row in document['routes']], [1])
+            self.assertEqual(len(document['routes'][0][6][0]), 5)
+            self.assertEqual(document['classificationPolicy'], builder.CLASSIFICATION_POLICY)
+            self.assertEqual(list(root.glob('fpvmanager-osmium-*')), [])
+            previous = output.read_bytes()
+            run = subprocess.run(command, env=dict(env, FAIL_ROAD_PASS='1'),
+                                 capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn('connected approaches worker failed', run.stderr)
+            self.assertEqual(output.read_bytes(), previous)
+            self.assertEqual(list(root.glob('fpvmanager-osmium-*')), [])
 
     def test_windows_without_mmap_uses_supported_disk_index(self):
         with tempfile.TemporaryDirectory() as td:

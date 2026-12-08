@@ -44,6 +44,9 @@ test('official object codes and line features preserve provenance without invent
     assert.equal(T.category(1100),'underpass');assert.equal(T.category(1200),'underpass');
     assert.equal(T.category(200),null);assert.equal(T.category(1000,'railway'),null);
     assert.equal(T.category('Tunnel','railway'),'tunnel');
+    assert.equal(T.category(1400,'road'),null);
+    assert.equal(T.category('in/auf Gebaeude','road'),null);
+    assert.equal(T.category('Tunnel in Gebäude','road'),null);
     assert.throws(()=>T.bounds(8,46.8,5000));assert.throws(()=>T.bounds(17,46.8));
     const b=T.bounds(8.3,46.9,600), url=T.urlFor(b,'road');
     assert.match(url,/swisstlm3d-strassen/);assert.match(url,/geometryFormat=geojson/);
@@ -249,13 +252,30 @@ test('fallback ignores untagged streets, rejects malformed geometry and preserve
     assert.throws(()=>T.parseOsm({results:[]}));
 });
 
-test('OSM covered passages do not get misclassified as buried tunnels',()=>{
+test('OSM building passages are excluded and avalanche galleries retained',()=>{
     const elements=['building_passage','avalanche_protector','yes'].map((tag,i)=>({
         type:'way',id:111+i,tags:{highway:'residential',tunnel:tag},
         geometry:[{lon:8.3+i*.001,lat:46.9},{lon:8.3001+i*.001,lat:46.9}],
     }));
     const parsed=T.parseOsm({elements});
-    assert.deepEqual(parsed.routes.map(r=>r.kind),['underpass','underpass','tunnel']);
+    assert.deepEqual(parsed.routes.map(r=>r.kind),['underpass','tunnel']);
+    assert.deepEqual(parsed.routes.map(r=>r.sourceId),['way/112','way/113']);
+});
+
+test('building tags cannot re-enter via covered ways; real road rail and foot tunnels remain',()=>{
+    const elements=[];
+    for(const transport of [{highway:'primary'},{highway:'footway'},{railway:'rail'}]){
+        for(const tags of [{tunnel:'building_passage',covered:'yes'},{tunnel:'yes',indoor:'yes'},
+            {tunnel:'yes'},{tunnel:'avalanche_protector'},{covered:'yes'}]){
+            elements.push({type:'way',id:elements.length+1,tags:{...transport,...tags},
+                geometry:[{lon:8.3,lat:46.9},{lon:8.3001,lat:46.9}]});
+        }
+    }
+    assert.deepEqual(T.parseOsm({elements}).routes.map(r=>r.sourceId),
+        [2,3,4,5,7,8,9,10,12,13,14,15].map(id=>`way/${id}`));
+    const query=new URL(T.osmUrlFor([8.2,46.8,8.4,47])).searchParams.get('data');
+    assert.match(query,/tunnel"!="building_passage/);
+    assert.match(query,/yes\|true\|1\|avalanche_protector/);
 });
 
 test('automatic tunnel snapshot can reuse scanned axes without an additional request',async()=>{

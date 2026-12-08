@@ -67,6 +67,80 @@ class RegionalTests(unittest.TestCase):
             self.assertEqual(accessor['count'],doc['accessors'][primitive['attributes']['POSITION']]['count'])
         report=json.loads((lit/'report.json').read_text());self.assertEqual(report['visualLodPolicy'],'detailed-shared')
 
+    def test_textured_visual_orthophoto_normals_and_unchanged_physics(self):
+        import struct, numpy as np, rasterio
+        from rasterio.transform import from_origin
+        x,y=r.Transformer.from_crs(4326,2056,always_xy=True).transform(8.2,47.4)
+        path=self.base/'ortho.tif'
+        rgb=np.zeros((3,400,400),dtype='uint8');rgb[0]=np.arange(400,dtype='uint8');rgb[1]=120;rgb[2]=70
+        with rasterio.open(path,'w',driver='GTiff',width=400,height=400,count=3,dtype='uint8',crs='EPSG:2056',transform=from_origin(x-200,y+200,1,1)) as dst:dst.write(rgb)
+        raster=dict(self.rights,path=path.name,sha256=r.sha(path),dataset='synthetic-rgb',kind='orthophoto',crs='EPSG:2056',attribution='Synthetic RGB source')
+        old=r.build(self.recipe,self.base,self.base/'original')
+        recipe=dict(self.recipe,rasters=[raster],buildingAppearance='textured',orthophotoRoofTextures=True)
+        new=r.build(recipe,self.base,self.base/'textured');again=r.build(recipe,self.base,self.base/'repeat')
+        self.assertEqual(r.sha(new/'regional-test.fpvscenery'),r.sha(again/'regional-test.fpvscenery'))
+        self.assertEqual(r.sha(old/'regional-test.rf.json'),r.sha(new/'regional-test.rf.json'))
+        def files(output):
+            with zipfile.ZipFile(output/'regional-test.fpvscenery') as z:
+                m=json.loads(z.read('manifest.json'))['scenery'];return m,{a['id']:z.read('assets/'+a['uri']) for a in m['assets']}
+        before,a=files(old);after,b=files(new)
+        self.assertEqual(a['collision-0'],b['collision-0']);self.assertEqual(before['bounds'],after['bounds']);self.assertEqual(before['anchor'],after['anchor'])
+        self.assertEqual(b['visual'],b['visual-low']);self.assertIn('Synthetic RGB source',after['source']['attribution'])
+        size=struct.unpack_from('<I',b['visual'],12)[0];doc=json.loads(b['visual'][20:20+size]);binary=b['visual'][28+size:]
+        self.assertGreaterEqual(len(doc['images']),2);self.assertNotIn('KHR_materials_unlit',doc.get('extensionsUsed',[]));self.assertIn('samplers',doc)
+        for primitive in doc['meshes'][0]['primitives']:
+            attrs=primitive['attributes'];count=doc['accessors'][attrs['POSITION']]['count'];self.assertEqual(doc['accessors'][attrs['NORMAL']]['count'],count)
+            if 'TEXCOORD_0' in attrs:
+                uv=doc['accessors'][attrs['TEXCOORD_0']];self.assertEqual(uv['count'],count);view=doc['bufferViews'][uv['bufferView']];self.assertTrue(np.isfinite(np.frombuffer(binary[view['byteOffset']:view['byteOffset']+view['byteLength']],dtype='<f4')).all())
+        stats=json.loads((new/'report.json').read_text())['appearanceDiagnostics'];self.assertGreater(stats['orthophotoTriangles'],0);self.assertGreater(stats['facadeTriangles'],0)
+        self.assertEqual(sum(stats.values()),next(x['model']['triangles'] for x in after['assets'] if x['id']=='visual'))
+        # Entirely invalid atlas pixels must fall back, never display black data.
+        from regional_appearance import build_visual
+        frame=r.CanonicalFrame(self.recipe['anchor']);mesh=r.prism(r.box(-2,-2,2,2),0,10)
+        with rasterio.open(path,'r+') as ds:ds.write_mask(np.zeros((400,400),dtype='uint8'))
+        _,stats=build_visual([mesh],['fixture'],frame,path);self.assertEqual(stats['orthophotoTriangles'],0);self.assertGreater(stats['proceduralRoofTriangles'],0)
+
+    def test_roof_solids_only_matching_units_and_visual_only(self):
+        import fiona, numpy as np
+        frame=r.CanonicalFrame(self.recipe['anchor']);gdb=self.base/'roof.gdb'
+        schema={'geometry':'3D MultiPolygon','properties':{'UUID':'str','GEBAEUDEEINHEIT':'str','GELAENDEPUNKT':'float'}}
+        def feat(mesh,ident,unit):
+            geo=frame.to_geographic(mesh.v);polys=[]
+            for face in mesh.f:
+                ring=[tuple(map(float,geo[i])) for i in face];polys.append([ring+[ring[0]]])
+            return {'type':'Feature','geometry':{'type':'MultiPolygon','coordinates':polys},'properties':{'UUID':ident,'GEBAEUDEEINHEIT':unit,'GELAENDEPUNKT':450.}}
+        with fiona.open(gdb,'w',driver='OpenFileGDB',layer='Building_solid',crs='EPSG:4326',schema=schema) as ds:ds.write(feat(r.prism(r.box(-3,-3,3,3),0,10),'b','unit'))
+        with fiona.open(gdb,'w',driver='OpenFileGDB',layer='Roof_solid',crs='EPSG:4326',schema=schema) as ds:
+            ds.write(feat(r.prism(r.box(-4,-4,4,4),10,10.3),'r','unit'));ds.write(feat(r.prism(r.box(10,10,12,12),10,10.3),'other','unmatched'))
+        path=self.base/'roof.gdb.zip'
+        with zipfile.ZipFile(path,'w') as z:
+            for f in sorted(gdb.rglob('*')):
+                if f.is_file():z.write(f,'roof.gdb/'+f.name)
+        self.recipe['buildings']=[dict(self.spec,path=path.name,sha256=r.sha(path),dataset='ch.swisstopo.swissbuildings3d_3_0',idField='UUID',layer='Building_solid',geometryMode='surfaces')]
+        before=r.build(dict(self.recipe,buildingAppearance='textured'),self.base,self.base/'no-roof');after=r.build(dict(self.recipe,buildingAppearance='textured',roofSolidDetails=True),self.base,self.base/'roof')
+        self.assertEqual(r.sha(before/'regional-test.rf.json'),r.sha(after/'regional-test.rf.json'))
+        stats=json.loads((after/'report.json').read_text())['roofDetailDiagnostics'];self.assertEqual(stats['objects'],1);self.assertEqual(stats['unmatched'],1);self.assertGreater(stats['triangles'],0)
+        def read(output):
+            with zipfile.ZipFile(output/'regional-test.fpvscenery') as z:
+                m=json.loads(z.read('manifest.json'))['scenery'];return {a['id']:a for a in m['assets']}
+        a,b=read(before),read(after);self.assertEqual(a['collision-0']['uri'],b['collision-0']['uri']);self.assertGreater(b['visual']['model']['triangles'],a['visual']['model']['triangles'])
+
+    def test_prepare_appearance_requires_reviewed_orthophoto(self):
+        from prepare_regional_appearance import prepare
+        locked=self.base/'locked.json';locked.write_text(json.dumps(self.recipe),encoding='utf-8')
+        output=prepare(locked);self.assertEqual(output['revision'],2);self.assertEqual(output['buildingAppearance'],'textured');self.assertFalse(output['orthophotoRoofTextures'])
+        with self.assertRaisesRegex(ValueError,'redistribution approval'):prepare(locked,self.base/'not-read.json')
+        import rasterio, numpy as np
+        from rasterio.transform import from_origin
+        path=self.base/'image.tif';item='swissimage-dop10_2024_2655-1248';dataset='ch.swisstopo.swissimage-dop10';asset=item+'_0.1_2056.tif'
+        with rasterio.open(path,'w',driver='GTiff',width=10,height=10,count=3,dtype='uint8',crs='EPSG:2056',transform=from_origin(2655000,1249000,.1,.1)) as ds:ds.write(np.zeros((3,10,10),dtype='uint8'))
+        row=dict(key='satelliteRaster',dataset=dataset,item=item,asset=asset,href=f'https://data.geo.admin.ch/{dataset}/{item}/{asset}',path=str(path),sha256=r.sha(path),properties={'datetime':'2024-01-01T00:00:00Z'},acquiredUtc='2026-12-05T00:00:00Z',rights=dict(self.rights,downloadAllowed=True))
+        acquired=self.base/'acquired.json';report=dict(schemaVersion=2,area=self.recipe['area'],sources=[row]);acquired.write_text(json.dumps(report),encoding='utf-8')
+        output=prepare(locked,acquired,approve_redistribution=True,roof_solids=True);self.assertTrue(output['orthophotoRoofTextures']);self.assertTrue(output['roofSolidDetails']);self.assertEqual(output['rasters'][0]['resolutionM'],.2);self.assertEqual(output['rasters'][0]['sha256'],r.sha(path))
+        row['sha256']='0'*64;acquired.write_text(json.dumps(report),encoding='utf-8')
+        with self.assertRaisesRegex(ValueError,'SHA-256'):prepare(locked,acquired,approve_redistribution=True)
+
+
     def test_terrain_datum_point_comparison_never_applies_offset(self):
         from compare_swiss_terrain import compare
         self.assertEqual(compare(405.2,405,452.86)['pointAssessment'],'consistent-with-ln02')

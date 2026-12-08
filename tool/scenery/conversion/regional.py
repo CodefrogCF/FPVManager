@@ -22,6 +22,7 @@ import shapely
 from shapely.geometry import shape, box, Point, Polygon, MultiPoint, mapping
 from shapely.ops import transform as transform_shape
 import convert
+import regional_appearance
 
 DATA = Path(__file__).resolve().parents[2] / 'data'
 sys.path.insert(0, str(DATA))
@@ -496,7 +497,7 @@ def build(recipe, base, output, diagnostics=None):
     require(1<=len(recipe['buildings'])<=16,'Select 1–16 qualified building sources')
     require(not output.exists(),'Output directory already exists'); output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        stage=Path(tmp); data=stage/'result';data.mkdir(); meshes=[]; proxies=[]; lod=[]; footprints=[]; exact_masks=[]; ids={}; sources=[]; coverage=recipe.get('coverageConfirmed') is True; count=0; triangle_count=0
+        stage=Path(tmp); data=stage/'result';data.mkdir(); meshes=[]; ground_heights=[]; proxies=[]; lod=[]; footprints=[]; exact_masks=[]; ids={}; sources=[]; coverage=recipe.get('coverageConfirmed') is True; count=0; triangle_count=0
         raster_specs=recipe.get('rasters',[]); require(len(raster_specs)<=32,'Raster source limit'); rasters=clip_rasters(raster_specs,base,aoi,data)
         for spec in recipe.get('contextSources',[]): source_path(spec,base)
         for i,spec in enumerate(recipe['buildings']):
@@ -550,6 +551,12 @@ def build(recipe, base, output, diagnostics=None):
                 if ident in ids:
                     require(ids[ident]==digest,'Conflicting building ID across tiles; resolve editions/parts');continue
                 ids[ident]=digest; count+=1; triangle_count+=len(detailed.f); require(count<=1024 and triangle_count<=250000,'Building/triangle limit for one regional package exceeded')
+                ground=None
+                if mode=='footprint':ground=low
+                elif recipe.get('buildingAppearance')=='textured' and isinstance(props.get('GELAENDEPUNKT'),(int,float)):
+                    g=float(props['GELAENDEPUNKT']); center=outline.representative_point()
+                    if math.isfinite(g):ground=float(frame.convert([(center.x,center.y,g)],spec)[0,2])
+                ground_heights.append(ground)
                 meshes.append(detailed); lod.append(prism(hull,low,high)); footprints.append(hull)
                 exact_masks.append(mode=='footprint' and not local.interiors and local.equals(hull))
                 proxies.append({'id':ident,'footprint':ring,'baseM':low,'roofM':high,'material':'unknown'})
@@ -568,7 +575,7 @@ def build(recipe, base, output, diagnostics=None):
         coverage_rf=coverage and Polygon(aoi_enu).covers(box(*bounds))
         rf_attribution=' | '.join(dict.fromkeys(f"{s['attribution']} ({s['edition']}); {s['licenseUrl']}" for s in sources))
         rf_licence=' | '.join(dict.fromkeys(s['license'] for s in sources))
-        credited=sources+[s for s in raster_specs if s['kind']=='orthophoto' and recipe.get('orthophotoRoofColors') is True]
+        credited=sources+[s for s in raster_specs if s['kind']=='orthophoto' and (recipe.get('orthophotoRoofColors') is True or recipe.get('orthophotoRoofTextures') is True)]
         attribution=' | '.join(dict.fromkeys(f"{s['attribution']} ({s['edition']}); {s['licenseUrl']}" for s in credited))
         licence=' | '.join(dict.fromkeys(s['license'] for s in credited)); author=' | '.join(dict.fromkeys(s['author'] for s in credited))
         local_spec=dict(type='mesh',crs='LOCAL_ENU',vertical='local',alreadyAligned=True,allowUntextured=True,author=author,license=licence,attribution=attribution,redistributionAllowed=True)
@@ -593,12 +600,58 @@ def build(recipe, base, output, diagnostics=None):
         # construction materials or source semantics. Lower horizontal faces
         # receive the facade colour; winding is preserved.
         appearance=recipe.get('buildingAppearance','lit')
-        require(appearance in ('lit','legacy'),'Unknown regional building appearance')
-        visual=[];low_visual=[]
+        require(appearance in ('lit','legacy','textured'),'Unknown regional building appearance')
+        visual=[];low_visual=[];prepared_visual=None;appearance_stats={};roof_detail_stats={'objects':0,'triangles':0,'unmatched':0,'duplicateTriangles':0}
+        if recipe.get('orthophotoRoofTextures') is True:
+            require(appearance=='textured' and 'orthophoto' in rasters,'Roof textures require textured appearance and qualified orthophoto')
         if appearance=='legacy':
             for i,(color,indexes) in enumerate(sorted(groups.items())):
                 name=f'visual-{i}.obj';write_obj(stage/name,[meshes[j] for j in indexes]);visual.append(dict(local_spec,path=name,baseColor=list(color)))
                 name=f'low-{i}.obj';write_obj(stage/name,[lod[j] for j in indexes]);low_visual.append(dict(local_spec,path=name,baseColor=list(color)))
+        elif appearance=='textured':
+            visual_meshes=list(meshes); visual_ids=[p['id'] for p in proxies]; roof_only=[False]*len(meshes); visual_ground=list(ground_heights)
+            # Exact vertex-set duplicate faces only; no tolerance-based geometry edits.
+            def face_keys(m):return [tuple(sorted(tuple(v) for v in tri)) for tri in m.v[m.f]]
+            seen_faces=set(key for m in meshes for key in face_keys(m))
+            if recipe.get('roofSolidDetails') is True:
+                # Only reviewed Swiss 3.0 GDBs; associate roof volumes by building unit.
+                require(all(s.get('dataset')=='ch.swisstopo.swissbuildings3d_3_0' and s.get('layer')=='Building_solid' for s in sources),'Roof_solid requires qualified swissBUILDINGS3D 3.0 Building_solid')
+                for i,spec in enumerate(sources):
+                    path=source_path(spec,base); crs=CRS(spec['crs']).to_2d(); region=transform_shape(Transformer.from_crs(4326,crs,always_xy=True).transform,aoi)
+                    units=set()
+                    for f in vector_features(path,spec,region.bounds,stage/f'roof-buildings-{i}'):
+                        if str(f['properties'][spec['idField']]) in ids:
+                            unit=f['properties'].get('GEBAEUDEEINHEIT');
+                            if unit:units.add(unit)
+                    rs=dict(spec,layer='Roof_solid'); seen=set()
+                    for f in vector_features(path,rs,region.bounds,stage/f'roof-solids-{i}'):
+                        prop=f['properties']; ident=str(prop.get('UUID')); unit=prop.get('GEBAEUDEEINHEIT')
+                        if not unit or unit not in units:
+                            roof_detail_stats['unmatched']+=1;continue
+                        require(ident not in ('','None') and ident not in seen,'Invalid or duplicate Roof_solid UUID');seen.add(ident)
+                        geom=f['geometry'];require(geom is not None and geom.type in ('Polygon','MultiPolygon'),'Unsupported Roof_solid geometry')
+                        polygons=[geom.coordinates] if geom.type=='Polygon' else geom.coordinates
+                        require(0<len(polygons)<=2048,'Roof_solid surface budget')
+                        require(sum(len(ring) for rings in polygons for ring in rings)<=100000,'Roof_solid vertex budget')
+                        roof_report=surface_report();m=solid_mesh(polygons,frame,spec,ident,roof_report)
+                        require(not roof_report['collapsedTriangles'],'Roof_solid collapsed geometry needs review')
+                        keep=[]
+                        for k,key in enumerate(face_keys(m)):
+                            if key in seen_faces:roof_detail_stats['duplicateTriangles']+=1
+                            else:seen_faces.add(key);keep.append(k)
+                        if not keep:continue
+                        m=convert.Mesh(m.v,m.f[keep])
+                        require(np.linalg.norm(m.v[:,:2],axis=1).max()<950 and np.abs(m.v[:,2]).max()<=5000,'Roof_solid outside local bounds')
+                        roof_detail_stats['objects']+=1;roof_detail_stats['triangles']+=len(m.f)
+                        require(roof_detail_stats['objects']<=2048 and roof_detail_stats['triangles']+triangle_count<=250000,'Roof detail budget exceeded')
+                        visual_meshes.append(m);visual_ids.append(ident);roof_only.append(True);visual_ground.append(None)
+            models,appearance_stats=regional_appearance.build_visual(visual_meshes,visual_ids,frame,data/'orthophoto.tif' if recipe.get('orthophotoRoofTextures') is True else None,roof_only,visual_ground)
+            prepared_visual={'regional-textured':models};visual=[dict(local_spec,preparedVisual='regional-textured')]
+            if triangle_count+roof_detail_stats['triangles']<=25000:low_visual=visual
+            else:
+                # Large regions use the already bounded envelope LOD without texture detail.
+                for j,(color,indexes) in enumerate(sorted(groups.items())):
+                    name=f'low-{j}.obj';write_obj(stage/name,[lod[k] for k in indexes]);low_visual.append(dict(local_spec,path=name,baseColor=list(color),lighting='flat-pbr'))
         else:
             roof_palette=[(.26,.095,.065),(.33,.14,.09),(.19,.20,.22),(.40,.19,.12)]
             facade_palette=[(.57,.49,.37),(.69,.63,.51),(.46,.47,.44),(.51,.39,.30)]
@@ -637,7 +690,7 @@ def build(recipe, base, output, diagnostics=None):
             require(all(exact_masks) and all(p.area>=1.1 and min(math.dist(a,b) for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]))>.11 for p in footprints),'Replacement requires valid exact convex footprints without holes; not surface hulls')
             require(all(aoi.covers(Polygon(frame.to_geographic(np.column_stack([np.asarray(p.exterior.coords),np.zeros(len(p.exterior.coords))]))[:,:2])) for p in footprints),'Replacement footprint extends outside reviewed AOI')
             replacement=[list(map(list,p.exterior.coords[:-1])) for p in footprints]
-        old=stage/'base.fpvscenery'; manifest=convert.convert(conversion,stage,old)
+        old=stage/'base.fpvscenery'; manifest=convert.convert(conversion,stage,old,prepared_visual=prepared_visual)
         with zipfile.ZipFile(old) as z: entries={n:z.read(n) for n in z.namelist()}
         doc=manifest['scenery']; manifest['version']=2; doc['minimumAppVersion']='0.21.1'
         # Canonical ENU geometry; original converter uses a legacy frame for bounds.
@@ -665,7 +718,7 @@ def build(recipe, base, output, diagnostics=None):
         for key in ('buildings','rasters','contextSources'):
             for spec in locked.get(key,[]):spec['path']=str((base/spec['path']).resolve())
         write_json(data/'recipe.json',locked)
-        write_json(data/'report.json',{'schemaVersion':1,'buildings':count,'surfaceDiagnostics':face_report,'buildingAppearance':appearance,'visualLodPolicy':'detailed-shared' if appearance=='lit' and triangle_count<=25000 else 'simplified-envelope','coverageConfirmed':coverage,'rfCoverageComplete':bool(coverage_rf),'replacementCandidates':len(masks),'terrainReplacement':False,'sourceFiles':sources,'rasters':rasters,'contextSources':recipe.get('contextSources',[]),'packageSha256':sha(package),'rfSha256':sha(rfpath),'dependencies':{'pyproj':proj_version,'numpy':np.__version__,'shapely':shapely.__version__},'limitations':['Flat envelope RF proxies; unknown material; no survey accuracy claim','Whole intersecting buildings retained; no cut-open boundary meshes','No automatic building/terrain replacement activation']})
+        write_json(data/'report.json',{'schemaVersion':1,'buildings':count,'surfaceDiagnostics':face_report,'buildingAppearance':appearance,'appearanceDiagnostics':appearance_stats,'roofDetailDiagnostics':roof_detail_stats,'visualLodPolicy':'detailed-shared' if appearance in ('lit','textured') and triangle_count+roof_detail_stats['triangles']<=25000 else 'simplified-envelope','coverageConfirmed':coverage,'rfCoverageComplete':bool(coverage_rf),'replacementCandidates':len(masks),'terrainReplacement':False,'sourceFiles':sources,'rasters':rasters,'contextSources':recipe.get('contextSources',[]),'packageSha256':sha(package),'rfSha256':sha(rfpath),'dependencies':{'pyproj':proj_version,'numpy':np.__version__,'shapely':shapely.__version__},'limitations':['Flat envelope RF proxies; unknown material; no survey accuracy claim','Whole intersecting buildings retained; no cut-open boundary meshes','No automatic building/terrain replacement activation','Procedural facade/roof detail is not measured; Roof_solid is visual only, not collision/RF geometry']})
         data.rename(output)
     return output
 

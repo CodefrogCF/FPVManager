@@ -28,10 +28,33 @@ provide a newly downloaded file with `--pbf path/to/switzerland-latest.osm.pbf` 
 explicitly replace the cached file before rebuilding. Download size varies.
 
 The Windows builder chooses a supported disk-backed `sparse_file_array` location
-index, falling back to `flex_mem`. If disk-backed indexing fails locally, retry
-with `--location-index=flex_mem` and adequate free RAM. The manual **Prepare Swiss
+index, falling back to `flex_mem`. Each PBF pass runs in a separate worker
+process; the parent cleans up its scratch index only after that process exits.
+This avoids Windows file-sharing errors from native handles retained by pyosmium.
+Only one scratch index is needed at a time; a failed worker leaves the existing
+catalogue unchanged. If disk-backed indexing still fails locally, retry with
+`--location-index=flex_mem` and adequate free RAM. The manual **Prepare Swiss
 tunnel offline index** CI workflow can also produce an artifact for release
 preparation; it is not an automatic app update.
+
+## Building-passage exclusion
+
+Regenerate the bundled catalogue after updating the classifier. Older v1 route
+records combined building passages and avalanche galleries into `underpass`
+without retaining their source tags. They cannot be separated reliably by name,
+length or coordinates. The builder now writes `classificationPolicy:
+exclude-building-passages-v1`; `--verify` rejects an older catalogue until it is
+rebuilt from the original PBF. Do not relabel an old catalogue as filtered.
+The existing `--download` command reuses a cached extract if available.
+
+Explicit `tunnel=building_passage` ways are excluded even when `covered=yes`
+is also present. `indoor=yes` alone is not sufficient evidence to exclude a
+true underground pedestrian or other transport tunnel. Road, rail and pedestrian tunnels,
+avalanche protectors and other covered corridors without explicit building
+evidence remain eligible. The online OSM fallback applies the same exclusion;
+official swissTLM3D in/on-building categories are not eligible. This does not
+modify imported building meshes or manually imported tunnel models. Generic
+covered ways lacking building-specific source tags remain ambiguous.
 
 ## Data and runtime behavior
 

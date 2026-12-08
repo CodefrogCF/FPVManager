@@ -554,3 +554,46 @@ exercise real GDAL FileGDB reading, planar surfaces, clipping, source hashes,
 resuming HTTP and deterministic packaging; real official tile downloads,
 independent Swiss vertical-control validation, app import and device
 performance are still required before publishing real reference environments.
+
+### Textured regional building appearance (developer experiment)
+
+`prepare_regional_appearance.py LOCKED OUTPUT [--roof-solids]` creates a new
+revision without changing the absolute anchor, building-source hashes or
+coverage assertions. Use the most recent imported recipe as input. The
+`textured` preset directly encodes the canonical mesh, flat PBR normals,
+shared procedural plaster/window/shutter/ground-storey textures and roof-tile
+textures. Doors and facade details are decorative, not measured. The original
+`legacy` and `lit` modes remain available. A small region retains the detailed
+visual model in the low LOD; larger regions use the existing envelope LOD.
+
+To use real SWISSIMAGE roof pixels, discover `satelliteRaster` GeoTIFF assets
+for exactly the locked AOI, review the exact asset URLs and source terms, then
+use the existing `regional.py acquire` command. Select compatible tiles from
+one imagery edition, not overlapping historical editions. Pass the verified
+acquisition to `prepare_regional_appearance.py` with
+`--orthophoto-acquired REPORT --approve-redistribution` only after explicit
+rights review. The helper checks the asset identity, hash, dated edition,
+AOI and LV95 RGB(A) schema; the build stays offline. The regional atlas is
+limited to the existing 4-million-pixel budget (minimum 0.2 m resolution in
+the helper), and projected onto roof triangles using their real geographic
+coordinates. Any triangle whose conservative pixel extent touches no-data or
+falls outside the atlas uses a procedural texture instead. Orthophoto pixels
+can contain shadows, oblique displacement or changes since the building survey.
+
+`--roof-solids` is opt-in and uses only `Roof_solid` from the qualified Swiss
+3.0 FileGDB, matched to selected `Building_solid` objects by
+`GEBAEUDEEINHEIT`. Missing/unmatched units are counted; exact duplicate
+triangle vertex sets are not appended. Unsupported or collapsed geometry
+fails the build. Added eaves are visual only until independently qualified for
+collision and RF; the existing collision asset and RF sidecar remain unchanged.
+No implicit building or terrain replacement is introduced. The report includes
+`appearanceDiagnostics` and `roofDetailDiagnostics` for the generated result.
+The real source layer, texture orientation, lighting, possible coincident
+surfaces and GPU memory/rendering require device acceptance testing.
+
+Known pure swisstopo OGD regional packages keep `©swisstopo` on screen and
+full source metadata in the Sources dialog. The generic import path retains
+unknown/third-party notices on screen. The experimental LN02 live terrain
+flag changes terrain only; streamed buildings and other infrastructure have
+not been vertically qualified. Do not shift surveyed packages to compensate
+for a potentially buried unqualified streamed model.

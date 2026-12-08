@@ -388,7 +388,13 @@ def glb(meshes):
             else:
                 im=m.image.convert('RGB'); im.save(buf,format='JPEG',quality=88,subsampling=0); mime='image/jpeg'
             doc.setdefault('images',[]).append({'bufferView':view(buf.getvalue()),'mimeType':mime}); doc.setdefault('textures',[]).append({'source':len(doc['images'])-1})
-            material['pbrMetallicRoughness']['baseColorTexture']={'index':len(doc['textures'])-1}; p['attributes']['TEXCOORD_0']=acc(m.uv,'VEC2',5126)
+            if hasattr(m,'texture_wrap'):
+                wrap_s,wrap_t=m.texture_wrap
+                sampler=dict(magFilter=9729,minFilter=9987,wrapS=wrap_s,wrapT=wrap_t)
+                samplers=doc.setdefault('samplers',[])
+                if sampler not in samplers:samplers.append(sampler)
+                doc['textures'][-1]['sampler']=samplers.index(sampler)
+            material['pbrMetallicRoughness']['baseColorTexture']={'index':len(doc['textures'])-1}; p['attributes']['TEXCOORD_0']=acc(np.ascontiguousarray(m.uv[m.f].reshape(-1,2) if normals is not None else m.uv),'VEC2',5126)
             texbytes+=math.ceil(im.width*im.height*16/3)
         doc['materials'].append(material); doc['meshes'][0]['primitives'].append(p)
     triangles=sum(len(m.f) for m in meshes)
@@ -408,7 +414,7 @@ def collision(meshes):
     return data,dict(localBounds=info['bounds'],vertices=info['vertices'],triangles=info['triangles'],textures=0,estimatedBytes=len(data),byteLength=len(data))
 
 
-def convert(recipe, base, output):
+def convert(recipe, base, output, *, prepared_visual=None):
     require(recipe.get('redistributionAllowed') is True,'Explicit redistribution permission required')
     ident=recipe['id']; require(re.fullmatch('[a-z0-9_-]{1,80}',ident),'Invalid scenery ID')
     revision=recipe.get('revision',1); require(type(revision) is int and 1<=revision<=2147483647,'Invalid revision')
@@ -424,7 +430,10 @@ def convert(recipe, base, output):
                 o=s.get('orthophotoSource',{}); require(o.get('redistributionAllowed') is True and all(o.get(k) for k in ('author','license','attribution')),'Orthophoto source rights/credit required')
                 provenance.append(f"Orthophoto: {o['author']}; {o['license']}; {o['attribution']}")
             provenance.append(f"{s['author']}; {s['license']}; {s['attribution']}; CRS={s['crs']}; vertical={s['vertical']}")
-            meshes.extend(load(s,frame,base))
+            if role=='visual' and prepared_visual is not None and s.get('preparedVisual') in prepared_visual:
+                meshes.extend(prepared_visual[s['preparedVisual']])
+            else:
+                meshes.extend(load(s,frame,base))
         data,meta=glb(meshes) if fmt=='glb' else collision(meshes)
         require(0<len(data)<=MAX,'Asset exceeds 64 MiB')
         key=hashlib.sha256(data).hexdigest()+'.'+fmt; entries['assets/'+key]=data

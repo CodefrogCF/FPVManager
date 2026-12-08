@@ -689,12 +689,15 @@
     const label = value => String(value ?? '').trim().slice(0, 120);
     function category(value, transport = 'road') {
         const code = Number(value);
+        // swissTLM3D 'in/auf Gebaeude': road 1400, rail 1000.
+        if ((transport === 'road' && code === 1400) || (transport === 'railway' && code === 1000)) return null;
         if (transport === 'road') {
             if (code === 1000) return 'tunnel';
             if (code === 1100 || code === 1200) return 'underpass';
         }
         // Codes differ in the railway catalogue; accept only explicit names.
         const normalized = label(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (/^(?:in\/auf |tunnel in |underpass in |unterfuhrung in )(?:gebaude|gebaeude|building)/.test(normalized)) return null;
         if (/^tunnel(?:\b|_)/.test(normalized)) return 'tunnel';
         if (/^unterf(?:u|ue)hrung/.test(normalized) || /^underpass/.test(normalized)) return 'underpass';
         return null;
@@ -728,10 +731,10 @@
         const [west,south,east,north] = box;
         const bbox = `${south},${west},${north},${east}`;
         const query = `[out:json][timeout:12][maxsize:67108864];(`+
-            `way["highway"]["tunnel"~"^(yes|building_passage|avalanche_protector)$"](${bbox});`+
-            `way["railway"]["tunnel"~"^(yes|building_passage|avalanche_protector)$"](${bbox});`+
-            `way["highway"]["covered"="yes"](${bbox});`+
-            `way["railway"]["covered"="yes"](${bbox});`+
+            `way["highway"]["tunnel"~"^(yes|true|1|avalanche_protector)$"](${bbox});`+
+            `way["railway"]["tunnel"~"^(yes|true|1|avalanche_protector)$"](${bbox});`+
+            `way["highway"]["covered"="yes"]["tunnel"!="building_passage"](${bbox});`+
+            `way["railway"]["covered"="yes"]["tunnel"!="building_passage"](${bbox});`+
             `);out geom;`;
         if(![OSM_ENDPOINT,OSM_BACKUP_ENDPOINT].includes(endpoint))throw Error('Unknown OSM service');
         return `${endpoint}?data=${encodeURIComponent(query)}`;
@@ -745,12 +748,14 @@
             if(element?.type!=='way'||!Number.isSafeInteger(element.id)||!element.tags ||
                 (!element.tags.highway&&!element.tags.railway))continue;
             const tags=element.tags;
-            const recognized=['yes','building_passage','avalanche_protector'].includes(tags.tunnel);
-            const covered=tags.covered==='yes';
+            const tunnel=String(tags.tunnel??'').trim().toLowerCase();
+            if(tunnel==='building_passage')continue;
+            const buried=['yes','true','1'].includes(tunnel);
+            const recognized=buried||tunnel==='avalanche_protector';
+            const covered=String(tags.covered??'').trim().toLowerCase()==='yes';
             if(!recognized&&!covered)continue;
-            // A building passage or avalanche gallery is covered, but its
-            // roof need not lie below the terrain elevation.
-            const kind=tags.tunnel==='yes'?'tunnel':'underpass';
+            // Avalanche galleries and other covered corridors need not be buried.
+            const kind=buried?'tunnel':'underpass';
             if(!Array.isArray(element.geometry)||element.geometry.length>MAX_VERTICES){incomplete=true;continue;}
             const coordinates=element.geometry.map(point=>(
                 Number.isFinite(point?.lon)&&Number.isFinite(point?.lat)&&
