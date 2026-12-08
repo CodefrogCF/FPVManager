@@ -137,6 +137,7 @@ reset to the original metric placement before re-exporting a survey package.
 | `coverage` | nonempty list of geographic polygons |
 | `noData` | list of known missing/unreliable survey polygons; may lie within coverage |
 | `replacementRegions` | object with independent `terrain`, `buildings`, `imagery` polygon lists |
+| `orthophotoBounds` | optional geographic rectangle `[west, south, east, north]` for a separate managed `orthophotoVisual` PNG carrier; requires app 0.21.9+ |
 | `resources` | optional entries `terrainVisual`, `terrainCollision`, `orthophotoVisual`, each a declared managed base asset ID |
 
 Polygons use open rings of 3–64 `[longitude, latitude]` vertices, at most 24
@@ -159,11 +160,16 @@ material assumptions remain supported. Survey coverage and candidate masks are
 metadata, not a certificate of reconstructed geometry or survey accuracy.
 Existing explicit active building/terrain replacement is allowed only for
 matching declared candidate polygons, no feature-ID masks, and enabled
-collision. Imagery replacement is not activated by this contract. Survey
+collision. Imagery replacement candidates are not activated by this contract.
+When `orthophotoBounds` is present, the referenced separate visual asset is
+an embedded RGBA PNG carrier rather than a rendered model. The app drapes
+it onto existing terrain through a bounded geographic imagery layer, retains
+the underlying map for transparent pixels and hides it when the original
+survey pose is edited. Older v2 packages without this field retain their
+existing GLB rendering behavior. Survey
 metadata is preserved in the catalog, backups and portable re-export;
 imported scenery is still initially disabled. No automatic datum conversion,
-coverage clipping, terrain provider replacement or imagery compositing is
-performed by this format extension.
+coverage clipping or terrain provider replacement is performed by this format extension.
 
 Shared synthetic fixtures (CC0 geometry, not actual ScanManager exports):
 [open wall](../../test/fixtures/scenery/survey_open_wall.fpvscenery) and

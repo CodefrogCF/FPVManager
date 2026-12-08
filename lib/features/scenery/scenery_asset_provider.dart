@@ -270,6 +270,9 @@ final class SceneryAssetProviders {
                   'managed': true,
                   ...managedOptions,
                   'estimatedBytes': a.model!['estimatedBytes'],
+                  if (survey?['orthophotoBounds'] != null &&
+                      (survey?['resources'] as Map?)?['orthophotoVisual'] == a.id)
+                    'orthophotoBounds': survey!['orthophotoBounds'],
                 },
               },
           ],

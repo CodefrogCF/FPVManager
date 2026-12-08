@@ -442,6 +442,9 @@ def convert(recipe, base, output, *, prepared_visual=None):
     add('visual','visual','glb',recipe['visual'])
     for level,specs in sorted(recipe.get('lods',{}).items()):
         require(level in {'low','balanced','high'},'Unknown LOD preset'); id='visual-'+level; add(id,'visual','glb',specs); lods.setdefault('visual',{})[level]=id
+    for ident_extra,specs in sorted(recipe.get('extraVisual',{}).items()):
+        require(ident_extra=='orthophoto','Unknown extra visual resource')
+        add(ident_extra,'visual','glb',specs)
     for i,specs in enumerate(recipe.get('collision',[])):
         require(i<16,'Too many collision assets'); add('collision-'+str(i),'collision','fpc',specs)
     cs=[a['id'] for a in assets if a['role']=='collision']; source=recipe['source'].copy()

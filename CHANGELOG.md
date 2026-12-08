@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.9] - unreleased
+
+### Regional orthophoto roof and ground imagery
+
+- Prepare one edition of SWISSIMAGE for georeferenced roof projection and a terrain-draped regional image layer.
+- Preserve source masks, filter clipped image pixels and retain procedural roof fallback.
+- Embed a bounded geographic RGBA orthophoto carrier in the portable survey package; load it through Cesium imagery, not a flat terrain mesh.
+- Preserve transparent no-data, original terrain, building collision assets and RF sidecars.
+- Hide imagery on manual survey placement changes, release imagery on unload and retain base-map fallback on imagery errors.
+- Add independent orthophoto diagnostics, package compatibility gating and regression coverage.
+
 ## [0.21.8] - unreleased
 
 ### Automated regional scenery preparation
@@ -36,6 +47,8 @@
 - Extend deterministic acquisition and inspection regression coverage.
 
 ### Developer tooling fixes
+
+- Preserve valid visual roof faces when optional Roof_solid triangles collapse within the existing mesh precision tolerance; retain bounded roof diagnostics on success and failure without changing collision or RF geometry.
 
 - Verify native geospatial registry asset registration without overwriting local application version metadata.
 - Move repository cleanup test directories outside the Flutter project.

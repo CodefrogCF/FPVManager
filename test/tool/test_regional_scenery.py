@@ -100,6 +100,35 @@ class RegionalTests(unittest.TestCase):
         with rasterio.open(path,'r+') as ds:ds.write_mask(np.zeros((400,400),dtype='uint8'))
         _,stats=build_visual([mesh],['fixture'],frame,path);self.assertEqual(stats['orthophotoTriangles'],0);self.assertGreater(stats['proceduralRoofTriangles'],0)
 
+    def test_orthophoto_ground_carrier_mask_and_physics(self):
+        import struct, numpy as np, rasterio
+        from rasterio.transform import from_origin
+        from PIL import Image
+        x,y=r.Transformer.from_crs(4326,2056,always_xy=True).transform(8.2,47.4)
+        path=self.base/'ortho-ground.tif'
+        rgb=np.zeros((3,400,400),dtype='uint8');rgb[1]=120;rgb[2]=70
+        mask=np.full((400,400),255,dtype='uint8');mask[:,:200]=0
+        with rasterio.open(path,'w',driver='GTiff',width=400,height=400,count=3,dtype='uint8',crs='EPSG:2056',transform=from_origin(x-200,y+200,1,1)) as dst:
+            dst.write(rgb);dst.write_mask(mask)
+        raster=dict(self.rights,path=path.name,sha256=r.sha(path),dataset='synthetic-rgb',kind='orthophoto',crs='EPSG:2056',attribution='Synthetic RGB source')
+        old=r.build(self.recipe,self.base,self.base/'no-ground')
+        recipe=dict(self.recipe,rasters=[raster],buildingAppearance='textured',orthophotoRoofTextures=True,orthophotoGroundLayer=True)
+        new=r.build(recipe,self.base,self.base/'ground');again=r.build(recipe,self.base,self.base/'ground-repeat')
+        self.assertEqual(r.sha(new/'regional-test.fpvscenery'),r.sha(again/'regional-test.fpvscenery'))
+        self.assertEqual(r.sha(old/'regional-test.rf.json'),r.sha(new/'regional-test.rf.json'))
+        with zipfile.ZipFile(new/'regional-test.fpvscenery') as z, zipfile.ZipFile(old/'regional-test.fpvscenery') as baseline:
+            doc=json.loads(z.read('manifest.json'))['scenery'];survey=doc['extensions']['survey']
+            self.assertEqual(doc['minimumAppVersion'],'0.21.9');self.assertEqual(survey['resources']['orthophotoVisual'],'orthophoto')
+            self.assertFalse(survey['replacementRegions']['terrain']);self.assertFalse(survey['replacementRegions']['imagery'])
+            self.assertEqual(doc['collision']['assetIds'],['collision-0'])
+            a=next(a for a in doc['assets'] if a['id']=='orthophoto');blob=z.read('assets/'+a['uri'])
+            self.assertEqual(a['model']['textures'],1);size=struct.unpack_from('<I',blob,12)[0];glb=json.loads(blob[20:20+size]);binary=blob[28+size:]
+            view=glb['bufferViews'][glb['images'][0]['bufferView']];png=Image.open(io.BytesIO(binary[view['byteOffset']:view['byteOffset']+view['byteLength']]))
+            rgba=np.asarray(png);self.assertEqual(png.mode,'RGBA');self.assertGreater((rgba[:,:,3]==0).sum(),0);self.assertGreater((rgba[:,:,3]==255).sum(),0)
+            self.assertTrue((rgba[:,:,:3][rgba[:,:,3]==0]==0).all())
+            b=next(a for a in doc['assets'] if a['id']=='collision-0');self.assertEqual(z.read('assets/'+b['uri']),baseline.read('assets/'+b['uri']))
+        stats=json.loads((new/'report.json').read_text())['orthophotoGroundDiagnostics'];self.assertGreater(stats['validPixels'],0);self.assertLess(stats['validPixels'],stats['pixels'])
+
     def test_roof_solids_only_matching_units_and_visual_only(self):
         import fiona, numpy as np
         frame=r.CanonicalFrame(self.recipe['anchor']);gdb=self.base/'roof.gdb'
@@ -117,13 +146,48 @@ class RegionalTests(unittest.TestCase):
             for f in sorted(gdb.rglob('*')):
                 if f.is_file():z.write(f,'roof.gdb/'+f.name)
         self.recipe['buildings']=[dict(self.spec,path=path.name,sha256=r.sha(path),dataset='ch.swisstopo.swissbuildings3d_3_0',idField='UUID',layer='Building_solid',geometryMode='surfaces')]
-        before=r.build(dict(self.recipe,buildingAppearance='textured'),self.base,self.base/'no-roof');after=r.build(dict(self.recipe,buildingAppearance='textured',roofSolidDetails=True),self.base,self.base/'roof')
+        from unittest.mock import patch
+        from fiona.model import Geometry
+        original_features=r.vector_features
+        def features(path,spec,bounds,scratch):
+            for f in original_features(path,spec,bounds,scratch):
+                if spec.get('layer')=='Roof_solid' and f['properties']['UUID']=='r':
+                    # Inject raw triangular faces after the actual GDB reader:
+                    # GDB writing may regroup tiny rings as holes or snap them.
+                    tiny=frame.to_geographic(np.array([[6.,6.,10.],[6.0001,6.,10.],[6.,6.0001,10.],[6.,6.,10.]]))
+                    ring=[tuple(map(float,v)) for v in tiny]
+                    geom=f['geometry'];polys=list(geom.coordinates) if geom.type=='MultiPolygon' else [geom.coordinates]
+                    yield {'geometry':Geometry(type='MultiPolygon',coordinates=polys+[[ring]]),'properties':f['properties']}
+                    yield {'geometry':Geometry(type='Polygon',coordinates=[ring]),'properties':{'UUID':'empty','GEBAEUDEEINHEIT':'unit'}}
+                else:yield f
+        before=r.build(dict(self.recipe,buildingAppearance='textured'),self.base,self.base/'no-roof')
+        with patch.object(r,'vector_features',features):
+            after=r.build(dict(self.recipe,buildingAppearance='textured',roofSolidDetails=True),self.base,self.base/'roof')
         self.assertEqual(r.sha(before/'regional-test.rf.json'),r.sha(after/'regional-test.rf.json'))
         stats=json.loads((after/'report.json').read_text())['roofDetailDiagnostics'];self.assertEqual(stats['objects'],1);self.assertEqual(stats['unmatched'],1);self.assertGreater(stats['triangles'],0)
+        self.assertEqual(stats['collapsedTriangles'],2);self.assertEqual(stats['objectsWithCollapsedTriangles'],2)
+        self.assertEqual(stats['skippedEmptyObjects'],1);self.assertEqual(stats['emptyFaces'],2)
+        self.assertEqual({s['roofId'] for s in stats['collapseSamples']},{'r','empty'})
+        self.assertEqual(json.loads((before/'report.json').read_text())['surfaceDiagnostics'],json.loads((after/'report.json').read_text())['surfaceDiagnostics'])
         def read(output):
             with zipfile.ZipFile(output/'regional-test.fpvscenery') as z:
-                m=json.loads(z.read('manifest.json'))['scenery'];return {a['id']:a for a in m['assets']}
-        a,b=read(before),read(after);self.assertEqual(a['collision-0']['uri'],b['collision-0']['uri']);self.assertGreater(b['visual']['model']['triangles'],a['visual']['model']['triangles'])
+                m=json.loads(z.read('manifest.json'))['scenery'];assets={a['id']:a for a in m['assets']};return assets,z.read('assets/'+assets['collision-0']['uri'])
+        a,collision_a=read(before);b,collision_b=read(after)
+        self.assertEqual(collision_a,collision_b);self.assertGreater(b['visual']['model']['triangles'],a['visual']['model']['triangles'])
+        # An appreciable collapsed roof face must still fail with diagnostics.
+        def bad_features(path,spec,bounds,scratch):
+            yield from original_features(path,spec,bounds,scratch)
+            if spec.get('layer')=='Roof_solid':
+                thin=frame.to_geographic(np.array([[0.,0.,10.],[10.,0.,10.],[5.,.0004,10.],[0.,0.,10.]]))
+                yield {'geometry':Geometry(type='Polygon',coordinates=[[tuple(map(float,v)) for v in thin]]),'properties':{'UUID':'bad','GEBAEUDEEINHEIT':'unit'}}
+        recipe_path=self.base/'roof-failure.json';recipe_path.write_text(json.dumps(dict(self.recipe,buildingAppearance='textured',roofSolidDetails=True)))
+        diag=self.base/'roof-diagnostics.json';out=self.base/'roof-failed'
+        with patch.object(r,'vector_features',bad_features),patch.object(sys,'argv',['regional.py','build',str(recipe_path),str(out),'--diagnostics',str(diag)]):
+            with self.assertRaises(SystemExit) as error:r.main()
+        self.assertEqual(error.exception.code,2);self.assertFalse(out.exists())
+        failure=json.loads(diag.read_text())['roofDetailDiagnostics']['failure']
+        self.assertEqual(failure['roofId'],'bad');self.assertEqual(failure['faceIndex'],0)
+        self.assertGreater(failure['collapsedAreaM2'],.0001)
 
     def test_prepare_appearance_requires_reviewed_orthophoto(self):
         from prepare_regional_appearance import prepare
@@ -136,7 +200,10 @@ class RegionalTests(unittest.TestCase):
         with rasterio.open(path,'w',driver='GTiff',width=10,height=10,count=3,dtype='uint8',crs='EPSG:2056',transform=from_origin(2655000,1249000,.1,.1)) as ds:ds.write(np.zeros((3,10,10),dtype='uint8'))
         row=dict(key='satelliteRaster',dataset=dataset,item=item,asset=asset,href=f'https://data.geo.admin.ch/{dataset}/{item}/{asset}',path=str(path),sha256=r.sha(path),properties={'datetime':'2024-01-01T00:00:00Z'},acquiredUtc='2026-12-05T00:00:00Z',rights=dict(self.rights,downloadAllowed=True))
         acquired=self.base/'acquired.json';report=dict(schemaVersion=2,area=self.recipe['area'],sources=[row]);acquired.write_text(json.dumps(report),encoding='utf-8')
-        output=prepare(locked,acquired,approve_redistribution=True,roof_solids=True);self.assertTrue(output['orthophotoRoofTextures']);self.assertTrue(output['roofSolidDetails']);self.assertEqual(output['rasters'][0]['resolutionM'],.2);self.assertEqual(output['rasters'][0]['sha256'],r.sha(path))
+        output=prepare(locked,acquired,approve_redistribution=True,roof_solids=True);self.assertTrue(output['orthophotoRoofTextures']);self.assertTrue(output['orthophotoGroundLayer']);self.assertTrue(output['roofSolidDetails']);self.assertEqual(output['rasters'][0]['resolutionM'],.2);self.assertEqual(output['rasters'][0]['sha256'],r.sha(path))
+        mixed=dict(row,item='swissimage-dop10_2023_2656-1248')
+        acquired.write_text(json.dumps(dict(report,sources=[row,mixed])),encoding='utf-8')
+        with self.assertRaisesRegex(ValueError,'one SWISSIMAGE edition'):prepare(locked,acquired,approve_redistribution=True)
         row['sha256']='0'*64;acquired.write_text(json.dumps(report),encoding='utf-8')
         with self.assertRaisesRegex(ValueError,'SHA-256'):prepare(locked,acquired,approve_redistribution=True)
 
@@ -218,6 +285,7 @@ class RegionalTests(unittest.TestCase):
         self.assertEqual([x['faceIndex'] for x in report['collapseSamples']],[1,2])
         with self.assertRaisesRegex(ValueError,'no nondegenerate faces'):
             r.solid_mesh([[zero]],frame,spec,'empty',r.surface_report())
+        self.assertIsNone(r.solid_mesh([[zero]],frame,spec,'optional-roof',r.surface_report(),allow_empty=True))
 
     def test_meaningful_collapse_and_invalid_polygon_remain_blocking(self):
         frame=r.CanonicalFrame([8.2,47.4,450])

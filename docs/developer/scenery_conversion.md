@@ -573,21 +573,45 @@ one imagery edition, not overlapping historical editions. Pass the verified
 acquisition to `prepare_regional_appearance.py` with
 `--orthophoto-acquired REPORT --approve-redistribution` only after explicit
 rights review. The helper checks the asset identity, hash, dated edition,
-AOI and LV95 RGB(A) schema; the build stays offline. The regional atlas is
+AOI and LV95 RGB(A) schema; mixed SWISSIMAGE item years are rejected. The build stays offline. The regional atlas is
 limited to the existing 4-million-pixel budget (minimum 0.2 m resolution in
 the helper), and projected onto roof triangles using their real geographic
 coordinates. Any triangle whose conservative pixel extent touches no-data or
 falls outside the atlas uses a procedural texture instead. Orthophoto pixels
 can contain shadows, oblique displacement or changes since the building survey.
 
+Starting with app 0.21.9, the same clipped raster produces a separate
+`orthophotoGroundLayer` resource (enabled by the appearance helper). A bounded
+EPSG:4326 RGBA image preserves transparent invalid pixels and is carried in
+an embedded-texture GLB. Cesium extracts the image and drapes it over the
+active terrain; the carrier triangles are never rendered or collidable.
+It is loaded and unloaded with the scenery, hidden after manual placement
+changes, and placed below user-selected overlay layers. Failure retains the
+base map and building visual assets. `orthophotoGroundDiagnostics` reports
+image width, height, valid pixels and total pixels. `orthophotoState` and
+`orthophotoError` in runtime diagnostics report loading/fallback. Disable
+only the ground image with `orthophotoGroundLayer: false` in a new locked
+recipe if the package or device memory budget is exceeded. The source raster
+and roof textures remain available. No terrain/provider datum conversion is
+performed by imagery. Larger AOIs automatically use coarser image resolution
+within the existing pixel and package budgets.
+
 `--roof-solids` is opt-in and uses only `Roof_solid` from the qualified Swiss
 3.0 FileGDB, matched to selected `Building_solid` objects by
 `GEBAEUDEEINHEIT`. Missing/unmatched units are counted; exact duplicate
-triangle vertex sets are not appended. Unsupported or collapsed geometry
-fails the build. Added eaves are visual only until independently qualified for
+triangle vertex sets are not appended. Zero-area triangles and faces that
+collapse at the existing 1/1024 m mesh precision with at most 0.0001 m²
+source area per triangle are omitted, as in the building surface pipeline.
+Entirely collapsed optional roof objects are skipped and counted. Unsupported
+geometry and larger collapsed faces still fail the build. Roof cleanup does
+not modify physical coverage or base geometry. Added eaves are visual only until independently qualified for
 collision and RF; the existing collision asset and RF sidecar remain unchanged.
 No implicit building or terrain replacement is introduced. The report includes
 `appearanceDiagnostics` and `roofDetailDiagnostics` for the generated result.
+The latter counts removed triangles, removed source area, empty faces, skipped
+roof objects and up to 64 samples with roof UUID, building unit and face index.
+Use `build --diagnostics NEW_FILE` to retain roof diagnostics even on a failed
+build; the regular output directory is only published on success.
 The real source layer, texture orientation, lighting, possible coincident
 surfaces and GPU memory/rendering require device acceptance testing.
 

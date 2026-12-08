@@ -1891,6 +1891,8 @@ function postToFlutter(message) {
         // Local catalog integrates with the normal globe; never moves the camera.
         if(typeof FPVSceneryManager!=='undefined') sceneryManager = FPVSceneryManager.create(Cesium,viewer,{
             canStreamRemote:()=>!offline&&navigator.onLine!==false&&!window.FPVMapProviderConfig?.prepared&&!window.FPVMapProviderConfig?.preparedUnavailable&&new URLSearchParams(window.location.search).get('cachedMaps')!=='1',
+            // Local photos sit above regional/base maps but below user-selected overlays.
+            orthophotoLayerIndex:()=>1+activeRegionalLayers.length,
             // Both navigation adapters expose position and ellipsoid height separately.
             flightPosition:()=>{const s=flyer?.active?flyer.status():walker?.active?walker.status():null;return s?.position?{...s.position,height:s.height}:null;},
             routeLookahead:()=>routePlayback?.sceneryLookahead()??[],

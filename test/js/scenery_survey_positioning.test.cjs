@@ -115,3 +115,37 @@ test('survey collider and RF obstruction use the same fixed frame after provider
         }
     }finally{manager.dispose();}
 });
+
+
+function orthoCarrier(){
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
+    let json=Buffer.from(JSON.stringify({images:[{mimeType:'image/png',bufferView:0}],bufferViews:[{buffer:0,byteOffset:0,byteLength:png.length}]}));
+    json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
+    const bin=Buffer.concat([png,Buffer.alloc((4-png.length%4)%4)]),out=Buffer.alloc(28+json.length+bin.length);
+    out.write('glTF');out.writeUInt32LE(2,4);out.writeUInt32LE(out.length,8);out.writeUInt32LE(json.length,12);out.write('JSON',16);json.copy(out,20);
+    out.writeUInt32LE(bin.length,20+json.length);out.writeUInt32LE(0x004e4942,24+json.length);bin.copy(out,28+json.length);return out;
+}
+test('orthophoto carrier validates embedded PNG and rejects invalid bounds',()=>{
+    const bytes=orthoCarrier();assert.equal(Manager.orthophotoPng(bytes).length,70);
+    assert.throws(()=>Manager.orthophotoPng(bytes.subarray(0,-1)),/carrier/);
+    const a=item();const b=[anchor.longitude-.001,anchor.latitude-.001,anchor.longitude+.001,anchor.latitude+.001];
+    const asset={kind:'glb',path:'managed/'+'a'.repeat(64)+'.glb',managed:true,backend:'server',estimatedBytes:4096,orthophotoBounds:b};
+    a.assets.push(asset);assert.deepEqual(Manager.validate(catalog(a))[0].assets[1].orthophotoBounds,b);
+    asset.orthophotoBounds=[-180,-90,180,90];assert.throws(()=>Manager.validate(catalog(a)),/orthophoto bounds/);
+});
+test('regional ground imagery drapes independently, hides on edits and unloads; failed imagery retains buildings',async()=>{
+    const a=item(),b=[anchor.longitude-.001,anchor.latitude-.001,anchor.longitude+.001,anchor.latitude+.001];
+    a.assets.push({kind:'glb',path:'managed/'+'a'.repeat(64)+'.glb',managed:true,backend:'server',estimatedBytes:4096,orthophotoBounds:b});
+    const models=[],layers=[];let released=0,loaded=0,fail=false;
+    const viewer={scene:{primitives:{add:m=>models.push(m),remove:m=>models.splice(models.indexOf(m),1)},preUpdate:new C.Event(),requestRender(){}},imageryLayers:{addImageryProvider:p=>{const layer={provider:p};layers.push(layer);return layer;},remove:l=>layers.splice(layers.indexOf(l),1)},cesiumWidget:{creditDisplay:{addStaticCredit(){},removeStaticCredit(){}}}};
+    const manager=Manager.create(C,viewer,{fetchCatalog:async()=>catalog(a),position:()=>({...anchor,height:anchor.heightM+20}),modelFactory:async()=>({ready:true,destroy(){}}),managedUrl:async()=>({url:'data:application/octet-stream;base64,'+orthoCarrier().toString('base64'),release(){released++;}}),orthophotoFactory:async(url,bounds)=>{loaded++;assert.deepEqual(bounds,b);assert.ok(url.startsWith('blob:'));if(fail)throw Error('fixture imagery failure');return {bounds};}});
+    try{
+        await manager.initialize();for(let i=0;i<10&&!layers.length;i++)await flush();manager.tick(true);
+        assert.equal(models.length,1);assert.equal(layers.length,1);assert.equal(layers[0].show,true);assert.equal(manager.snapshot()[0].state,'ready');assert.equal(manager.snapshot()[0].orthophotoState,'loaded');assert.equal(released,1);
+        manager.beginAlignment('survey-test');manager.previewAlignment('survey-test',{...pose(anchor),scale:1.1},[]);assert.equal(layers[0].show,false);
+        manager.endAlignment('survey-test');assert.equal(layers[0].show,true);
+        manager.setEnabled('survey-test',false);assert.equal(layers.length,0);assert.equal(models.length,0);
+        fail=true;manager.setEnabled('survey-test',true);for(let i=0;i<10&&loaded<2;i++)await flush();await flush();manager.tick(true);
+        assert.equal(models.length,1);assert.equal(layers.length,0);assert.equal(manager.snapshot()[0].state,'ready');assert.equal(manager.snapshot()[0].orthophotoState,'fallback');assert.equal(released,2);
+    }finally{manager.dispose();}
+});

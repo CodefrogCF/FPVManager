@@ -177,7 +177,12 @@ final class SceneryManifest {
       );
     }
     if (extensions?.containsKey('survey') == true) {
-      final required = parseSceneryVersion(surveyMinimumAppVersion);
+      final rawSurvey = extensions!['survey'];
+      final required = parseSceneryVersion(
+        rawSurvey is Map && rawSurvey['orthophotoBounds'] != null
+            ? '0.21.9'
+            : surveyMinimumAppVersion,
+      );
       final declared = parseSceneryVersion(doc['minimumAppVersion']);
       for (var i = 0; i < required.length; i++) {
         if (declared[i] < required[i]) {

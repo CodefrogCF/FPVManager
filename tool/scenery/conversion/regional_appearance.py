@@ -63,7 +63,15 @@ def build_visual(models, identities, frame, ortho_path=None, roof_only=None, gro
         import rasterio
         with rasterio.open(ortho_path) as ds:
             convert.require(ds.width<=4096 and ds.height<=4096,'Orthophoto atlas exceeds 4096 pixels per axis')
-            atlas=Image.fromarray(np.moveaxis(ds.read([1,2,3]),0,-1)); valid=ds.dataset_mask()>0
+            rgb=ds.read([1,2,3]); valid=ds.dataset_mask()>0
+            # Extend real colors a short distance into masked pixels solely for
+            # texture filtering. Coverage remains the original mask, so these
+            # artificial pixels can never qualify a roof triangle.
+            if valid.any() and not valid.all():
+                from rasterio.fill import fillnodata
+                for band in rgb:
+                    fillnodata(band,mask=valid.astype('uint8'),max_search_distance=16)
+            atlas=Image.fromarray(np.moveaxis(rgb,0,-1))
             inverse=~ds.transform;transform=Transformer.from_crs(4326,ds.crs,always_xy=True)
     batches=defaultdict(list); stats={'orthophotoTriangles':0,'proceduralRoofTriangles':0,'facadeTriangles':0,'plainTriangles':0}
     roof_only=roof_only or [False]*len(models)
@@ -106,3 +114,31 @@ def build_visual(models, identities, frame, ortho_path=None, roof_only=None, gro
         else:mesh.texture_wrap=(33071 if kind=='ortho' else 10497,33071 if kind in ('ortho','facade-atlas') else 10497)
         meshes.append(mesh)
     return meshes,stats
+
+
+def build_ground_image(path, frame):
+    """Create a WGS84 geographic RGBA texture carrier, never a terrain mesh."""
+    import rasterio
+    from rasterio.warp import reproject, transform_bounds, Resampling
+    from rasterio.transform import from_bounds
+    with rasterio.open(path) as ds:
+        west,south,east,north=transform_bounds(ds.crs,'EPSG:4326',*ds.bounds,densify_pts=21)
+        convert.require(-180<west<east<180 and -90<south<north<90,'Invalid orthophoto rectangle')
+        # Preserve local metric sampling on both axes; cap the same pixel budget.
+        width,height=ds.width,ds.height
+        transform=from_bounds(west,south,east,north,width,height)
+        src=np.concatenate([ds.read([1,2,3]),ds.dataset_mask()[None,:,:]],axis=0)
+        rgba=np.zeros((4,height,width),dtype='uint8')
+        for i in range(4):
+            reproject(src[i],rgba[i],src_transform=ds.transform,src_crs=ds.crs,
+                      dst_transform=transform,dst_crs='EPSG:4326',resampling=Resampling.nearest)
+        rgba[:3,rgba[3]==0]=0
+        valid=int(np.count_nonzero(rgba[3]))
+        convert.require(valid>0,'No valid ground orthophoto pixels')
+        image=Image.fromarray(np.moveaxis(rgba,0,-1),'RGBA')
+    # Carrier is a portable embedded-texture GLB. Its geometry is never rendered
+    # by the app; the image is projected onto the active Cesium terrain.
+    corners=frame.from_geo([(west,south,frame.anchor[2]),(east,south,frame.anchor[2]),(east,north,frame.anchor[2]),(west,north,frame.anchor[2])])
+    mesh=convert.Mesh(corners,[[0,1,2],[0,2,3]],[[0,1],[1,1],[1,0],[0,0]],image)
+    mesh.texture_wrap=(33071,33071)
+    return mesh,[west,south,east,north],dict(width=width,height=height,validPixels=valid,pixels=width*height)
