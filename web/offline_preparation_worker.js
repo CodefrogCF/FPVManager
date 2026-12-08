@@ -1,4 +1,4 @@
-importScripts('core/swiss_geospatial_sources.generated.js','vendor/geotiff/geotiff.js','features/offline/offline_preparation_engine.js','features/offline/offline_preparation_storage.js');
+importScripts('core/swiss_geospatial_sources.generated.js','core/vertical_reference.js','vendor/geotiff/geotiff.js','features/offline/offline_preparation_engine.js','features/offline/offline_preparation_storage.js');
 
 let sequence=0;const replies=new Map();
 

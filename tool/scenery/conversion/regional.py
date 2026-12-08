@@ -49,7 +49,7 @@ def sha(path):
 
 def read_json(path, limit=8*MIB):
     require(path.stat().st_size <= limit, 'JSON input exceeds limit')
-    return json.loads(path.read_text(encoding='utf-8'))
+    return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
 def write_json(path, data):

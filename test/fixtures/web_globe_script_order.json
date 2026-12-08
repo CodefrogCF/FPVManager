@@ -2,6 +2,7 @@
   "Cesium.js",
   "swiss_geospatial_sources.generated.js",
   "globe_bridge.js",
+  "vertical_reference.js",
   "terrain_service.js",
   "map_providers.js",
   "controller_input.js",

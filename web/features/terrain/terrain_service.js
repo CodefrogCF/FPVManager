@@ -4,6 +4,7 @@
     else root.FPVTerrain = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
+    const Vertical = typeof module === "object" && module.exports ? require("../../core/vertical_reference.js") : globalThis.FPVVerticalReference;
 
     // Timed-out third-party I/O may finish later, but cannot change the viewer.
     async function bounded(work, timeoutMs, signals) {
@@ -306,39 +307,7 @@
     // been used for offline DEM preparation and official obstacle heights.
     // Keep the raw cache unchanged; correct decoded live data before Cesium
     // creates a render mesh or exposes interpolation to route/RF callers.
-    function swissHeightGrid(buffer) {
-        const data = new DataView(buffer);
-        const width = 559, height = 253;
-        if (data.byteLength !== 40 + width * height * 4 ||
-            data.getUint32(0, true) !== 0x4e4c4843 || data.getUint32(4, true) !== 0x01003230 ||
-            data.getUint32(8, true) !== width || data.getUint32(12, true) !== height)
-            throw Error('Invalid Swiss LN02 grid');
-        const west = data.getFloat64(16, true), north = data.getFloat64(24, true), step = data.getFloat64(32, true);
-        if (west !== 5.85 || north !== 47.85 || Math.abs(step - 1/120) > 1e-12)
-            throw Error('Invalid Swiss LN02 grid extent');
-        const east = west + (width - 1) * step, south = north - (height - 1) * step;
-        const valid = n => Number.isFinite(n) && n > 40 && n < 60;
-        const at = (x, y) => data.getFloat32(40 + (y * width + x) * 4, true);
-        function offset(lon, lat) {
-            if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < west || lon > east || lat < south || lat > north) return null;
-            const x = (lon - west) / step, y = (north - lat) / step;
-            const col = Math.min(width - 2, Math.floor(x)), row = Math.min(height - 2, Math.floor(y));
-            const dx = x - col, dy = y - row;
-            const a = at(col, row), b = at(col + 1, row), c = at(col, row + 1), d = at(col + 1, row + 1);
-            if (![a,b,c,d].every(valid)) return null;
-            return (a * (1-dx) + b * dx) * (1-dy) + (c * (1-dx) + d * dx) * dy;
-        }
-        function covers(rect) {
-            const [w,s,e,n] = rect;
-            if (![w,s,e,n].every(Number.isFinite) || w < west || e > east || s < south || n > north || w >= e || s >= n) return false;
-            // Do not interpolate across nodata even if the tile corners are valid.
-            const x0=Math.max(0,Math.floor((w-west)/step)), x1=Math.min(width-1,Math.ceil((e-west)/step));
-            const y0=Math.max(0,Math.floor((north-n)/step)), y1=Math.min(height-1,Math.ceil((north-s)/step));
-            for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!valid(at(x,y)))return false;
-            return true;
-        }
-        return {offset,covers};
-    }
+    const swissHeightGrid = Vertical.swissHeightGrid;
 
     async function loadSwissHeightGrid(fetcher = globalThis.fetch) {
         // Native loopback exposes the existing Flutter asset through its alias.
@@ -373,9 +342,8 @@
             const u=vertices[i]/32767,v=vertices[count+i]/32767,q=vertices[count*2+i]/32767;
             if(u>1||v>1||q>1)throw Error('Invalid Swiss quantized terrain vertex');
             const lon=rect.west+rect.width*u,lat=rect.south+rect.height*v;
-            const offset=grid.offset(C.Math.toDegrees(lon),C.Math.toDegrees(lat));
-            if(offset===null)throw Error('Swiss LN02 grid does not cover terrain vertex');
-            const h=tile._minimumHeight+(tile._maximumHeight-tile._minimumHeight)*q+offset;
+            const raw=tile._minimumHeight+(tile._maximumHeight-tile._minimumHeight)*q;
+            const h=Vertical.transform(raw,'ln02','wgs84Ellipsoid',C.Math.toDegrees(lon),C.Math.toDegrees(lat),grid);
             heights[i]=h;min=Math.min(min,h);max=Math.max(max,h);
         }
         const converted=vertices.slice();
@@ -422,7 +390,7 @@
                 }
                 try{
                     const corrected=correctSwissTile(C,tile,rect,provider.tilingScheme.ellipsoid,grid);
-                    converted.set(tile,corrected);stats.correctedTiles++;return corrected;
+                    converted.set(tile,corrected);converted.set(corrected,corrected);stats.correctedTiles++;return corrected;
                 }catch(error){stats.failedTiles++;throw error;}
             });
         };

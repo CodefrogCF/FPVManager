@@ -20,6 +20,9 @@ import uuid
 import zipfile
 
 import numpy as np
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vertical_reference import HeightGrid, GRID_SHA
 import rasterio
 from rasterio.windows import Window
 from pyproj import Transformer, network
@@ -29,7 +32,6 @@ ROOT = Path(__file__).resolve().parents[2]
 MAX_PACKAGE = 64 * 1024 * 1024
 MAX_SOURCE = 512 * 1024 * 1024
 MAX_CACHE = 2 * 1024 * 1024 * 1024
-GRID_SHA = '533558782c5c30159264e1628de215a2446a9524f8e49af8deb8dcc83d370ae8'
 _SWISS_SOURCES = json.loads(Path(__file__).with_name('swiss_geospatial_sources.json').read_text(encoding='utf-8'))
 COLLECTIONS = {_SWISS_SOURCES['datasets'][key]['datasetId'] for key in ('terrainRaster', 'topographicRaster')}
 
@@ -195,22 +197,6 @@ class RasterSamples:
         return result.reshape((*shape, -1))
 
 
-class HeightGrid:
-    def __init__(self):
-        data = (ROOT/'assets/geo/chgeo2004_ln02.bin').read_bytes()
-        if hashlib.sha256(data).hexdigest() != GRID_SHA or data[:8] != b'CHLN02\x00\x01':
-            raise ValueError('Bundled Swiss height-conversion grid is missing or modified')
-        self.width, self.height, self.west, self.north, self.step = struct.unpack('<II3d', data[8:40])
-        self.values = np.frombuffer(data, dtype='<f4', offset=40).reshape(self.height, self.width)
-
-    def offsets(self, lon, lat):
-        x, y = (lon-self.west)/self.step, (self.north-lat)/self.step
-        if np.any(x < 0) or np.any(y < 0) or np.any(x > self.width-1) or np.any(y > self.height-1):
-            raise ValueError('Region is outside the bundled Swiss height-conversion coverage')
-        c, r = np.minimum(x.astype(int), self.width-2), np.minimum(y.astype(int), self.height-2)
-        dx, dy = x-c, y-r
-        return (self.values[r,c]*(1-dx)*(1-dy)+self.values[r,c+1]*dx*(1-dy)+
-                self.values[r+1,c]*(1-dx)*dy+self.values[r+1,c+1]*dx*dy)
 
 
 def quantized_mesh(r, z, x, y, samples, grid):
@@ -219,7 +205,7 @@ def quantized_mesh(r, z, x, y, samples, grid):
     w, e = max(west, r['west']), min(west+width, r['east'])
     s, n = max(south, r['south']), min(south+height, r['north'])
     lon, lat = np.meshgrid(np.linspace(w,e,65), np.linspace(s,n,65))
-    heights = samples.sample(lon,lat)[:,:,0] + grid.offsets(lon,lat)
+    heights = grid.transform(lon,lat,samples.sample(lon,lat)[:,:,0],'ln02','wgs84Ellipsoid')
     if not np.isfinite(heights).all() or heights.min() < -1000 or heights.max() > 15000:
         raise ValueError('Invalid converted terrain elevation')
     low, high = float(heights.min()), float(heights.max())
@@ -384,7 +370,7 @@ if __name__ == '__main__':
                 '(for example, a file in Downloads) as the first argument.\n')
         if args.plan.stat().st_size>1024*1024:
             raise ValueError('Source plan exceeds 1 MiB')
-        prepare(json.loads(args.plan.read_text(encoding='utf-8')),args.output,
+        prepare(json.loads(args.plan.read_text(encoding='utf-8-sig')),args.output,
                 args.source_cache or args.output.parent/'.fpv-sources',args.terrain_level,args.replace)
     except (ValueError,OSError,KeyError) as error:
         parser.exit(1,f'Preparation failed; previous package retained: {error}\n')

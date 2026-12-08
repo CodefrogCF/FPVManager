@@ -228,24 +228,40 @@ Map<String, dynamic> validateScenerySurvey(
   }
   final bounds = survey['orthophotoBounds'];
   if (bounds != null) {
-    if (bounds is! List || bounds.length != 4 ||
+    if (bounds is! List ||
+        bounds.length != 4 ||
         bounds.any((v) => v is! num || !v.isFinite) ||
         !resources.containsKey('orthophotoVisual')) {
       _invalid('orthophotoBounds');
     }
-    final west = bounds[0] as num, south = bounds[1] as num,
-        east = bounds[2] as num, north = bounds[3] as num;
+    final west = bounds[0] as num,
+        south = bounds[1] as num,
+        east = bounds[2] as num,
+        north = bounds[3] as num;
     final original = survey['anchor'] as Map;
     if (resources['orthophotoVisual'] == resources['terrainVisual'] ||
-        !assets.any((a) => (a as Map)['role'] == 'visual' &&
-            a['id'] != resources['orthophotoVisual'] &&
-            !variants.contains(a['id']))) {
+        !assets.any(
+          (a) =>
+              (a as Map)['role'] == 'visual' &&
+              a['id'] != resources['orthophotoVisual'] &&
+              !variants.contains(a['id']),
+        )) {
       _invalid('orthophotoBounds: expected a separate visual resource');
     }
-    if (west < -180 || east > 180 || south < -90 || north > 90 ||
-        west >= east || south >= north ||
-        [west, east].any((v) => (v - (original['longitude'] as num)).abs() > .02) ||
-        [south, north].any((v) => (v - (original['latitude'] as num)).abs() > .02)) {
+    if (west < -180 ||
+        east > 180 ||
+        south < -90 ||
+        north > 90 ||
+        west >= east ||
+        south >= north ||
+        [
+          west,
+          east,
+        ].any((v) => (v - (original['longitude'] as num)).abs() > .02) ||
+        [
+          south,
+          north,
+        ].any((v) => (v - (original['latitude'] as num)).abs() > .02)) {
       _invalid('orthophotoBounds: expected local geographic rectangle');
     }
   }

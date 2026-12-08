@@ -192,7 +192,7 @@ final class SceneryManifest {
         }
         if (declared[i] > required[i]) break;
       }
-      final ext = extensions!;
+      final ext = extensions;
       ext['survey'] = validateScenerySurvey(ext['survey'], doc);
     }
     if (assets.any((a) => a.model != null)) {

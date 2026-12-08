@@ -6,6 +6,8 @@
     "use strict";
     const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
 
+    const Vertical=typeof module==='object'&&module.exports?require('../../core/vertical_reference.js'):globalThis.FPVVerticalReference;
+
     // Cesium deduplicates equal static credits on add, but removes by object
     // identity. Keep one registered representative until all our layer owners
     // release it, so hiding labels cannot remove a still-visible model's source.
@@ -268,6 +270,7 @@
                     return Cesium.CesiumTerrainProvider.fromUrl(`${cacheRoot}prepared/${prepared.packageId}/terrain/`,{
                         ellipsoid:Cesium.Ellipsoid.WGS84,credit:credit(Cesium,{...terrain.source,attribution:'© swisstopo · Abgeleitetes Offline-Gelände · '+prepared.preparedAtUtc},true)
                     }).then(provider=>{
+                        provider.fpvVerticalReference=Vertical?.describe("swissOfflineTerrain");
                         const read=provider.requestTileGeometry.bind(provider);
                         provider.requestTileGeometry=(...args)=>{
                             const result=read(...args);if(result===undefined)return undefined;
@@ -289,9 +292,9 @@
                 const source=datumTest?{...elevation.source,attribution:elevation.source.attribution+' · CHGeo2004/Htrans (LN02 datum experiment; modified)'}:elevation.source;
                 const promise=Cesium.CesiumTerrainProvider.fromUrl(url,
                     { ellipsoid: Cesium.Ellipsoid.WGS84, credit: credit(Cesium, source, official) });
-                if(!datumTest)return promise;
+                if(!datumTest)return promise.then(provider=>{provider.fpvVerticalReference=Vertical?.describe(official?"swissLiveTerrain":"custom");return provider;});
                 const adapter=typeof module==='object'&&module.exports?require('../terrain/terrain_service.js'):globalThis.FPVTerrain;
-                return Promise.all([promise,adapter.loadSwissHeightGrid()]).then(([provider,grid])=>adapter.wrapSwissTerrainProvider(Cesium,provider,grid));
+                return Promise.all([promise,adapter.loadSwissHeightGrid()]).then(([provider,grid])=>{provider.fpvVerticalReference=Vertical?.describe("swissLiveTerrainTest");return adapter.wrapSwissTerrainProvider(Cesium,provider,grid);});
             },
             // Descriptors have no fabricated download/validity timestamps: a
             // tile service is not a fetched whole-dataset snapshot.

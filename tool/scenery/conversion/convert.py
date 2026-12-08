@@ -491,7 +491,7 @@ def convert(recipe, base, output, *, prepared_visual=None):
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('recipe',type=Path); p.add_argument('output',type=Path); args=p.parse_args()
     try:
-        m=convert(json.loads(args.recipe.read_text(encoding='utf-8')),args.recipe.parent,args.output)
+        m=convert(json.loads(args.recipe.read_text(encoding='utf-8-sig')),args.recipe.parent,args.output)
         print(f"{args.output}: {len(m['files'])} resources")
     except (ValueError,OSError,KeyError,ImportError) as e:
         p.exit(2,f'Conversion failed: {e}\n')

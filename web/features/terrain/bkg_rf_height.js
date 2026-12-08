@@ -1,6 +1,7 @@
 /* Local experimental BKG radio height adapter. Rendering keeps native mesh heights. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVBkgRfHeight=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    const Vertical=typeof module==='object'&&module.exports?require('../../core/vertical_reference.js'):globalThis.FPVVerticalReference;
     function create(grid){
         // Generated from the user's local GCG2016 raster and independent probe.
         // A rectangular experimental coverage is deliberately not nationwide certification.
@@ -18,8 +19,8 @@
             return (1-b)*((1-a)*v[k]+a*v[k+1])+b*((1-a)*v[k+grid.cols]+a*v[k+grid.cols+1]);
         }
         function requireOffset(p){const z=offset(p);if(z===null)throw Error(valid?'TERRAIN_UNAVAILABLE: outside experimental regional RF coverage':'TERRAIN_UNAVAILABLE: BKG height datum grid not prepared');return z;}
-        function height(p,h,direction=1){if(!Number.isFinite(h))throw Error('Invalid regional RF height');return h+direction*requireOffset(p);}
-        function point(p,direction){if(!p)return p;const z=requireOffset(p),out={...p};for(const key of ['height','ground'])if(Number.isFinite(out[key]))out[key]+=direction*z;return out;}
+        function height(p,h,direction=1){if(!Number.isFinite(h))throw Error('Invalid regional RF height');const z=requireOffset(p);if(direction!==1&&direction!==-1)throw Error('Invalid conversion direction');return Vertical.transform(h,direction===1?'dhhn2016':'wgs84Ellipsoid',direction===1?'wgs84Ellipsoid':'dhhn2016',p.longitude,p.latitude,{reference:'dhhn2016',offset:()=>z});}
+        function point(p,direction){if(!p)return p;requireOffset(p);const out={...p};for(const key of ['height','ground'])if(Number.isFinite(out[key]))out[key]=height(p,out[key],direction);return out;}
         function command(c,direction){return {...c,pilot:point(c.pilot,direction),rays:c.rays?.map(p=>point(p,direction)),obstruction:point(c.obstruction,direction)};}
         function offsets(points){return points.map(requireOffset);}
         const controls=valid&&Array.isArray(grid.controls)&&grid.controls.length>=8&&grid.controls.length<=64&&

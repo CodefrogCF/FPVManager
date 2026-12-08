@@ -8,6 +8,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(Credits,SceneTileLoading,VegetationModels,VegetationShaderSeed){
     'use strict';
     const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
+    const Vertical=typeof module==='object'&&module.exports?require('../../core/vertical_reference.js'):globalThis.FPVVerticalReference;
     const creditApi=Credits??{retainStaticCredit:(d,c)=>d?.addStaticCredit(c),releaseStaticCredit:(d,c)=>d?.removeStaticCredit(c)};
     const sources=Object.freeze({
         buildings:Swiss.datasets.buildings.services.tiles3d,
@@ -392,6 +393,7 @@
                     l.usesForestComposition=!!(l.releaseVegetationModels&&forestAvailable);
                     credits();
                 }
+                tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
                 l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
                 l.phase=isOnline()?'ready':'offline';publish(key);
@@ -623,6 +625,7 @@
                         ...tileLoader.ownerStats?.(t)}];
                 })):null;
                 return {resident,visible,pending,estimatedTilesetBytes,layerStats,
+                    verticalReferences:diagnostics?Object.fromEntries(Object.entries(layers).map(([key,l])=>[key,l.tileset?.fpvVerticalReference??null])):null,
                     buildingAppearance:{requested:buildingAppearance,shaderMode:layers.buildings.shaderMode??null,
                         active:!!layers.buildings.detailShader&&layers.buildings.tileset?.customShader===layers.buildings.detailShader&&layers.buildings.shaderMode?.startsWith("source:")===false,
                         closeDetail:buildingAppearance==='detail'&&profile==='quality'},

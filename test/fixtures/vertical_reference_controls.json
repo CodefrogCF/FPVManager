@@ -1,0 +1,36 @@
+{
+  "provenance": "Existing swiss_terrain_datum.test.cjs measured offset fixtures; not a new survey",
+  "toleranceM": 0.02,
+  "controls": [
+    {
+      "longitude": 8.17981,
+      "latitude": 47.387235,
+      "ln02": 405.2,
+      "offset": 47.86369896
+    },
+    {
+      "longitude": 8.23361,
+      "latitude": 47.4436,
+      "ln02": 394.9,
+      "offset": 47.83106302
+    },
+    {
+      "longitude": 8.56778,
+      "latitude": 46.55625,
+      "ln02": 2087.5,
+      "offset": 51.98424316
+    },
+    {
+      "longitude": 8.3377,
+      "latitude": 46.5615,
+      "ln02": 2164.5,
+      "offset": 52.35523021
+    },
+    {
+      "longitude": 8.548298,
+      "latitude": 46.373529,
+      "ln02": 683.1,
+      "offset": 51.90985951
+    }
+  ]
+}

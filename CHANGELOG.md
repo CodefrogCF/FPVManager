@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.10] - unreleased
+
+### Centralized vertical reference foundation
+
+- Consolidate Swiss LN02 grid interpolation and explicit forward/inverse transforms across live terrain, offline preparation and obstacle heights.
+- Introduce provider reference diagnostics and preserve unqualified stream status without speculative model shifts.
+- Route local experimental BKG height operations through explicit datum conversion without widening coverage.
+- Share existing reference controls across JavaScript, Python and Dart regression tests.
+- Accept UTF-8 BOM in scenery JSON input while retaining ordinary UTF-8 output.
+- Keep experimental terrain opt-in and existing survey anchors unchanged pending provider qualification.
+
+
 ## [0.21.9] - unreleased
 
 ### Regional orthophoto roof and ground imagery

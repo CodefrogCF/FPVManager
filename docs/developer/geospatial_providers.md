@@ -123,3 +123,47 @@ Experimental terrain statistics are included in renderer resource diagnostics.
 Rebuild without the define to restore the legacy provider. Production
 activation requires validating the streamed building datum, border and LOD
 transitions, renderer mesh/physics/RF consumers and device costs.
+
+### Central vertical reference foundation (0.21.10)
+
+The canonical target is WGS84 ellipsoidal metres and ECEF/ENU for spatial
+operations. The browser service `web/core/vertical_reference.js` defines
+explicit source/target transforms, the Swiss grid model and a provider
+reference inventory. The core Dart Swiss grid and Python offline grid use
+the same binary format and recorded control fixtures. No model is inferred
+from the name of a service or a visual mismatch. A conversion between
+identical known references is an identity; an unknown or unsupported
+conversion, missing model, or missing grid coverage is not a zero offset.
+All four interpolation nodes must be valid.
+
+| Provider or consumer | Source reference / qualification | Migration state |
+| --- | --- | --- |
+| Swiss live terrain | LN02 locally observed, nationwide unverified | Experimental tile adapter uses shared model; raw context is unqualified |
+| swissALTI3D raster / prepared terrain | LN02 / ellipsoid after offline conversion | Browser and Python grid shared within each runtime |
+| Swiss streamed buildings, vegetation, structures | Unverified | Diagnostic labels; geometry unchanged |
+| Swiss building download | LV95/LN02 for qualified asset variants | Existing PROJ compound recipe and independent checkpoints retained |
+| Swiss obstacle absolute heights | LN02 | Core Dart grid, compatibility wrapper |
+| BKG terrain | DHHN2016 locally observed | Existing bounded RF experiment, explicit transform; native rendering unchanged |
+| BKG streamed buildings | Unverified | Geometry unchanged |
+| Imported survey / regional scenery | Canonical anchor only if qualified; local ENU | Existing anchor and overrides unchanged |
+| Legacy scenery / custom terrain | Placement-specific or unverified | No inferred shift |
+| Tunnel, bridge and other synthetic geometry | Terrain-relative or explicitly documented source | Existing placement unchanged |
+| Imagery | No vertical height | No vertical transformation |
+
+The official [3D Tiles service documentation](https://docs.geo.admin.ch/visualize-data/3d-tiles.html)
+identifies the stream URLs; the [building download product](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta)
+does not by itself establish the datum of streamed tile vertices. Compare
+source ground/roof control heights, decoded tile transforms and rendered
+positions across independent sites before applying a stream correction.
+
+Remaining qualification: nationwide live terrain and all stream datums;
+LOD/border transitions; LHN95, EGM96, EGM2008 and full DHHN2016 conversion
+models; online REFRAME and compound PROJ integration; survey placement,
+physics and RF provider transition acceptance; device benchmarks. The
+experimental terrain flag remains. There is no new production activation
+and no broad claim of surveying accuracy.
+
+Run `node --test test/js/vertical_reference.test.cjs` and
+`python -m unittest discover -s test/tool -p "test_vertical_reference.py"`
+with the existing terrain/offline regression suites. Dart uses
+`test/core/geo/vertical_reference_service_test.dart`.
