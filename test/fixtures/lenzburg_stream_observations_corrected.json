@@ -1,0 +1,1705 @@
+[
+  {
+    "featureProperty": "UUID",
+    "featureId": "061893E0-94A0-4AC6-BCF9-89FB6F1BAE45",
+    "longitude": 8.181221965025438,
+    "latitude": 47.386750653133795,
+    "sourceEllipsoidHeightM": 470.10505905616736,
+    "sourceLn02M": 422.2443807414514,
+    "egid": 263098055,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282430.751370998,
+      615675.1036984043,
+      4671328.3299974045
+    ],
+    "renderedEllipsoidHeightM": 470.29866331129074,
+    "properties": {
+      "UUID": "061893E0-94A0-4AC6-BCF9-89FB6F1BAE45",
+      "EGID": 263098055
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "24882569-5A61-4D71-AF0B-F6498AAC1325",
+    "longitude": 8.179069206180182,
+    "latitude": 47.38774052260523,
+    "sourceEllipsoidHeightM": 464.3601400720238,
+    "sourceLn02M": 416.4945851263006,
+    "egid": 591953,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282369.8589026285,
+      615502.12421915,
+      4671398.619829007
+    ],
+    "renderedEllipsoidHeightM": 464.55736709110477,
+    "properties": {
+      "UUID": "24882569-5A61-4D71-AF0B-F6498AAC1325",
+      "EGID": 591953
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0AA6C3D5-506F-4F6B-95C6-7CABE83436F6",
+    "longitude": 8.18092732521302,
+    "latitude": 47.387860878304686,
+    "sourceEllipsoidHeightM": 455.90134730079006,
+    "sourceLn02M": 408.0389806185978,
+    "egid": 263097900,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282334.47853017,
+      615638.7859985792,
+      4671401.454156692
+    ],
+    "renderedEllipsoidHeightM": 456.09803497131367,
+    "properties": {
+      "UUID": "0AA6C3D5-506F-4F6B-95C6-7CABE83436F6",
+      "EGID": 263097900
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D55793A6-7D37-4A8A-A7CF-61F19ED303B2",
+    "longitude": 8.1793078587141,
+    "latitude": 47.38667819104038,
+    "sourceEllipsoidHeightM": 468.3375271120605,
+    "sourceLn02M": 420.47352499999965,
+    "egid": 590737,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282456.004030203,
+      615532.7118983256,
+      4671321.577021458
+    ],
+    "renderedEllipsoidHeightM": 468.53474460607686,
+    "properties": {
+      "UUID": "D55793A6-7D37-4A8A-A7CF-61F19ED303B2",
+      "EGID": 590737
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4310B0B6-D852-4948-B8EF-C109D8433E85",
+    "longitude": 8.180003747165657,
+    "latitude": 47.38731442616027,
+    "sourceEllipsoidHeightM": 469.33489510594904,
+    "sourceLn02M": 421.47145714441706,
+    "egid": 591875,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282397.664205833,
+      615577.4131864577,
+      4671370.205195669
+    ],
+    "renderedEllipsoidHeightM": 469.53157109246126,
+    "properties": {
+      "UUID": "4310B0B6-D852-4948-B8EF-C109D8433E85",
+      "EGID": 591875
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4558BBE2-3CD7-454B-8982-72A2C9298C87",
+    "longitude": 8.180307347386702,
+    "latitude": 47.38644292960184,
+    "sourceEllipsoidHeightM": 457.89763012265905,
+    "sourceLn02M": 410.0356511220248,
+    "egid": 263097663,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282457.327667075,
+      615609.1504540147,
+      4671296.187634451
+    ],
+    "renderedEllipsoidHeightM": 458.1001395466822,
+    "properties": {
+      "UUID": "4558BBE2-3CD7-454B-8982-72A2C9298C87",
+      "EGID": 263097663
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "06558293-367E-4F49-8D8E-1D0C9904272B",
+    "longitude": 8.180026027822535,
+    "latitude": 47.38817466328029,
+    "sourceEllipsoidHeightM": 466.3144088131842,
+    "sourceLn02M": 418.450102305864,
+    "egid": 590685,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282325.731994808,
+      615568.7729018604,
+      4671432.745659402
+    ],
+    "renderedEllipsoidHeightM": 466.5210160395221,
+    "properties": {
+      "UUID": "06558293-367E-4F49-8D8E-1D0C9904272B",
+      "EGID": 590685
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "65ED8FC1-F77E-49FB-93F4-1B077B34A046",
+    "longitude": 8.181480257840294,
+    "latitude": 47.387325297211774,
+    "sourceEllipsoidHeightM": 470.2318697284534,
+    "sourceLn02M": 422.371049668574,
+    "egid": 590663,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282381.527435282,
+      615687.7311562198,
+      4671371.691856626
+    ],
+    "renderedEllipsoidHeightM": 470.43967119578,
+    "properties": {
+      "UUID": "65ED8FC1-F77E-49FB-93F4-1B077B34A046",
+      "EGID": 590663
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "CDC71B50-3C0F-4623-8FE4-7BF9E2BDA1C5",
+    "longitude": 8.179046077229264,
+    "latitude": 47.38719765729354,
+    "sourceEllipsoidHeightM": 468.58261765923027,
+    "sourceLn02M": 420.71759845966744,
+    "egid": 590712,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282416.9098542,
+      615507.1223983926,
+      4671360.8654426
+    ],
+    "renderedEllipsoidHeightM": 468.784698553072,
+    "properties": {
+      "UUID": "CDC71B50-3C0F-4623-8FE4-7BF9E2BDA1C5",
+      "EGID": 590712
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "58C35B1E-AC34-4E41-A57A-C00FE2D60089",
+    "longitude": 8.180535008557413,
+    "latitude": 47.38696093498924,
+    "sourceEllipsoidHeightM": 456.6829200248022,
+    "sourceLn02M": 408.8208000000014,
+    "egid": 263097904,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282412.108912107,
+      615620.0177245283,
+      4671334.284631039
+    ],
+    "renderedEllipsoidHeightM": 456.8804666142153,
+    "properties": {
+      "UUID": "58C35B1E-AC34-4E41-A57A-C00FE2D60089",
+      "EGID": 263097904
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "C01E29F1-A3E3-4430-BBBF-6E3F6A8D98F1",
+    "longitude": 8.180642805214713,
+    "latitude": 47.38745035939856,
+    "sourceEllipsoidHeightM": 473.87136396657064,
+    "sourceLn02M": 426.0089210861071,
+    "egid": 591889,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282382.836204734,
+      615624.0330201996,
+      4671383.785316931
+    ],
+    "renderedEllipsoidHeightM": 474.0799850112048,
+    "properties": {
+      "UUID": "C01E29F1-A3E3-4430-BBBF-6E3F6A8D98F1",
+      "EGID": 591889
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3E6C747E-8F15-4F53-891F-10A7BA37AEBA",
+    "longitude": 8.179827831775418,
+    "latitude": 47.38691016600232,
+    "sourceEllipsoidHeightM": 466.6725904013638,
+    "sourceLn02M": 418.80926657326785,
+    "egid": 590706,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282430.514591465,
+      615568.7152614646,
+      4671337.815803805
+    ],
+    "renderedEllipsoidHeightM": 466.8716861122602,
+    "properties": {
+      "UUID": "3E6C747E-8F15-4F53-891F-10A7BA37AEBA",
+      "EGID": 590706
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "DA2BF838-B3EB-4ACF-8A08-8842FB6891A9",
+    "longitude": 8.179804975863082,
+    "latitude": 47.38779101235689,
+    "sourceEllipsoidHeightM": 467.5172512361203,
+    "sourceLn02M": 419.65295538257715,
+    "egid": 3125778,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282359.9821961885,
+      615556.8331582365,
+      4671404.745568181
+    ],
+    "renderedEllipsoidHeightM": 467.7165703653166,
+    "properties": {
+      "UUID": "DA2BF838-B3EB-4ACF-8A08-8842FB6891A9",
+      "EGID": 3125778
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "60F687A7-86BD-4D1A-ACAB-ED2D584C28E1",
+    "longitude": 8.180398511552983,
+    "latitude": 47.387808027757835,
+    "sourceEllipsoidHeightM": 468.14125479518145,
+    "sourceLn02M": 420.27800000000576,
+    "egid": 190137691,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282352.646776606,
+      615601.0569498182,
+      4671406.48727116
+    ],
+    "renderedEllipsoidHeightM": 468.3427457185275,
+    "properties": {
+      "UUID": "60F687A7-86BD-4D1A-ACAB-ED2D584C28E1",
+      "EGID": 190137691
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "AA02EAB8-8FB9-4E1A-9D85-69D84BDDDACF",
+    "longitude": 8.181095276298164,
+    "latitude": 47.38707824292238,
+    "sourceEllipsoidHeightM": 475.53502171806605,
+    "sourceLn02M": 427.6737749999496,
+    "egid": 590660,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282409.219341312,
+      615662.3433891359,
+      4671356.987199991
+    ],
+    "renderedEllipsoidHeightM": 475.7295426218063,
+    "properties": {
+      "UUID": "AA02EAB8-8FB9-4E1A-9D85-69D84BDDDACF",
+      "EGID": 590660
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3805A7D5-4BA2-4668-B7B1-F357F7826FAC",
+    "longitude": 8.181157388002395,
+    "latitude": 47.38756087680631,
+    "sourceEllipsoidHeightM": 470.8228738213837,
+    "sourceLn02M": 422.961232004794,
+    "egid": 3125779,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282366.315613197,
+      615660.9135824506,
+      4671389.86442409
+    ],
+    "renderedEllipsoidHeightM": 471.0358120543425,
+    "properties": {
+      "UUID": "3805A7D5-4BA2-4668-B7B1-F357F7826FAC",
+      "EGID": 3125779
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "779480EE-686A-48DE-B0BA-4BBCC71A2559",
+    "longitude": 8.179291673190141,
+    "latitude": 47.387468193545196,
+    "sourceEllipsoidHeightM": 467.8134513275417,
+    "sourceLn02M": 419.94858219228365,
+    "egid": 590723,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282391.840542675,
+      615522.2547227738,
+      4671380.661010213
+    ],
+    "renderedEllipsoidHeightM": 468.0105202710178,
+    "properties": {
+      "UUID": "779480EE-686A-48DE-B0BA-4BBCC71A2559",
+      "EGID": 590723
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "E9F3467F-64B1-477B-B72D-DF4D53034BB3",
+    "longitude": 8.179462108984021,
+    "latitude": 47.38720874880326,
+    "sourceEllipsoidHeightM": 468.0252352266592,
+    "sourceLn02M": 420.16094475884853,
+    "egid": 591907,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282411.168569755,
+      615538.0347240459,
+      4671361.290171695
+    ],
+    "renderedEllipsoidHeightM": 468.22729984952286,
+    "properties": {
+      "UUID": "E9F3467F-64B1-477B-B72D-DF4D53034BB3",
+      "EGID": 591907
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BD192891-48A9-441B-8C58-48166E78DE6A",
+    "longitude": 8.180284263774467,
+    "latitude": 47.3867515688677,
+    "sourceEllipsoidHeightM": 469.2139182220551,
+    "sourceLn02M": 421.351572984241,
+    "egid": 590709,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282440.15908444,
+      615604.9214625767,
+      4671327.7469908055
+    ],
+    "renderedEllipsoidHeightM": 469.4128015015762,
+    "properties": {
+      "UUID": "BD192891-48A9-441B-8C58-48166E78DE6A",
+      "EGID": 590709
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4E93AC00-C213-40D1-85A4-1E8D8BBCDD34",
+    "longitude": 8.180262371228116,
+    "latitude": 47.3875198598541,
+    "sourceEllipsoidHeightM": 471.7227770562875,
+    "sourceLn02M": 423.8595830931297,
+    "egid": 591890,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282379.849846408,
+      615594.5818539753,
+      4671387.430580512
+    ],
+    "renderedEllipsoidHeightM": 471.9241931541026,
+    "properties": {
+      "UUID": "4E93AC00-C213-40D1-85A4-1E8D8BBCDD34",
+      "EGID": 591890
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "503DC869-37EF-44E7-B1F0-735080068673",
+    "longitude": 8.180368293218187,
+    "latitude": 47.38721976730187,
+    "sourceEllipsoidHeightM": 472.44377176920636,
+    "sourceLn02M": 424.58108266923455,
+    "egid": 590658,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282403.497046629,
+      615606.0615756555,
+      4671365.366649339
+    ],
+    "renderedEllipsoidHeightM": 472.6393480220966,
+    "properties": {
+      "UUID": "503DC869-37EF-44E7-B1F0-735080068673",
+      "EGID": 590658
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "68680886-586C-4748-83D1-F38B5E193C41",
+    "longitude": 8.178996081581769,
+    "latitude": 47.38693677317087,
+    "sourceEllipsoidHeightM": 466.3542686747402,
+    "sourceLn02M": 418.4894378735249,
+    "egid": 3125953,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282437.07995967,
+      615506.2074252069,
+      4671339.582397058
+    ],
+    "renderedEllipsoidHeightM": 466.5505392413934,
+    "properties": {
+      "UUID": "68680886-586C-4748-83D1-F38B5E193C41",
+      "EGID": 3125953
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "A9877472-0B94-4764-ADD8-AC30CD871585",
+    "longitude": 8.178910050270426,
+    "latitude": 47.38745245470364,
+    "sourceEllipsoidHeightM": 463.775793259307,
+    "sourceLn02M": 415.91026087590825,
+    "egid": 590722,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282394.511529348,
+      615493.5261758324,
+      4671376.507373756
+    ],
+    "renderedEllipsoidHeightM": 463.9764667323939,
+    "properties": {
+      "UUID": "A9877472-0B94-4764-ADD8-AC30CD871585",
+      "EGID": 590722
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "B74BDC2A-B43E-4659-8A6E-6E75C6BF8084",
+    "longitude": 8.179678213684747,
+    "latitude": 47.38811017525744,
+    "sourceEllipsoidHeightM": 462.92104848096403,
+    "sourceLn02M": 415.0561886894614,
+    "egid": 590718,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "no-matching-feature",
+    "reason": "identity-mismatch",
+    "properties": {
+      "UUID": "42DD7F46-9577-498F-804A-B3DC31B06809",
+      "EGID": 590718
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "EBBFB6D6-01C8-4111-8ADF-19E41CED0E73",
+    "longitude": 8.180896956965334,
+    "latitude": 47.38664512411809,
+    "sourceEllipsoidHeightM": 468.56964106941905,
+    "sourceLn02M": 420.70849608128106,
+    "egid": 590711,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282441.764032425,
+      615651.8929060485,
+      4671319.258256466
+    ],
+    "renderedEllipsoidHeightM": 468.76637418915277,
+    "properties": {
+      "UUID": "EBBFB6D6-01C8-4111-8ADF-19E41CED0E73",
+      "EGID": 590711
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "96F972F2-1640-42C7-A361-55EE31953874",
+    "longitude": 8.181447867902104,
+    "latitude": 47.38703926109916,
+    "sourceEllipsoidHeightM": 473.57125369772774,
+    "sourceLn02M": 425.7106750000113,
+    "egid": 590666,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "no-matching-feature",
+    "reason": "identity-mismatch",
+    "properties": {
+      "UUID": "AB3CAD9A-DF5E-429A-BE70-2410A3B4288A",
+      "EGID": 590666
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3BF38EE1-7CAC-4EBF-9E65-4FFBDD0A6CBD",
+    "longitude": 8.18111455998737,
+    "latitude": 47.38732283550226,
+    "sourceEllipsoidHeightM": 473.96411240912124,
+    "sourceLn02M": 426.102643691464,
+    "egid": 591879,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282388.158219349,
+      615660.7866148121,
+      4671374.2539598895
+    ],
+    "renderedEllipsoidHeightM": 474.17283923652764,
+    "properties": {
+      "UUID": "3BF38EE1-7CAC-4EBF-9E65-4FFBDD0A6CBD",
+      "EGID": 591879
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "8BC44A83-B198-4B0C-B1A1-35F288414C3C",
+    "longitude": 8.179452798721524,
+    "latitude": 47.387673772525446,
+    "sourceEllipsoidHeightM": 470.2879652410181,
+    "sourceLn02M": 422.4231653054523,
+    "egid": 590730,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282375.118455683,
+      615532.1427731861,
+      4671397.959249068
+    ],
+    "renderedEllipsoidHeightM": 470.4873344456537,
+    "properties": {
+      "UUID": "8BC44A83-B198-4B0C-B1A1-35F288414C3C",
+      "EGID": 590730
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "2CDFCAF8-BCA3-4BCA-98F9-8F031501AEAE",
+    "longitude": 8.179907290530993,
+    "latitude": 47.387572124138046,
+    "sourceEllipsoidHeightM": 467.12486296553783,
+    "sourceLn02M": 419.26098094656805,
+    "egid": 591895,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282376.347474527,
+      615566.9907084646,
+      4671387.977889052
+    ],
+    "renderedEllipsoidHeightM": 467.32196874885193,
+    "properties": {
+      "UUID": "2CDFCAF8-BCA3-4BCA-98F9-8F031501AEAE",
+      "EGID": 591895
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "166D7AB5-9483-4B67-A236-0BBAC907DC91",
+    "longitude": 8.179776265734116,
+    "latitude": 47.387143018882995,
+    "sourceEllipsoidHeightM": 455.96746176528626,
+    "sourceLn02M": 408.10379999999714,
+    "egid": 263097905,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282405.034807481,
+      615561.1189384483,
+      4671347.466235877
+    ],
+    "renderedEllipsoidHeightM": 456.16671386835964,
+    "properties": {
+      "UUID": "166D7AB5-9483-4B67-A236-0BBAC907DC91",
+      "EGID": 263097905
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "308AD259-21B6-46F1-93A0-7957A2C48C39",
+    "longitude": 8.180666982194024,
+    "latitude": 47.38799638327461,
+    "sourceEllipsoidHeightM": 467.06607374769544,
+    "sourceLn02M": 419.2030999999988,
+    "egid": 190180889,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282333.782628275,
+      615618.8255591624,
+      4671419.871385632
+    ],
+    "renderedEllipsoidHeightM": 467.2629428644699,
+    "properties": {
+      "UUID": "308AD259-21B6-46F1-93A0-7957A2C48C39",
+      "EGID": 190180889
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "9BDC5E61-9FFF-4465-BD6B-622A646B2A94",
+    "longitude": 8.180737255273018,
+    "latitude": 47.38711931341509,
+    "sourceEllipsoidHeightM": 475.73908274898895,
+    "sourceLn02M": 427.87715595618204,
+    "egid": 590670,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282409.879382912,
+      615635.125969164,
+      4671360.232163819
+    ],
+    "renderedEllipsoidHeightM": 475.9377894308961,
+    "properties": {
+      "UUID": "9BDC5E61-9FFF-4465-BD6B-622A646B2A94",
+      "EGID": 590670
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4F689562-BB07-4038-94FE-05C413EE45F5",
+    "longitude": 8.180077617283436,
+    "latitude": 47.3870314529375,
+    "sourceEllipsoidHeightM": 465.9391878938434,
+    "sourceLn02M": 418.07618012668763,
+    "egid": 11000674,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282417.516077853,
+      615585.9021200453,
+      4671346.406539747
+    ],
+    "renderedEllipsoidHeightM": 466.1385942215901,
+    "properties": {
+      "UUID": "4F689562-BB07-4038-94FE-05C413EE45F5",
+      "EGID": 11000674
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "30BBF9AA-A80C-4E9C-ACC9-A0992F98CABE",
+    "longitude": 8.180252798006135,
+    "latitude": 47.38804240629368,
+    "sourceEllipsoidHeightM": 454.7932699551678,
+    "sourceLn02M": 406.92950809532044,
+    "egid": 263097901,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282326.281139505,
+      615586.1510266782,
+      4671414.304227817
+    ],
+    "renderedEllipsoidHeightM": 454.99098953842457,
+    "properties": {
+      "UUID": "30BBF9AA-A80C-4E9C-ACC9-A0992F98CABE",
+      "EGID": 263097901
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "E40E71CB-CD99-41F2-BA9C-65A873150DE2",
+    "longitude": 8.179635285017886,
+    "latitude": 47.387370919089854,
+    "sourceEllipsoidHeightM": 472.2534424211509,
+    "sourceLn02M": 424.38928852442064,
+    "egid": 590652,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282399.004174851,
+      615549.4971957647,
+      4671376.606994724
+    ],
+    "renderedEllipsoidHeightM": 472.45181381865757,
+    "properties": {
+      "UUID": "E40E71CB-CD99-41F2-BA9C-65A873150DE2",
+      "EGID": 590652
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "9E210474-1607-4CF0-8C5C-E8BCE5A96B99",
+    "longitude": 8.18056358638165,
+    "latitude": 47.38673182803372,
+    "sourceEllipsoidHeightM": 471.5190869420823,
+    "sourceLn02M": 423.6572587270148,
+    "egid": 11000670,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282440.298536012,
+      615626.2502610399,
+      4671327.954017315
+    ],
+    "renderedEllipsoidHeightM": 471.7133766862263,
+    "properties": {
+      "UUID": "9E210474-1607-4CF0-8C5C-E8BCE5A96B99",
+      "EGID": 11000670
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BF2D4A86-57DC-4D84-BFBE-98349C153584",
+    "longitude": 8.17953239697078,
+    "latitude": 47.38702517537158,
+    "sourceEllipsoidHeightM": 461.68342161268265,
+    "sourceLn02M": 413.8194507251428,
+    "egid": 263097781,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282421.03390745,
+      615544.8147592229,
+      4671342.806091227
+    ],
+    "renderedEllipsoidHeightM": 461.88842473289253,
+    "properties": {
+      "UUID": "BF2D4A86-57DC-4D84-BFBE-98349C153584",
+      "EGID": 263097781
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4C501D81-8C09-4325-810A-DFA65E27A89D",
+    "longitude": 8.18088998701038,
+    "latitude": 47.38767638938191,
+    "sourceEllipsoidHeightM": 469.3142396952703,
+    "sourceLn02M": 421.4520000000048,
+    "egid": 190153473,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282358.817399046,
+      615639.4366320276,
+      4671397.444658066
+    ],
+    "renderedEllipsoidHeightM": 469.5204493806501,
+    "properties": {
+      "UUID": "4C501D81-8C09-4325-810A-DFA65E27A89D",
+      "EGID": 190153473
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "F1C80B0B-A3C5-4032-9A92-941235E817A7",
+    "longitude": 8.181193487726057,
+    "latitude": 47.3878444199964,
+    "sourceEllipsoidHeightM": 467.0479025392998,
+    "sourceLn02M": 419.18602811190567,
+    "egid": 263003846,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282340.4243074525,
+      615659.9451740801,
+      4671408.421760368
+    ],
+    "renderedEllipsoidHeightM": 467.2489183247935,
+    "properties": {
+      "UUID": "F1C80B0B-A3C5-4032-9A92-941235E817A7",
+      "EGID": 263003846
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0C3C5D50-9675-498B-BEF7-AA7113D9BD4F",
+    "longitude": 8.17934432141496,
+    "latitude": 47.38783812142752,
+    "sourceEllipsoidHeightM": 454.3974836864771,
+    "sourceLn02M": 406.53231597089217,
+    "egid": 263097740,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282352.322259135,
+      615520.590913218,
+      4671398.635097314
+    ],
+    "renderedEllipsoidHeightM": 454.5952278223062,
+    "properties": {
+      "UUID": "0C3C5D50-9675-498B-BEF7-AA7113D9BD4F",
+      "EGID": 263097740
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3E9AB9D4-45C8-4A07-B840-A10A46DBEBE0",
+    "longitude": 8.179576258272999,
+    "latitude": 47.387878480115575,
+    "sourceEllipsoidHeightM": 464.5614506081178,
+    "sourceLn02M": 416.69665404827657,
+    "egid": 590735,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282353.375402261,
+      615538.435665147,
+      4671409.156006106
+    ],
+    "renderedEllipsoidHeightM": 464.76276704490283,
+    "properties": {
+      "UUID": "3E9AB9D4-45C8-4A07-B840-A10A46DBEBE0",
+      "EGID": 590735
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "FE091C48-69A5-4109-92C5-293AF89B5350",
+    "longitude": 8.18090784707088,
+    "latitude": 47.387389626407796,
+    "sourceEllipsoidHeightM": 475.8401549201063,
+    "sourceLn02M": 427.97824800081503,
+    "egid": 3126009,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282386.2279247455,
+      615644.739698275,
+      4671380.663626955
+    ],
+    "renderedEllipsoidHeightM": 476.05042416688474,
+    "properties": {
+      "UUID": "FE091C48-69A5-4109-92C5-293AF89B5350",
+      "EGID": 3126009
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "2B43F358-BBDA-4477-839A-A82F6CB1AE2C",
+    "longitude": 8.179137457737664,
+    "latitude": 47.38759686196229,
+    "sourceEllipsoidHeightM": 454.84208059765797,
+    "sourceLn02M": 406.97680000000406,
+    "egid": 263035286,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282374.384179955,
+      615507.9812428465,
+      4671380.801883828
+    ],
+    "renderedEllipsoidHeightM": 455.0409799649375,
+    "properties": {
+      "UUID": "2B43F358-BBDA-4477-839A-A82F6CB1AE2C",
+      "EGID": 263035286
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "B42021FD-0860-42D9-9060-D0360B4C73EA",
+    "longitude": 8.18127385308282,
+    "latitude": 47.38742487553328,
+    "sourceEllipsoidHeightM": 466.6934918588351,
+    "sourceLn02M": 418.8322000000044,
+    "egid": 3125781,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282373.313519639,
+      615670.8043435714,
+      4671376.588957672
+    ],
+    "renderedEllipsoidHeightM": 466.90829187511576,
+    "properties": {
+      "UUID": "B42021FD-0860-42D9-9060-D0360B4C73EA",
+      "EGID": 3125781
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4562BAA8-EEC5-46C4-872F-DA19899DC0EA",
+    "longitude": 8.181465319170986,
+    "latitude": 47.387180945176176,
+    "sourceEllipsoidHeightM": 475.596847444616,
+    "sourceLn02M": 427.7361516794161,
+    "egid": 590664,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282396.9662118405,
+      615688.8111998442,
+      4671364.764004191
+    ],
+    "renderedEllipsoidHeightM": 475.7914842461663,
+    "properties": {
+      "UUID": "4562BAA8-EEC5-46C4-872F-DA19899DC0EA",
+      "EGID": 590664
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "824BF3C6-E60E-479F-A467-A22CF68BA434",
+    "longitude": 8.18020328202622,
+    "latitude": 47.38785305263736,
+    "sourceEllipsoidHeightM": 467.64465062320403,
+    "sourceLn02M": 419.7810000000027,
+    "egid": 190137689,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282350.759351284,
+      615585.8924246165,
+      4671409.505211407
+    ],
+    "renderedEllipsoidHeightM": 467.83810343697525,
+    "properties": {
+      "UUID": "824BF3C6-E60E-479F-A467-A22CF68BA434",
+      "EGID": 190137689
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D4D42E1E-FA1C-4477-A7E6-E598CF9A965C",
+    "longitude": 8.17973767298497,
+    "latitude": 47.3876353685565,
+    "sourceEllipsoidHeightM": 464.594465187122,
+    "sourceLn02M": 416.73021390397355,
+    "egid": 591900,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282371.351422334,
+      615553.3331467628,
+      4671390.876387259
+    ],
+    "renderedEllipsoidHeightM": 464.79141256862886,
+    "properties": {
+      "UUID": "D4D42E1E-FA1C-4477-A7E6-E598CF9A965C",
+      "EGID": 591900
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0FCA4EF3-1488-491C-AB87-3F3C69AE6B07",
+    "longitude": 8.17936203542985,
+    "latitude": 47.387096642843524,
+    "sourceEllipsoidHeightM": 469.4766155726084,
+    "sourceLn02M": 421.61226587669427,
+    "egid": 591817,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282422.291933016,
+      615531.9992904969,
+      4671353.9143885765
+    ],
+    "renderedEllipsoidHeightM": 469.6721284187328,
+    "properties": {
+      "UUID": "0FCA4EF3-1488-491C-AB87-3F3C69AE6B07",
+      "EGID": 591817
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "DC7163AB-7750-49CD-983B-6B59DC16E9F5",
+    "longitude": 8.179827700599528,
+    "latitude": 47.387363559067424,
+    "sourceEllipsoidHeightM": 467.50891096863023,
+    "sourceLn02M": 419.645107571759,
+    "egid": 590653,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282394.355458532,
+      615563.5076381712,
+      4671372.563333804
+    ],
+    "renderedEllipsoidHeightM": 467.71015129637635,
+    "properties": {
+      "UUID": "DC7163AB-7750-49CD-983B-6B59DC16E9F5",
+      "EGID": 590653
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "45AEC814-986C-41C4-BADA-DFEE41EB5716",
+    "longitude": 8.178906302675763,
+    "latitude": 47.38732353222777,
+    "sourceEllipsoidHeightM": 465.8042131759514,
+    "sourceLn02M": 417.93881127592573,
+    "egid": 590720,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282406.353588053,
+      615494.9423041167,
+      4671368.295608844
+    ],
+    "renderedEllipsoidHeightM": 466.00540818924327,
+    "properties": {
+      "UUID": "45AEC814-986C-41C4-BADA-DFEE41EB5716",
+      "EGID": 590720
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BE7A76EF-140E-48AF-9FD8-2497C3E67168",
+    "longitude": 8.180127419919547,
+    "latitude": 47.38647156863861,
+    "sourceEllipsoidHeightM": 465.2372034810531,
+    "sourceLn02M": 417.3748749999873,
+    "egid": 590738,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282461.858683901,
+      615596.0755682902,
+      4671303.743589819
+    ],
+    "renderedEllipsoidHeightM": 465.4377830658416,
+    "properties": {
+      "UUID": "BE7A76EF-140E-48AF-9FD8-2497C3E67168",
+      "EGID": 590738
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "41170A02-8B0C-4B99-88B8-C782563E5D72",
+    "longitude": 8.180087020156323,
+    "latitude": 47.38756968185281,
+    "sourceEllipsoidHeightM": 472.57594892396594,
+    "sourceLn02M": 424.7123898679142,
+    "egid": 591894,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282378.266867389,
+      615580.9774601499,
+      4671391.805247638
+    ],
+    "renderedEllipsoidHeightM": 472.77234706022176,
+    "properties": {
+      "UUID": "41170A02-8B0C-4B99-88B8-C782563E5D72",
+      "EGID": 591894
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "1D2CC6B3-09D4-4671-A03F-8DBD6307A705",
+    "longitude": 8.179257381518406,
+    "latitude": 47.38735348420599,
+    "sourceEllipsoidHeightM": 466.5942181508932,
+    "sourceLn02M": 418.729409660458,
+    "egid": 590719,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282400.684383085,
+      615520.9098991475,
+      4671371.130459746
+    ],
+    "renderedEllipsoidHeightM": 466.793696150084,
+    "properties": {
+      "UUID": "1D2CC6B3-09D4-4671-A03F-8DBD6307A705",
+      "EGID": 590719
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "591F2CA7-4714-44DB-AEA8-512C04F6160A",
+    "longitude": 8.179091188556276,
+    "latitude": 47.3868425923504,
+    "sourceEllipsoidHeightM": 463.89202472356396,
+    "sourceLn02M": 416.02746309428034,
+    "egid": 590736,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282442.04020446,
+      615514.1757531416,
+      4671330.684858503
+    ],
+    "renderedEllipsoidHeightM": 464.0941289679128,
+    "properties": {
+      "UUID": "591F2CA7-4714-44DB-AEA8-512C04F6160A",
+      "EGID": 590736
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "F8C7574C-86E9-4809-AFEF-8FFC25054CE2",
+    "longitude": 8.179375955717017,
+    "latitude": 47.38757397970237,
+    "sourceEllipsoidHeightM": 471.5107061424286,
+    "sourceLn02M": 423.6458749998275,
+    "egid": 590729,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "no-matching-feature",
+    "reason": "identity-mismatch",
+    "properties": {
+      "UUID": "6BEC6F7B-F79E-490D-AF8D-973A25BD39D1",
+      "EGID": 590729
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "42CD6E6B-B3E4-448D-AEEE-1DCFA9FC1F38",
+    "longitude": 8.17897679364446,
+    "latitude": 47.38758709494238,
+    "sourceEllipsoidHeightM": 463.5535343197321,
+    "sourceLn02M": 415.6879776800741,
+    "egid": 590724,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "no-matching-feature",
+    "reason": "identity-mismatch",
+    "properties": {
+      "UUID": "EA95A4E3-99B7-48B6-B05C-7D4D5A421C84",
+      "EGID": 590724
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "585C637C-C3D4-4653-93F1-E3CECFA6427D",
+    "longitude": 8.180936476853262,
+    "latitude": 47.38708551870826,
+    "sourceEllipsoidHeightM": 476.0873114806467,
+    "sourceLn02M": 428.22577462220414,
+    "egid": 590669,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282410.704399392,
+      615650.4425647036,
+      4671357.939057625
+    ],
+    "renderedEllipsoidHeightM": 476.2787017702894,
+    "properties": {
+      "UUID": "585C637C-C3D4-4653-93F1-E3CECFA6427D",
+      "EGID": 590669
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "290CD18E-CBAB-4ADF-9099-170D93DB3263",
+    "longitude": 8.179500879552748,
+    "latitude": 47.387785096478105,
+    "sourceEllipsoidHeightM": 469.5944551872052,
+    "sourceLn02M": 421.729623038257,
+    "egid": 590733,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282365.121013178,
+      615534.3736515496,
+      4671405.829655967
+    ],
+    "renderedEllipsoidHeightM": 469.79471614497334,
+    "properties": {
+      "UUID": "290CD18E-CBAB-4ADF-9099-170D93DB3263",
+      "EGID": 590733
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "FC8A3180-AC41-4658-8A22-697211129FCA",
+    "longitude": 8.18009182504036,
+    "latitude": 47.387137424883946,
+    "sourceEllipsoidHeightM": 458.8231864184728,
+    "sourceLn02M": 410.9600920897639,
+    "egid": 263097903,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282404.012103212,
+      615585.0448199237,
+      4671349.147599848
+    ],
+    "renderedEllipsoidHeightM": 459.0235404452412,
+    "properties": {
+      "UUID": "FC8A3180-AC41-4658-8A22-697211129FCA",
+      "EGID": 263097903
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "AAF293D4-3CCD-4C84-BE80-A662E3073266",
+    "longitude": 8.181051646193099,
+    "latitude": 47.38763774918857,
+    "sourceEllipsoidHeightM": 469.45691089167696,
+    "sourceLn02M": 421.5950000000012,
+    "egid": 263005084,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282360.304981753,
+      615651.9828266905,
+      4671394.640205312
+    ],
+    "renderedEllipsoidHeightM": 469.6621318987593,
+    "properties": {
+      "UUID": "AAF293D4-3CCD-4C84-BE80-A662E3073266",
+      "EGID": 263005084
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "1BDBF781-21B5-4BE3-B7C5-C35A6619ED5B",
+    "longitude": 8.17997491338314,
+    "latitude": 47.38688102047489,
+    "sourceEllipsoidHeightM": 468.2898254366909,
+    "sourceLn02M": 420.42679387193294,
+    "egid": 590707,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282432.380917226,
+      615580.2039329017,
+      4671336.814296871
+    ],
+    "renderedEllipsoidHeightM": 468.4920801826266,
+    "properties": {
+      "UUID": "1BDBF781-21B5-4BE3-B7C5-C35A6619ED5B",
+      "EGID": 590707
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "8AAD553D-9905-432F-B6AC-E47CE9408ECA",
+    "longitude": 8.179922175072218,
+    "latitude": 47.38717047972598,
+    "sourceEllipsoidHeightM": 458.06813188764073,
+    "sourceLn02M": 410.2047007526032,
+    "egid": 263097902,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282402.65219643,
+      615571.9073488343,
+      4671351.08094105
+    ],
+    "renderedEllipsoidHeightM": 458.2694724165831,
+    "properties": {
+      "UUID": "8AAD553D-9905-432F-B6AC-E47CE9408ECA",
+      "EGID": 263097902
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "EFFF46D0-6973-4096-8ECF-1FEE38517D9C",
+    "longitude": 8.179866096599032,
+    "latitude": 47.387883157319465,
+    "sourceEllipsoidHeightM": 468.4777310396878,
+    "sourceLn02M": 420.61344684507753,
+    "egid": 590689,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "observed",
+    "ecef": [
+      4282352.506875849,
+      615560.4212607237,
+      4671412.389934953
+    ],
+    "renderedEllipsoidHeightM": 468.67856102146504,
+    "properties": {
+      "UUID": "EFFF46D0-6973-4096-8ECF-1FEE38517D9C",
+      "EGID": 590689
+    }
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D8F49871-DC10-47DD-B5A8-0706CC906791",
+    "longitude": 8.180405609977234,
+    "latitude": 47.38753816197018,
+    "sourceEllipsoidHeightM": 470.40113492751584,
+    "sourceLn02M": 422.5381769743881,
+    "egid": 590696,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "status": "no-matching-feature",
+    "reason": "identity-mismatch",
+    "properties": {
+      "UUID": "962F8ABF-6157-422E-959A-97183D13DC9D",
+      "EGID": 590704
+    }
+  }
+]

@@ -10,7 +10,7 @@ const matrix=A.modelMatrix(C,pose);
 const geo=(x,y,z)=>{const p=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(matrix,new C.Cartesian3(x,y,z),new C.Cartesian3()));return {longitude:C.Math.toDegrees(p.longitude),latitude:C.Math.toDegrees(p.latitude),height:p.height};};
 const building=(id,x,y,material='unknown')=>({id,footprint:[[x,y],[x+10,y],[x+10,y+10],[x,y+10]],baseM:0,roofM:20,material});
 const region=(buildings=[],extra={})=>({schemaVersion:1,frame:'WGS84_ENU_METRES',anchor:{longitude:pose.longitude,latitude:pose.latitude,heightM:pose.ellipsoidHeightM},source:{dataset:'Synthetic RF test',edition:'1',attribution:'FPVManager',license:'CC0',horizontalReference:'EPSG:4979',verticalReference:'WGS84 ellipsoid'},coverage:[-500,-500,500,500],coverageComplete:true,noData:[],buildings,...extra});
-const budget=()=>({nodes:8192,triangles:4096,deadline:performance.now()+1000});
+const budget=()=>({nodes:8192,triangles:4096,deadline:6,clock:()=>0});
 const ray=[geo(-100,0,10),geo(100,0,10)];
 async function ready(input){const s=Collision.createBuildingRf();await s.install(input);s.configure(true);return s;}
 async function query(s,a=ray[0],b=ray[1],f=868,r=0,overlap=[]){await s.warm(a,b,f,r);return s.trace(a,b,f,r,budget(),overlap);}
@@ -51,7 +51,7 @@ test('station-local LRU reuse, bounded pending admission and dense work limits',
 });
 test('real scenery manager live and route path share geometry, camera independent, off restores exact prior result',async()=>{
  const viewer={scene:{primitives:{add:x=>x,remove:()=>true},preUpdate:new C.Event(),requestRender(){}},cesiumWidget:{creditDisplay:{addStaticCredit(){},removeStaticCredit(){}}}};
- const m=Manager.create(C,viewer,{fetchCatalog:async()=>({schemaVersion:1,sceneries:[]}),position:()=>geo(4000,4000,200)});
+ const m=Manager.create(C,viewer,{rfClock:()=>0,fetchCatalog:async()=>({schemaVersion:1,sceneries:[]}),position:()=>geo(4000,4000,200)});
  try{await m.initialize();const original=m.radioPath(...ray,868,0);await m.installBuildingRf(region([building('a',0,-5)]));assert.equal(m.radioPath(...ray,868,0).buildingRf,undefined);
  m.configureBuildingRf(true);const batch=await m.radioPaths({pilot:ray[0],rays:[ray[1]],frequencyMhz:868,fraction:0});assert.equal(batch.paths[0].complete,true);assert.equal(batch.paths[0].buildingRf.obstructions,2);
  const live=m.radioPath(...ray,868,0);assert.equal(live.lossDb,batch.paths[0].lossDb);assert.equal(live.obstructions,2);
@@ -67,4 +67,12 @@ test('regional converter fixture installs in the actual RF runtime',async()=>{
  const b=input.buildings[0], y=b.footprint.reduce((sum,p)=>sum+p[1],0)/b.footprint.length;
  const result=await query(s,geo(-40,y,5),geo(40,y,5));assert.equal(result.complete,true);assert.ok(result.crossings.length>=2);
  const outside=await query(s,geo(-100,y,5),geo(40,y,5));assert.equal(outside.complete,false);
+});
+
+test('building RF respects the injected deadline and recovers without clearing cached geometry',async()=>{
+ const s=await ready(region([building('a',0,-5)]));await s.warm(...ray,868,0);
+ const expired=s.trace(...ray,868,0,{nodes:8192,triangles:4096,deadline:6,clock:()=>7});
+ assert.equal(expired.complete,false);assert.match(expired.reason,/work limit/);
+ assert.equal(expired.crossings.length,0);
+ const recovered=s.trace(...ray,868,0,budget());assert.equal(recovered.complete,true);assert.equal(recovered.crossings.length,2);
 });

@@ -25,10 +25,12 @@ class VerticalReferenceTest(unittest.TestCase):
 
     def test_json_bom(self):
         sys.path.insert(0,str(ROOT/'tool/scenery/conversion'))
-        import regional
+        from json_input import read_json
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'recipe.json'
             for encoding in ('utf-8','utf-8-sig'):
                 path.write_text('{"attribution":"©swisstopo"}',encoding=encoding)
-                self.assertEqual(regional.read_json(path)['attribution'],'©swisstopo')
+                self.assertEqual(read_json(path)['attribution'],'©swisstopo')
+            with self.assertRaisesRegex(ValueError, 'exceeds limit'):
+                read_json(path, limit=1)

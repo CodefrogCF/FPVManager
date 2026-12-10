@@ -97,7 +97,7 @@ test('survey collider and RF obstruction use the same fixed frame after provider
     const rays=fixture.cases[1].rays.map(ray=>ray.map(([longitude,latitude,height])=>({longitude,latitude,height})));
     let provider={},regional=false,stable=true;const models=[];
     const viewer={scene:{primitives:{add:m=>models.push(m),remove:m=>models.splice(models.indexOf(m),1)},preUpdate:new C.Event(),requestRender(){}},cesiumWidget:{creditDisplay:{addStaticCredit(){},removeStaticCredit(){}}}};
-    const manager=Manager.create(C,viewer,{fetchCatalog:async()=>catalog(a),position:()=>({...anchor,height:anchor.heightM+20}),terrainKey:()=>provider,regionalHeightMode:()=>regional,terrainStable:()=>stable,
+    const manager=Manager.create(C,viewer,{fetchCatalog:async()=>catalog(a),rfClock:()=>0,position:()=>({...anchor,height:anchor.heightM+20}),terrainKey:()=>provider,regionalHeightMode:()=>regional,terrainStable:()=>stable,
         modelFactory:async()=>({ready:true,destroy(){}}),collisionFactory:async()=>mesh});
     try{
         await manager.initialize();await flush();manager.tick(true);await flush();manager.tick(true);
@@ -110,8 +110,8 @@ test('survey collider and RF obstruction use the same fixed frame after provider
             assert.equal(manager.snapshot()[0].collisionReady,true);
             assert.ok(manager.collision(...rays[0]));assert.equal(manager.collision(...rays[1]),false);
             const blocked=manager.radioPath(...rays[0],5800,0),open=manager.radioPath(...rays[1],5800,0);
-            assert.equal(blocked.complete,true);assert.ok(blocked.obstructions>0);
-            assert.equal(open.complete,true);assert.equal(open.obstructions,0);
+            assert.equal(blocked.complete,true,JSON.stringify(blocked));assert.ok(blocked.obstructions>0);
+            assert.equal(open.complete,true,JSON.stringify(open));assert.equal(open.obstructions,0);
         }
     }finally{manager.dispose();}
 });

@@ -40,3 +40,33 @@ test('index rejects malformed tile references before allowing discovery',async()
     const local=index.create({fetcher:async()=>response({...generated,tiles:{'9:4':[200]}})});
     await assert.rejects(()=>local.query([8.1,46.6,8.11,46.61]),/Invalid tile lookup/);
 });
+
+test('v2 catalogue preserves dimensions and suppresses closed geometry for covered ways',async()=>{
+    const doc={...generated,classificationPolicy:'classified-cross-sections-v2',routeAttributes:{
+        '123':{highway:'primary',tunnel:'yes','maxwidth:physical':'8 m','maxheight:physical':'4.8 m',width:'9',maxheight:'4'},
+        '124':{railway:'rail',covered:'yes'}}};
+    const local=index.create({fetcher:async()=>response(doc)});
+    const result=await local.query([8.29,46.58,8.34,46.62]);
+    const a=result.routes.find(r=>r.id==='osm:123:0'),b=result.routes.find(r=>r.id==='osm:124:0');
+    assert.equal(a.widthMeters,8);assert.equal(a.heightMeters,4.8);assert.equal(a.dimensionSources.heightQuality,'physical-tag');
+    assert.equal(b.generationAllowed,false);
+    assert.throws(()=>index.verify({...doc,routeAttributes:{'123':doc.routeAttributes['123']}}),/Missing per-way/);
+    const legacy=index.create({fetcher:async()=>response({...generated,classificationPolicy:'exclude-building-passages-v1'})});
+    const old=(await legacy.query([8.29,46.58,8.34,46.62])).routes;
+    assert.equal(old.find(r=>r.id==='osm:124:0').generationAllowed,false);
+    assert.equal(old.find(r=>r.id==='osm:123:0').legacyAttributesMissing,true);
+});
+test('tagged clearances retain quality, physical dimensions outside bounds are not silently narrowed',()=>{
+    for(const tags of [{tunnel:'building_passage'},{covered:'arcade'},{covered:'colonnade'},{tunnel:'culvert'},{highway:'corridor',tunnel:'yes'}])
+        assert.equal(index.routeMetadata({highway:'footway',...tags}),null);
+    const a=index.routeMetadata({highway:'footway',tunnel:'yes',layer:'-1',maxheight:'250 cm',width:'2,4 m'});
+    assert.equal(a.heightMeters,2.5);assert.equal(a.widthMeters,2.4);assert.equal(a.explicitlySubsurface,false);
+    assert.equal(a.dimensionSources.heightQuality,'legal-clearance-estimate');assert.equal(a.profile,'rectangular');
+    assert.equal(index.routeMetadata({highway:'primary',tunnel:'yes','maxwidth:physical':'20'}).generationAllowed,false);
+    assert.equal(index.metres('14 ft'),4.2672);assert.equal(index.metres('3;4'),null);
+    assert.ok(Math.abs(index.metres(`8' 6"`)-2.5908)<1e-9);
+});
+test('official road width classes are estimates, not surveyed clearances',()=>{
+    const a=T.parseIdentify({results:[{featureId:'1',geometry:{type:'LineString',coordinates:[[8.1,46.6],[8.11,46.6]]},properties:{KUNSTBAUTE:1000,OBJEKTART:9}}]}).routes[0];
+    assert.equal(a.widthMeters,7.205);assert.equal(a.dimensionSources.widthQuality,'road-width-class');
+});

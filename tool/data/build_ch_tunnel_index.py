@@ -34,13 +34,18 @@ WEST, SOUTH, STEP = 5.8, 45.6, .25
 BOUNDS = (5.6, 45.4, 11.0, 48.0)
 MAX_POINTS_PER_PART = 512
 OUTPUT = Path(__file__).resolve().parents[2] / 'web/data/tunnels/ch_tunnels_v1.json'
-CLASSIFICATION_POLICY = 'exclude-building-passages-v1'
+CLASSIFICATION_POLICY = 'classified-cross-sections-v2'
+ATTRIBUTE_KEYS = ('highway', 'railway', 'tunnel', 'covered', 'indoor', 'location', 'layer',
+                  'width', 'maxwidth:physical', 'maxheight:physical', 'maxwidth', 'maxheight',
+                  'lanes', 'tracks', 'tunnel:shape')
 
 
 def building_passage(tags: dict[str, str]):
     # Only the explicit OSM building-passage type is unambiguous.
     # Indoor alone can also describe underground pedestrian infrastructure.
-    return tags.get('tunnel', '').strip().lower() == 'building_passage'
+    return (tags.get('tunnel', '').strip().lower() == 'building_passage'
+            or tags.get('covered', '').strip().lower() in ('arcade', 'colonnade')
+            or tags.get('highway', '').strip().lower() == 'corridor')
 
 
 def classified(tags: dict[str, str]):
@@ -53,7 +58,9 @@ def classified(tags: dict[str, str]):
     # Covered passages and avalanche galleries are not necessarily below
     # terrain. Treating them as underground bores caused their 3D geometry to
     # fail the roof-under-terrain test and silently disappear.
-    if tunnel == 'avalanche_protector' or tags.get('covered', '').strip().lower() in ('yes', 'arcade', 'colonnade'):
+    if tunnel in ('culvert', 'building_passage'):
+        return None
+    if tunnel == 'avalanche_protector' or tags.get('covered', '').strip().lower() == 'yes':
         return ('underpass', transport)
     return None
 
@@ -189,6 +196,7 @@ def index_from_ways(ways, snapshot_date_utc):
     entries = []
     tiles = defaultdict(set)
     seen = set()
+    attributes = {}
     skipped = 0
     for row in ways:
         way_id, tags, coordinates = row[:3]
@@ -201,6 +209,7 @@ def index_from_ways(ways, snapshot_date_utc):
             skipped += 1
             continue
         kind, transport = recognized
+        attributes[str(way_id)] = {key: str(tags[key])[:80] for key in ATTRIBUTE_KEYS if key in tags}
         name = str(tags.get('name', '')).strip()[:120] or f'{transport.title()} {kind}'
         for i, chunk in enumerate(parts(coordinates)):
             if (way_id, i) in seen:
@@ -239,7 +248,7 @@ def index_from_ways(ways, snapshot_date_utc):
              'source': SOURCE_LABEL, 'snapshotDateUtc': snapshot_date_utc,
              'classificationPolicy': CLASSIFICATION_POLICY,
              'license': 'ODbL-1.0', 'attribution': '© OpenStreetMap contributors; extract © Geofabrik',
-             'routes': entries, 'tiles': {k: sorted(v) for k, v in sorted(tiles.items())}}
+             'routes': entries, 'routeAttributes': attributes, 'tiles': {k: sorted(v) for k, v in sorted(tiles.items())}}
     return index, skipped
 
 
@@ -435,8 +444,8 @@ def main():
             doc = json.loads(args.output.read_text(encoding='utf-8'))
             if doc.get('schemaVersion') != 1 or doc.get('generated') is not True or not doc.get('routes'):
                 raise RuntimeError('Only the ungenerated placeholder is bundled; generate the Swiss tunnel index first.')
-            if doc.get('classificationPolicy') != CLASSIFICATION_POLICY:
-                raise RuntimeError('Legacy catalogue lacks building-passage exclusion; rebuild from original PBF with --download or --pbf.')
+            if doc.get('classificationPolicy') != CLASSIFICATION_POLICY or not isinstance(doc.get('routeAttributes'), dict) or any(str(r[0]) not in doc['routeAttributes'] for r in doc['routes']):
+                raise RuntimeError('Legacy catalogue lacks classified cross-section attributes; rebuild from original PBF with --download or --pbf.')
             print(f'Bundled tunnel index verified: {len(doc["routes"]):,} route parts, {args.output.stat().st_size:,} bytes')
             return
         if args.download:

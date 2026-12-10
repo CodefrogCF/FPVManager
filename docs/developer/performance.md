@@ -28,6 +28,13 @@ Use `benchmark_live_rf_reliability.cjs` and `compare_live_rf_motion.cjs` under
 by each script. Never compare different route/speed/provider fixtures as a
 controlled before/after measurement.
 
+The environmental wind regression reports both elapsed and process CPU time
+for 30,000 deterministic samples. Its 3-second guard applies to CPU time, not
+scheduler delays during parallel test runs. For elapsed throughput on a named
+machine, run `node tool/benchmarks/benchmark_environment_wind.cjs` in isolation.
+The real Cesium bridge chunk smoke test uses mapped pier heights with no native
+deck tileset; separate bridge support tests cover native deck sampling.
+
 ## Collect device evidence
 
 Use a Flutter profile build on the target Android/Windows/browser device. Record
@@ -844,3 +851,11 @@ exports stay local. Report failed and unrun tests as such.
 The optional `materials` and `detail` presets extend the existing Swiss building shader. The default `legacy` keeps the previous workload. No new draw calls, tile requests, geometry or textures are introduced. The source preset and Performance/Compatibility profiles bypass procedural modulation. Detail is enabled only in Quality, fades from 45 to 110 m eye distance, and is antialiased using derivatives. Spatial colours use a fixed Swiss metric basis rather than tile-local coordinates; this is a smooth synthetic spatial field, not a stable per-building identifier. LOD geometry changes may still move the surface samples. No semantic or orthophoto inference is claimed. Textured/vertex-coloured surfaces bypass modulation. Tunnel clipping is composed independently.
 
 For device evaluation, repeat the same urban route with the same physics frequency, map layers, render resolution, camera path and cache warmup using Source, Legacy, Materials and Materials & details. Capture median FPS, frame p95, CPU scene and GPU render time, actual appearance preset, and collision/RF validity. Run at least three counterbalanced repetitions for each profile on S22, S25 Ultra and desktop. Compare against the retained v0.20.0 reference where settings and route are comparable; otherwise use a new controlled legacy baseline. Do not claim a mobile budget pass until device results are available. Inspect roof/facade transitions, textures, reloads and near/far fades visually.
+
+### Vertical reference microbenchmark
+
+Run `node tool/benchmarks/benchmark_vertical_reference.cjs` to measure
+shared Swiss grid interpolation and processing of 100 synthetic local
+instanced-content headers. Record device/Node version separately when
+comparing runs. This CPU benchmark is not a live rendering, RF or physics
+benchmark and does not qualify additional geographic providers.

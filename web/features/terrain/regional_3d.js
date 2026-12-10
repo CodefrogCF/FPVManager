@@ -1,6 +1,7 @@
 // Experimental BKG live service. Never passed to the project's offline cache.
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVRegional3D=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    const Vertical=typeof module==='object'&&module.exports?require('../../core/vertical_reference.js'):globalThis.FPVVerticalReference;
     const terrainUrl='https://sgx.geodatenzentrum.de/gdz_basemapde_3d_gelaende/dgm5_4326_mesh/';
     const buildingsUrl='https://sgx.geodatenzentrum.de/gdz_basemapde_3d_gebaeude/lod2_4326_dgm5.json';
     // The standalone alignment workbench uses a flat ellipsoid.
@@ -127,7 +128,7 @@
         function destroy(x){if(!x.isDestroyed?.())x.destroy?.();}
         function load(){pending=true;const rev=++revision;onStatus('loading');timer=setTimer(()=>{if(rev===revision){remove();failed=true;onStatus('error');}},timeoutMs);
             Promise.resolve().then(loadTiles).then(x=>{if(disposed||rev!==revision){destroy(x);return;}clearTimer(timer);timer=null;pending=false;
-                try{x.enableCollision=false;viewer.scene.primitives.add(x);tiles=x;credit=new C.Credit(creditHtml(),true);display?.addStaticCredit(credit);onStatus('ready');syncCuts();viewer.scene.requestRender?.();}
+                try{x.enableCollision=false;x.fpvVerticalReference=Vertical?.describe("bkgBuildings");viewer.scene.primitives.add(x);tiles=x;credit=new C.Credit(creditHtml(),true);display?.addStaticCredit(credit);onStatus('ready');syncCuts();viewer.scene.requestRender?.();}
                 catch(e){if(tiles===x)remove();else destroy(x);failed=true;onStatus('error');}
             }).catch(()=>{if(!disposed&&rev===revision){clearTimer(timer);timer=null;pending=false;failed=true;onStatus('error');}});
         }
@@ -141,7 +142,7 @@
             if(!show){if(tiles||pending)remove();failed=false;return;}if(!tiles&&!pending&&!failed)load();
         }
         const off=viewer.scene.preUpdate.addEventListener(()=>tick());
-        return {tick,buildingTileset:()=>tiles,region:()=>region,terrainMaskActive(polygon){
+        return {tick,buildingTileset:()=>tiles,verticalObservation:()=>Vertical?.tilesetObservation(C,tiles),probeVerticalSurface:control=>Vertical.probeStreamedSurface(C,viewer.scene,tiles,control),region:()=>region,terrainMaskActive(polygon){
             // Never bypass terrain unless the clipping collection is ours and still applied.
             if(!terrainCut||!region||!online()||!terrainReady()||viewer.scene.globe.clippingPolygons!==terrainCut.collection||terrainCut.collection.enabled===false||!C.ClippingPolygonCollection?.isSupported?.(viewer.scene)||viewer.scene.globe.material||viewer.scene.globe.clippingPlanes?.length)return false;
             return terrainCut.regionKeys.has(JSON.stringify(polygon));

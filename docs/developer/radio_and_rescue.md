@@ -180,8 +180,10 @@ height-reference restrictions (including the BKG beta gate) still apply.
 ### Bounded work and benchmark
 
 One band query shares a maximum of 8192 BVH nodes, 4096 triangles and 128 raw
-crossings with a 6 ms cooperative deadline. This is a soft CPU deadline,
-not a real-time guarantee. Exhaustion produces an incomplete result; no new
+crossings with a 6 ms cooperative deadline. This is a soft monotonic wall-clock deadline,
+not a real-time guarantee. Scheduler delays count against it. Geometry
+regression tests inject a deterministic clock; separate tests advance it past
+the deadline and verify that the next observation recovers. Exhaustion produces an incomplete result; no new
 mesh copies, GPU readbacks or network requests are made for RF. The existing
 live sampling intervals and fixed-step physics clock are unchanged.
 

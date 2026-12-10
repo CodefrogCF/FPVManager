@@ -123,7 +123,9 @@ test('mapped bridge:support positions take precedence over guessed spacing and e
     assert.equal(stations[0].longitude,p[0]);assert.equal(stations[0].mapped,true);
 });
 test('mapped heights can render a standalone pier without guessing an absolute height datum',async()=>{
-    const f=fixture();
+    const f=fixture();let picks=0;
+    f.viewer.scene.sampleHeight=()=>{picks++;return 532.6;};
+    f.manager.setDiagnosticsEnabled(true);
     try{
         f.manager.setSourceFeatures([{type:'Feature',id:'pier',properties:{'bridge:support':'pier',height:'20 m'},
             geometry:{type:'Point',coordinates:at(0).slice(0,2)}}],{sourceId:'mapped',source:'OpenStreetMap'});
@@ -131,6 +133,9 @@ test('mapped heights can render a standalone pier without guessing an absolute h
         assert.equal(state.count,1);assert.equal(state.mappedCount,1);
         assert.equal(state.supports[0].heightMethod,'mapped-height-estimate');
         assert.equal(state.supports[0].top,519.9);
+        assert.equal(state.supports[0].bottom,499.7);
+        assert.equal(picks,0,'no native deck: do not sample unrelated loaded geometry');
+        assert.equal(f.manager.diagnostics().deckPicks,0);
     }finally{f.manager.dispose();}
 });
 test('OSM query requests canonical mapped supports and refines cached source deck samples',async()=>{

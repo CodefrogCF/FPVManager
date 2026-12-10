@@ -1053,8 +1053,8 @@ function postToFlutter(message) {
                 if(!tunnels||!tunnelVolumes)throw Error('3D tunnel renderer unavailable.');
                 stopNavigation();
                 const source=tunnels.geometry(command.routeId);
-                const result = await tunnelVolumes.prepare(source,{widthMeters:command.widthMeters??6,
-                    heightMeters:command.heightMeters??5,profile:command.profile??'vaulted'},signal);
+                const result = await tunnelVolumes.prepare(source,{widthMeters:command.widthMeters??source.widthMeters??6,
+                    heightMeters:command.heightMeters??source.heightMeters??5,profile:command.profile??source.profile??'vaulted'},signal);
                 infrastructureClearance?.retainTunnel(tunnelVolumes.model);
                 return result;
             }
@@ -1219,6 +1219,27 @@ function postToFlutter(message) {
 
     window.FPVManager = {
         receive: bridge.receive,
+        // Explicit console-only diagnostic; no automatic picks or height changes.
+        streamedVerticalObservation: provider => provider==="bkgBuildings"?regional3D?.verticalObservation():sceneEnvironment?.verticalObservation(provider),
+        probeStreamedVerticalSurface: (provider,control) => {
+            if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
+            return provider==="bkgBuildings"?regional3D?.probeVerticalSurface(control):sceneEnvironment?.probeVerticalSurface(provider,control);
+        },
+        observeStreamedVerticalSurface: (provider,control,options={}) => {
+            if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
+            return sceneEnvironment?.observeVerticalSurface(provider,control,options);
+        },
+        observeStreamedVerticalBatch: (provider,controls,options={}) => {
+            if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
+            if(!['buildings','vegetation','structures'].includes(provider))throw Error('Unsupported batch provider');
+            return globalThis.FPVVerticalReference.observeSurfaceBatch(
+                (control,probeOptions)=>sceneEnvironment.observeVerticalSurface(provider,control,probeOptions),controls,
+                {mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()});
+        },
+        imageryProviderObservation: () => ({satelliteFallback: activeBaseLayer?.imageryProvider?.fpvImageryFallback??null,
+            maximumLevel:activeBaseLayer?.imageryProvider?.maximumLevel??null}),
+        sceneryReplacementObservation: () => ({replacement:sceneryReplacement?.status()??null,
+            sceneries:sceneryManager?.snapshot()??[],tunnels:tunnelVolumes?.diagnostics()??null}),
         hello: () => {
             stopNavigation();
             if(benchmarkSession){
@@ -1373,6 +1394,9 @@ function postToFlutter(message) {
             :null;
         sceneEnvironment = FPVSceneEnvironment.create(Cesium,viewer,sendToFlutter,{urls:window.FPVSceneSources,
             forestComposition:globalThis.FPVForestComposition?.create(),
+            buildingDatumExperiment:new URLSearchParams(window.location.search).get("swissBuildingDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
+            vegetationDatumExperiment:new URLSearchParams(window.location.search).get("swissVegetationDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
+            loadBuildingHeightGrid:()=>FPVTerrain.loadSwissHeightGrid(),
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',bridgeSupports,
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],
             getTunnelApertureRevision:()=>tunnelVolumes?.apertureRevision?.()??0});
@@ -1443,7 +1467,7 @@ function postToFlutter(message) {
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            resources:()=>({...sceneEnvironment?.resourceStats(),swissTerrainDatumTest:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,terrainVerticalReference:terrainManager?.provider?.fpvVerticalReference??globalThis.FPVVerticalReference?.describe(regionalTerrain?"bkgTerrain":"custom")??null,adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status()},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
+            resources:()=>({...sceneEnvironment?.resourceStats(),bkgStreamedVerticalObservation:regional3D?.verticalObservation()??null,swissTerrainDatumTest:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,terrainVerticalReference:terrainManager?.provider?.fpvVerticalReference??globalThis.FPVVerticalReference?.describe(regionalTerrain?"bkgTerrain":"custom")??null,adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status(),satelliteFallback:activeBaseLayer?.imageryProvider?.fpvImageryFallback??null},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
             ? FPVTunnelInfrastructure.create(Cesium,viewer,sendToFlutter,{
@@ -1458,7 +1482,11 @@ function postToFlutter(message) {
                 ready:terrainAvailable,
                 isSimulating:()=>!!benchmarkCooldown||flyer?.active===true,
                 sampleTerrain:sampleSceneTerrain,
-                getDeckTileset:()=>sceneEnvironment?.structuresTileset?.()
+                getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),
+                sceneryPortalConflict:(point,probes,query)=>sceneryManager?.tunnelPortalConflict(point,probes,query),
+                scenerySegmentConflict:queries=>sceneryManager?.tunnelSegmentConflict(queries),
+                sceneryHasBuildingReplacement:()=>sceneryManager?.hasBuildingReplacement()===true,
+                sceneryReplacementRevision:()=>sceneryManager?.replacementRevision()??0
             }) : null;
         windLayer = FPVWindField.create(Cesium,viewer,sendToFlutter,{isTerrainReady:terrainAvailable,language:rendererLanguage});
         globePositions = FPVGlobePositions.create(Cesium,viewer,sendToFlutter,{isTerrainReady:terrainAvailable,isNavigationActive:navigationActive});
@@ -1752,7 +1780,7 @@ function postToFlutter(message) {
                 // A surface-height approximation must not fill the interior of
                 // an explicitly modeled synthetic tube. Its geometric walls,
                 // floor and ceiling are still tested by intersects() above.
-                tunnelVolumes?.segmentInside(from,to)===true ? false :
+                tunnelVolumes?.segmentInside(from,to)===true ? (!tunnelVolumes?.flight&&sceneryManager?.collision(from,to)||false) :
                 infrastructureClearance?.collision(from,to)===true ? 'bridge' :
                 (!tunnelVolumes?.flight && modelCollisions?.enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
                 (!tunnelVolumes?.flight && modelCollisions?.collision(from,to)) || sceneryManager?.collision(from,to) || false,

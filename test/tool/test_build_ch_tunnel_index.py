@@ -74,6 +74,15 @@ class TunnelIndexBuildTest(unittest.TestCase):
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn('rebuild from original PBF', rejected.stderr)
 
+    def test_source_attributes_and_semantic_passage_exclusion(self):
+        rows = [(1, {'highway':'primary','tunnel':'yes','maxheight:physical':'4.8','width':'8 m'}, [(8.2,46.8),(8.201,46.8)]),
+                (2, {'highway':'footway','covered':'arcade'}, [(8.2,46.8),(8.201,46.8)])]
+        doc, _ = builder.index_from_ways(rows, '2026-12-09T00:00:00Z')
+        self.assertEqual(len(doc['routes']),1)
+        self.assertEqual(doc['routeAttributes']['1']['maxheight:physical'],'4.8')
+        self.assertEqual(doc['routeAttributes']['1']['width'],'8 m')
+        self.assertNotIn('2',doc['routeAttributes'])
+
     def test_long_way_is_split_without_losing_edges(self):
         points = [(8.2 + i / 100000, 46.6) for i in range(1030)]
         document, _ = builder.index_from_ways([(21, {'highway': 'service', 'tunnel': 'yes'}, points)],

@@ -16,8 +16,15 @@ String globePagePath({
     if (const bool.fromEnvironment('FPV_SCENERY_COLLISION_DEBUG'))
       'sceneryCollisionDebug': '1',
     // Explicit diagnostic build; do not normalize unverified sources by default.
-    if (const bool.fromEnvironment('FPV_SWISS_LN02_TERRAIN_TEST'))
+    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+        const bool.fromEnvironment('FPV_SWISS_LN02_TERRAIN_TEST'))
       'swissTerrainDatumTest': '1',
+    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+        const bool.fromEnvironment('FPV_SWISS_LN02_BUILDINGS_TEST'))
+      'swissBuildingDatumTest': '1',
+    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+        const bool.fromEnvironment('FPV_SWISS_LN02_VEGETATION_TEST'))
+      'swissVegetationDatumTest': '1',
     if (const bool.fromEnvironment('FPV_REGIONAL_3D_TEST'))
       'regional3DTest': '1',
   };

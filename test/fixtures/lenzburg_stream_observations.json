@@ -1,0 +1,1700 @@
+[
+  {
+    "featureProperty": "UUID",
+    "featureId": "061893E0-94A0-4AC6-BCF9-89FB6F1BAE45",
+    "longitude": 8.181221965025438,
+    "latitude": 47.386750653133795,
+    "sourceEllipsoidHeightM": 470.10505905616736,
+    "sourceLn02M": 422.2443807414514,
+    "sourceLv95": [
+      2656071.3445775015,
+      1248700.686999999,
+      422.2443807414514
+    ],
+    "egid": 263098055,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282398.679726972,
+      615670.4928327749,
+      4671293.110094114
+    ],
+    "renderedEllipsoidHeightM": 422.44166779184235
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "24882569-5A61-4D71-AF0B-F6498AAC1325",
+    "longitude": 8.179069206180182,
+    "latitude": 47.38774052260523,
+    "sourceEllipsoidHeightM": 464.3601400720238,
+    "sourceLn02M": 416.4945851263006,
+    "sourceLv95": [
+      2655907.762917281,
+      1248809.2029999997,
+      416.4945851263006
+    ],
+    "egid": 591953,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282337.776289015,
+      615497.5130067886,
+      4671363.386847985
+    ],
+    "renderedEllipsoidHeightM": 416.68336237553035
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0AA6C3D5-506F-4F6B-95C6-7CABE83436F6",
+    "longitude": 8.18092732521302,
+    "latitude": 47.387860878304686,
+    "sourceEllipsoidHeightM": 455.90134730079006,
+    "sourceLn02M": 408.0389806185978,
+    "sourceLv95": [
+      2656047.930863286,
+      1248823.909,
+      408.0389806185978
+    ],
+    "egid": 263097900,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282302.404278983,
+      615634.1749264732,
+      4671366.230046545
+    ],
+    "renderedEllipsoidHeightM": 408.2361763485633
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D55793A6-7D37-4A8A-A7CF-61F19ED303B2",
+    "longitude": 8.1793078587141,
+    "latitude": 47.38667819104038,
+    "sourceEllipsoidHeightM": 468.3375271120605,
+    "sourceLn02M": 420.47352499999965,
+    "sourceLv95": [
+      2655926.8963287296,
+      1248691.2654999997,
+      420.47352499999965
+    ],
+    "egid": 590737,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282423.926192176,
+      615528.1012359827,
+      4671286.350574725
+    ],
+    "renderedEllipsoidHeightM": 420.668802129131
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4310B0B6-D852-4948-B8EF-C109D8433E85",
+    "longitude": 8.180003747165657,
+    "latitude": 47.38731442616027,
+    "sourceEllipsoidHeightM": 469.33489510594904,
+    "sourceLn02M": 421.47145714441706,
+    "sourceLv95": [
+      2655978.7713039815,
+      1248762.4965000004,
+      421.47145714441706
+    ],
+    "egid": 591875,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282365.58995147,
+      615572.8026415996,
+      4671334.981837881
+    ],
+    "renderedEllipsoidHeightM": 421.6703148326966
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4558BBE2-3CD7-454B-8982-72A2C9298C87",
+    "longitude": 8.180307347386702,
+    "latitude": 47.38644292960184,
+    "sourceEllipsoidHeightM": 457.89763012265905,
+    "sourceLn02M": 410.0356511220248,
+    "sourceLv95": [
+      2656002.609913542,
+      1248665.8224999998,
+      410.0356511220248
+    ],
+    "egid": 263097663,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282425.249368315,
+      615604.5391543012,
+      4671260.960883727
+    ],
+    "renderedEllipsoidHeightM": 410.2336031878485
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "06558293-367E-4F49-8D8E-1D0C9904272B",
+    "longitude": 8.180026027822535,
+    "latitude": 47.38817466328029,
+    "sourceEllipsoidHeightM": 466.3144088131842,
+    "sourceLn02M": 418.450102305864,
+    "sourceLv95": [
+      2655979.5503663514,
+      1248858.1514999997,
+      418.450102305864
+    ],
+    "egid": 590685,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282293.654579173,
+      615564.1618898506,
+      4671397.517766505
+    ],
+    "renderedEllipsoidHeightM": 418.65425864225085
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "65ED8FC1-F77E-49FB-93F4-1B077B34A046",
+    "longitude": 8.181480257840294,
+    "latitude": 47.387325297211774,
+    "sourceEllipsoidHeightM": 470.2318697284534,
+    "sourceLn02M": 422.371049668574,
+    "sourceLv95": [
+      2656090.2423649407,
+      1248764.7590000015,
+      422.371049668574
+    ],
+    "egid": 590663,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282349.452925512,
+      615683.1197310066,
+      4671336.46807445
+    ],
+    "renderedEllipsoidHeightM": 422.57784663406454
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "CDC71B50-3C0F-4623-8FE4-7BF9E2BDA1C5",
+    "longitude": 8.179046077229264,
+    "latitude": 47.38719765729354,
+    "sourceEllipsoidHeightM": 468.58261765923027,
+    "sourceLn02M": 420.71759845966744,
+    "sourceLv95": [
+      2655906.585807107,
+      1248748.8320000004,
+      420.71759845966744
+    ],
+    "egid": 590712,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282384.832210241,
+      615502.5119135326,
+      4671325.638591138
+    ],
+    "renderedEllipsoidHeightM": 420.9186053713569
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "58C35B1E-AC34-4E41-A57A-C00FE2D60089",
+    "longitude": 8.180535008557413,
+    "latitude": 47.38696093498924,
+    "sourceEllipsoidHeightM": 456.6829200248022,
+    "sourceLn02M": 408.8208000000014,
+    "sourceLv95": [
+      2656019.255264187,
+      1248723.5754999984,
+      408.8208000000014
+    ],
+    "egid": 263097904,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282380.031889548,
+      615615.4064781808,
+      4671299.058622493
+    ],
+    "renderedEllipsoidHeightM": 409.01533685299165
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "C01E29F1-A3E3-4430-BBBF-6E3F6A8D98F1",
+    "longitude": 8.180642805214713,
+    "latitude": 47.38745035939856,
+    "sourceEllipsoidHeightM": 473.87136396657064,
+    "sourceLn02M": 426.0089210861071,
+    "sourceLv95": [
+      2656026.879859577,
+      1248778.0650000013,
+      426.0089210861071
+    ],
+    "egid": 591889,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282350.753585865,
+      615619.420907744,
+      4671348.552549146
+    ],
+    "renderedEllipsoidHeightM": 426.20604700126347
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3E6C747E-8F15-4F53-891F-10A7BA37AEBA",
+    "longitude": 8.179827831775418,
+    "latitude": 47.38691016600232,
+    "sourceEllipsoidHeightM": 466.6725904013638,
+    "sourceLn02M": 418.80926657326785,
+    "sourceLv95": [
+      2655965.913376773,
+      1248717.4265,
+      418.80926657326785
+    ],
+    "egid": 590706,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282398.441912827,
+      615564.1050436184,
+      4671302.594690747
+    ],
+    "renderedEllipsoidHeightM": 419.0131693291023
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "DA2BF838-B3EB-4ACF-8A08-8842FB6891A9",
+    "longitude": 8.179804975863082,
+    "latitude": 47.38779101235689,
+    "sourceEllipsoidHeightM": 467.5172512361203,
+    "sourceLn02M": 419.65295538257715,
+    "sourceLv95": [
+      2655963.2630210035,
+      1248815.3405000009,
+      419.65295538257715
+    ],
+    "egid": 3125778,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282327.904523235,
+      615552.2222355534,
+      4671369.517885644
+    ],
+    "renderedEllipsoidHeightM": 419.84980394987633
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "60F687A7-86BD-4D1A-ACAB-ED2D584C28E1",
+    "longitude": 8.180398511552983,
+    "latitude": 47.387808027757835,
+    "sourceEllipsoidHeightM": 468.14125479518145,
+    "sourceLn02M": 420.27800000000576,
+    "sourceLv95": [
+      2656008.059078004,
+      1248817.6554999985,
+      420.27800000000576
+    ],
+    "egid": 190137691,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282320.567963896,
+      615596.4455241279,
+      4671371.2582634855
+    ],
+    "renderedEllipsoidHeightM": 420.4741918078115
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "AA02EAB8-8FB9-4E1A-9D85-69D84BDDDACF",
+    "longitude": 8.181095276298164,
+    "latitude": 47.38707824292238,
+    "sourceEllipsoidHeightM": 475.53502171806605,
+    "sourceLn02M": 427.6737749999496,
+    "sourceLv95": [
+      2656061.434431237,
+      1248737.016999999,
+      427.6737749999496
+    ],
+    "egid": 590660,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282377.15109202,
+      615657.7330839325,
+      4671321.770631767
+    ],
+    "renderedEllipsoidHeightM": 427.87733050793076
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3805A7D5-4BA2-4668-B7B1-F357F7826FAC",
+    "longitude": 8.181157388002395,
+    "latitude": 47.38756087680631,
+    "sourceEllipsoidHeightM": 470.8228738213837,
+    "sourceLn02M": 422.961232004794,
+    "sourceLv95": [
+      2656065.6166515816,
+      1248790.7194999997,
+      422.961232004794
+    ],
+    "egid": 3125779,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282334.233775971,
+      615656.3012882749,
+      4671354.632332817
+    ],
+    "renderedEllipsoidHeightM": 423.16287823002244
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "779480EE-686A-48DE-B0BA-4BBCC71A2559",
+    "longitude": 8.179291673190141,
+    "latitude": 47.387468193545196,
+    "sourceEllipsoidHeightM": 467.8134513275417,
+    "sourceLn02M": 419.94858219228365,
+    "sourceLv95": [
+      2655924.8455629954,
+      1248779.0844999999,
+      419.94858219228365
+    ],
+    "egid": 590723,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282359.764778512,
+      615517.644367763,
+      4671345.435867588
+    ],
+    "renderedEllipsoidHeightM": 420.1469569586965
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "E9F3467F-64B1-477B-B72D-DF4D53034BB3",
+    "longitude": 8.179462108984021,
+    "latitude": 47.38720874880326,
+    "sourceEllipsoidHeightM": 468.0252352266592,
+    "sourceLn02M": 420.16094475884853,
+    "sourceLv95": [
+      2655937.986326171,
+      1248750.3615000006,
+      420.16094475884853
+    ],
+    "egid": 591907,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282379.084456552,
+      615533.4230715892,
+      4671326.056165414
+    ],
+    "renderedEllipsoidHeightM": 420.3514932556398
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BD192891-48A9-441B-8C58-48166E78DE6A",
+    "longitude": 8.180284263774467,
+    "latitude": 47.3867515688677,
+    "sourceEllipsoidHeightM": 469.2139182220551,
+    "sourceLn02M": 421.351572984241,
+    "sourceLv95": [
+      2656000.5426519406,
+      1248700.1195,
+      421.351572984241
+    ],
+    "egid": 590709,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282408.084516147,
+      615600.3107123126,
+      4671292.523957935
+    ],
+    "renderedEllipsoidHeightM": 421.5515541953384
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4E93AC00-C213-40D1-85A4-1E8D8BBCDD34",
+    "longitude": 8.180262371228116,
+    "latitude": 47.3875198598541,
+    "sourceEllipsoidHeightM": 471.7227770562875,
+    "sourceLn02M": 423.8595830931297,
+    "sourceLv95": [
+      2655998.082659547,
+      1248785.5205000006,
+      423.8595830931297
+    ],
+    "egid": 591890,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282347.776454465,
+      615589.9712853209,
+      4671352.207893505
+    ],
+    "renderedEllipsoidHeightM": 424.064006214145
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "503DC869-37EF-44E7-B1F0-735080068673",
+    "longitude": 8.180368293218187,
+    "latitude": 47.38721976730187,
+    "sourceEllipsoidHeightM": 472.44377176920636,
+    "sourceLn02M": 424.58108266923455,
+    "sourceLv95": [
+      2656006.3954022666,
+      1248752.2325,
+      424.58108266923455
+    ],
+    "egid": 590658,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282371.425436377,
+      615601.4512026046,
+      4671330.146279833
+    ],
+    "renderedEllipsoidHeightM": 424.7820794829695
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "68680886-586C-4748-83D1-F38B5E193C41",
+    "longitude": 8.178996081581769,
+    "latitude": 47.38693677317087,
+    "sourceEllipsoidHeightM": 466.3542686747402,
+    "sourceLn02M": 418.4894378735249,
+    "sourceLv95": [
+      2655903.0845018537,
+      1248719.7920000013,
+      418.4894378735249
+    ],
+    "egid": 3125953,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282405.007644616,
+      615501.5977348288,
+      4671304.361723939
+    ],
+    "renderedEllipsoidHeightM": 418.69264069737875
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "A9877472-0B94-4764-ADD8-AC30CD871585",
+    "longitude": 8.178910050270426,
+    "latitude": 47.38745245470364,
+    "sourceEllipsoidHeightM": 463.775793259307,
+    "sourceLn02M": 415.91026087590825,
+    "sourceLv95": [
+      2655896.048122679,
+      1248777.0629999992,
+      415.91026087590825
+    ],
+    "egid": 590722,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282362.431019124,
+      615488.9153567435,
+      4671341.277072224
+    ],
+    "renderedEllipsoidHeightM": 416.10588145275665
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "B74BDC2A-B43E-4659-8A6E-6E75C6BF8084",
+    "longitude": 8.179678213684747,
+    "latitude": 47.38811017525744,
+    "sourceEllipsoidHeightM": 462.92104848096403,
+    "sourceLn02M": 415.0561886894614,
+    "sourceLv95": [
+      2655953.3571413765,
+      1248850.7339999992,
+      415.0561886894614
+    ],
+    "egid": 590718,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "no-matching-feature"
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "EBBFB6D6-01C8-4111-8ADF-19E41CED0E73",
+    "longitude": 8.180896956965334,
+    "latitude": 47.38664512411809,
+    "sourceEllipsoidHeightM": 468.56964106941905,
+    "sourceLn02M": 420.70849608128106,
+    "sourceLv95": [
+      2656046.915855236,
+      1248688.7225000001,
+      420.70849608128106
+    ],
+    "egid": 590711,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282409.696104795,
+      615647.2827603803,
+      4671284.042593278
+    ],
+    "renderedEllipsoidHeightM": 420.91505906215366
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "96F972F2-1640-42C7-A361-55EE31953874",
+    "longitude": 8.181447867902104,
+    "latitude": 47.38703926109916,
+    "sourceEllipsoidHeightM": 473.57125369772774,
+    "sourceLn02M": 425.7106750000113,
+    "sourceLv95": [
+      2656088.097669611,
+      1248732.9349999987,
+      425.7106750000113
+    ],
+    "egid": 590666,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "no-matching-feature"
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3BF38EE1-7CAC-4EBF-9E65-4FFBDD0A6CBD",
+    "longitude": 8.18111455998737,
+    "latitude": 47.38732283550226,
+    "sourceEllipsoidHeightM": 473.96411240912124,
+    "sourceLn02M": 426.102643691464,
+    "sourceLv95": [
+      2656062.6332521336,
+      1248764.2239999995,
+      426.102643691464
+    ],
+    "egid": 591879,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282356.079622549,
+      615656.1748109751,
+      4671339.025724757
+    ],
+    "renderedEllipsoidHeightM": 426.3049621401003
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "8BC44A83-B198-4B0C-B1A1-35F288414C3C",
+    "longitude": 8.179452798721524,
+    "latitude": 47.387673772525446,
+    "sourceEllipsoidHeightM": 470.2879652410181,
+    "sourceLn02M": 422.4231653054523,
+    "sourceLv95": [
+      2655936.7954341006,
+      1248802.0549999997,
+      422.4231653054523
+    ],
+    "egid": 590730,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282343.043272386,
+      615527.5324096009,
+      4671362.734476451
+    ],
+    "renderedEllipsoidHeightM": 422.6244318805261
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "2CDFCAF8-BCA3-4BCA-98F9-8F031501AEAE",
+    "longitude": 8.179907290530993,
+    "latitude": 47.387572124138046,
+    "sourceEllipsoidHeightM": 467.12486296553783,
+    "sourceLn02M": 419.26098094656805,
+    "sourceLv95": [
+      2655971.2179247886,
+      1248791.0779999997,
+      419.26098094656805
+    ],
+    "egid": 591895,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282344.268917894,
+      615562.3796002924,
+      4671352.749497121
+    ],
+    "renderedEllipsoidHeightM": 419.4540701924114
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "166D7AB5-9483-4B67-A236-0BBAC907DC91",
+    "longitude": 8.179776265734116,
+    "latitude": 47.387143018882995,
+    "sourceEllipsoidHeightM": 455.96746176528626,
+    "sourceLn02M": 408.10379999999714,
+    "sourceLv95": [
+      2655961.7756215385,
+      1248743.277999999,
+      408.10379999999714
+    ],
+    "egid": 263097905,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282372.958474784,
+      615556.5082248222,
+      4671312.240827302
+    ],
+    "renderedEllipsoidHeightM": 408.3025392851188
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "308AD259-21B6-46F1-93A0-7957A2C48C39",
+    "longitude": 8.180666982194024,
+    "latitude": 47.38799638327461,
+    "sourceEllipsoidHeightM": 467.06607374769544,
+    "sourceLn02M": 419.2030999999988,
+    "sourceLv95": [
+      2656028.1315740882,
+      1248838.7880000006,
+      419.2030999999988
+    ],
+    "egid": 190180889,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282301.714687869,
+      615614.2155430326,
+      4671384.654061864
+    ],
+    "renderedEllipsoidHeightM": 419.41040955630865
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "9BDC5E61-9FFF-4465-BD6B-622A646B2A94",
+    "longitude": 8.180737255273018,
+    "latitude": 47.38711931341509,
+    "sourceEllipsoidHeightM": 475.73908274898895,
+    "sourceLn02M": 427.87715595618204,
+    "sourceLv95": [
+      2656034.3591127107,
+      1248741.3275000006,
+      427.87715595618204
+    ],
+    "egid": 590670,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282377.81529609,
+      615630.5164668778,
+      4671325.020147691
+    ],
+    "renderedEllipsoidHeightM": 428.0917942487238
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4F689562-BB07-4038-94FE-05C413EE45F5",
+    "longitude": 8.180077617283436,
+    "latitude": 47.3870314529375,
+    "sourceEllipsoidHeightM": 465.9391878938434,
+    "sourceLn02M": 418.07618012668763,
+    "sourceLv95": [
+      2655984.6459829346,
+      1248731.0889999997,
+      418.07618012668763
+    ],
+    "egid": 11000674,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282385.436878213,
+      615581.29082211,
+      4671311.178093805
+    ],
+    "renderedEllipsoidHeightM": 418.27020672363136
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "30BBF9AA-A80C-4E9C-ACC9-A0992F98CABE",
+    "longitude": 8.180252798006135,
+    "latitude": 47.38804240629368,
+    "sourceEllipsoidHeightM": 454.7932699551678,
+    "sourceLn02M": 406.92950809532044,
+    "sourceLv95": [
+      2655996.8112109955,
+      1248843.6095000003,
+      406.92950809532044
+    ],
+    "egid": 263097901,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282294.206054341,
+      615581.5402200923,
+      4671379.079037426
+    ],
+    "renderedEllipsoidHeightM": 407.1278026025045
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "E40E71CB-CD99-41F2-BA9C-65A873150DE2",
+    "longitude": 8.179635285017886,
+    "latitude": 47.387370919089854,
+    "sourceEllipsoidHeightM": 472.2534424211509,
+    "sourceLn02M": 424.38928852442064,
+    "sourceLv95": [
+      2655950.8916001013,
+      1248768.5144999996,
+      424.38928852442064
+    ],
+    "egid": 590652,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282366.925404801,
+      615544.8862123518,
+      4671341.378640746
+    ],
+    "renderedEllipsoidHeightM": 424.5838121903013
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "9E210474-1607-4CF0-8C5C-E8BCE5A96B99",
+    "longitude": 8.18056358638165,
+    "latitude": 47.38673182803372,
+    "sourceEllipsoidHeightM": 471.5190869420823,
+    "sourceLn02M": 423.6572587270148,
+    "sourceLv95": [
+      2656021.6535730837,
+      1248698.1239999998,
+      423.6572587270148
+    ],
+    "egid": 11000670,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282408.228047708,
+      615621.6399377004,
+      4671292.735464599
+    ],
+    "renderedEllipsoidHeightM": 423.8582018673283
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BF2D4A86-57DC-4D84-BFBE-98349C153584",
+    "longitude": 8.17953239697078,
+    "latitude": 47.38702517537158,
+    "sourceEllipsoidHeightM": 461.68342161268265,
+    "sourceLn02M": 413.8194507251428,
+    "sourceLv95": [
+      2655943.4860677086,
+      1248730.0024999995,
+      413.8194507251428
+    ],
+    "egid": 263097781,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282388.958452187,
+      615540.2043110647,
+      4671307.581813177
+    ],
+    "renderedEllipsoidHeightM": 414.02569573974284
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4C501D81-8C09-4325-810A-DFA65E27A89D",
+    "longitude": 8.18088998701038,
+    "latitude": 47.38767638938191,
+    "sourceEllipsoidHeightM": 469.3142396952703,
+    "sourceLn02M": 421.4520000000048,
+    "sourceLv95": [
+      2656045.305480951,
+      1248803.3709999993,
+      421.4520000000048
+    ],
+    "egid": 190153473,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282326.734577676,
+      615634.8243491909,
+      4671362.21136709
+    ],
+    "renderedEllipsoidHeightM": 421.64597420764625
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "F1C80B0B-A3C5-4032-9A92-941235E817A7",
+    "longitude": 8.181193487726057,
+    "latitude": 47.3878444199964,
+    "sourceEllipsoidHeightM": 467.0479025392998,
+    "sourceLn02M": 419.18602811190567,
+    "sourceLv95": [
+      2656068.0441688765,
+      1248822.2689999994,
+      419.18602811190567
+    ],
+    "egid": 263003846,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282308.348709614,
+      615655.3337562921,
+      4671373.196168104
+    ],
+    "renderedEllipsoidHeightM": 419.38503318034634
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0C3C5D50-9675-498B-BEF7-AA7113D9BD4F",
+    "longitude": 8.17934432141496,
+    "latitude": 47.38783812142752,
+    "sourceEllipsoidHeightM": 454.3974836864771,
+    "sourceLn02M": 406.53231597089217,
+    "sourceLv95": [
+      2655928.432803391,
+      1248820.25,
+      406.53231597089217
+    ],
+    "egid": 263097740,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282320.247337542,
+      615515.9806492307,
+      4671363.410418901
+    ],
+    "renderedEllipsoidHeightM": 406.73257956090885
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "3E9AB9D4-45C8-4A07-B840-A10A46DBEBE0",
+    "longitude": 8.179576258272999,
+    "latitude": 47.387878480115575,
+    "sourceEllipsoidHeightM": 464.5614506081178,
+    "sourceLn02M": 416.69665404827657,
+    "sourceLv95": [
+      2655945.9023240176,
+      1248824.9019999988,
+      416.69665404827657
+    ],
+    "egid": 590735,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282321.29585324,
+      615533.824603497,
+      4671373.92617555
+    ],
+    "renderedEllipsoidHeightM": 416.8931491641943
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "FE091C48-69A5-4109-92C5-293AF89B5350",
+    "longitude": 8.18090784707088,
+    "latitude": 47.387389626407796,
+    "sourceEllipsoidHeightM": 475.8401549201063,
+    "sourceLn02M": 427.97824800081503,
+    "sourceLv95": [
+      2656046.9553586543,
+      1248771.5020000003,
+      427.97824800081503
+    ],
+    "egid": 3126009,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282354.146662014,
+      615640.1276293041,
+      4671345.432399986
+    ],
+    "renderedEllipsoidHeightM": 428.17853312019884
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "2B43F358-BBDA-4477-839A-A82F6CB1AE2C",
+    "longitude": 8.179137457737664,
+    "latitude": 47.38759686196229,
+    "sourceEllipsoidHeightM": 454.84208059765797,
+    "sourceLn02M": 406.97680000000406,
+    "sourceLv95": [
+      2655913.066927039,
+      1248793.2799999993,
+      406.97680000000406
+    ],
+    "egid": 263035286,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282342.309394132,
+      615503.3711165708,
+      4671345.577670473
+    ],
+    "renderedEllipsoidHeightM": 407.17877821418165
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "B42021FD-0860-42D9-9060-D0360B4C73EA",
+    "longitude": 8.18127385308282,
+    "latitude": 47.38742487553328,
+    "sourceEllipsoidHeightM": 466.6934918588351,
+    "sourceLn02M": 418.8322000000044,
+    "sourceLv95": [
+      2656074.553287888,
+      1248775.6824999992,
+      418.8322000000044
+    ],
+    "egid": 3125781,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282341.230892186,
+      615666.1918692252,
+      4671341.356156125
+    ],
+    "renderedEllipsoidHeightM": 419.03428840120995
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "4562BAA8-EEC5-46C4-872F-DA19899DC0EA",
+    "longitude": 8.181465319170986,
+    "latitude": 47.387180945176176,
+    "sourceEllipsoidHeightM": 475.596847444616,
+    "sourceLn02M": 427.7361516794161,
+    "sourceLv95": [
+      2656089.2662338563,
+      1248748.6995,
+      427.7361516794161
+    ],
+    "egid": 590664,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282364.901907277,
+      615684.2012503897,
+      4671329.551608601
+    ],
+    "renderedEllipsoidHeightM": 427.9450207983767
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "824BF3C6-E60E-479F-A467-A22CF68BA434",
+    "longitude": 8.18020328202622,
+    "latitude": 47.38785305263736,
+    "sourceEllipsoidHeightM": 467.64465062320403,
+    "sourceLn02M": 419.7810000000027,
+    "sourceLv95": [
+      2655993.271315874,
+      1248822.5220000017,
+      419.7810000000027
+    ],
+    "egid": 190137689,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282318.687208869,
+      615581.2820693419,
+      4671374.283490765
+    ],
+    "renderedEllipsoidHeightM": 419.97948561556734
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D4D42E1E-FA1C-4477-A7E6-E598CF9A965C",
+    "longitude": 8.17973767298497,
+    "latitude": 47.3876353685565,
+    "sourceEllipsoidHeightM": 464.594465187122,
+    "sourceLn02M": 416.73021390397355,
+    "sourceLv95": [
+      2655958.344827053,
+      1248797.988500001,
+      416.73021390397355
+    ],
+    "egid": 591900,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282339.274090346,
+      615548.7223115495,
+      4671355.649277174
+    ],
+    "renderedEllipsoidHeightM": 416.9253043737645
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "0FCA4EF3-1488-491C-AB87-3F3C69AE6B07",
+    "longitude": 8.17936203542985,
+    "latitude": 47.387096642843524,
+    "sourceEllipsoidHeightM": 469.4766155726084,
+    "sourceLn02M": 421.61226587669427,
+    "sourceLv95": [
+      2655930.547941493,
+      1248737.8264999986,
+      421.61226587669427
+    ],
+    "egid": 591817,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282390.217840699,
+      615527.3891355838,
+      4671318.691534151
+    ],
+    "renderedEllipsoidHeightM": 421.81138876468964
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "DC7163AB-7750-49CD-983B-6B59DC16E9F5",
+    "longitude": 8.179827700599528,
+    "latitude": 47.387363559067424,
+    "sourceEllipsoidHeightM": 467.50891096863023,
+    "sourceLn02M": 419.645107571759,
+    "sourceLv95": [
+      2655965.4275237904,
+      1248767.8334999997,
+      419.645107571759
+    ],
+    "egid": 590653,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282362.275977803,
+      615558.8964426478,
+      4671337.334191446
+    ],
+    "renderedEllipsoidHeightM": 419.8410727676899
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "45AEC814-986C-41C4-BADA-DFEE41EB5716",
+    "longitude": 8.178906302675763,
+    "latitude": 47.38732353222777,
+    "sourceEllipsoidHeightM": 465.8042131759514,
+    "sourceLn02M": 417.93881127592573,
+    "sourceLv95": [
+      2655895.9003043314,
+      1248762.727,
+      417.93881127592573
+    ],
+    "egid": 590720,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282374.273687601,
+      615490.3315748099,
+      4671333.066136379
+    ],
+    "renderedEllipsoidHeightM": 418.13585034683996
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "BE7A76EF-140E-48AF-9FD8-2497C3E67168",
+    "longitude": 8.180127419919547,
+    "latitude": 47.38647156863861,
+    "sourceEllipsoidHeightM": 465.2372034810531,
+    "sourceLn02M": 417.3748749999873,
+    "sourceLv95": [
+      2655988.994274366,
+      1248668.8779999986,
+      417.3748749999873
+    ],
+    "egid": 590738,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282429.784044869,
+      615591.464897474,
+      4671268.5208385885
+    ],
+    "renderedEllipsoidHeightM": 417.57670327654927
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "41170A02-8B0C-4B99-88B8-C782563E5D72",
+    "longitude": 8.180087020156323,
+    "latitude": 47.38756968185281,
+    "sourceEllipsoidHeightM": 472.57594892396594,
+    "sourceLn02M": 424.7123898679142,
+    "sourceLv95": [
+      2655984.7906684205,
+      1248790.9345000014,
+      424.7123898679142
+    ],
+    "egid": 591894,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282346.192702043,
+      615576.3668805083,
+      4671356.581665312
+    ],
+    "renderedEllipsoidHeightM": 424.9109818562592
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "1D2CC6B3-09D4-4671-A03F-8DBD6307A705",
+    "longitude": 8.179257381518406,
+    "latitude": 47.38735348420599,
+    "sourceEllipsoidHeightM": 466.5942181508932,
+    "sourceLn02M": 418.729409660458,
+    "sourceLv95": [
+      2655922.376746269,
+      1248766.307,
+      418.729409660458
+    ],
+    "egid": 590719,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282368.608879066,
+      615516.2996011222,
+      4671335.9057473745
+    ],
+    "renderedEllipsoidHeightM": 418.9306293075972
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "591F2CA7-4714-44DB-AEA8-512C04F6160A",
+    "longitude": 8.179091188556276,
+    "latitude": 47.3868425923504,
+    "sourceEllipsoidHeightM": 463.89202472356396,
+    "sourceLn02M": 416.02746309428034,
+    "sourceLv95": [
+      2655910.3643105854,
+      1248709.3890000004,
+      416.02746309428034
+    ],
+    "egid": 590736,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282409.966024512,
+      615509.5657403853,
+      4671295.462245219
+    ],
+    "renderedEllipsoidHeightM": 416.23352174772475
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "F8C7574C-86E9-4809-AFEF-8FFC25054CE2",
+    "longitude": 8.179375955717017,
+    "latitude": 47.38757397970237,
+    "sourceEllipsoidHeightM": 471.5107061424286,
+    "sourceLn02M": 423.6458749998275,
+    "sourceLv95": [
+      2655931.098191579,
+      1248790.9055000003,
+      423.6458749998275
+    ],
+    "egid": 590729,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "no-matching-feature"
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "42CD6E6B-B3E4-448D-AEEE-1DCFA9FC1F38",
+    "longitude": 8.17897679364446,
+    "latitude": 47.38758709494238,
+    "sourceEllipsoidHeightM": 463.5535343197321,
+    "sourceLn02M": 415.6879776800741,
+    "sourceLv95": [
+      2655900.946334486,
+      1248792.079499999,
+      415.6879776800741
+    ],
+    "egid": 590724,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "no-matching-feature"
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "585C637C-C3D4-4653-93F1-E3CECFA6427D",
+    "longitude": 8.180936476853262,
+    "latitude": 47.38708551870826,
+    "sourceEllipsoidHeightM": 476.0873114806467,
+    "sourceLn02M": 428.22577462220414,
+    "sourceLv95": [
+      2656049.4367241813,
+      1248737.7125000004,
+      428.22577462220414
+    ],
+    "egid": 590669,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282378.635906549,
+      615645.8323152032,
+      4671322.722226995
+    ],
+    "renderedEllipsoidHeightM": 428.4261386907652
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "290CD18E-CBAB-4ADF-9099-170D93DB3263",
+    "longitude": 8.179500879552748,
+    "latitude": 47.387785096478105,
+    "sourceEllipsoidHeightM": 469.5944551872052,
+    "sourceLn02M": 421.729623038257,
+    "sourceLv95": [
+      2655940.308907401,
+      1248814.466,
+      421.729623038257
+    ],
+    "egid": 590733,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282333.050231067,
+      615529.7638931052,
+      4671370.609575118
+    ],
+    "renderedEllipsoidHeightM": 421.9382742267816
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "FC8A3180-AC41-4658-8A22-697211129FCA",
+    "longitude": 8.18009182504036,
+    "latitude": 47.387137424883946,
+    "sourceEllipsoidHeightM": 458.8231864184728,
+    "sourceLn02M": 410.9600920897639,
+    "sourceLv95": [
+      2655985.607539187,
+      1248742.881000001,
+      410.9600920897639
+    ],
+    "egid": 263097903,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282371.937363049,
+      615580.4341549083,
+      4671313.923919169
+    ],
+    "renderedEllipsoidHeightM": 411.16170942123586
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "AAF293D4-3CCD-4C84-BE80-A662E3073266",
+    "longitude": 8.181051646193099,
+    "latitude": 47.38763774918857,
+    "sourceEllipsoidHeightM": 469.45691089167696,
+    "sourceLn02M": 421.5950000000012,
+    "sourceLv95": [
+      2656057.55194463,
+      1248799.1904999986,
+      421.5950000000012
+    ],
+    "egid": 263005084,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282328.230100065,
+      615647.3715929072,
+      4671359.415667067
+    ],
+    "renderedEllipsoidHeightM": 421.7995201131191
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "1BDBF781-21B5-4BE3-B7C5-C35A6619ED5B",
+    "longitude": 8.17997491338314,
+    "latitude": 47.38688102047489,
+    "sourceEllipsoidHeightM": 468.2898254366909,
+    "sourceLn02M": 420.42679387193294,
+    "sourceLv95": [
+      2655977.0492973533,
+      1248714.2910000011,
+      420.42679387193294
+    ],
+    "egid": 590707,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282400.305649304,
+      615575.593258824,
+      4671301.5903633125
+    ],
+    "renderedEllipsoidHeightM": 420.6297085006368
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "8AAD553D-9905-432F-B6AC-E47CE9408ECA",
+    "longitude": 8.179922175072218,
+    "latitude": 47.38717047972598,
+    "sourceEllipsoidHeightM": 458.06813188764073,
+    "sourceLn02M": 410.2047007526032,
+    "sourceLv95": [
+      2655972.7635453255,
+      1248746.4350000005,
+      410.2047007526032
+    ],
+    "egid": 263097902,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282370.573810628,
+      615567.2962567123,
+      4671315.853231027
+    ],
+    "renderedEllipsoidHeightM": 410.4021917362985
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "EFFF46D0-6973-4096-8ECF-1FEE38517D9C",
+    "longitude": 8.179866096599032,
+    "latitude": 47.387883157319465,
+    "sourceEllipsoidHeightM": 468.4777310396878,
+    "sourceLn02M": 420.61344684507753,
+    "sourceLv95": [
+      2655967.7810982913,
+      1248825.6284999996,
+      420.61344684507753
+    ],
+    "egid": 590689,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "observed",
+    "ecef": [
+      4282320.426333553,
+      615555.8098906652,
+      4671377.158982189
+    ],
+    "renderedEllipsoidHeightM": 420.8074219031176
+  },
+  {
+    "featureProperty": "UUID",
+    "featureId": "D8F49871-DC10-47DD-B5A8-0706CC906791",
+    "longitude": 8.180405609977234,
+    "latitude": 47.38753816197018,
+    "sourceEllipsoidHeightM": 470.40113492751584,
+    "sourceLn02M": 422.5381769743881,
+    "sourceLv95": [
+      2656008.878510717,
+      1248787.6574999988,
+      422.5381769743881
+    ],
+    "egid": 590696,
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "status": "unqualified"
+    },
+    "status": "no-matching-feature"
+  }
+]

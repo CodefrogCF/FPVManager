@@ -23,6 +23,7 @@ from shapely.geometry import shape, box, Point, Polygon, MultiPoint, mapping
 from shapely.ops import transform as transform_shape
 import convert
 import regional_appearance
+from json_input import read_json
 
 DATA = Path(__file__).resolve().parents[2] / 'data'
 sys.path.insert(0, str(DATA))
@@ -45,11 +46,6 @@ def require(condition, message):
 def sha(path):
     with Path(path).open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
-
-
-def read_json(path, limit=8*MIB):
-    require(path.stat().st_size <= limit, 'JSON input exceeds limit')
-    return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
 def write_json(path, data):
@@ -491,6 +487,25 @@ def make_recipe(config, acquired):
     return out
 
 
+def swiss_identity_rules(specs, ids, report):
+    """Only complete, imported Building_solid features, never AOI hulls or EGIDs."""
+    import re
+    from qualify_swiss_reference import ADAPTER, DATASET, GRID_SHA256
+    require(all(s.get('dataset') == DATASET and all(s.get(k)==v for k,v in ADAPTER.items())
+                and s.get('checkpointMethod')=='official-reframe-comparison'
+                and s.get('heightGridSha256')==GRID_SHA256 for s in specs),
+            'Identity replacement requires qualified swissBUILDINGS3D Building_solid sources')
+    require(not report['collapsedTriangles'] and not report['emptyFaces'],
+            'Identity replacement requires complete noncollapsed building surfaces')
+    normalized=[]
+    for raw in ids:
+        ident=raw.strip().removeprefix('{').removesuffix('}').upper()
+        require(re.fullmatch(r'[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}',ident), 'Invalid building UUID')
+        normalized.append(ident)
+    require(0<len(normalized)<=1024 and len(set(normalized))==len(normalized),'Duplicate or excessive normalized building UUIDs')
+    return sorted(normalized)
+
+
 def build(recipe, base, output, diagnostics=None):
     """Generate canonical v2 package, RF sidecar and checksum-bound report offline."""
     network.set_network_enabled(False)
@@ -568,6 +583,8 @@ def build(recipe, base, output, diagnostics=None):
         require(meshes,'No qualified buildings in selected area')
         if face_report['collapsedTriangles']:
             coverage=False  # do not certify coverage or replacement after cleanup
+        identity_ids=swiss_identity_rules(sources,ids,face_report) if recipe.get('identityBuildingReplacement') is True else []
+        if identity_ids: require(recipe.get('producerMethod','official-geodata')=='official-geodata','Identity replacement requires official-geodata provenance')
         # AOI coverage is only asserted by the operator. Include full intersecting
         # buildings (no cut-open walls); RF extent contains all resulting proxies.
         aoi_enu=frame.from_geo([(x,y,anchor[2]) for x,y in aoi.exterior.coords[:-1]])[:,:2]
@@ -704,6 +721,8 @@ def build(recipe, base, output, diagnostics=None):
             # Small reference regions retain surveyed roof shape at every visual
             # LOD. Identical GLB blobs are deduplicated by the existing encoder.
             low_visual=visual if triangle_count<=25000 else visual_groups(lod,'low')
+        # Do not replace complete buildings with coarse envelope LODs.
+        if identity_ids: low_visual=visual
         write_obj(stage/'buildings.obj',meshes)
         conversion=dict(id=recipe['id'],name=recipe['name'],anchor=anchor,revision=recipe.get('revision',1),description='Regional official-data conversion; simplified visual LOD and RF envelopes are estimates.',source=dict(author=author,license=licence,attribution=attribution),redistributionAllowed=True,visual=visual,lods={'low':low_visual},collision=[[dict(local_spec,path='buildings.obj')]])
         # Avoid automatic replacement. Explicit candidates require complete inventory
@@ -738,6 +757,12 @@ def build(recipe, base, output, diagnostics=None):
         if ground_bounds is not None:
             doc['minimumAppVersion']='0.21.9'
             survey=doc['extensions']['survey'];survey['resources']['orthophotoVisual']='orthophoto';survey['orthophotoBounds']=ground_bounds
+        if identity_ids:
+            doc['minimumAppVersion']='0.21.13'
+            doc['extensions']['survey']['buildingFeatureIds']=identity_ids
+            doc['replacement']={'schemaVersion':1,'buildings':{'enabled':True,'regions':[],
+                'features':[{'provider':'swisstopo','property':'UUID','id':ident} for ident in identity_ids]},
+                'terrain':{'enabled':False,'regions':[]}}
         entries['manifest.json']=convert.json_bytes(manifest); require(len(entries['manifest.json'])<=256*1024 and len(convert.json_bytes(doc))<=128*1024,'Manifest exceeds budget')
         package=data/(recipe['id']+'.fpvscenery')
         with zipfile.ZipFile(package,'x',compression=zipfile.ZIP_STORED,allowZip64=False) as z:
@@ -754,7 +779,7 @@ def build(recipe, base, output, diagnostics=None):
         for key in ('buildings','rasters','contextSources'):
             for spec in locked.get(key,[]):spec['path']=str((base/spec['path']).resolve())
         write_json(data/'recipe.json',locked)
-        write_json(data/'report.json',{'schemaVersion':1,'buildings':count,'surfaceDiagnostics':{k:v for k,v in face_report.items() if k!='roofDetailDiagnostics'},'buildingAppearance':appearance,'appearanceDiagnostics':appearance_stats,'orthophotoGroundDiagnostics':ground_stats,'roofDetailDiagnostics':roof_detail_stats,'visualLodPolicy':'detailed-shared' if appearance in ('lit','textured') and triangle_count+roof_detail_stats['triangles']<=25000 else 'simplified-envelope','coverageConfirmed':coverage,'rfCoverageComplete':bool(coverage_rf),'replacementCandidates':len(masks),'terrainReplacement':False,'sourceFiles':sources,'rasters':rasters,'contextSources':recipe.get('contextSources',[]),'packageSha256':sha(package),'rfSha256':sha(rfpath),'dependencies':{'pyproj':proj_version,'numpy':np.__version__,'shapely':shapely.__version__},'limitations':['Flat envelope RF proxies; unknown material; no survey accuracy claim','Whole intersecting buildings retained; no cut-open boundary meshes','No automatic building/terrain replacement activation','Procedural facade/roof detail is not measured; Roof_solid is visual only, not collision/RF geometry']})
+        write_json(data/'report.json',{'schemaVersion':1,'buildings':count,'surfaceDiagnostics':{k:v for k,v in face_report.items() if k!='roofDetailDiagnostics'},'buildingAppearance':appearance,'appearanceDiagnostics':appearance_stats,'orthophotoGroundDiagnostics':ground_stats,'roofDetailDiagnostics':roof_detail_stats,'visualLodPolicy':'detailed-shared' if identity_ids or appearance in ('lit','textured') and triangle_count+roof_detail_stats['triangles']<=25000 else 'simplified-envelope','coverageConfirmed':coverage,'rfCoverageComplete':bool(coverage_rf),'replacementCandidates':len(masks),'identityReplacementBuildings':len(identity_ids),'terrainReplacement':False,'sourceFiles':sources,'rasters':rasters,'contextSources':recipe.get('contextSources',[]),'packageSha256':sha(package),'rfSha256':sha(rfpath),'dependencies':{'pyproj':proj_version,'numpy':np.__version__,'shapely':shapely.__version__},'limitations':['Flat envelope RF proxies; unknown material; no survey accuracy claim','Whole intersecting buildings retained; no cut-open boundary meshes','Identity building replacement only when explicitly requested; no terrain replacement','Procedural facade/roof detail is not measured; Roof_solid is visual only, not collision/RF geometry']})
         data.rename(output)
     return output
 

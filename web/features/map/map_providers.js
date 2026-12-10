@@ -196,6 +196,130 @@
         return value.replaceAll("&", "&amp;")
             .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     }
+    // A metadata request is shared across imagery instances. It never blocks
+    // creation of the Cesium base layer or changes custom/offline providers.
+    const satelliteCapabilitiesUrl='https://wmts.geo.admin.ch/EPSG/3857/1.0.0/WMTSCapabilities.xml';
+    const metadataTtlMs=6*60*60*1000, metadataRetryMs=60*1000;
+    let satelliteMetadataCache=null;
+    const children=(node,name)=>Array.from(node?.children??[]).filter(n=>n.localName===name);
+    const child=(node,name)=>children(node,name)[0];
+    const value=(node,name)=>child(node,name)?.textContent?.trim();
+    function parseSatelliteCapabilities(doc){
+        if(doc?.documentElement?.localName!=='Capabilities')throw Error('Invalid WMTS capabilities');
+        const contents=child(doc.documentElement,'Contents');
+        const layer=children(contents,'Layer').find(n=>value(n,'Identifier')===Swiss.datasets.satellite.datasetId);
+        if(!layer)throw Error('SWISSIMAGE missing from WMTS capabilities');
+        const is3857=id=>/^(?:EPSG:)?3857$/i.test(id??'');
+        const matrixSet=children(contents,'TileMatrixSet').find(n=>is3857(value(n,'Identifier')));
+        const link=children(layer,'TileMatrixSetLink').find(n=>is3857(value(n,'TileMatrixSet')));
+        if(!matrixSet||!link)throw Error('SWISSIMAGE WebMercator matrix set unavailable');
+        const levels=new Map();
+        for(const matrix of children(matrixSet,'TileMatrix')){
+            const id=value(matrix,'Identifier');
+            if(!/^\d+$/.test(id??''))continue;
+            const z=Number(id),w=Number(value(matrix,'MatrixWidth')),h=Number(value(matrix,'MatrixHeight'));
+            if(!Number.isInteger(z)||z<0||z>30||w!==2**z||h!==2**z)continue;
+            levels.set(z,{minX:0,maxX:w-1,minY:0,maxY:h-1});
+        }
+        const limits=child(link,'TileMatrixSetLimits');
+        if(limits){
+            const limited=new Map();
+            for(const entry of children(limits,'TileMatrixLimits')){
+                const z=Number(value(entry,'TileMatrix')),full=levels.get(z);
+                if(!full)continue;
+                const raw=['MinTileCol','MaxTileCol','MinTileRow','MaxTileRow'].map(k=>value(entry,k));
+                if(!raw.every(v=>/^\d+$/.test(v??'')))continue;
+                const [minX,maxX,minY,maxY]=raw.map(Number);
+                if(minX<=maxX&&minY<=maxY&&maxX<=full.maxX&&maxY<=full.maxY)limited.set(z,{minX,maxX,minY,maxY});
+            }
+            levels.clear();for(const [z,range] of limited)levels.set(z,range);
+        }
+        if(!levels.size)throw Error('No compatible SWISSIMAGE tile matrices');
+        const time=children(layer,'Dimension').find(n=>value(n,'Identifier')?.toLowerCase()==='time');
+        const times=children(time,'Value').map(n=>n.textContent.trim());
+        const defaultTime=value(time,'Default')??null;
+        const formats=children(layer,'Format').map(n=>n.textContent.trim());
+        const styles=children(layer,'Style').map(n=>value(n,'Identifier'));
+        return {levels,defaultTime,xyzCompatible:formats.includes('image/jpeg')&&styles.includes('default')&&
+            (!time||defaultTime==='current'||times.includes('current')),minimumLevel:Math.min(...levels.keys()),maximumLevel:Math.max(...levels.keys())};
+    }
+    function satelliteMetadata(){
+        // Node and native mocks must not issue implicit live requests.
+        if(typeof window==='undefined'||typeof DOMParser!=='function'||typeof fetch!=='function')return null;
+        const now=Date.now();
+        if(satelliteMetadataCache&&now<satelliteMetadataCache.expires)return satelliteMetadataCache.promise;
+        const entry={expires:now+metadataRetryMs,promise:null};satelliteMetadataCache=entry;
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+        entry.promise=Promise.resolve().then(()=>fetch(satelliteCapabilitiesUrl,{signal:controller.signal,credentials:'omit',redirect:'error'})).then(async response=>{
+            if(!response.ok)throw Error('WMTS capabilities HTTP '+response.status);
+            const limit=32*1024*1024;
+            if(Number(response.headers.get('content-length'))>limit)throw Error('WMTS metadata too large');
+            // Bound decompressed bytes too; a compressed response may omit its size.
+            if(!response.body?.getReader)throw Error('Streaming metadata unavailable');
+            const reader=response.body.getReader(),decoder=new TextDecoder(),parts=[];let size=0;
+            try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+                if(size>limit){await reader.cancel();throw Error('WMTS metadata too large');}parts.push(decoder.decode(value,{stream:true}));}}
+            finally{reader.releaseLock();}
+            parts.push(decoder.decode());
+            const metadata=parseSatelliteCapabilities(new DOMParser().parseFromString(parts.join(''),'application/xml'));
+            entry.expires=Date.now()+metadataTtlMs;return metadata;
+        }).catch(error=>({error:String(error?.message??error).slice(0,200)})).finally(()=>clearTimeout(timer));
+        return entry.promise;
+    }
+    function satelliteTileRoute(metadata,x,y,level){
+        // The live log showed HTTP 400 for level 1. Use WMS at the two
+        // coarsest levels without claiming the authoritative minimum zoom.
+        if(level<=1)return 'coarse-wms';
+        if(!metadata||metadata.error)return 'xyz';
+        if(!metadata.xyzCompatible)return 'metadata-format-wms';
+        const r=metadata.levels.get(level);
+        if(!r)return 'metadata-level-wms';
+        if(x<r.minX||x>r.maxX||y<r.minY||y>r.maxY)return 'metadata-coverage-wms';
+        return 'xyz';
+    }
+    function withSwissSatelliteFallback(C,primary,sourceCredit,maximumLevel){
+        if(typeof primary.requestImage!=='function'||typeof C.WebMapServiceImageryProvider!=='function')return primary;
+        let fallback=null,failures=0,useWms=false,metadata=null,retryAt=0;
+        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null};
+        const pendingMetadata=satelliteMetadata();
+        if(pendingMetadata){stats.metadataState='loading';pendingMetadata.then(result=>{
+            metadata=result;
+            stats.metadataState=result.error?'unavailable':'ready';
+            if(result.error)stats.metadataError=result.error;
+            else Object.assign(stats,{minimumLevel:result.minimumLevel,maximumLevel:result.maximumLevel,defaultTime:result.defaultTime,xyzCompatible:result.xyzCompatible});
+        });}
+        const requestImage=primary.requestImage.bind(primary);
+        function wms(x,y,level,request,originalError){
+            fallback??=new C.WebMapServiceImageryProvider({url:Swiss.services.wms,
+                layers:Swiss.datasets.satellite.datasetId,tilingScheme:primary.tilingScheme,
+                maximumLevel,tileWidth:primary.tileWidth,tileHeight:primary.tileHeight,
+                parameters:{version:'1.3.0',styles:'default',format:'image/jpeg',transparent:false},credit:sourceCredit,
+                enablePickFeatures:false});
+            stats.wmsRequests++;
+            const pending=fallback.requestImage(x,y,level,request);
+            if(pending===undefined){if(originalError)throw originalError;return undefined;}
+            return Promise.resolve(pending).catch(error=>{stats.wmsFailures++;throw error;});
+        }
+        primary.requestImage=(x,y,level,request)=>{
+            const route=satelliteTileRoute(metadata,x,y,level);stats.lastRoute=route;
+            if(route!=='xyz'){
+                if(route==='coarse-wms')stats.coarseWms++;else stats.metadataWms++;
+                return wms(x,y,level,request);
+            }
+            if(useWms&&Date.now()>=retryAt){useWms=false;failures=0;stats.usingWms=false;stats.retryAt=null;}
+            if(useWms){stats.lastRoute='failure-wms';return wms(x,y,level,request);}
+            const pending=requestImage(x,y,level,request);
+            if(pending===undefined)return undefined;
+            stats.xyzRequests++;
+            return Promise.resolve(pending).then(image=>{if(!useWms)failures=0;return image;},error=>{
+                if(request?.cancelled||error?.name==='AbortError'||globalThis.navigator?.onLine===false||
+                    (Number.isFinite(error?.statusCode)&&error.statusCode!==400))throw error;
+                stats.xyzFailures++;if(++failures>=3){useWms=true;stats.usingWms=true;stats.retryAt=retryAt=Date.now()+60000;}
+                stats.lastRoute='retry-wms';return wms(x,y,level,undefined,error);
+            });
+        };
+        primary.fpvImageryFallback=stats;return primary;
+    }
     function createAdapters(Cesium, configuration = {}) {
         const styles = configuration.imagery ?? imagery;
         const elevation = configuration.terrain ?? terrain;
@@ -230,10 +354,12 @@
                 const official=config.url===imagery[style]?.url&&config.source?.id===imagery[style]?.source.id;
                 const url=local?`${cacheRoot}imagery/${style}/{z}/{x}/{y}.${style==='relief'?'png':'jpeg'}?cacheOnly=${cached()?'1':'0'}`:config.url;
                 if(cached()&&!local)return new Cesium.GridImageryProvider();
-                return new Cesium.UrlTemplateImageryProvider({ url,
+                const sourceCredit=credit(Cesium, config.source, official);
+                const provider=new Cesium.UrlTemplateImageryProvider({ url,
                     maximumLevel: config.maximumLevel,
                     tilingScheme: new Cesium.WebMercatorTilingScheme(),
-                    credit: credit(Cesium, config.source, official) });
+                    credit: sourceCredit });
+                return official&&style==='satellite'&&!local?withSwissSatelliteFallback(Cesium,provider,sourceCredit,config.maximumLevel):provider;
             },
             // Country-wide base WMS, then higher-detail Berlin/Brandenburg
             // ortho/relief overlays. All remote-only and unavailable offline.
@@ -396,7 +522,7 @@
         return {observe,reset:detach,status:()=>({supported:compatible,active:boost,fixedQuality:boost&&reason==='fixed-quality',levelBias:boost?1:0,
             promotions,demotions,refinements,reloads,maxRequestedLevel,lastResidentCount,p50Ms:p50,p95Ms:p95,reason})};
     }
-    return { createAdapters, createImageryDetailController, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
+    return { createAdapters, parseSatelliteCapabilities, satelliteTileRoute, createImageryDetailController, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
         defaultRegionalImagery:regionalImagery, regionalBounds,germanyBounds,germanyImagery,
         prepareCredits,configureCredits,observeCreditHeight,retainStaticCredit,releaseStaticCredit,weatherCredits };
 });

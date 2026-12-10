@@ -48,3 +48,33 @@ test('3D model walls share the exact terrain aperture equations and unused masks
     assert.equal(shader.uniforms.fpvApertureBounds1.value.x,0);
     shader.destroy();
 });
+test('scenery collision suppresses only the conflicting automatic portal and restores it on replacement change',async()=>{
+    const preUpdate=event(),primitives=[],viewer={camera:{positionCartographic:{longitude:8.6*Math.PI/180,latitude:46.7*Math.PI/180,height:1000}},scene:{context:{webgl2:true},preUpdate,globe:{getHeight:()=>500,clippingPolygons:{length:0},clippingPlanes:{length:0}},requestRender(){},primitives:{add:p=>{primitives.push(p);return p;},remove:p=>{const i=primitives.indexOf(p);if(i>=0)primitives.splice(i,1);}}}};
+    let clock=1000,rev=1,block=true,checks=0;
+    const service=T.create(C,viewer,()=>{}, {sampleTerrain:async points=>points.map(()=>500),now:()=>clock,sceneryReplacementRevision:()=>rev,
+        sceneryPortalConflict:(point,probes)=>{checks++;assert.equal(probes.length,6);return block&&Math.abs(point.longitude-8.6)<.00005?{sceneryId:'scenery',reason:'blocked-opening',probes:6}:null;}});
+    service.setAutomaticEnabled(true);
+    try{
+        await service.setAutomaticRoutes([{id:'test',kind:'tunnel',transport:'road',coordinates:coordinates(0)}],{longitude:8.6,latitude:46.7,height:500});
+        assert.equal(service.apertureSpecs().length,1);assert.equal(service.diagnostics().entries[0].portalConflicts[0].sceneryId,'scenery');
+        const initial=checks;clock+=1000;preUpdate.fire();assert.equal(checks,initial);
+        block=false;rev++;clock+=1000;preUpdate.fire();assert.equal(service.apertureSpecs().length,2);
+        assert.deepEqual(service.diagnostics().entries[0].portalConflicts,[null,null]);
+    }finally{service.dispose();}
+});
+test('segment conflicts remove synthetic passage, physical walls and apertures and restore them on unload',async()=>{
+    const preUpdate=event(),primitives=[],viewer={camera:{positionCartographic:{longitude:8.6*Math.PI/180,latitude:46.7*Math.PI/180,height:1000}},scene:{context:{webgl2:true},preUpdate,globe:{getHeight:()=>500,clippingPolygons:{length:0},clippingPlanes:{length:0}},requestRender(){},primitives:{add:p=>{primitives.push(p);return p;},remove:p=>{const i=primitives.indexOf(p);if(i>=0)primitives.splice(i,1);}}}};
+    let clock=1000,rev=1,active=true,checks=0;
+    const service=T.create(C,viewer,()=>{}, {sampleTerrain:async points=>points.map(()=>500),now:()=>clock,sceneryReplacementRevision:()=>rev,sceneryHasBuildingReplacement:()=>active,
+        scenerySegmentConflict:queries=>{checks++;assert.ok(queries.length>=3);assert.ok(queries.every(q=>q.probes.length===6));return {sceneryId:'scenery',reason:'blocked-opening',stations:queries.length,probes:queries.length*6};}});
+    service.setAutomaticEnabled(true);
+    try{
+        await service.setAutomaticRoutes([{id:'test',kind:'tunnel',transport:'road',coordinates:coordinates(0)}],{longitude:8.6,latitude:46.7,height:500});
+        assert.ok(checks>0);assert.ok(service.diagnostics().entries[0].segmentConflicts.length>0);assert.equal(service.apertureSpecs().length,0);
+        const a={longitude:8.60008,latitude:46.7,height:502},b={...a,longitude:8.60012};
+        assert.equal(service.segmentInside(a,b),false);
+        const initial=checks;active=false;rev++;clock+=1000;preUpdate.fire();
+        assert.equal(checks,initial);assert.deepEqual(service.diagnostics().entries[0].segmentConflicts,[]);assert.equal(service.apertureSpecs().length,2);
+        assert.equal(service.segmentInside(a,b),true);
+    }finally{service.dispose();}
+});

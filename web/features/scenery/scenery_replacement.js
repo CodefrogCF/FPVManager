@@ -4,7 +4,7 @@
     function normalize(value,anchor){
         if(value===undefined)return null;
         const b=value?.buildings,t=value?.terrain;
-        if(value?.schemaVersion!==1||typeof b?.enabled!=='boolean'||typeof t?.enabled!=='boolean'||!Array.isArray(b.regions)||!Array.isArray(b.features)||b.features.length>128||!Array.isArray(t.regions)||t.regions.length>24)throw Error('Invalid replacement configuration');
+        if(value?.schemaVersion!==1||typeof b?.enabled!=='boolean'||typeof t?.enabled!=='boolean'||!Array.isArray(b.regions)||!Array.isArray(b.features)||b.features.length>1024||!Array.isArray(t.regions)||t.regions.length>24)throw Error('Invalid replacement configuration');
         const regions=A.normalizeRegions(b.regions,anchor),seen=new Set();
         const features=b.features.map(f=>{
             if(!['swisstopo','bkg'].includes(f?.provider)||typeof f.property!=='string'||!/^[A-Za-z_][A-Za-z0-9_:.-]{0,127}$/.test(f.property)||typeof f.id!=='string'||!f.id.trim()||f.id.length>256||seen.has(JSON.stringify(f)))throw Error('Invalid building identifier');
@@ -13,6 +13,12 @@
         const terrain=t.regions.map(r=>{if(!r||![r.minimumUpM,r.maximumUpM,r.seamToleranceM].every(Number.isFinite)||Math.abs(r.minimumUpM)>1e5||Math.abs(r.maximumUpM)>1e5||r.maximumUpM<=r.minimumUpM||r.seamToleranceM<.05||r.seamToleranceM>.5)throw Error('Invalid replacement ground range/seam tolerance');return {polygon:A.normalizeRegions([r.polygon],anchor)[0],minimumUpM:r.minimumUpM,maximumUpM:r.maximumUpM,seamToleranceM:r.seamToleranceM};});
         if(b.enabled&&!regions.length&&!features.length||t.enabled&&!terrain.length)throw Error('Enabled replacement needs a region or identifier');
         return {schemaVersion:1,buildings:{enabled:b.enabled,regions,features},terrain:{enabled:t.enabled,regions:terrain}};
+    }
+    function featureKey(property,value){
+        const raw=String(value);
+        if(property.toUpperCase()!=='UUID')return raw;
+        const id=raw.trim().replace(/^\{([0-9a-f-]+)\}$/i,'$1').toUpperCase();
+        return /^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/.test(id)?id:raw;
     }
     const unwrap=(x,reference)=>reference+((x-reference+540)%360-180);
     function inside(point,polygon){
@@ -79,7 +85,7 @@
         function restoreFeature(owner,feature){const value=owner.hidden.get(feature);if(value===undefined)return;try{feature.show=value.show;}catch(_){}owner.hidden.delete(feature);}
         function disposeFeatures(key){const owner=featureOwners.get(key);if(!owner)return;for(const feature of owner.hidden.keys())restoreFeature(owner,feature);for(const off of owner.off)off?.();featureOwners.delete(key);}
         function visit(content,fn){if(!content)return;for(const inner of content.innerContents??[])visit(inner,fn);for(let i=0;i<(content.featuresLength??0);i++)fn(content.getFeature(i));}
-        function matches(owner,f){for(const [property,ids]of owner.index){try{const value=f.getProperty(property);if((typeof value==='string'||typeof value==='number'&&Number.isSafeInteger(value))&&ids.has(String(value)))return true;}catch(_){}}return false;}
+        function matches(owner,f){for(const [property,ids]of owner.index){try{const value=f.getProperty(property);if((typeof value==='string'||typeof value==='number'&&Number.isSafeInteger(value))&&ids.has(featureKey(property,value)))return true;}catch(_){}}return false;}
         function syncFeatures(target,rules){
             let owner=featureOwners.get(target.key);if(owner&&owner.tileset!==target.tileset){disposeFeatures(target.key);owner=null;}
             if(!rules.length){disposeFeatures(target.key);return;}
@@ -91,7 +97,7 @@
                 })));
                 owner.off.push(target.tileset.tileUnload?.addEventListener?.(tile=>{for(const [f,v]of owner.hidden)if(v.tile===tile)owner.hidden.delete(f);}));
             }
-            const signature=JSON.stringify(rules);if(owner.signature===signature)return;owner.signature=signature;owner.rules=rules;owner.index=new Map();for(const rule of rules){if(!owner.index.has(rule.property))owner.index.set(rule.property,new Set());owner.index.get(rule.property).add(rule.id);}
+            const signature=JSON.stringify(rules);if(owner.signature===signature)return;owner.signature=signature;owner.rules=rules;owner.index=new Map();for(const rule of rules){if(!owner.index.has(rule.property))owner.index.set(rule.property,new Set());owner.index.get(rule.property).add(featureKey(rule.property,rule.id));}
             // Apply changed IDs immediately to already hidden features; newly
             // selected resident features are visited on the next Cesium frame.
             for(const f of [...owner.hidden.keys()])if(!matches(owner,f))restoreFeature(owner,f);

@@ -163,7 +163,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,now=()=>Date.now()}={}){
+        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -383,10 +383,20 @@
             const url=urls[key]??sources[key];
             const replaceTrees=key==='vegetation'&&url===sources.vegetation&&VegetationModels&&
                 C.Cesium3DTileContentFactory?.i3dm&&globalThis.location?.href;
-            l.pending=Promise.resolve().then(()=>Promise.all([
-                tileLoader.load(replaceTrees?VegetationModels.sourceResource(C,url):url,options(key)),
+            let experiment=null;
+            l.pending=Promise.resolve().then(async()=>{
+                const experimental=key==='buildings'&&buildingDatumExperiment||key==='vegetation'&&vegetationDatumExperiment;
+                if(experimental&&url===sources[key]&&loadBuildingHeightGrid){
+                    if(!tileLoader.status?.().supported)throw Error('Unsupported scene loader for vertical datum experiment');
+                    const grid=await loadBuildingHeightGrid();
+                    experiment=key==='vegetation'?Vertical.createVegetationExperiment(C,grid):Vertical.createBuildingExperiment(C,grid);
+                }
+                const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
+                    experiment?experiment.rootResource(url):url;
+                return Promise.all([
+                tileLoader.load(resource,options(key),null,experiment?.rewrite),
                 replaceTrees&&forestComposition?.load(),
-            ])).then(([tileset,forestAvailable])=>{
+            ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}
                 if(replaceTrees){
                     l.releaseVegetationModels=VegetationModels.attach(C,tileset,{sample:forestComposition?.sample});
@@ -394,6 +404,7 @@
                     credits();
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
+                if(experiment)tileset.fpvVerticalExperiment=experiment.stats;
                 l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
                 l.phase=isOnline()?'ready':'offline';publish(key);
@@ -626,12 +637,16 @@
                 })):null;
                 return {resident,visible,pending,estimatedTilesetBytes,layerStats,
                     verticalReferences:diagnostics?Object.fromEntries(Object.entries(layers).map(([key,l])=>[key,l.tileset?.fpvVerticalReference??null])):null,
+                    streamedVerticalObservations:diagnostics?Object.fromEntries(Object.entries(layers).map(([key,l])=>[key,Vertical?.tilesetObservation(C,l.tileset)??null])):null,
                     buildingAppearance:{requested:buildingAppearance,shaderMode:layers.buildings.shaderMode??null,
                         active:!!layers.buildings.detailShader&&layers.buildings.tileset?.customShader===layers.buildings.detailShader&&layers.buildings.shaderMode?.startsWith("source:")===false,
                         closeDetail:buildingAppearance==='detail'&&profile==='quality'},
                     sceneTileLoading:diagnostics?tileLoader.status?.()??null:null,
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
+            verticalObservation(key){return Vertical?.tilesetObservation(C,layers[key]?.tileset)??null;},
+            probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
+            observeVerticalSurface(key,control,options){return Vertical.observeStreamedSurface(C,scene,layers[key]?.tileset,control,options);},
             buildingsTileset(){return layers.buildings.tileset;},
             structuresTileset(){return layers.structures.requested?layers.structures.tileset:null;},
             loadingDiagnostics(){return tileLoader.status?.()??{supported:false};},
@@ -680,6 +695,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const Swiss=typeof module==='object'&&module.exports?require('../../core/swiss_geospatial_sources.generated.js'):globalThis.FPVSwissSources;
+    const Attributes=typeof module==='object'&&module.exports?require('../infrastructure/tunnel_offline_index.js'):globalThis.FPVTunnelOfflineIndex;
     const ENDPOINT = (Swiss.services.api+'/rest/services/ech/MapServer/identify');
     const OSM_ENDPOINT = 'https://overpass.private.coffee/api/interpreter';
     const OSM_BACKUP_ENDPOINT = 'https://overpass-api.de/api/interpreter';
@@ -698,7 +714,8 @@
             if (code === 1000) return 'tunnel';
             if (code === 1100 || code === 1200) return 'underpass';
         }
-        // Codes differ in the railway catalogue; accept only explicit names.
+        // swissTLM3D 2.4, February 2026, p.29: rail-specific codes.
+        if(transport==='railway'){if(code===800)return 'tunnel';if(code===900)return 'underpass';}
         const normalized = label(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (/^(?:in\/auf |tunnel in |underpass in |unterfuhrung in )(?:gebaude|gebaeude|building)/.test(normalized)) return null;
         if (/^tunnel(?:\b|_)/.test(normalized)) return 'tunnel';
@@ -751,14 +768,9 @@
             if(element?.type!=='way'||!Number.isSafeInteger(element.id)||!element.tags ||
                 (!element.tags.highway&&!element.tags.railway))continue;
             const tags=element.tags;
-            const tunnel=String(tags.tunnel??'').trim().toLowerCase();
-            if(tunnel==='building_passage')continue;
-            const buried=['yes','true','1'].includes(tunnel);
-            const recognized=buried||tunnel==='avalanche_protector';
-            const covered=String(tags.covered??'').trim().toLowerCase()==='yes';
-            if(!recognized&&!covered)continue;
-            // Avalanche galleries and other covered corridors need not be buried.
-            const kind=buried?'tunnel':'underpass';
+            const metadata=Attributes.routeMetadata(tags);
+            if(!metadata)continue;
+            const {kind,transport}=metadata;
             if(!Array.isArray(element.geometry)||element.geometry.length>MAX_VERTICES){incomplete=true;continue;}
             const coordinates=element.geometry.map(point=>(
                 Number.isFinite(point?.lon)&&Number.isFinite(point?.lat)&&
@@ -769,9 +781,8 @@
             if(vertexCount+coordinates.length>MAX_VERTICES){incomplete=true;break;}
             const id=`osm:${element.id}:0`;if(seen.has(id))continue;
             seen.add(id);vertexCount+=coordinates.length;
-            const transport=tags.railway?'railway':'road';
             routes.push({id,name:label(tags.name)||`${transport==='road'?'Road':'Railway'} ${kind}`,
-                kind,transport,coordinates,endpointsVerified:false,heightReference:'unavailable',
+                ...metadata,coordinates,endpointsVerified:false,heightReference:'unavailable',
                 source:'OpenStreetMap (Overpass fallback)',sourceId:`way/${element.id}`});
         }
         return {routes,incomplete};
@@ -790,6 +801,18 @@
                 [point[0], point[1]] : null);
             return parsed.every(Boolean) && parsed.length >= 2 ? [parsed] : [];
         });
+    }
+    function officialDimensions(properties,transport,kind){
+        // swissTLM3D 2.4 object catalogue pp.20–21. Road class is a
+        // carriageway width range, not the measured tunnel wall spacing.
+        const raw=properties.OBJEKTART??properties.objektart??properties.objektart_lookup;
+        const classes={9:7.205,10:5.205,11:3.505,15:2.305,20:9.205};
+        const labels={'6m strasse':9,'4m strasse':10,'3m strasse':11,'2m weg':15,'8m strasse':20,'1m weg':16};
+        const key=labels[String(raw??'').trim().toLowerCase()]??Number(raw);
+        const classification={nonMotorized:transport==='road'&&[15,16,17,18].includes(key)};
+        const result=Attributes.dimensions({},transport,classification,transport==='road'?classes[key]??null:null);
+        if(kind==='underpass'){result.profile='rectangular';result.dimensionSources.profile='underpass-type-estimate';}
+        return {...classification,...result,generationAllowed:true,explicitlySubsurface:kind==='tunnel'};
     }
     function parseIdentify(json, transport = 'road') {
         if (!json || !Array.isArray(json.results) || json.results.length > 200)
@@ -815,7 +838,7 @@
                 seen.add(id); vertexCount += coordinates.length;
                 result.push({id, name: label(properties.STRASSENNAME ?? properties.NAME ??
                     properties.name ?? properties.label) || `${transport === 'road' ? 'Road' : 'Railway'} ${kind}`,
-                    kind, transport, coordinates,
+                    kind, transport, coordinates,...officialDimensions(properties,transport,kind),
                     // Identified centerline end is NOT an independently surveyed tunnel portal.
                     endpointsVerified: false, heightReference: 'unavailable',
                     source: LAYERS[transport], sourceId: rawId});
@@ -857,6 +880,7 @@
         let disposed = false, visible = false, manualVisible = false, automatic = false, allowed = false, items = [], active = null, opacity = .85;
         let catalogueAvailable=false,itemsCenter=null;
         let requestController = null, revision = 0, lastRequestAt = -Infinity, lastOsmAt = -Infinity;
+        let osmFailures=0,osmRetryAt=-Infinity;
         let dataSource = null, removeFrame = null, pending = false;
         let autoTimer = null, lastAutoAt = -Infinity, lastAutoCenter = null;
         let autoState = 'hidden', autoCount = 0, autoIncomplete = true, autoMessage = null;
@@ -882,7 +906,7 @@
             const cached=scanCache.get(key);
             if(!cached)return null;
             const ttl=cached.data.items?.length ? SCAN_CACHE_MS : EMPTY_CACHE_MS;
-            if(now()-cached.time>ttl){scanCache.delete(key);return null;}
+            if(now()-cached.time>ttl){if(now()-cached.time>30*60*1000)scanCache.delete(key);return null;}
             // Make the ordering LRU, so revisiting an area does not cause extra traffic.
             scanCache.delete(key);scanCache.set(key,cached);return cached;
         };
@@ -1133,6 +1157,7 @@
                 }
                 const requestOsm=async()=>{
                     if(!osmFallback)return;
+                    if(now()<osmRetryAt){failed.push('Overpass backoff active');return;}
                     // Prefer directly filtered tagged ways for automatic viewport scans:
                     // GeoAdmin identify has a 200-feature ceiling before filtering.
                     for(const endpoint of [OSM_ENDPOINT,OSM_BACKUP_ENDPOINT]){
@@ -1141,12 +1166,13 @@
                             const decoded=parseOsm(await fetchSource(osmUrlFor(box,endpoint)));
                             routes.push(...decoded.routes);sources.push('OpenStreetMap (Overpass fallback)');
                             incomplete ||= decoded.incomplete;
-                            return;
+                            osmFailures=0;osmRetryAt=-Infinity;return;
                         }catch(error){
                             if(local.signal.aborted)throw error;
                             failed.push(`${new URL(endpoint).host}: ${String(error.message||error).slice(0,100)}`);
                         }
                     }
+                    osmRetryAt=now()+Math.min(300000,30000*2**Math.min(osmFailures++,4));
                 };
                 const requestOfficial=async()=>{
                     for(const transport of Object.keys(LAYERS)){
@@ -1171,6 +1197,13 @@
                     }
                 }
                 if (token !== revision || disposed || local.signal.aborted) throw Error('Tunnel request superseded.');
+                const stale=scanCache.get(cacheKey);
+                if(!routes.length&&failed.length&&stale?.data.items?.length&&now()-stale.time<=30*60*1000){
+                    items=stale.data.items;catalogueAvailable=catalogueOnly;itemsCenter={longitude,latitude};draw();onRoutes(items,{longitude,latitude});
+                    emit('infrastructure-scan-status',{count:items.length,incomplete:true});
+                    emit('tunnel-routes-loaded',{routes:stale.data.routes,incomplete:true});
+                    return {...stale.data.data,bbox:box,incomplete:true,fromCache:true,stale:true,failedLayers:failed};
+                }
                 if (!sources.length) throw Error('Tunnel sources unavailable: '+
                     (failed.length ? failed.join('; ').slice(0,220) : 'no source responded'));
                 incomplete ||= (!localIndexReady && failed.length > 0) ||
@@ -1258,14 +1291,16 @@
             const route=items.find(r=>`fpv-tunnel-${r.id}`===entity.id);
             if(!route)return false;
             emit('infrastructure-selected',{id:route.id,name:route.name,kind:route.kind,transport:route.transport,
-                datasetSource:route.source,sourceId:route.sourceId,portalsVerified:false,heightReference:'unavailable'});
+                datasetSource:route.source,sourceId:route.sourceId,portalsVerified:false,heightReference:'unavailable',
+                generationAllowed:route.generationAllowed??true,widthMeters:route.widthMeters,heightMeters:route.heightMeters,profile:route.profile,
+                attributes:route.dimensionSources??{}});
             return true;
         }
         return {set,setAutomatic,prefetchFlight,scan,focus,explore,stop,pick,setDiagnosticsEnabled,
             performanceDiagnostics:()=>scanMetrics?{...scanMetrics,loadedRoutes:items.length,cacheEntries:scanCache.size,pending:Number(pending)+Number(!!flightQuery)}:null,
             snapshot(){return {routes:items.map(r=>({...r,coordinates:r.coordinates.map(p=>[...p])})),
                 center:itemsCenter && {...itemsCenter}};},
-            geometry(routeId){const r=routeById(routeId);return {id:r.id,source:r.source,sourceId:r.sourceId,
+            geometry(routeId){const r=routeById(routeId);return {...r,
                 coordinates:r.coordinates.map(pair=>[...pair])};},
             dispose(){if(disposed)return;cancelAutoTimer();removeMoveEnd?.();clear();disposed=true;},
             status(){return {visible,automatic,autoState,allowed,pending,count:items.length,exploring:!!active};}};
@@ -1336,6 +1371,8 @@
             const ar=a.route,br=b.route;
             if(throughNeighbor(b)!==a||ar.transport!==br.transport||
                 !['tunnel','underpass'].includes(ar.kind)||!['tunnel','underpass'].includes(br.kind)||
+                (ar.profile&&br.profile&&ar.profile!==br.profile)||
+                ar.nonMotorized!==br.nonMotorized||
                 (ar.source&&br.source&&ar.source!==br.source)||
                 (!generic(ar.name)&&!generic(br.name)&&ar.name!==br.name)||
                 ar.roadApproaches?.[a.end]||br.roadApproaches?.[b.end])continue;
@@ -1353,7 +1390,7 @@
                 current=links.get(`${current.i}:${1-current.end}`);
             }
             if(chain.length===1){result.push(ordered[start.i]);continue;}
-            const coordinates=[],coveredIntervals=[];let distance=0;
+            const coordinates=[],coveredIntervals=[],dimensionIntervals=[];let distance=0;
             for(const end of chain){
                 const route=ordered[end.i].route;
                 const path=end.end?route.coordinates.slice().reverse():route.coordinates;
@@ -1366,6 +1403,8 @@
                     // fragments must not turn known heights into missing data.
                     coordinates.push(path[i].slice(0,3));
                 }
+                dimensionIntervals.push({start:begin,end:distance,widthMeters:route.widthMeters??6,
+                    heightMeters:route.heightMeters??5,dimensionSources:route.dimensionSources??null});
                 const previous=coveredIntervals.at(-1);
                 if(previous?.kind===route.kind)previous.end=distance;
                 else coveredIntervals.push({start:begin,end:distance,kind:route.kind});
@@ -1380,6 +1419,11 @@
                 sourceId:chain.map(end=>end.route.sourceId||ordered[end.i].id).join('|'),
                 mergedRouteIds:ids,
                 widthMeters:Math.max(...chain.map(end=>end.route.widthMeters||6)),
+                heightMeters:Math.max(...chain.map(end=>end.route.heightMeters||5)),
+                dimensionIntervals:chain.some(end=>end.route.dimensionSources)?dimensionIntervals:undefined,
+                nonMotorized:chain.every(end=>end.route.nonMotorized===true),
+                explicitlySubsurface:chain.every(end=>end.route.explicitlySubsurface===true),
+                legacyAttributesMissing:chain.some(end=>end.route.legacyAttributesMissing===true),
                 roadApproaches:[firstRoute.roadApproaches?.[first.end]||null,
                     lastRoute.roadApproaches?.[lastEnd]||null],
                 roadApproachKinds:[firstRoute.roadApproachKinds?.[first.end]||null,
@@ -1501,6 +1545,8 @@
         const validApproach=path=>Array.isArray(path)&&path.length===5&&path.every(p=>
             Array.isArray(p)&&p.length===2&&p.every(finite));
         const pair=(a,b)=>{
+            // Do not replace actual tagged cross-sections by a guessed shared bore.
+            if(a.route.dimensionSources||b.route.dimensionSources||a.route.dimensionIntervals||b.route.dimensionIntervals)return null;
             if(a.route.junctions?.length||b.route.junctions?.length||
                 a.route.junctionEndpoints?.some(Boolean)||b.route.junctionEndpoints?.some(Boolean))return null;
             if(a.route.kind!==b.route.kind||a.route.transport!=='road'||b.route.transport!=='road')return null;
@@ -1586,7 +1632,7 @@
             if(!s||![s.longitude,s.latitude,s.floorMetersWgs84,s.widthMeters,s.heightMeters].every(finite)
                 ||s.longitude<5.8||s.longitude>10.7||s.latitude<45.6||s.latitude>47.9
                 ||s.floorMetersWgs84 < -500||s.floorMetersWgs84>9000
-                ||s.widthMeters<3||s.widthMeters>15||s.heightMeters<3||s.heightMeters>12)
+                ||s.widthMeters<1.5||s.widthMeters>15||s.heightMeters<1.5||s.heightMeters>12)
                 throw Error('Invalid tunnel cross section, bounds or elevation reference.');
             if(i){const step=length(sections[i-1],s);if(step<.5||step>200)throw Error('Unusable tunnel segment length.');
                 distance+=step;if(distance>MAX_LENGTH)throw Error('Tunnel exceeds bounded length.');}
@@ -1594,14 +1640,15 @@
                 widthMeters:s.widthMeters,heightMeters:s.heightMeters};
         });
     }
-    function procedural(route,groundHeights,{widthMeters=6,heightMeters=5,profile='rectangular',
+    function procedural(route,groundHeights,{widthMeters=route?.widthMeters??6,heightMeters=route?.heightMeters??5,profile=route?.profile??'rectangular',
         portalApproachHeights=[],globalEndpointHeights=[],portalContextHeights=[],junctionEndpointHeights=[]}={}){
+        if(route?.generationAllowed===false)throw Error(`Tunnel generation excluded: ${route.exclusionReason??'not a closed bore'}`);
         if(!PROFILES.includes(profile))throw Error('Unsupported tunnel cross-section profile.');
         if(!route||!Array.isArray(route.coordinates)||route.coordinates.length<2||
             route.coordinates.length>MAX_SECTIONS||!Array.isArray(groundHeights)||
             route.coordinates.length!==groundHeights.length)throw Error('Unsupported tunnel centerline or terrain profile.');
-        if(![widthMeters,heightMeters].every(finite)||widthMeters<3||widthMeters>15||heightMeters<3||heightMeters>12)
-            throw Error('Simulation dimensions must be within 3–15 m width and 3–12 m height.');
+        if(![widthMeters,heightMeters].every(finite)||widthMeters<1.5||widthMeters>15||heightMeters<1.5||heightMeters>12)
+            throw Error('Simulation dimensions must be within 1.5–15 m width and 1.5–12 m height.');
         const pts=route.coordinates.map((p,i)=>{
             if(!Array.isArray(p)||p.length<2||![p[0],p[1],groundHeights[i]].every(finite))
                 throw Error('Terrain data missing – no simulated tunnel created.');
@@ -1617,6 +1664,18 @@
             interval&&finite(interval.start)&&finite(interval.end)&&interval.end>interval.start&&
             ['tunnel','underpass'].includes(interval.kind)):[];
         const sourceDistance=i=>distances[i]+(route.profileStartDistance||0);
+        const dimensionIntervals=Array.isArray(route.dimensionIntervals)?route.dimensionIntervals:[];
+        if(dimensionIntervals.length>160||dimensionIntervals.some(d=>!d||!finite(d.start)||!finite(d.end)||d.end<=d.start||
+            !finite(d.widthMeters)||d.widthMeters<1.5||d.widthMeters>15||!finite(d.heightMeters)||d.heightMeters<1.5||d.heightMeters>12))
+            throw Error('Invalid source cross-section intervals');
+        const sizes=pts.map((_,i)=>{
+            const d=sourceDistance(i),matches=dimensionIntervals.filter(v=>d>=v.start-.05&&d<=v.end+.05);
+            // A boundary shared by two differently sized ways has a narrow
+            // transition station; neighboring stations taper to/from it.
+            return {widthMeters:matches.length?Math.min(...matches.map(v=>v.widthMeters)):widthMeters,
+                heightMeters:matches.length?Math.min(...matches.map(v=>v.heightMeters)):heightMeters};
+        });
+        const heightAt=i=>sizes[i].heightMeters;
         const intervalAt=i=>coveredIntervals.find(interval=>interval.kind==='tunnel'&&
             sourceDistance(i)>=interval.start-.01&&sourceDistance(i)<=interval.end+.01)||
             coveredIntervals.find(interval=>sourceDistance(i)>=interval.start-.01&&
@@ -1762,18 +1821,26 @@
         const subsurfaceAt=i=>kindAt(i)==='tunnel'&&
             ((intervalAt(i)?intervalAt(i).end-intervalAt(i).start:total)>=45||route.transport==='railway');
         const subsurface=pts.some((_,i)=>subsurfaceAt(i));
+        // Older offline indices discarded road type and covered tags. For a
+        // short ambiguous legacy route, or a non-motorized way without explicit
+        // subsurface evidence, require natural cover above the approach grade.
+        // Do not create a building passage by artificially lowering its floor.
+        if(route.kind==='tunnel'&&!route.explicitlySubsurface&&
+            (route.nonMotorized||(route.legacyAttributesMissing||route.dimensionSources&&route.transport==='road')&&total<45)&&
+            !pts.some((p,i)=>i>0&&i<pts.length-1&&p.terrain-base[i]>=heightAt(i)+.65))
+            throw Error('Above-ground or unqualified passage excluded: no natural terrain cover');
         const terrainError=(message,indices)=>{
             const error=Error(message);
             error.code='TUNNEL_TERRAIN_ELEVATION_CONFLICT';
             // These exact source samples can be rechecked against the detailed
             // terrain provider. Do not silently substitute guessed elevations.
-            error.suspects=indices.map(i=>({index:i,floor:base[i]}));
+            error.suspects=indices.map(i=>({index:i,floor:base[i],widthMeters:sizes[i].widthMeters,heightMeters:sizes[i].heightMeters}));
             return error;
         };
         const coveredBeyondBridge=[0,1].map(end=>pts.some((p,j)=>j>0&&
             j<pts.length-1&&subsurfaceAt(j)&&
             (end===0?distances[j]:total-distances[j])>32&&
-            p.terrain-base[j]>=heightMeters+cover+1));
+            p.terrain-base[j]>=heightAt(j)+cover+1));
         // Where a native bridge surface was actually sampled on the connected
         // approach, the first metres inside the portal may still lie over the
         // ravine beneath the deck. This is NOT evidence for a floating bore
@@ -1797,14 +1864,14 @@
             'Tunnel terrain depression: inferred floor is above sampled ground outside a verified bridge transition; detailed terrain or surveyed elevations required.',
             depressed);
         if(subsurface&&!pts.slice(1,-1).some((p,i)=>subsurfaceAt(i+1)&&
-            p.terrain-base[i+1]>=heightMeters+cover+1))
+            p.terrain-base[i+1]>=heightAt(i+1)+cover+1))
             throw Error('Tunnel roof cannot fit below terrain; no covered interval is established.');
         const raw=base.map((floor,i)=>{
             if(!subsurfaceAt(i)||i===0||i===pts.length-1)return floor;
             if(bridgeTransitions.has(i))return floor;
             const distanceToEnd=endDistanceAt(i);
             if(distanceToEnd<5)return floor;
-            const roofCap=pts[i].terrain-heightMeters-cover;
+            const roofCap=pts[i].terrain-heightAt(i)-cover;
             const constrained=Math.min(floor,roofCap);
             // In the first ~40 m the (unsurveyed) portal transitions from
             // exposed road to covered bore. Blending its height change avoids
@@ -1821,7 +1888,7 @@
         // Smoothing must never re-expose a previously buried roof.
         if(subsurface)for(let i=1;i<pts.length-1;i++){
             if(!subsurfaceAt(i)||endDistanceAt(i)<35)continue;
-            const cap=pts[i].terrain-heightMeters-cover;
+            const cap=pts[i].terrain-heightAt(i)-cover;
             if(floors[i]>cap){
                 if(base[i]-cap> .16*endDistanceAt(i)+1.5)
                     throw terrainError('Schematic tunnel would emerge above the terrain.',[i]);
@@ -1840,7 +1907,7 @@
             if(!portalEnds[end]||kindAt(end===0?0:pts.length-1)!=='tunnel'||total<20)return false;
             const near=end===0?1:pts.length-2;
             const d=end===0?distances[near]:total-distances[near];
-            if(d>40||pts[near].terrain<floors[near]+heightMeters+.1)return false;
+            if(d>40||pts[near].terrain<floors[near]+heightAt(near)+.1)return false;
             // Cesium terrain clipping has NO vertical limit. An outline over
             // a ravine can cut a deep vertical column. Only create idle cuts
             // where the sampled ground is consistent across the portal width
@@ -1887,16 +1954,16 @@
                 if(!elevatedDeck&&floors[i]>pts[i].terrain+.9)
                     throw Error('Rail tunnel elevation unverified: schematic floor floats above terrain.');
                 const covered=subsurfaceAt(i)&&endDistanceAt(i)>=6;
-                if(covered&&floors[i]+heightMeters>pts[i].terrain+.6)
+                if(covered&&floors[i]+heightAt(i)>pts[i].terrain+.6)
                     throw Error('Rail tunnel elevation unverified: schematic roof above ground.');
             }
         }
         const sections=validateSections(pts.map((p,i)=>({longitude:p.longitude,latitude:p.latitude,
-            floorMetersWgs84:floors[i],widthMeters,heightMeters})));
+            floorMetersWgs84:floors[i],...sizes[i]})));
         return {version:1,identity:String(route.id||'local').slice(0,150),quality:'simulation-only',
             source:String(route.source||'').slice(0,160),sourceId:String(route.sourceId||'').slice(0,160),
             elevationReference:'WGS84_ELLIPSOID',portalsVerified:false,clearanceVerified:false,
-            label:'SYNTHETIC TUNNEL · SIMULATION ONLY',profile,sections,portalClipMask,
+            label:'SYNTHETIC TUNNEL · SIMULATION ONLY',profile,sections,dimensionSources:route.dimensionSources??null,dimensionIntervals:route.dimensionIntervals??null,portalClipMask,sectionTerrainM:pts.map(p=>p.terrain),
             portalFloorMethods:[firstAnchor.method,lastAnchor.method],
             // The approach road can be flat while the bore descends. Keep its
             // own measured grade instead of extending the first internal
@@ -2108,7 +2175,7 @@
     }
     function inside(model,point,radius=.25){
         if(!finite(radius)||radius<0||radius>1)return false;
-        const p=closest(model,point);if(!p)return false;
+        const p=closest(model,point);if(!p||model.blockedSegments?.includes(p.segment))return false;
         const half=p.width/2;
         const roof=model.profile==='vaulted'
             ? p.height-Math.min(p.height*.45,half)+Math.min(p.height*.45,half)*
@@ -2125,7 +2192,7 @@
     // Keep inside() source-bounded for ordinary geometry/clearance callers.
     function portalApproachFloor(model,point,end,spec,radius=.25,allowFloorContact=false){
         if(model?.kind!=='tunnel'||!model.sections||model.sections.length<2||
-            (end!==0&&end!==1)||model.portalEnds?.[end]===false||!spec||spec.interior===true||
+            (end!==0&&end!==1)||model.portalEnds?.[end]===false||model.blockedSegments?.includes(end===0?0:model.sections.length-2)||!spec||spec.interior===true||
             !point||!finite(point.longitude)||!finite(point.latitude)||!finite(point.height)||!finite(radius)||
             radius<0||radius>1||!spec.forward)return null;
         const section=end===0?model.sections[0]:model.sections.at(-1),
@@ -2295,6 +2362,7 @@
         // Open at both ends: no invisible blocking face across either portal.
         // Double-sided rendering matches the collision triangles exactly.
         for(let face=0;face<ring[0].length;face++)for(let i=0;i<ring.length-1;i++){
+            if(model.blockedSegments?.includes(i))continue;
             const quad=[ring[i][face],ring[i][(face+1)%ring[i].length],
                 ring[i+1][(face+1)%ring[i+1].length],ring[i+1][face]];
             for(const triangle of junctionTriangles(model,quad,face===0))indices.push(...triangle.map(put));
@@ -2317,6 +2385,7 @@
         const point=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
         const addQuad=(group,a,b,c,d,floor=false)=>group.push(...junctionTriangles(model,[a,b,c,d],floor));
         for(let i=0;i<sections.length-1;i++){
+            if(model.blockedSegments?.includes(i))continue;
             const a=sections[i],b=sections[i+1];
             for(let f=0;f<faces;f++){
                 const target=f===0?groups[0]:(f===1||f===faces-1)?groups[1]:groups[2];
@@ -2482,6 +2551,15 @@
         if(!model?.sections||model.sections.length<2||
             model.portalEnds?.[end]===false||model.kind!=='tunnel')return null;
         if(end!==0&&end!==1)return null;
+        if(model.blockedSegments?.length){
+            let clear=0;
+            for(let i=0;i<model.sections.length-1;i++){
+                const index=end===0?i:model.sections.length-2-i;
+                if(model.blockedSegments.includes(index)){after=Math.min(after,clear-.5);break;}
+                clear+=length(model.sections[index],model.sections[index+1]);
+            }
+            if(after<1)return null;
+        }
         const s=end===0?model.sections[0]:model.sections.at(-1);
         const adjacent=end===0?model.sections[1]:model.sections.at(-2);
         const d=xy(adjacent,s),m=Math.hypot(d.x,d.y);
@@ -2500,8 +2578,50 @@
             approachGrade:finite(model.portalApproachProfiles?.[end]?.grade)?
                 model.portalApproachProfiles[end].grade:(adjacent.floorMetersWgs84-s.floorMetersWgs84)/m};
     }
+    // Six axial probes within the usable aperture; preserve any opening for
+    // which even one probe is clear. Source endpoints are only synthetic.
+    function portalConflictProbes(model,end){
+        const spec=boundedClipSpec(model,end);
+        if(!spec)return null;
+        const section=end===0?model.sections[0]:model.sections.at(-1);
+        if(Math.abs(section.latitude)>89.9)return null;
+        const f=spec.forward,half=section.widthMeters/2;
+        const point=(along,lateral,up)=>({longitude:((section.longitude+(f.east*along-f.north*lateral)/(R*DEG*Math.cos(section.latitude*DEG))+540)%360)-180,
+            latitude:section.latitude+(f.north*along+f.east*lateral)/(R*DEG),height:section.floorMetersWgs84+up+(along<0?spec.approachGrade:spec.grade)*along});
+        const probes=[];
+        for(const lateral of [-half*.45,0,half*.45])for(const up of [section.heightMeters*.25,section.heightMeters*.55])
+            probes.push({from:point(-3,lateral,up),to:point(3,lateral,up)});
+        const terrain=model.sectionTerrainM?.[end===0?0:model.sections.length-1];
+        const aboveGround=finite(terrain)&&section.floorMetersWgs84>=terrain-1.5;
+        return {point:point(0,0,section.heightMeters*.4),probes,aboveGround,
+            overhead:aboveGround?{from:point(1,0,section.heightMeters*.4),to:point(1,0,section.heightMeters+12)}:null};
+    }
+    // Independent axial samples cover a short segment. A single obstruction
+    // or missing replacement collider never removes a synthetic segment.
+    function segmentConflictProbes(model,index){
+        if(!['tunnel','covered-way'].includes(model?.kind)||!model.sections?.[index+1])return null;
+        const a=model.sections[index],b=model.sections[index+1],d=xy(b,a),span=Math.hypot(d.x,d.y);
+        if(span<1||span>40||Math.abs(a.latitude)>89.9)return null;
+        const east=d.x/span,north=d.y/span,count=Math.max(3,Math.ceil(span/4)),step=span/count;
+        const scale=R*DEG*Math.cos(a.latitude*DEG);
+        const point=(along,lateral,up)=>({longitude:a.longitude+(east*along-north*lateral)/scale,
+            latitude:a.latitude+(north*along+east*lateral)/(R*DEG),
+            height:a.floorMetersWgs84+(b.floorMetersWgs84-a.floorMetersWgs84)*along/span+up});
+        return Array.from({length:count},(_,i)=>{
+            const along=(i+.5)*step,t=along/span,half=(a.widthMeters+(b.widthMeters-a.widthMeters)*t)/2,
+                height=a.heightMeters+(b.heightMeters-a.heightMeters)*t;
+            const probes=[];
+            for(const lateral of [-half*.45,0,half*.45])for(const up of [height*.25,height*.55])
+                probes.push({from:point(along-step*.49,lateral,up),to:point(along+step*.49,lateral,up)});
+            const ta=model.sectionTerrainM?.[index],tb=model.sectionTerrainM?.[index+1];
+            const terrain=finite(ta)&&finite(tb)?ta+(tb-ta)*t:null;
+            const aboveGround=finite(terrain)&&point(along,0,0).height>=terrain-1.5;
+            return {point:point(along,0,height*.4),probes,aboveGround,
+                overhead:aboveGround?{from:point(along,0,height*.4),to:point(along,0,height+12)}:null};
+        });
+    }
     function flightClipSpec(model,point){
-        if(!model?.sections||!point)return null;
+        if(!model?.sections||!point||model.blockedSegments?.length)return null;
         const near=closest(model,point);
         if(!near||near.distance>near.width/2+1.5||
             Math.abs(point.height-near.floor)>near.height+2)return null;
@@ -2914,6 +3034,7 @@
         const hasOpenings=!!model.junctionOpenings?.length;
         const layers=[];
         for(let i=0;i<vertices.length-1;i++){
+            if(model.blockedSegments?.includes(i))continue;
             const a=vertices[i],b=vertices[i+1];
             const all=a.concat(b),min=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),
                 max=[0,1,2].map(k=>Math.max(...all.map(p=>p[k]))),triangles=[];
@@ -2984,7 +3105,8 @@
         });
     }
     function create(C,viewer,emit=()=>{}, {sampleTerrain=async()=>[],ready=()=>true,
-        isSimulating=()=>false,getDeckTileset=null,now=()=>Date.now(),yieldToFrame=yieldSceneFrame}={}){
+        isSimulating=()=>false,getDeckTileset=null,now=()=>Date.now(),yieldToFrame=yieldSceneFrame,
+        sceneryPortalConflict=null,scenerySegmentConflict=null,sceneryHasBuildingReplacement=()=>true,sceneryReplacementRevision=()=>0}={}){
         let model=null,primitive=null,clipping=null,oldClipping=null,flight=false,collisionEnabled=false,revision=0,disposed=false,pending=false;
         const scene=viewer.scene;
         // Display budgets govern only *resident* geometry, not discovery.  The
@@ -3070,6 +3192,7 @@
             geometryStats.set(p,g);if(d){d.builds++;d.buildMs+=Math.max(0,performance.now()-start);}return p;
         }
         function buildPrimitive(next){
+            if(next.blockedSegments?.length===next.sections?.length-1&&C.PrimitiveCollection)return new C.PrimitiveCollection();
             // Keep the collision triangle mesh unchanged. Draw the synthetic
             // tunnel with separate face materials and built-in road markings;
             // a single Cesium primitive batches all instances on mobile.
@@ -3194,6 +3317,44 @@
         }
         // Centerline endpoints are NOT surveyed portals. Mark the two open
         // ends visually without introducing a collision cap across the opening.
+        function refreshPortalConflicts(){
+            if(!sceneryPortalConflict&&!scenerySegmentConflict)return false;
+            const rev=sceneryReplacementRevision();let changed=false;
+            let canCheckSegments=null;
+            for(const entry of autoModels){
+                if(entry.portalConflictRevision===rev&&entry.portalConflictModel===entry.model)continue;
+                entry.portalConflictRevision=rev;entry.portalConflictModel=entry.model;
+                if(scenerySegmentConflict){
+                    canCheckSegments??=sceneryHasBuildingReplacement();
+                    const conflicts=[];
+                    for(let i=0;canCheckSegments&&i<entry.model.sections.length-1;i++){
+                        const probes=segmentConflictProbes(entry.model,i);if(!probes)continue;
+                        try{const hit=scenerySegmentConflict(probes);if(hit)conflicts.push({segment:i,...hit});}catch(_){}
+                    }
+                    const blocked=conflicts.map(c=>c.segment);
+                    if(JSON.stringify(blocked)!==JSON.stringify(entry.model.blockedSegments??[])){
+                        // Commit the draw and physical mask together. Never keep
+                        // invisible synthetic walls if the replacement succeeds.
+                        const next={...entry.model,blockedSegments:blocked};
+                        let primitive=null;
+                        try{primitive=createPrimitive(next);primitive.show=entry.primitive.show;
+                            scene.primitives.add(primitive);removePrimitive(entry.primitive);
+                            entry.model=next;entry.primitive=primitive;entry.portalConflictModel=next;
+                            entry.segmentConflicts=conflicts;entry.segmentConflictError=null;lastInterior=null;changed=true;
+                        }catch(error){if(primitive)removePrimitive(primitive);entry.segmentConflictError=String(error.message??error);entry.portalConflictRevision=null;}
+                    }else entry.segmentConflicts=conflicts;
+                }
+                const previous=entry.portalConflicts??[null,null];
+                const next=[0,1].map(end=>{
+                    const query=portalConflictProbes(entry.model,end);
+                    if(!query)return null;
+                    try{return sceneryPortalConflict?.(query.point,query.probes,query)??null;}catch(_){return null;}
+                });
+                entry.portalConflicts=next;
+                if(JSON.stringify(previous)!==JSON.stringify(next))changed=true;
+            }
+            return changed;
+        }
         function updateAutoPortals(){
             releaseAutoPortals();
             if(!autoModels.length||!C.PolylineCollection||!C.Material?.fromType)return;
@@ -3203,7 +3364,7 @@
                 const material=C.Material.fromType('Color',{color:C.Color.fromBytes(255,174,44,255)});
                 for(const entry of autoModels){
                     for(const end of [0,1]){
-                        if(entry.model.portalEnds?.[end]===false)continue;
+                        if(entry.model.portalEnds?.[end]===false||entry.portalConflicts?.[end]||entry.model.blockedSegments?.includes(end===0?0:entry.model.sections.length-2))continue;
                         const ring=ringAt(entry.model,end===0?0:entry.model.sections.length-1);
                         const positions=[...ring,ring[0]].map(p=>C.Cartesian3.fromDegrees(...p));
                         collection.add({positions,width:3,material});
@@ -3252,7 +3413,7 @@
             for(const entry of autoModels){
                 if(!nearEntry(entry,p,p))continue;
                 const section=closest(entry.model,p);
-                if(section && section.distance<=section.width/2+1 &&
+                if(section && !entry.model.blockedSegments?.includes(section.segment) && section.distance<=section.width/2+1 &&
                     p.height>=section.floor-1 && p.height<=section.floor+section.height+1)
                     return entry;
             }
@@ -3275,7 +3436,7 @@
             for(const entry of entries){
                 if(entry.model.kind!=='tunnel')continue;
                 for(const end of [0,1]){
-                    if(entry.model.portalEnds?.[end]===false)continue;
+                    if(entry.model.portalEnds?.[end]===false||entry.portalConflicts?.[end]||entry.model.blockedSegments?.includes(end===0?0:entry.model.sections.length-2))continue;
                     const section=end===0?entry.model.sections[0]:entry.model.sections.at(-1);
                     const gap=point?length(point,section):0;
                     // A centre-screen ray can hit a foreground slope hundreds
@@ -3348,6 +3509,7 @@
             updateSlopeClipMaterial(C,autoApertureMaterial,viewer.camera?.viewMatrix);
             const instant=now();if(instant-lastClipCheck<400)return;
             lastClipCheck=instant;
+            if(refreshPortalConflicts())updateAutoPortals();
             updateAutoClipping();
         });
         function clearAuto(){
@@ -3482,7 +3644,7 @@
             const coords=route.coordinates;
             return `${route.id}:${coords.length}:${coords[0].join(',')}:${coords.at(-1).join(',')}:`+
                 JSON.stringify([route.junctionEndpoints||[],route.junctions||[],
-                    route.roadApproachKinds||[],route.roadApproaches||[]]);
+                    route.roadApproachKinds||[],route.roadApproaches||[],route.widthMeters,route.heightMeters,route.profile,route.dimensionIntervals,route.dimensionSources,route.generationAllowed,route.legacyAttributesMissing,route.nonMotorized,route.explicitlySubsurface]);
         }
         function entryBounds(next){
             const sections=next.sections;
@@ -3702,8 +3864,8 @@
                     !suspects.every(item=>Number.isInteger(item.index)&&
                         item.index>0&&item.index<route.coordinates.length-1&&finite(item.floor)))throw error;
                 const samples=[];
-                const width=Math.min(15,Math.max(3,options.widthMeters||6));
-                for(const {index} of suspects){
+                for(const {index,widthMeters} of suspects){
+                    const width=Math.min(15,Math.max(1.5,widthMeters||options.widthMeters||6));
                     const current=route.coordinates[index],a=route.coordinates[index-1],
                         b=route.coordinates[index+1],vector=xy({longitude:b[0],latitude:b[1]},
                             {longitude:a[0],latitude:a[1]});
@@ -3722,13 +3884,13 @@
                 if(!Array.isArray(checked)||checked.length!==samples.length||!checked.every(finite))throw error;
                 const corrected=heights.slice();let count=0;
                 for(let j=0;j<suspects.length;j++){
-                    const {index,floor}=suspects[j];
+                    const {index,floor,heightMeters}=suspects[j];
                     const [center,left,right]=checked.slice(j*3,j*3+3);
                     // Both shoulders independently corroborate the detailed
                     // value. Do not construct a sky tube from a single high
                     // tile surrounded by a genuine steep-sided gorge.
                     if(Math.max(Math.abs(center-left),Math.abs(center-right))>8||
-                        center<floor+(options.heightMeters||5)+.65||
+                        center<floor+(heightMeters||options.heightMeters||5)+.65||
                         center<=heights[index]+2)throw error;
                     corrected[index]=center;count++;
                 }
@@ -3764,11 +3926,11 @@
                     if(!context.has(route.id))context.set(route.id,route);
                 }
             }
-            const ranked=[...context.values()].filter(r=>(r?.kind==='tunnel'||r?.kind==='underpass')&&
+            const ranked=[...context.values()].filter(r=>r?.generationAllowed!==false&&(r?.kind==='tunnel'||r?.kind==='underpass')&&
                 Array.isArray(r.coordinates)&&r.coordinates.length>=2).slice().sort((a,b)=>
                     Number(contextIds.has(b.id))-Number(contextIds.has(a.id))||rank(a)-rank(b)||String(a.id).localeCompare(String(b.id))).slice(0,160);
             const eligible=[];let skipped=Math.max(0,routes.length-ranked.length);
-            const earlyRejected=[];
+            const earlyRejected=routes.filter(r=>r?.generationAllowed===false).slice(0,16).map(r=>({id:String(r.id),category:'source-classification',retryable:false,reason:r.exclusionReason??'not a closed bore'}));
             const connected=joinConnectedRoutes(ranked.map(route=>({id:route.id,key:route.id,
                 route,sourceRoutes:[route]})));
             const connectedRank=entry=>Math.min(...entry.sourceRoutes.map(rank));
@@ -3787,7 +3949,7 @@
                     continue;
                 }
                 const sourceProfileIdentity=JSON.stringify([route.coordinates,route.coveredIntervals||[],
-                    route.roadApproaches||[],route.roadApproachKinds||[],route.junctionEndpoints||[]]);
+                    route.roadApproaches||[],route.roadApproachKinds||[],route.junctionEndpoints||[],route.widthMeters,route.heightMeters,route.profile,route.dimensionIntervals,route.dimensionSources,route.generationAllowed,route.legacyAttributesMissing,route.nonMotorized,route.explicitlySubsurface]);
                 const awayFromPortals=includeFlight&&[route.coordinates[0],route.coordinates.at(-1)].every(p=>
                     length(includeFlight,{longitude:p[0],latitude:p[1]})>60);
                 if(bounded.partial&&awayFromPortals&&prior?.sourceProfileIdentity===sourceProfileIdentity&&
@@ -3875,7 +4037,7 @@
                 const cachedFor=entry=>{
                     const direct=previous.get(entry.key);
                     const near=previousById.get(entry.id);
-                    const sameTopology=near&&JSON.stringify([near.model.junctionEndpoints||[],near.model.junctions||[]])===
+                    const sameTopology=near&&JSON.stringify([near.fullSourceRoute?.widthMeters,near.fullSourceRoute?.heightMeters,near.fullSourceRoute?.profile,near.fullSourceRoute?.dimensionIntervals,near.fullSourceRoute?.dimensionSources])===JSON.stringify([entry.fullSourceRoute?.widthMeters,entry.fullSourceRoute?.heightMeters,entry.fullSourceRoute?.profile,entry.fullSourceRoute?.dimensionIntervals,entry.fullSourceRoute?.dimensionSources])&&JSON.stringify([near.model.junctionEndpoints||[],near.model.junctions||[]])===
                         JSON.stringify([entry.route.junctionEndpoints||[],entry.route.junctions||[]]);
                     const sameApproaches=near&&JSON.stringify([near.fullSourceRoute?.roadApproachKinds||[],near.fullSourceRoute?.roadApproaches||[]])===
                         JSON.stringify([entry.fullSourceRoute?.roadApproachKinds||[],entry.fullSourceRoute?.roadApproaches||[]]);
@@ -3939,7 +4101,7 @@
                                 oldJunctionModel.junctionEndpointFloors[end]:null;
                         });
                         const next=await proceduralWithTerrainCheck(entry.route,heights,
-                            {widthMeters:entry.route.widthMeters||6,heightMeters:5,profile:'vaulted',
+                            {widthMeters:entry.route.widthMeters||6,heightMeters:entry.route.heightMeters||5,profile:entry.route.profile||'vaulted',
                                 portalApproachHeights:approaches,portalContextHeights:lateral,
                                 globalEndpointHeights:entry.route.resolvedSourceEndpointHeights||originalHeights,junctionEndpointHeights});
                         if(token!==autoRevision||disposed){
@@ -3998,7 +4160,8 @@
                 const replacedMembers=new Set(chosen.flatMap(e=>e.model.mergedRouteIds||[e.id]));
                 for(const entry of autoModels){
                     if(chosen.length>=budget)break;
-                    if(used.has(entry.primitive)||now()-(entry.lastSeenAt??0)>20000)continue;
+                    if(used.has(entry.primitive)||now()-(entry.lastSeenAt??0)>20000||
+                        (entry.model.mergedRouteIds||[entry.id]).some(id=>routes.some(r=>r.id===id&&r.generationAllowed===false)))continue;
                     // A changed viewport can join or split the source-way
                     // grouping. Its old primitive is already replaced when
                     // any member is present in the new geometry; retaining it
@@ -4096,7 +4259,7 @@
                     firstError?`${firstError[0]} (${firstError[1]}×)`:
                     (!autoModels.length&&candidates.length?'Unable to create tunnel geometry':null),
                 merged:grouped.merged,joined:connected.joined,junctions:topology.connected,skippedRoutes};
-            updateAutoPortals();updateAutoClipping();scene.requestRender?.();publishAutomatic();
+            refreshPortalConflicts();updateAutoPortals();updateAutoClipping();scene.requestRender?.();publishAutomatic();
             return {count:autoModels.length,considered:routes.length,skipped,sampleFailed,
                 merged:grouped.merged,joined:connected.joined,junctions:topology.connected};
         }
@@ -4179,6 +4342,7 @@
             try {
                 if(!ready())throw Error('Detailed terrain is unavailable.');
                 if(!route?.coordinates)throw Error('Select an available tunnel axis first.');
+                if(route.generationAllowed===false)throw Error(`Tunnel generation excluded: ${route.exclusionReason??'not a closed bore'}`);
                 const points=route.coordinates.map(p=>({longitude:p[0],latitude:p[1]}));
                 if(points.length>MAX_SECTIONS)throw Error('Route too detailed for a bounded model.');
                 signal?.throwIfAborted?.();
@@ -4253,11 +4417,13 @@
             return null;
         }
         function containsPassage(candidate,point){
+            if(candidate.blockedSegments?.length&&candidate.blockedSegments.includes(closest(candidate,point)?.segment))return false;
             return inside(candidate,point,.25)||approachFloor(candidate,point)!==null;
         }
         function candidateFloor(candidate,point){
             if(!candidate?.sections)return null;
             const near=closest(candidate,point);
+            if(near&&candidate.blockedSegments?.includes(near.segment))return null;
             if(near){
                 const half=near.width/2,rise=candidate.profile==='vaulted'?Math.min(near.height*.45,half):0,
                     roof=near.height-rise+rise*Math.sqrt(Math.max(0,1-(near.lateral/half)**2)),
@@ -4302,7 +4468,7 @@
             for(const entry of autoModels){
                 if(!entry.model.partial||!nearEntry(entry,point,point))continue;
                 const near=closest(entry.model,point);
-                if(!near||near.distance>near.width/2+2||
+                if(!near||entry.model.blockedSegments?.includes(near.segment)||near.distance>near.width/2+2||
                     Math.abs(point.height-near.floor)>near.height+3)continue;
                 const sections=entry.model.sections;
                 const progress=[0];
@@ -4385,7 +4551,7 @@
                 if(point.longitude<box.west-.0004||point.longitude>box.east+.0004||
                     point.latitude<box.south-.0004||point.latitude>box.north+.0004)continue;
                 const near=closest(entry.model,point);
-                if(!near||near.distance>35||Math.abs(near.lateral)>near.width/2+2||
+                if(!near||entry.model.blockedSegments?.includes(near.segment)||near.distance>35||Math.abs(near.lateral)>near.width/2+2||
                     point.height<near.floor-2||point.height>near.floor+near.height+2)continue;
                 const sections=entry.model.sections;
                 // A few metres beyond the tube end there may be no modeled
@@ -4412,7 +4578,7 @@
                 return containsPassage(model,a)&&containsPassage(model,b)&&passageSamples(a,b,null,model);
             }
             if(!autoEnabled)return false;
-            if(autoModels.some(entry=>nearEntry(entry,a,b)&&inside(entry.model,a)&&inside(entry.model,b)))return true;
+            if(autoModels.some(entry=>nearEntry(entry,a,b)&&inside(entry.model,a)&&inside(entry.model,b)&&(!entry.model.blockedSegments?.length||passageSamples(a,b,[entry]))))return true;
             if(!activeApertureSpecs.length&&!autoModels.some(entry=>entry.model.junctionEndpoints?.some(Boolean)))return false;
             const starts=autoModels.filter(entry=>containsPassage(entry.model,a)),
                 ends=autoModels.filter(entry=>containsPassage(entry.model,b));
@@ -4471,6 +4637,10 @@
                     bridgeSupportedSections:entry.model.bridgeSupportedSections||[],
                     members:entry.model.mergedRouteIds||[entry.id],
                     sections:entry.model.sections.length,
+                    profile:entry.model.profile,dimensionSources:entry.model.dimensionSources??null,
+                    dimensionIntervals:entry.model.dimensionIntervals??null,
+                    widthRangeM:[Math.min(...entry.model.sections.map(s=>s.widthMeters)),Math.max(...entry.model.sections.map(s=>s.widthMeters))],
+                    heightRangeM:[Math.min(...entry.model.sections.map(s=>s.heightMeters)),Math.max(...entry.model.sections.map(s=>s.heightMeters))],
                     floorEnds:entry.model.sections.length?[
                         entry.model.sections[0].floorMetersWgs84,
                         entry.model.sections.at(-1).floorMetersWgs84]:[],
@@ -4478,6 +4648,8 @@
                     portalFloorMethods:entry.model.portalFloorMethods||[],
                     portalRoadConnected:entry.model.portalRoadConnected||[],
                     portals:entry.model.portalEnds||[true,true],
+                    portalConflicts:entry.portalConflicts??[null,null],
+                    segmentConflicts:entry.segmentConflicts??[],segmentConflictError:entry.segmentConflictError??null,
                     junctionEndpoints:(entry.model.junctionEndpoints||[]).map(node=>node?.routeId||null),
                     ends:[entry.model.sections[0],entry.model.sections.at(-1)].map(p=>
                         [p.longitude,p.latitude]),
@@ -4495,7 +4667,7 @@
     return {procedural,importSections,importGeoreferencedMesh,validateSections,validateTriMesh,
         closest,inside,portalApproachFloor,collision,collisionMesh,sweptSphereHitsTriangle,rings,geometry,surfaceGeometries,texturedSurfaceGeometries,
         TUNNEL_MATERIAL_SOURCE,
-        boundedClipSpec,flightClipSpec,flightClipSpecs,clippingVolume,
+        boundedClipSpec,portalConflictProbes,segmentConflictProbes,flightClipSpec,flightClipSpecs,clippingVolume,
         slopeClipMaterial,updateSlopeClipMaterial,updateSlopeClipSpecs,SLOPE_CLIP_MATERIAL_SOURCE,portalClipShaderSource,apertureUniforms,
         MAX_PORTAL_APERTURES,PORTAL_APERTURE_BUDGETS,
         create,MAX_SECTIONS,MAX_LENGTH,

@@ -674,16 +674,37 @@ class GlobeController extends ChangeNotifier {
   /// Creates only an explicitly synthetic tunnel. Axes are not surveyed portals.
   Future<void> prepareTunnelModel(
     String id, {
-    double widthMeters = 6,
-    double heightMeters = 5,
-    String profile = 'vaulted',
+    double? widthMeters,
+    double? heightMeters,
+    String? profile,
   }) async {
     if (!_ready || !_terrainAvailable || _tunnelModelPending) {
       throw StateError('Detailed terrain is required for simulated tunnels');
     }
-    if (widthMeters < 3 ||
+    Map<String, dynamic>? route;
+    for (final item in _tunnelRoutes) {
+      if (item['id'] == id) {
+        route = item;
+        break;
+      }
+    }
+    if (route == null && _selectedInfrastructure?['id'] == id) {
+      route = _selectedInfrastructure;
+    }
+    if (route?['generationAllowed'] == false) {
+      throw StateError('Route is not eligible for synthetic tunnel geometry');
+    }
+    final sourceWidth = route?['widthMeters'];
+    final sourceHeight = route?['heightMeters'];
+    final sourceProfile = route?['profile'];
+    widthMeters ??= sourceWidth is num ? sourceWidth.toDouble() : 6;
+    heightMeters ??= sourceHeight is num ? sourceHeight.toDouble() : 5;
+    profile ??= sourceProfile is String ? sourceProfile : 'vaulted';
+    if (!widthMeters.isFinite ||
+        !heightMeters.isFinite ||
+        widthMeters < 1.5 ||
         widthMeters > 15 ||
-        heightMeters < 3 ||
+        heightMeters < 1.5 ||
         heightMeters > 12) {
       throw ArgumentError('Unsupported simulated tunnel dimensions');
     }

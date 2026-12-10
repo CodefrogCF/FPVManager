@@ -1512,3 +1512,19 @@ test('railway tunnel never generates an asphalt road center line',()=>{
     assert.equal(T.surfaceGeometries(f.C,m).some(surface=>surface.kind==='marking'),false);
     f.service.dispose();
 });
+
+test('source dimensions and varying way intervals govern the same visual and physical section model',()=>{
+    const route={...source,kind:'underpass',widthMeters:8,heightMeters:5,profile:'rectangular',
+        dimensionSources:{width:'width',height:'maxheight:physical'},dimensionIntervals:[
+            {start:0,end:10,widthMeters:4,heightMeters:3},
+            {start:10,end:100,widthMeters:8,heightMeters:5}]};
+    const m=T.procedural(route,[510,510,511,511]);
+    assert.equal(m.sections[0].widthMeters,4);assert.equal(m.sections.at(-1).widthMeters,8);
+    assert.equal(m.sections[0].heightMeters,3);assert.equal(m.sections.at(-1).heightMeters,5);
+    assert.equal(T.rings(m).length,m.sections.length);
+    assert.equal(m.dimensionSources.width,'width');assert.equal(m.clearanceVerified,false);
+    assert.throws(()=>T.procedural({...route,generationAllowed:false},[510,510,511,511]),/excluded/);
+});
+test('an unqualified above-ground nonmotorized passage is not turned into a tube by lowering its floor',()=>{
+    assert.throws(()=>T.procedural({...source,kind:'tunnel',nonMotorized:true,widthMeters:2.5,heightMeters:2.7},[510,510,510,510]),/natural terrain cover/);
+});

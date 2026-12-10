@@ -153,8 +153,9 @@
         // no traversal budget. A scheduler stall must not turn a distant scene
         // into an incomplete RF result when neither ray nor Fresnel can reach it.
         if(!rfBoxInterval(mesh.bounds,0,p,d,maxRadius(0,1)))return {hits,fresnel,complete:true};
+        const clock=budget.clock??(()=>performance.now());
         const exhausted=()=>budget.nodes<=0||budget.triangles<=0||hits.length>=128||
-            (budget.deadline!==undefined&&performance.now()>=budget.deadline);
+            (budget.deadline!==undefined&&clock()>=budget.deadline);
         // First traverse the exact line. A dense Fresnel fringe must not
         // consume the work budget before a real wall is checked.
         const stack=[0];
@@ -288,10 +289,10 @@
         async function warm(from,to,frequency,fraction,signal){if(!enabled)return;const token=revision;const {candidates}=select(from,to,frequency,fraction);let n=0;
             for(const {b} of candidates){signal?.throwIfAborted?.();if(token!==revision)throw Error('Building RF configuration changed');pending.delete(b);load(b);if(++n%8===0)await new Promise(r=>setTimeout(r,0));}}
         function trace(from,to,frequency,fraction,budget,overlaps=[]){
-            if(!enabled)return null;queries++;const selected=select(from,to,frequency,fraction),crossings=[];let {complete,reason}=selected,fresnel=false,suppressed=0;
+            if(!enabled)return null;queries++;const clock=budget.clock??(()=>performance.now());const selected=select(from,to,frequency,fraction),crossings=[];let {complete,reason}=selected,fresnel=false,suppressed=0;
             for(const {b,interval} of selected.candidates){
                 if(overlaps.some(r=>r[0]<=interval[1]&&r[1]>=interval[0])){suppressed++;complete=false;reason='Building RF overlaps custom scenery; proxy omitted';continue;}
-                if(budget.nodes<=0||budget.triangles<=0||performance.now()>=budget.deadline){complete=false;reason='Building RF work limit';break;}
+                if(budget.nodes<=0||budget.triangles<=0||(budget.deadline!==undefined&&clock()>=budget.deadline)){complete=false;reason='Building RF work limit';break;}
                 const mesh=cache.get(b.id);if(!mesh){misses++;if(pending.size<maxResident)pending.add(b);complete=false;reason='Building RF geometry pending';continue;}
                 hits++;cache.delete(b.id);cache.set(b.id,mesh);
                 if(inside(b,selected.p)||inside(b,selected.q)){complete=false;reason='Building RF endpoint inside proxy';}

@@ -63,3 +63,40 @@ test('Cesium 1.145 supports a WGS84 georeferenced model matrix at the Ruedersdor
     assert.equal(typeof C.Model.fromGltfAsync,'function');
     // Geometry/rendering of the actual 44.2 MB Ruedersdorf GLB is NOT tested.
 });
+
+test('official Swiss satellite retries HTTP 400 using same-layer WMS; known non-400 errors remain errors',async()=>{
+    const seen=[];let error={statusCode:400};
+    class XYZ{constructor(options){Object.assign(this,options);this.tileWidth=this.tileHeight=256;}requestImage(...args){seen.push(['xyz',...args]);return Promise.reject(error);}}
+    class WMS{constructor(options){seen.push(['options',options]);}requestImage(...args){seen.push(['wms',...args]);return Promise.resolve('image');}}
+    const adapter=P.createAdapters({...C,UrlTemplateImageryProvider:XYZ,WebMapServiceImageryProvider:WMS});
+    const p=adapter.imagery('satellite');
+    assert.ok(p.fpvImageryFallback);error={statusCode:503};await assert.rejects(p.requestImage(1,2,3));assert.equal(p.fpvImageryFallback.wmsRequests,0);
+    error={statusCode:400};for(let i=0;i<4;i++)assert.equal(await p.requestImage(1,2,3),'image');
+    assert.equal(p.fpvImageryFallback.xyzFailures,3);assert.equal(p.fpvImageryFallback.wmsRequests,4);assert.equal(p.fpvImageryFallback.usingWms,true);
+    const opts=seen.find(x=>x[0]==='options')[1];assert.equal(opts.layers,'ch.swisstopo.swissimage');assert.equal(opts.tilingScheme,p.tilingScheme);assert.equal(opts.parameters.format,'image/jpeg');
+});
+
+test('SWISSIMAGE coarse levels use WMS directly without sending failing XYZ requests',async()=>{
+    let xyz=0,wms=0;
+    class XYZ{constructor(options){Object.assign(this,options);this.tileWidth=this.tileHeight=256;}requestImage(){xyz++;return Promise.resolve('xyz');}}
+    class WMS{requestImage(){wms++;return Promise.resolve('wms');}}
+    const provider=P.createAdapters({...C,UrlTemplateImageryProvider:XYZ,WebMapServiceImageryProvider:WMS}).imagery('satellite');
+    assert.equal(await provider.requestImage(0,0,0),'wms');assert.equal(await provider.requestImage(1,1,1),'wms');
+    assert.equal(await provider.requestImage(4,4,3),'xyz');assert.equal(xyz,1);assert.equal(wms,2);
+    assert.equal(provider.fpvImageryFallback.coarseWms,2);assert.equal(provider.fpvImageryFallback.xyzFailures,0);
+});
+
+test('WMTS layer matrix limits and formats determine safe XYZ routing',()=>{
+    const n=(localName,textContent='',children=[])=>({localName,textContent,children});
+    const matrix=(z)=>n('TileMatrix','',[n('Identifier',String(z)),n('MatrixWidth',String(2**z)),n('MatrixHeight',String(2**z))]);
+    const limits=n('TileMatrixLimits','',[n('TileMatrix','8'),n('MinTileCol','130'),n('MaxTileCol','135'),n('MinTileRow','87'),n('MaxTileRow','90')]);
+    const layer=n('Layer','',[n('Identifier','ch.swisstopo.swissimage'),n('Format','image/jpeg'),n('Style','',[n('Identifier','default')]),n('Dimension','',[n('Identifier','Time'),n('Default','current')]),n('TileMatrixSetLink','',[n('TileMatrixSet','3857'),n('TileMatrixSetLimits','',[limits])])]);
+    const doc={documentElement:n('Capabilities','',[n('Contents','',[layer,n('TileMatrixSet','',[n('Identifier','3857'),matrix(8),matrix(9)])])])};
+    const meta=P.parseSatelliteCapabilities(doc);
+    assert.equal(meta.minimumLevel,8);assert.equal(meta.maximumLevel,8);
+    assert.equal(P.satelliteTileRoute(meta,133,88,8),'xyz');
+    assert.equal(P.satelliteTileRoute(meta,136,88,8),'metadata-coverage-wms');
+    assert.equal(P.satelliteTileRoute(meta,133,88,9),'metadata-level-wms');
+    assert.equal(P.satelliteTileRoute({...meta,xyzCompatible:false},133,88,8),'metadata-format-wms');
+    assert.throws(()=>P.parseSatelliteCapabilities({documentElement:n('parsererror')}),/Invalid/);
+});

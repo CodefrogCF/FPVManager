@@ -124,3 +124,57 @@ test('mask plan revision tracks async readiness and immediately revokes cached p
  f.manager.setEnabled('custom',false);assert.equal(f.manager.replacementHeight(p,()=>true),undefined);
  }finally{f.manager.dispose();}
 });
+test('portal conflict requires six wall intersections in a ready replacement, preserves real openings and revokes on disable',async()=>{
+ const f=managed();f.item.replacement.buildings.regions=[polygon(-4,-10,24,10)];
+ try{await f.manager.initialize();await settle(f);
+  const probes=(y,z)=>[-.5,0,.5].flatMap(d=>[0,.7].map(h=>({from:geo(-2,y+d,z+h),to:geo(2,y+d,z+h)})));
+  const wall=probes(5,1),opening=probes(0,1.4);
+  assert.equal(f.manager.tunnelPortalConflict(geo(0,5,2),wall)?.sceneryId,'custom');
+  assert.equal(f.manager.tunnelPortalConflict(geo(0,0,2),opening),null);
+  assert.equal(f.manager.tunnelPortalConflict(geo(0,5,2),[...wall.slice(0,5),opening[0]]),null);
+  assert.equal(f.manager.tunnelPortalConflict(geo(0,12,2),wall),null);
+  const stations=[4.5,5,5.5].map(y=>({point:geo(0,y,2),probes:probes(y,1)}));
+  assert.equal(f.manager.tunnelSegmentConflict(stations)?.stations,3);
+  assert.equal(f.manager.tunnelSegmentConflict([...stations.slice(0,2),{point:geo(0,0,2),probes:opening}]),null);
+  assert.equal(f.manager.tunnelSegmentConflict(stations.slice(0,2)),null);
+  f.manager.beginAlignment('custom');assert.equal(f.manager.tunnelPortalConflict(geo(0,5,2),wall),null);f.manager.endAlignment('custom');await settle(f);
+  f.manager.setEnabled('custom',false);assert.equal(f.manager.tunnelPortalConflict(geo(0,5,2),wall),null);
+ }finally{f.manager.dispose();}
+});
+
+test('Swiss UUID feature replacement matches braces/case only, not other building parts or EGIDs',()=>{
+ const f=fixture(),id='061893E0-94A0-4AC6-BCF9-89FB6F1BAE45';
+ const feature=uuid=>({show:true,getProperty:k=>k==='UUID'?uuid:k==='EGID'?590123:null});
+ const a=feature('{'+id.toLowerCase()+'}'),b=feature('24882569-5A61-4D71-AF0B-F6498AAC1325');
+ try{f.set({build:[],features:[{provider:'swisstopo',property:'UUID',id}]});
+ const tile={content:{featuresLength:2,getFeature:i=>[a,b][i]}};
+ f.tile.tileVisible.raiseEvent(tile);assert.equal(a.show,false);assert.equal(b.show,true);
+ f.set({features:[]});assert.equal(a.show,true);assert.equal(b.show,true);
+ }finally{f.manager.dispose();}
+});
+
+test('survey UUID replacement requires original pose and loaded physical geometry',async()=>{
+ for(const fail of [false,true]){
+  const f=managed(fail?{collisionFactory:async()=>{throw Error('Missing collider');}}:{});
+  const id='061893E0-94A0-4AC6-BCF9-89FB6F1BAE45';
+  f.item.alignment={...pose,surveyEnu:true};
+  f.item.surveyPositioning={anchor:{longitude:pose.longitude,latitude:pose.latitude,heightM:pose.ellipsoidHeightM,reference:'WGS84_ELLIPSOID'},localFrame:'ENU_METRES',sourceReference:{horizontalCrs:'EPSG:2056+5728',verticalDatum:'LN02'},accuracy:{method:'unverified'},buildingFeatureIds:[id]};
+  f.item.replacement.buildings={enabled:true,regions:[],features:[{provider:'swisstopo',property:'UUID',id},{provider:'swisstopo',property:'UUID',id:'foreign'}]};
+  try{await f.manager.initialize();await settle(f);assert.equal(f.manager.buildingFeatures().length,fail?0:1);assert.equal(f.manager.hasBuildingReplacement(),!fail);
+   if(!fail){f.manager.beginAlignment('custom');assert.equal(f.manager.buildingFeatures().length,0);f.manager.endAlignment('custom');await settle(f);assert.equal(f.manager.buildingFeatures().length,1);f.manager.setEnabled('custom',false);assert.equal(f.manager.buildingFeatures().length,0);}
+  }finally{f.manager.dispose();}
+ }
+});
+
+test('above-ground modeled passage needs overhead geometry and open centre, underground stays untouched',async()=>{
+ const f=managed();f.item.replacement.buildings.regions=[polygon(-4,-10,24,10)];
+ const query=(x,y,aboveGround=true)=>({point:geo(x,y,2),aboveGround,overhead:{from:geo(x,y,2),to:geo(x,y,15)},
+    probes:[-.5,0,.5].flatMap(d=>[1.4,2.4].map(h=>({from:geo(x-1,y+d,h),to:geo(x+1,y+d,h)})))});
+ try{await f.manager.initialize();await settle(f);
+  const queries=[4,8,12].map(x=>query(x,.7));
+  assert.equal(f.manager.tunnelSegmentConflict(queries)?.reason,'already-modeled-above-ground-passage');
+  assert.equal(f.manager.tunnelSegmentConflict(queries.map(q=>({...q,aboveGround:false}))),null);
+  assert.equal(f.manager.tunnelSegmentConflict([queries[0],queries[1],query(23,.7)]),null);
+  f.manager.setEnabled('custom',false);assert.equal(f.manager.tunnelSegmentConflict(queries),null);
+ }finally{f.manager.dispose();}
+});

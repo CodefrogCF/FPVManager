@@ -621,3 +621,7 @@ unknown/third-party notices on screen. The experimental LN02 live terrain
 flag changes terrain only; streamed buildings and other infrastructure have
 not been vertically qualified. Do not shift surveyed packages to compensate
 for a potentially buried unqualified streamed model.
+
+### Explicit Swiss identity replacement (0.21.13)
+
+For a new revision of the locked Swiss regional recipe, set `identityBuildingReplacement` to `true` and increase `revision`. Preserve all acquired source paths and checksums; rebuild without network access. This opt-in is limited to qualified `ch.swisstopo.swissbuildings3d_3_0` `Building_solid` UUID sources with pinned LN02 grid and independent REFRAME comparison. Empty/collapsed source building faces, invalid/duplicate UUIDs or an excessive manifest fail the build. The converter retains complete detailed visual geometry for every LOD and declares exactly the included UUIDs in the survey metadata and enabled replacement rules. It does not claim full geographic coverage or enable terrain clipping. The report records `identityReplacementBuildings`. Optional `Roof_solid` visual details remain independent of the collision mesh. Existing packages do not gain replacement rights retrospectively; import the new revision and enable it.

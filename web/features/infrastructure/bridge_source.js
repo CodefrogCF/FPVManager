@@ -181,6 +181,7 @@
         isOnline=()=>globalThis.navigator?.onLine!==false,now=()=>Date.now(),
         yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false,adaptivePressure=()=>0,hasValidatedGeometry=()=>false}={}){
         const scene=viewer.scene;let disposed=false,cache=null,nativeCache=null,pending=null,controller=null,retryAt=-Infinity;
+        let roadFailures=0,roadError=null;
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
         const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),axisMisses=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
@@ -231,7 +232,7 @@
         }
         function invalidate(){probeCache.clear();negativeCache.clear();resetRetry();nativeCache=null;probeSource=null;firstProfilePublished=false;resetIndex();epoch++;controller?.abort();pending=null;}
         function setDiagnosticsEnabled(value){if(value)metrics??={nativePicks:0,nativePickMs:0,nativeHits:0,nativeMisses:0,nativeDeferred:0,nativeCooldownFrames:0,nativeProfileHits:0,nativeIndexedHits:0,nativeNegativeHits:0,nativeUnknownHits:0,nativeIndexedMisses:0,nativeIndexedDeferred:0,nativeHeightRejected:0,nativeRechecks:0,nativeSections:0,nativeSessionHits:0,nativeSessionCommitted:0,nativeClassifiedRoadHits:0,nativeAdaptiveWaitMs:0,nativeEarlyProfiles:0,nativeEdgeDeferred:0,nativeBatchMissHits:0,nativeRetryDeferred:0,nativeUnavailable:0,nativeRejected:0,nativeCachedAnchors:0,nativeTentativeAnchors:0,nativeNoFeature:0,nativeWrongSource:0,nativeUnknownClass:0,nativePickErrors:0,nativeAnchorSweeps:0,nativeRoadAreaHits:0,nativeResidencyDeferred:0,nativeResidentAxisHints:0,nativeResidencyChanges:0,nativeCoherentRayReuses:0,nativeLocalScopeSamples:0,nativeUnknownScopeSamples:0};else metrics=null;}
-        function diagnostics(){return metrics?{...metrics,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeAxisMissEntries:axisMisses.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
+        function diagnostics(){return metrics?{...metrics,nativeRoadFailures:roadFailures,nativeRoadError:roadError,nativeRoadRetryAt:Number.isFinite(retryAt)?retryAt:null,nativeCacheEntries:probeCache.size,nativeRoadCacheEntries:negativeCache.size,nativeRetryEntries:retryPoints.size,nativeAxisMissEntries:axisMisses.size,nativeIndexedAxes:axes.size,nativeIndexedPoints:[...axes.values()].reduce((n,a)=>n+a.points.size,0)}:null;}
         function exclusions(selected){
             const result=[],collection=scene.primitives;
             for(let i=0;i<(collection?.length||0);i++){
@@ -266,7 +267,8 @@
             }
             if(cache&&distance(center,cache.center)<250&&now()-cache.time<300000)return cache.routes;
             if(cachedOnly||!isOnline())return [];
-            if(now()<retryAt)return cache&&distance(center,cache.center)<250?cache.routes:[];
+            const stale=cache&&distance(center,cache.center)<250&&now()-cache.time<1800000?cache.routes:null;
+            if(now()<retryAt)return stale??[];
             const generation=epoch,timeout=new AbortController(),cancel=()=>timeout.abort();
             signal?.addEventListener('abort',cancel,{once:true});
             const timer=setTimeout(()=>timeout.abort(),8000);
@@ -276,9 +278,9 @@
                 if(disposed||generation!==epoch)return [];
                 cache={center:{...center},time:now(),routes};
                 if(prefetchRoads){roadAreas.push(cache);if(roadAreas.length>8)roadAreas.shift();}
-                retryAt=-Infinity;return routes;
+                retryAt=-Infinity;roadFailures=0;roadError=null;return routes;
             }catch(error){
-                if(!signal?.aborted)retryAt=now()+30000;
+                if(!signal?.aborted){roadError=String(error?.message??error).slice(0,160);retryAt=now()+Math.min(300000,30000*2**Math.min(roadFailures++,4));if(stale)return stale;}
                 throw error;
             }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
         }

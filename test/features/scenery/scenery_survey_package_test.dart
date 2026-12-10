@@ -156,6 +156,42 @@ void main() {
     );
   });
 
+  test(
+    'Swiss identity replacement is limited to declared source UUIDs',
+    () async {
+      const id = '061893E0-94A0-4AC6-BCF9-89FB6F1BAE45';
+      final bytes = await fixture('survey_open_wall');
+      final updated = change(bytes, (raw) {
+        final doc = raw['scenery'] as Map;
+        final metadata = survey(raw);
+        metadata['producer']['application'] = 'FPVManager regional converter';
+        metadata['producer']['method'] = 'official-geodata';
+        metadata['sourceReference']['horizontalCrs'] = 'EPSG:2056+5728';
+        metadata['buildingFeatureIds'] = [id];
+        doc['minimumAppVersion'] = '0.21.13';
+        doc['replacement']['buildings']['regions'] = [];
+        doc['replacement']['buildings']['features'] = [
+          {'provider': 'swisstopo', 'property': 'UUID', 'id': id},
+        ];
+        doc['replacement']['buildings']['enabled'] = true;
+      });
+      final package = await decodeSceneryPackage(updated);
+      expect(
+        package.manifest.toJson()['replacement']['buildings']['features'],
+        hasLength(1),
+      );
+      await expectLater(
+        decodeSceneryPackage(
+          change(updated, (raw) {
+            raw['scenery']['replacement']['buildings']['features'][0]['id'] =
+                'foreign';
+          }),
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('survey metadata retained during local edits; noncanonical pose cannot export', () async {
     final p = await decodeSceneryPackage(
       await fixture('survey_textured_terrain'),

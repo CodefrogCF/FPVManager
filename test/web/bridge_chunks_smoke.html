@@ -20,7 +20,11 @@ try{
     const direction=C.Cartesian3.normalize(C.Cartesian3.subtract(target,destination,new C.Cartesian3()),new C.Cartesian3());
     const up=C.Cartesian3.normalize(base,new C.Cartesian3());
     viewer.camera.setView({destination,orientation:{direction,up}});
-    manager=FPVBridgeSupports.create(C,viewer,{cachedOnly:true,isNavigationActive:()=>true,sampleTerrain:async points=>points.map(()=>500)});
+    // This publication fixture has mapped pier heights, but no native bridge
+    // deck tileset. Use the production no-deck path, not GPU picks against
+    // unrelated surfaces. Native deck sampling is covered separately.
+    manager=FPVBridgeSupports.create(C,viewer,{cachedOnly:true,getDeckTileset:()=>null,
+        isNavigationActive:()=>true,sampleTerrain:async points=>points.map(()=>500)});
     manager.setDiagnosticsEnabled(true);
     const feature=(id,x)=>({type:'Feature',id,properties:{'bridge:support':'pier',height:'20 m'},geometry:{type:'Point',coordinates:[lon+x/(111319.49*Math.cos(lat*Math.PI/180)),lat]}});
     const opts={sourceId:'mapped',source:'OpenStreetMap'};
@@ -30,6 +34,8 @@ try{
     await set([first,...east]);await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===17);
     let d=manager.diagnostics();check(d.spatialChunks===2&&d.primitives===2,'two resident geographic chunks');
     check(d.chunkFailures===0,'both synchronous and asynchronous cylinders prepared');
+    check(d.deckPicks===0&&manager.status().supports.every(p=>p.heightMethod==='mapped-height-estimate'&&
+        Math.abs(p.bottom-499.7)<1e-8&&Math.abs(p.top-519.9)<1e-8),'mapped pier dimensions without native deck picks');
     const old=new Set(Array.from({length:viewer.scene.primitives.length},(_,i)=>viewer.scene.primitives.get(i)));
     const builds=d.chunkBuilds;await set([first,...east,feature('new',425)]);
     await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===18);

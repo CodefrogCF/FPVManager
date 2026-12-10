@@ -95,8 +95,8 @@ Map<String, dynamic> validateSceneryReplacement(Object? value, Map anchor) {
   }
   final buildingRegions = regions(buildings['regions']);
   final rawFeatures = buildings['features'];
-  if (rawFeatures is! List || rawFeatures.length > 128) {
-    throw const FormatException('Use at most 128 building identifiers');
+  if (rawFeatures is! List || rawFeatures.length > 1024) {
+    throw const FormatException('Use at most 1024 building identifiers');
   }
   final seen = <String>{};
   final features = rawFeatures.map((v) {

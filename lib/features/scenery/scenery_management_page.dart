@@ -721,6 +721,148 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
     }
   }
 
+  Widget _sceneryCard(SceneryManifest item) {
+    final doc = item.toJson();
+    final source = doc['source'] as Map;
+    final survey = (doc['extensions'] as Map?)?['survey'] as Map?;
+    final package = packageInfo(item);
+    final metadataOnly = package?['metadataOnly'] == true;
+    final building = (doc['replacement'] as Map?)?['buildings'] as Map?;
+    final original = survey == null || surveyPlacementIsOriginal(doc, survey);
+    final featureCount = (building?['features'] as List?)?.length ?? 0;
+    final collision = doc['collision'] as Map;
+    final actions = <Widget>[
+      if (widget.align != null && !metadataOnly)
+        IconButton(
+          tooltip: t('Im Globus ausrichten', 'Align on globe'),
+          onPressed: _busy ? null : () => _align(item.id),
+          icon: const Icon(Icons.open_with),
+        ),
+      if (widget.saveReplacement != null && !metadataOnly)
+        IconButton(
+          tooltip: t(
+            'Gelände und Gebäude ersetzen',
+            'Replace terrain and buildings',
+          ),
+          onPressed: _busy ? null : () => _replacement(item),
+          icon: const Icon(Icons.layers_clear),
+        ),
+      if (widget.saveCollision != null &&
+          widget.generateCollider != null &&
+          !metadataOnly)
+        IconButton(
+          tooltip: t('Kollisionsgeometrie', 'Collision geometry'),
+          onPressed: _busy ? null : () => _collision(item),
+          icon: const Icon(Icons.view_in_ar),
+        ),
+      if (widget.exportPackage != null)
+        IconButton(
+          tooltip: t('Scenery-Paket exportieren', 'Export scenery package'),
+          onPressed: _busy ? null : () => _packageExport(item),
+          icon: const Icon(Icons.ios_share),
+        ),
+      IconButton(
+        tooltip: t('Entfernen', 'Remove'),
+        onPressed: _busy ? null : () => _remove(item),
+        icon: const Icon(Icons.delete_outline),
+      ),
+    ];
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                item.name,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                [
+                  item.enabled
+                      ? t('Aktiviert', 'Enabled')
+                      : t('Deaktiviert', 'Disabled'),
+                  if (package != null) 'r${package['revision']}',
+                  if (metadataOnly) t('Nur Metadaten', 'Metadata only'),
+                ].join(' · '),
+              ),
+              onTap: _busy || metadataOnly ? null : () => _edit(item),
+            ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                if (survey != null)
+                  Text(
+                    original
+                        ? t('Survey: Original', 'Survey: original')
+                        : t('Survey: manuell', 'Survey: manual'),
+                  ),
+                Text(
+                  building?['enabled'] == true &&
+                          original &&
+                          collision['enabled'] == true
+                      ? t(
+                          'Gebäudeersatz: konfiguriert ($featureCount IDs)',
+                          'Building replacement: configured ($featureCount IDs)',
+                        )
+                      : t(
+                          'Gebäudeersatz: aus / nicht bereit',
+                          'Building replacement: off / not ready',
+                        ),
+                ),
+                Text(
+                  collision['enabled'] == true
+                      ? t('Kollision: konfiguriert', 'Collision: configured')
+                      : t('Kollision: aus', 'Collision: off'),
+                ),
+                if (survey?['orthophotoBounds'] != null)
+                  Text(t('Orthofoto vorhanden', 'Orthophoto included')),
+              ],
+            ),
+            const Divider(),
+            Wrap(spacing: 4, runSpacing: 4, children: actions),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              title: Text(
+                t(
+                  'Quellen, Lizenz und Survey-Details',
+                  'Sources, licence and survey details',
+                ),
+              ),
+              children: [
+                SelectableText(item.name),
+                SelectableText(
+                  '${source['author']}\n${source['license']}\n${source['attribution']}',
+                ),
+                if (survey != null) SelectableText(_surveySummary(item)),
+                if (survey != null &&
+                    widget.restoreSurvey != null &&
+                    (!original || surveyPlacementConflict(doc) != null))
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _restoreSurvey(item),
+                    icon: const Icon(Icons.restore),
+                    label: Text(
+                      t(
+                        'Survey-Position zurücksetzen',
+                        'Restore survey placement',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -799,87 +941,7 @@ class _SceneryManagementPageState extends State<SceneryManagementPage> {
               ),
             ),
           ),
-        for (final item in _items) ...[
-          ListTile(
-            title: Text(item.name),
-            subtitle: Text(
-              '${item.enabled ? t('Aktiviert', 'Enabled') : t('Deaktiviert', 'Disabled')} · ${(item.toJson()['source'] as Map)['attribution']}${packageInfo(item) == null ? '' : ' · r${packageInfo(item)?['revision']} · ${(item.toJson()['source'] as Map)['license']}'}',
-            ),
-            onTap: _busy || packageInfo(item)?['metadataOnly'] == true
-                ? null
-                : () => _edit(item),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.exportPackage != null)
-                  IconButton(
-                    tooltip: t(
-                      'Scenery-Paket exportieren',
-                      'Export scenery package',
-                    ),
-                    onPressed: _busy ? null : () => _packageExport(item),
-                    icon: const Icon(Icons.ios_share),
-                  ),
-                if (widget.saveReplacement != null &&
-                    packageInfo(item)?['metadataOnly'] != true)
-                  IconButton(
-                    tooltip: t(
-                      'Gelände und Gebäude ersetzen',
-                      'Replace terrain and buildings',
-                    ),
-                    onPressed: _busy ? null : () => _replacement(item),
-                    icon: const Icon(Icons.layers_clear),
-                  ),
-                if (widget.saveCollision != null &&
-                    widget.generateCollider != null &&
-                    packageInfo(item)?['metadataOnly'] != true)
-                  IconButton(
-                    tooltip: t('Kollisionsgeometrie', 'Collision geometry'),
-                    onPressed: _busy ? null : () => _collision(item),
-                    icon: const Icon(Icons.view_in_ar),
-                  ),
-                if (widget.align != null &&
-                    packageInfo(item)?['metadataOnly'] != true)
-                  IconButton(
-                    tooltip: t('Im Globus ausrichten', 'Align on globe'),
-                    onPressed: _busy ? null : () => _align(item.id),
-                    icon: const Icon(Icons.open_with),
-                  ),
-                IconButton(
-                  tooltip: t('Entfernen', 'Remove'),
-                  onPressed: _busy ? null : () => _remove(item),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-          ),
-          if ((item.toJson()['extensions'] as Map?)?['survey'] != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_surveySummary(item)),
-                  if (widget.restoreSurvey != null &&
-                      (!surveyPlacementIsOriginal(
-                            item.toJson(),
-                            item.toJson()['extensions']['survey'] as Map,
-                          ) ||
-                          surveyPlacementConflict(item.toJson()) != null))
-                    TextButton.icon(
-                      onPressed: _busy ? null : () => _restoreSurvey(item),
-                      icon: const Icon(Icons.restore),
-                      label: Text(
-                        t(
-                          'Survey-Position zurücksetzen',
-                          'Restore survey placement',
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
+        for (final item in _items) _sceneryCard(item),
       ],
     ),
   );

@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.21.15] - 2026-12-09
+
+### Extended geospatial evidence and imagery resilience
+
+- Correct the scenery management widget test syntax and redundant manifest null assertion; exercise the expanded attribution on a narrow screen.
+- Record the corrected live Lenzburg tree observation without declaring the vegetation provider nationally qualified. Add bounded sequential surface batches for Swiss buildings, vegetation and structures; preserve unverified and failed observations.
+- Route the two coarsest official SWISSIMAGE levels directly through WMS, cache bounded WMTS capabilities and check compatible tile matrices, ranges and formats. Report imagery fallback diagnostics and retry XYZ after a bounded cooldown.
+- Add a CPU-only grid and synthetic tile-header microbenchmark. Preserve the local geographic experiment scope; forest, infrastructure, multi-region, device, RF and collision qualification remain open. Existing tunnel profiles are unchanged.
+- Make RF geometry regression tests independent of scheduler delays using an injectable monotonic clock; preserve the production 6 ms deadline and verify incomplete results and recovery explicitly.
+- Exercise real Cesium bridge chunk publication with explicit mapped heights and no native deck, asserting that unnecessary GPU picks are not attempted. Measure the wind regression CPU budget separately from elapsed time; keep the standalone wall-time benchmark for throughput.
+
+
+## [0.21.14] - 2026-12-09
+
+### Data-driven tunnel geometry and local vegetation datum experiment
+
+- Retain original tunnel classification, physical/legal clearance and width/track attributes in the rebuilt offline index; exclude explicit building passages, arcades, colonnades and culverts from synthetic tunnel generation. Covered ways without evidence of a closed bore remain axes only. Ambiguous short legacy and non-motorized routes require natural terrain cover.
+- Derive bounded synthetic section dimensions from physical tags, mapped road widths, official swissTLM3D road-width classes, legal limits or explicitly estimated transport defaults. Preserve provenance and vary dimensions across connected source segments; manual creation uses the same source attributes. These models are not surveyed clearance data.
+- Extend the shared Swiss vertical-reference test mode to a separate local vegetation experiment using qualified grid offsets and supported 3D Tiles headers. Tree and forest datum qualification remains open; custom and out-of-scope tiles remain unchanged.
+- Retain bounded stale infrastructure results across temporary upstream failures and add exponential retry backoff to bridge and tunnel discovery.
+- Rebuild the bundled tunnel catalogue from the original OSM extract before release; the old catalogue remains readable but lacks the new source attributes.
+
+
+## [0.21.13] - 2026-12-08
+
+### Survey building replacement and runtime qualification
+
+- Add opt-in source UUID replacement for complete reviewed Swiss Building_solid conversions; never hide unrelated buildings by EGID or geographic bounding box. Require original survey placement, ready visuals and collision geometry; retain detailed visual LOD.
+- Suppress redundant synthetic above-ground passages when physical scenery has overhead geometry and a free axial centre at each sampled station; preserve underground bores and restore synthetic segments on unload.
+- Use responsive scenery cards with wrapped actions and collapsed full provenance, licence and survey details.
+- Add a common Swiss experimental vertical-reference build flag and retain both legacy flags. Record corrected live Lenzburg measurements and add explicit raw and most-detailed streamed surface observations for unqualified providers.
+- Keep vegetation/infrastructure and nationwide datum qualification open pending independent controls and runtime acceptance.
+
+
+## [0.21.12] - 2026-12-08
+
+### Local streamed geometry datum experiment and infrastructure alignment
+
+- Retain the 64 Lenzburg observations as a regression fixture; normalize UUIDs and cross-check EGID when available; report distinct probe failure reasons and observed metadata.
+- Add an opt-in, Lenzburg-scoped Swiss building LN02 experiment using the existing height grid, small content-tile ECEF translations and conservative geographic bounding regions. Unsupported content stays unchanged; no nationwide qualification.
+- Extend automatic tunnel conflict handling to short independently probed segments, synchronizing rendered and physical masks and restoring geometry on replacement changes.
+- Retry failing official online SWISSIMAGE XYZ imagery through the official WMS for the same layer, preserving credits and custom/offline providers.
+
+
+## [0.21.11] - unreleased
+
+### Streamed provider qualification and tunnel portal conflicts
+
+- Add read-only ECEF / root-transform diagnostics and explicit same-feature rendered surface probes for Swiss and BKG streamed geometry.
+- Compare independent source surface controls with candidate vertical transformations without promoting an unverified datum or moving source geometry.
+- Derive bounded candidate roof controls from reviewed Swiss building assets and the existing pinned datum grid.
+- Suppress conflicting automatic tunnel aperture cuts and endpoint markers only when six probes hit walls within a ready replacement scenery; restore on replacement changes and keep the tunnel body and collision model unchanged.
+- Decouple bounded BOM-compatible JSON reads from optional geometry dependencies for the general tooling CI.
+
+
 ## [0.21.10] - unreleased
 
 ### Centralized vertical reference foundation

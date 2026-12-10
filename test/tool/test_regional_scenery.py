@@ -419,8 +419,11 @@ class RegionalTests(unittest.TestCase):
                 if f.is_file():z.write(f,'solid.gdb/'+f.name)
         row=dict(key='buildingDownload3',dataset=q.DATASET,item='tile',asset=path.name,href=f'https://data.geo.admin.ch/{q.DATASET}/tile/{path.name}',path=str(path),sha256=r.sha(path),rights=dict(self.rights,downloadAllowed=True))
         acquired={'schemaVersion':2,'area':self.recipe['area'],'sources':[row]}
-        report={};_,_,buildings=q.scan_buildings(acquired,report)
+        report={};_,_,buildings=q.scan_buildings(acquired,report,stream_controls=True)
         self.assertEqual(report['selectedBuildings'],1)
+        self.assertAlmostEqual(buildings[0]['roofControlSource'][2],410)
+        self.assertTrue(x<buildings[0]['roofControlSource'][0]<x+10)
+        self.assertTrue(y<buildings[0]['roofControlSource'][1]<y+10)
         self.assertEqual(buildings[0]['uuid'],'solid-1');self.assertEqual(buildings[0]['egid'],123)
         self.assertEqual(buildings[0]['surfaces'],12);self.assertEqual(buildings[0]['maxLn02M'],410)
         # Actual 3D MultiPolygon reader and package construction, with synthetic
@@ -459,6 +462,36 @@ class RegionalTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'differs from REFRAME'):q.prepare(acquired,{},approve_redistribution=True)
         row['sha256']='0'*64
         with self.assertRaisesRegex(ValueError,'SHA-256'):q.scan_buildings(acquired,{})
+
+    def test_swiss_identity_replacement_requires_qualified_complete_source(self):
+        import qualify_swiss_reference as q
+        spec=dict(q.ADAPTER,dataset=q.DATASET,checkpointMethod='official-reframe-comparison',heightGridSha256=q.GRID_SHA256)
+        ident='061893E0-94A0-4AC6-BCF9-89FB6F1BAE45'
+        self.assertEqual(r.swiss_identity_rules([spec],['{'+ident.lower()+'}'],r.surface_report()),[ident])
+        for bad in ([dict(spec,dataset='synthetic')],[dict(spec,idField='EGID')],[dict(spec,heightGridSha256='unknown')]):
+            with self.assertRaises(ValueError):r.swiss_identity_rules(bad,[ident],r.surface_report())
+        for ids in ([],[ident,ident.lower()],['invalid']):
+            with self.assertRaises(ValueError):r.swiss_identity_rules([spec],ids,r.surface_report())
+        with self.assertRaises(ValueError):r.swiss_identity_rules([spec],[ident],dict(r.surface_report(),collapsedTriangles=1))
+        with self.assertRaisesRegex(ValueError,'qualified swissBUILDINGS3D'):
+            r.build(dict(self.recipe,identityBuildingReplacement=True),self.base,self.base/'blocked-identities')
+
+    def test_stream_controls_bounded_offline_candidates(self):
+        import qualify_swiss_reference as q
+        from unittest.mock import patch
+        from shapely.geometry import box
+        rows=[dict(uuid=f'building-{i:03}',egid=i,roofControlSource=[2650000.+i,1250000.+(i%3),410.]) for i in range(70)]
+        class Transform:
+            def transform(self,x,y,z,errcheck=True):
+                lon,lat=r.Transformer.from_crs(2056,4326,always_xy=True).transform(x,y)
+                return lon,lat,z+49
+        with patch.object(q,'scan_buildings',return_value=({'item':'test-tile','sha256':'a'*64},box(2649990,1249990,2650100,1250010),rows)),patch.object(q,'install_grid',return_value=self.base/'fake-grid'),patch.object(r.CanonicalFrame,'transformer',return_value=Transform()):
+            report={};q.streamed_controls({},report)
+            controls=report['streamControls'];self.assertEqual(len(controls),64)
+            self.assertEqual(len({c['featureId'] for c in controls}),64)
+            self.assertEqual(controls[0]['featureProperty'],'UUID');self.assertEqual(controls[0]['sourceEllipsoidHeightM'],459)
+            self.assertEqual(report['streamControlSource']['sha256'],'a'*64)
+            again={};q.streamed_controls({},again);self.assertEqual(again['streamControls'],controls)
 
     def test_reframe_reference_chain_and_reject_wrong_position(self):
         import qualify_swiss_reference as q

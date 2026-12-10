@@ -9,7 +9,7 @@ function item(id='custom'){return {id,name:id,author:'FPVManager tests',license:
  physicalCollisionsEnabled:true,collisionIndependent:true,collisionAsset:'managed/'+key,collisionAssets:['managed/'+key],collisionResources:[{path:'managed/'+key,managed:true,backend:'server',metadata:{localBounds:[0,-15,0,20,15,6],byteLength:file.length}}],
  assets:[{kind:'glb',path:'synthetic.glb'}],loadRadiusM:1000,unloadRadiusM:2000};}
 function fixture(extra={}){const models=[],timers=new Map();let timer=0;const viewer={scene:{primitives:{add:m=>{models.push(m);return m;},remove:m=>{models.splice(models.indexOf(m),1);m.destroy?.();}},preUpdate:new C.Event(),requestRender(){}},cesiumWidget:{creditDisplay:{addStaticCredit(){},removeStaticCredit(){}}}};
- const manager=Manager.create(C,viewer,{fetchCatalog:async()=>({schemaVersion:1,sceneries:[item()]}),position:()=>geo([2,0,2]),modelFactory:async()=>({ready:true,errorEvent:new C.Event(),destroy(){}}),collisionFactory:async()=>Collision.parse(buffer()),setTimer:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimer:id=>timers.delete(id),...extra});return {manager,models,timers};}
+ const manager=Manager.create(C,viewer,{rfClock:()=>0,fetchCatalog:async()=>({schemaVersion:1,sceneries:[item()]}),position:()=>geo([2,0,2]),modelFactory:async()=>({ready:true,errorEvent:new C.Event(),destroy(){}}),collisionFactory:async()=>Collision.parse(buffer()),setTimer:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimer:id=>timers.delete(id),...extra});return {manager,models,timers};}
 test('Dart-generated FPC preserves windows, doors, floors, ceilings, columns, pipes and beams',()=>{
  assert.equal(mesh.triangleCount,66);assert.equal(Collision.sweep(mesh,[5,5,1],[5,5,5],.25),null,'hollow pipe bore');
  for(const [p,q]of [[[-10,0,2],[10,0,2]],[[-10,9,2],[10,9,2]]])assert.equal(Collision.sweep(mesh,p,q,.25),null,'open passage');
@@ -113,9 +113,22 @@ test('RF manager waits for independent geometry, deduplicates overlapping faces 
  const f=fixture({fetchCatalog:async()=>({schemaVersion:1,sceneries:[a,b]}),modelFactory:()=>new Promise(()=>{})});
  try{await f.manager.initialize();await flush();f.manager.tick(true);await flush();f.manager.tick(true);await flush();
  const p=geo([-10,-5,2]),q=geo([10,-5,2]);const both=f.manager.radioPath(p,q,5800,0);
- assert.ok(both.complete);assert.ok(both.obstructions>0);assert.deepEqual(both.materials,['metal']);
+ assert.ok(both.complete,JSON.stringify(both));assert.ok(both.obstructions>0);assert.deepEqual(both.materials,['metal']);
  f.manager.setEnabled('b',false);const one=f.manager.radioPath(p,q,5800,0);assert.equal(one.obstructions,both.obstructions);assert.equal(one.lossDb,both.lossDb);
  f.manager.setEnabled('a',false);const clear=f.manager.radioPath(p,q,5800,0);assert.equal(clear.obstructions,0);assert.equal(clear.lossDb,0);
+ }finally{f.manager.dispose();}
+});
+test('RF manager keeps the wall-clock limit and recovers on the next observation',async()=>{
+ let calls=0,stall=false;
+ const f=fixture({rfClock:()=>stall&&++calls>1?7:0});
+ try{await f.manager.initialize();await flush();f.manager.tick(true);await flush();
+  assert.equal(f.manager.snapshot()[0].collisionReady,true);
+  const p=geo([-10,-5,2]),q=geo([10,-5,2]);
+  stall=true;calls=0;const limited=f.manager.radioPath(p,q,5800,0);
+  assert.equal(limited.complete,false);assert.match(limited.reason,/Scenery RF work limit/);
+  assert.equal(limited.durationMs,7);
+  stall=false;const recovered=f.manager.radioPath(p,q,5800,0);
+  assert.equal(recovered.complete,true);assert.ok(recovered.obstructions>0);
  }finally{f.manager.dispose();}
 });
 test('unclassified scan loss grows gradually, explicit walls retain additive attenuation',()=>{

@@ -35,7 +35,7 @@
         return json;
     }
 
-    function sourceResource(C, url) {
+    function sourceResource(C, url, rewriteRoot) {
         if (url !== `${source}tileset.json` || !C.Resource?.prototype?.fetchJson) return url;
         const resource = new C.Resource({url});
         const clone = resource.clone, fetchJson = resource.fetchJson;
@@ -51,7 +51,7 @@
                     const pending = fetchJson.apply(this, args);
                     if (!pending) return pending;
                     fetched = true;
-                    return pending.then(repairSourceIndex);
+                    return pending.then(repairSourceIndex).then(json=>rewriteRoot?rewriteRoot(json):json);
                 };
             }
             return copy;

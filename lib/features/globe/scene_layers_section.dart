@@ -406,6 +406,7 @@ class SceneLayersSection extends StatelessWidget {
                     ),
                     PopupMenuItem(
                       value: 'model',
+                      enabled: route['generationAllowed'] != false,
                       child: Text(
                         context.localized(
                           "3D-Gewölbetunnel erzeugen (synthetisch)",
@@ -565,7 +566,12 @@ class SceneLayersSection extends StatelessWidget {
                             controller.selectedInfrastructure!['kind'],
                           ))
                         TextButton.icon(
-                          onPressed: enabled && !controller.tunnelModelPending
+                          onPressed:
+                              enabled &&
+                                  !controller.tunnelModelPending &&
+                                  controller
+                                          .selectedInfrastructure!['generationAllowed'] !=
+                                      false
                               ? () => change(
                                   () => controller.prepareTunnelModel(
                                     controller.selectedInfrastructure!['id']

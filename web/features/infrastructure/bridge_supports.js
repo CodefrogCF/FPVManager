@@ -404,6 +404,9 @@
         }
         let supportEpoch=-1,supports=[],cache=null,pending=null,pendingCenter=null,lastCenter=null,lastRefreshAt=-Infinity;
         let lastFrameAt=-Infinity,error=null,retryAt=-Infinity,credited=false;
+        let remoteFailures=0,remoteError=null;
+        function remoteFailure(err){remoteError=String(err?.message??err).slice(0,160);
+            retryAt=now()+Math.min(300000,30000*2**Math.min(remoteFailures++,4));}
         let mapFocus=null;
         let sourceQuery=null,benchmarkMode=0,frozen=false,detailedActive=0,freezeContaminated=false;
         // 0 normal, 1 freeze after warmup, 2 compute without drawing.
@@ -431,7 +434,7 @@
         }
         const status=()=>({enabled:enabled&&!disposed,count:supports.length,pending:!!pending,
             sourceCount:sourceSets.size,mappedCount:supports.filter(p=>p.mapped).length,
-            quality:'simulation-only',error,supports:supports.map(p=>({...p}))});
+            quality:'simulation-only',error,remoteError,remoteFailures,remoteRetryAt:Number.isFinite(retryAt)?retryAt:null,supports:supports.map(p=>({...p}))});
         const audit=[];
         const idHash=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16).padStart(8,'0');};
         function auditEvent(id,reason){if(!metrics)return;audit.push(`${idHash(id)}:${reason}`);if(audit.length>6)audit.shift();}
@@ -638,11 +641,13 @@
                     }
                     signal.throwIfAborted?.();
                     const data=parseBridgeData(document);
-                    cache={center:{...center},time:now(),data};retryAt=-Infinity;return data;
+                    cache={center:{...center},time:now(),data};retryAt=-Infinity;remoteFailures=0;remoteError=null;return data;
                 }catch(err){failure=err;if(signal.aborted)throw err;}
                 finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
             }
-            throw failure||Error('Bridge data unavailable');
+            const err=failure||Error('Bridge data unavailable');remoteFailure(err);
+            if(cache&&distance(center,cache.center)<250&&now()-cache.time<1800000)return cache.data;
+            throw err;
         }
         function exclusions(){
             const selected=getDeckTileset?.(),excluded=[],collection=scene.primitives;
@@ -880,7 +885,7 @@
                 (cache&&distance(center,cache.center)<250&&now()-cache.time<300000))return;
             sourceQuery=fetchRoutes(center,signal).then(()=>{
                 if(!disposed&&enabled&&!signal.aborted){lastRefreshAt=-Infinity;void refresh(lastCenter||center);}
-            }).catch(()=>{if(!signal.aborted)retryAt=now()+30000;}).finally(()=>{sourceQuery=null;});
+            }).catch(()=>{}).finally(()=>{sourceQuery=null;});
         }
         let quiescent=false;
         function setQuiescent(value){quiescent=value;if(value){++revision;controller?.abort();pending=null;pendingCenter=null;}else{lastRefreshAt=-Infinity;}}
@@ -961,7 +966,7 @@
                     if(!available.length&&structuresEnabled&&
                         (!getDeckTileset||getDeckTileset())&&now()>=retryAt){
                         remote=await fetchRoutes(center,signal);
-                    }else if(cache&&distance(center,cache.center)<250)remote=cache.data;
+                    }else if(cache&&distance(center,cache.center)<250&&now()-cache.time<1800000)remote=cache.data;
                     if(token!==revision||disposed||!enabled)return status();
                     const candidates=stations([...native.bridges,...local.bridges,...remote.bridges],center,BUDGETS[profile],
                         [...native.piers,...local.piers,...remote.piers]);
@@ -1130,7 +1135,7 @@
                     if(token===revision&&!signal.aborted){
                         if(samplingEpoch!==null&&samplingEpoch!==deckEpoch){
                             if(metrics)metrics.refreshInvalidated++;lastRefreshAt=-Infinity;
-                        }else{error=String(err?.message||err).slice(0,160);retryAt=now()+30000;}
+                        }else{error=String(err?.message||err).slice(0,160);if(now()>=retryAt)retryAt=now()+30000;}
                         if(!ready())clear(false,'terrain-not-ready');
                     }
                     return status();
@@ -1187,7 +1192,7 @@
             for(const p of [...(previous?.bridges||[]),...(previous?.piers||[])])if(nextFeatures.get(p.id)===JSON.stringify(p))unchanged.add(p.id);
             if(data.bridges.length||data.piers.length)sourceSets.set(sourceId,data);
             else sourceSets.delete(sourceId);
-            ++revision;controller?.abort();pending=null;pendingCenter=null;retryAt=-Infinity;lastRefreshAt=-Infinity;
+            ++revision;controller?.abort();pending=null;pendingCenter=null;retryAt=-Infinity;remoteFailures=0;remoteError=null;lastRefreshAt=-Infinity;
             // This is a viewport-scoped auxiliary source, not a replacement
             // of the native Structures tileset. Preserve unrelated piers.
             const affected=p=>(p.sourceSetId===sourceId&&!unchanged.has(p.sourceFeatureId))||

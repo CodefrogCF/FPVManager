@@ -6,6 +6,40 @@ import 'package:fpvmanager/features/scenery/scenery_manifest.dart';
 import '../../support/scenery_fixture.dart';
 
 void main() {
+  testWidgets('long attribution does not overflow a narrow scenery card', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final doc = sceneryFixture().toJson();
+    doc['name'] = List.filled(10, 'Long name').join(' ');
+    final attribution = List.filled(30, 'Long source attribution').join(' ');
+    doc['source']['attribution'] = attribution;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SceneryManagementPage(
+          german: false,
+          load: () async => [SceneryManifest.fromJson(doc)],
+          templates: () async => [],
+          save: (_, _) async {},
+          remove: (_) async {},
+          align: (_) async {},
+          saveReplacement: (_, _) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final details = find.text('Sources, licence and survey details');
+    await tester.scrollUntilVisible(details, 120);
+    expect(details, findsOneWidget);
+    expect(find.textContaining(attribution), findsNothing);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining(attribution), findsOneWidget);
+  });
+
   testWidgets(
     'cancelled edit leaves stored scenery unchanged; confirmed edit persists',
     (tester) async {

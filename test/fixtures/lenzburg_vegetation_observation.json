@@ -1,0 +1,12 @@
+{
+  "provider": "swissVegetation",
+  "sourceVersion": "20250728",
+  "longitude": 8.179697,
+  "latitude": 47.386524,
+  "qualification": "single-point-live-validation-not-datum-certification",
+  "before": {"surfaceM": 413.98919819952187, "terrainM": 455.0349024812404},
+  "after": {"surfaceM": 461.8430251397862, "terrainM": 455.03552941381497},
+  "properties": {"Height": 407.08, "Name": "Tree"},
+  "correctedHeaders": 38,
+  "skippedHeaders": 23
+}

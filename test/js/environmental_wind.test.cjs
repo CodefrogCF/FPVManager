@@ -137,16 +137,21 @@ test('fallback assumptions are explicit when no local weather is available',()=>
     assert.equal(p.sample(point(46.7,8.4)).fallbackCalm,true);
 });
 
-test('long-range deterministic sampling benchmark stays bounded without network or cache growth',()=>{
+test('long-range deterministic sampling benchmark stays bounded without network or cache growth',t=>{
     const p=provider(),f=snapshot();p.configure(f,{regionalVariation:.35,gustSpeedMs:3,turbulenceIntensity:.5});
-    const start=performance.now();let total=0;
+    // A parallel test runner can deschedule this process for substantial
+    // periods. Apply the 3-second limit to process CPU work, and report wall latency
+    // separately; the standalone benchmark measures real elapsed throughput.
+    const start=performance.now(),cpuStart=process.cpuUsage();let total=0;
     for(let i=0;i<30000;i++){
         const v=p.sample(point(46.7+(i%2000)/111320*50,8.4+(i%1300)/111320*20,10+(i%800),i/120));
         total+=v.north;
     }
+    const cpu=process.cpuUsage(cpuStart),cpuMs=(cpu.user+cpu.system)/1000;
     const duration=performance.now()-start;
     assert.ok(Number.isFinite(total));assert.equal(p.stats().terrainCacheEntries,0);
-    assert.ok(duration<3000,`30k environmental samples took ${duration.toFixed(1)} ms`);
+    t.diagnostic(`30k environmental samples: CPU ${cpuMs.toFixed(1)} ms; wall ${duration.toFixed(1)} ms`);
+    assert.ok(cpuMs<3000,`30k environmental samples consumed ${cpuMs.toFixed(1)} ms CPU (${duration.toFixed(1)} ms wall)`);
 });
 
 test('advanced flight measures airspeed against sampled environmental wind, not ground speed',async()=>{

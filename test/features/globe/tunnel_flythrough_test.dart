@@ -30,6 +30,9 @@ void main() {
                   'source': 'ch.swisstopo.swisstlm3d-strassen',
                   'sourceId': 'tunnel',
                   'heightReference': 'unavailable',
+                  'widthMeters': 8.0,
+                  'heightMeters': 4.8,
+                  'profile': 'vaulted',
                 },
               ],
             },
@@ -113,7 +116,10 @@ void main() {
       expect(
         peer.commands.any(
           (c) =>
-              c['type'] == 'prepare-tunnel-model' && c['profile'] == 'vaulted',
+              c['type'] == 'prepare-tunnel-model' &&
+              c['profile'] == 'vaulted' &&
+              c['widthMeters'] == 8.0 &&
+              c['heightMeters'] == 4.8,
         ),
         true,
       );

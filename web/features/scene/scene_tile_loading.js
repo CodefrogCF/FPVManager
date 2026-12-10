@@ -187,10 +187,12 @@
                 this.request.state=C.RequestState.RECEIVED;
                 return Promise.resolve(buffer);
             }
-            async function prepare(owner,resource,json){
+            async function prepare(owner,resource,json,parent){
                 const signal=owner.abort.signal;signal.throwIfAborted();
                 let result=json;
                 if(!resource._url.startsWith(prefix)){
+                    if(owner.rewrite)json=owner.rewrite(json,parent,resource.url);
+                    result=json;
                     const created=[];
                     try{
                         const task=preparation.then(()=>partition(json,resource.url,{signal,onBoundsExpanded:count=>{expandedBounds+=count;},makeUrl:data=>{
@@ -225,7 +227,7 @@
             async function slicedExternal(tileset,tile,resource,json){
                 const owner=owners.get(tileset);
                 if(!owner)return external(tileset,tile,resource,json);
-                const signal=owner.abort.signal,result=await prepare(owner,resource,json);
+                const signal=owner.abort.signal,result=await prepare(owner,resource,json,tile.computedTransform);
                 return enqueue(()=>{
                     expandedBounds+=encloseTileAncestors(tile,result.root?.boundingVolume?.region);
                     return external(tileset,tile,resource,result);
@@ -246,8 +248,8 @@
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot){
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes};active.add(owner);
+            async load(url,options,configureRoot,rewrite){
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);

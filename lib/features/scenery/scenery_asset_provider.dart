@@ -185,6 +185,8 @@ final class SceneryAssetProviders {
               'sourceReference': survey['sourceReference'],
               'accuracy': survey['accuracy'],
               'localFrame': survey['localFrame'],
+              if (survey['buildingFeatureIds'] != null)
+                'buildingFeatureIds': survey['buildingFeatureIds'],
             },
             'heightOffsetM': 0,
             'bkgHeightOffsetM': 0,

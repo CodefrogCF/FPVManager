@@ -167,3 +167,181 @@ Run `node --test test/js/vertical_reference.test.cjs` and
 `python -m unittest discover -s test/tool -p "test_vertical_reference.py"`
 with the existing terrain/offline regression suites. Dart uses
 `test/core/geo/vertical_reference_service_test.dart`.
+
+
+### Streamed geometry qualification (0.21.11)
+
+The scene performance snapshot includes `streamedVerticalObservations` and
+`bkgStreamedVerticalObservation`: ECEF sphere centres/radii, root and model
+matrices, visibility, and explicitly unverified reference state. Bounding
+volumes are not actual roof/ground control surfaces. Nothing is shifted.
+
+To derive roof control candidates locally, use the reviewed building-only
+acquisition report from the existing Swiss regional reference workflow (not
+an orthophoto acquisition). The command requires the already installed pinned
+PROJ grid and does not download data. Each control is on an upper planar
+source face, not an assumed bbox height, and carries its source UUID and LN02
+and transformed ellipsoid height. The output is candidate evidence, not a
+survey certification.
+
+```powershell
+python tool/scenery/conversion/qualify_swiss_reference.py BUILDING-ACQUIRED.json UNUSED-RECIPE.json --inspect-only --stream-controls --report STREAM-CONTROLS.json
+```
+
+In the idle globe browser/WebView developer console, with the relevant tile
+resident, pass each control from `streamControls` to the explicit diagnostic:
+
+```javascript
+const result = FPVManager.probeStreamedVerticalSurface('buildings', control);
+const evidence = {...control, ...result};
+```
+
+Use `vegetation`, `structures`, or `bkgBuildings` for independently identified
+controls of those providers. The probe temporarily hides terrain, excludes
+other primitives and checks exact tileset ownership and normalized UUID identity (and EGID when available).
+It restores terrain visibility even on failure. It does not load additional
+source data. Unavailable, occluded or mismatched features are not observations;
+if UUID is not exposed by the stream, independently verify a shared feature
+identifier before using a different property. Confirm the source and stream
+editions describe the same geometry. Repeat at geographically separated sites,
+and at relevant LODs. Do not qualify a provider using only one small area.
+
+To compare a set of 3–64 same-provider observations against the existing Swiss
+LN02 model from a repository-root Node console:
+
+```javascript
+const fs = require('node:fs');
+const V = require('./web/core/vertical_reference.js');
+const b = fs.readFileSync('assets/geo/chgeo2004_ln02.bin');
+const grid = V.swissHeightGrid(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+const observations = JSON.parse(fs.readFileSync('STREAM-OBSERVATIONS.json','utf8'))
+  .filter(row => row.status === 'observed');
+console.log(JSON.stringify(V.compareStreamedControls(observations,grid),null,2));
+```
+
+The JSON file must contain an array of the merged `evidence` objects from the
+probe. Identity/correction candidates require independent review and adequate
+spatial/LOD coverage; no production correction is enabled. BKG requires its
+own qualified datum model, not the Swiss grid. Culling, LOD, RF and collision
+acceptance must precede production changes to the tileset geometry.
+
+Automatic synthetic tunnel aperture cuts and orange endpoint markers are
+suppressed only where all six axial opening probes hit near-vertical surfaces
+in the same ready, opaque building replacement and its loaded collider. A
+free probe, missing geometry, manual tunnel model, disabled scenery or editing
+state never supplies conflict evidence. Cache invalidation follows the scenery
+replacement revision. A blocked entrance alone leaves the tube and physical model intact. In 0.21.12,
+short automatic segments (1–40 m) are additionally tested at 3–10 separate
+stations with six axial wall probes each. All probes must match the same active,
+collision-ready building replacement. A segment mask removes both drawn lining
+and synthetic collision geometry and invalidates passage/floor exceptions;
+interior clipping is conservatively disabled for partially masked models. The
+mask and primitive are restored together on replacement changes. An entirely
+contained tube without wall intersections, sparse probes, or unknown geometry
+may remain unresolved. This is not a general solid-geometry Boolean operation.
+
+### Lenzburg opt-in streamed building experiment (0.21.12)
+
+The fixture `test/fixtures/lenzburg_stream_observations.json` contains 64 source
+controls (59 observed, five unmatched). Observed heights are approximately
+0.20 m above LN02 and 47.66 m below the expected ellipsoid heights. The measured
+residual is retained, not subtracted as an empirical offset. This evidence is
+local to the surveyed Lenzburg area, not a national datum certification.
+
+Start a developer build with both flags:
+
+```powershell
+flutter run -d chrome --release --dart-define=FPV_SWISS_LN02_TERRAIN_TEST=true --dart-define=FPV_SWISS_LN02_BUILDINGS_TEST=true
+```
+
+The building experiment is restricted to the official Swiss building URL,
+Cesium 1.145.0, fully covered small explicit region-based content tiles within
+8.168–8.192 E / 47.379–47.396 N. The pinned LN02 grid supplies a location-
+dependent local-up ECEF translation, with bounded variation and tile diameter.
+Conservative parent/content bounds account for moved geometry before loading.
+Unsupported headers and tiles outside the scope retain original geometry;
+there can be mixed corrected and uncorrected content. This is a header-level
+approximation, not a per-vertex transformation. Production RF, collision, LOD
+and real-device acceptance remain open; do not treat this as flight-certified.
+Do not enable this with uncorrected terrain.
+
+Inspect `FPVManager.streamedVerticalObservation('buildings')` in the globe
+iframe console, particularly `experiment.corrected`, `skipped`, `unsupported`
+and `sourceVersions`. A nonzero corrected count refers to processed headers,
+not necessarily rendered geometry. Re-run surface probes with source controls,
+compare to ellipsoid references and verify visual/collision/RF paths. Missing
+evidence, unsupported header formats, or zero corrected tiles require further
+investigation. Turn both flags off for original behavior. Vegetation,
+infrastructure and BKG remain independently unqualified.
+
+### SWISSIMAGE online fallback
+
+The official XYZ URL remains primary. HTTP 400 or opaque image-load failures
+can retry once using the official WMS, keeping the same dataset and credit.
+After three consecutive eligible failures WMS is used for 60 seconds before
+retrying XYZ. Levels 0 and 1 route directly to WMS. The official EPSG:3857
+WMTS capabilities are retrieved asynchronously with a bounded response and timeout,
+cached across provider creation, and used to avoid unsupported matrix levels,
+formats and tile ranges when the metadata is available. Custom and offline
+providers are unaffected. `FPVManager.imageryProviderObservation()` reports the
+active base provider fallback counters and metadata status. Known non-400 HTTP errors, explicit cancellation and offline
+requests are not retried through WMS. Live browser verification remains open;
+the fallback does not establish the cause of the original HTTP 400.
+
+### Extended local qualification (0.21.13)
+
+`FPV_SWISS_VERTICAL_REFERENCE_TEST=true` activates the Swiss terrain and building experiments (and, since 0.21.14, vegetation). The geographic qualification boundary is unchanged. The corrected Lenzburg live evidence contains 64 controls, 59 matching UUID/EGID observations and five identity mismatches; the mean residual is approximately +0.2002 m. No extra 20 cm offset is applied.
+
+Use `await FPVManager.observeStreamedVerticalSurface('vegetation', {longitude, latitude}, {mostDetailed:true})` in the idle Globe iframe console to inspect a point at the centre of a visible tree crown (use imagery for placement). `structures` and `buildings` can also be sampled. With no independent identity supplied, results are `unverified-observation`; with a matching control they are `observed`. The returned rendered height and terrain height are evidence only, not datum certification. A large tileset bounding sphere centre is not a terrain or tree measurement. Compare multiple same-feature points with independently qualified source data before enabling additional transforms. Sequentially await probes; globe visibility is restored on completion and failures. `FPVManager.sceneryReplacementObservation()` reports current hidden-feature counts, scenery readiness and tunnel conflicts. Actual RF/collision, device and multi-region acceptance remain required.
+
+
+### Local vegetation vertical reference test (0.21.14)
+
+The combined `FPV_SWISS_VERTICAL_REFERENCE_TEST=true` now also enables the
+Lenzburg vegetation hypothesis; `FPV_SWISS_LN02_VEGETATION_TEST=true` can be used
+with the terrain test independently. The official vegetation loader preserves
+its source-index URI repair and instanced model replacement. Supported local
+region-bounded i3dm/b3dm/cmpt/glb content is translated before Cesium constructs
+its tiles, using the same coverage and correction bounds as the building
+experiment. Unsupported or foreign content is left unchanged. This is not a
+production-wide vegetation datum declaration.
+
+A live Lenzburg tree probe at 8.179697 E, 47.386524 N reported 413.989198 m
+rendered ellipsoidal surface and 455.034902 m corrected terrain, with properties
+`Height=407.08`, `Name=Tree`. The local LN02 hypothesis predicts a tree surface
+about 6.82 m above terrain after correction. The meaning of the Height attribute
+is not independently verified. Repeat the same point with both terrain and
+vegetation experiments active and collect `streamedVerticalObservation('vegetation')`
+and `observeStreamedVerticalSurface('vegetation', ...)` outputs. Independently
+probe trees in forest stands and verify ground contacts, LOD and instanced
+rendering. A successful tree-height hypothesis does not qualify all forest
+geometry. The structures provider remains unqualified. Live device, RF and
+collision acceptance remain required.
+
+### Extended provider evidence (0.21.15)
+
+The same Lenzburg tree was remeasured with the experimental correction enabled:
+461.843025 m surface, 455.035529 m terrain, 6.807496 m above terrain.
+The measured shift is 47.853827 m. The single-tree before/after measurement
+is retained as a regression fixture; the provider is still not nationally
+qualified. The reported visual acceptance of the tree and suppression of
+redundant building passages is local, not a test of all forest geometry.
+
+Use `await FPVManager.observeStreamedVerticalBatch('vegetation', controls,
+{mostDetailed:true})` to sample 1–64 distinct geographic coordinates
+sequentially. Supply longitude/latitude in degrees; optional independently
+known featureProperty/featureId/egid are checked by the probe. Save the entire
+report, including failed observations and reference metadata. Use the same
+points with the individual vegetation experiment disabled and enabled while
+retaining the same terrain reference. For bridges use `structures` with points
+on verified bridge decks; distinguish decks and piers. Record the service
+version and independent source reference. Do not infer a datum from canopy
+height or visually plausible alignment alone. For Birrfeld, Bern, Zürich,
+Gotthard and Foroglio obtain independently reviewed source controls first;
+these are candidate regions, not new enabled correction areas.
+
+The CPU-only benchmark can be run with
+`node tool/benchmarks/benchmark_vertical_reference.cjs`. It exercises grid
+interpolation and local synthetic tile-header processing, not browser FPS,
+actual source tiles, physical collision or RF accuracy. Production and device
+acceptance remains open, including provider transitions and LOD changes.

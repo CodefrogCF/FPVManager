@@ -13,6 +13,6 @@ test('real Cesium bridge chunks publish, replace and retain unrelated geometry',
     });
     try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
         const result=await runPage('http://127.0.0.1:'+server.address().port+'/test/web/bridge_chunks_smoke.html',{timeoutMs:45000});
-        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.checks.length,8);
+        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.checks.length,9);
     }finally{server.closeAllConnections();if(server.listening)await new Promise(r=>server.close(r));}
 });

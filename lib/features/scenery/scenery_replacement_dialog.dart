@@ -53,8 +53,8 @@ class _SceneryReplacementDialogState extends State<SceneryReplacementDialog> {
   }
 
   Object? read(TextEditingController controller) {
-    if (controller.text.length > 65536) {
-      throw const FormatException('Region input exceeds 64 KiB');
+    if (controller.text.length > 160000) {
+      throw const FormatException('Replacement input exceeds character budget');
     }
     return jsonDecode(controller.text);
   }
@@ -140,6 +140,32 @@ class _SceneryReplacementDialogState extends State<SceneryReplacementDialog> {
                 ),
               ),
             ),
+            if ((widget.existing.toJson()['extensions']
+                    as Map?)?['survey']?['buildingFeatureIds']
+                is List)
+              OutlinedButton(
+                onPressed: () => action(() {
+                  final ids =
+                      widget.existing
+                              .toJson()['extensions']['survey']['buildingFeatureIds']
+                          as List;
+                  _features.text = encode(
+                    ids
+                        .map(
+                          (id) => {
+                            'provider': 'swisstopo',
+                            'property': 'UUID',
+                            'id': id,
+                          },
+                        )
+                        .toList(),
+                  );
+                  _replaceBuildings = true;
+                }),
+                child: Text(
+                  t('Paket-Gebäude übernehmen', 'Use package building IDs'),
+                ),
+              ),
             field(
               _features,
               t('Einzelne Gebäude', 'Individual buildings'),

@@ -334,3 +334,7 @@ other existing collision readiness checks are unchanged. These bounds are
 conservative availability hints, not measured mesh intersections or terrain
 clearance guarantees. Regression tests exercise the actual scenery manager in
 `test/js/scenery_custom_collision.test.cjs`.
+
+### Swiss survey building identity replacement (0.21.13)
+
+The optional survey `buildingFeatureIds` list (1–1024 unique canonical uppercase UUID strings) declares whole imported source building identities from the qualified official Swiss regional converter. The package requires `minimumAppVersion` of `0.21.13` or newer. Active building feature rules must be a subset of this list, with provider `swisstopo` and property `UUID`; arbitrary EGIDs or property names are not permitted. The runtime hides only corresponding source features while original survey placement, ready visible models and physical collision assets are available. The rules never imply geographic coverage and cannot activate terrain replacement. Disabling or moving the scenery restores base features; replacement settings can reload declared package IDs after original placement is restored. Package integrity checks are not proof of authenticity or survey accuracy.

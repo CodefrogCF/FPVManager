@@ -179,7 +179,9 @@ final class SceneryManifest {
     if (extensions?.containsKey('survey') == true) {
       final rawSurvey = extensions!['survey'];
       final required = parseSceneryVersion(
-        rawSurvey is Map && rawSurvey['orthophotoBounds'] != null
+        rawSurvey is Map && rawSurvey['buildingFeatureIds'] != null
+            ? '0.21.13'
+            : rawSurvey is Map && rawSurvey['orthophotoBounds'] != null
             ? '0.21.9'
             : surveyMinimumAppVersion,
       );

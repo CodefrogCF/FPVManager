@@ -23,7 +23,7 @@ function fixture(options={}){
     Color:class{},Credit:class{}};
   const viewer={scene:{primitives:{add:x=>primitives.add(x),remove:x=>{primitives.delete(x);x.destroy?.();}},
     preUpdate:{addEventListener:()=>()=>{}},requestRender(){}},cesiumWidget:{creditDisplay:{addStaticCredit:x=>credits.add(x),removeStaticCredit:x=>credits.delete(x)}}};
-  const manager=M.create(C,viewer,{fetchCatalog:async()=>catalog(),position:()=>({longitude:13.8,latitude:52.4,height:100}),
+  const manager=M.create(C,viewer,{rfClock:()=>0,fetchCatalog:async()=>catalog(),position:()=>({longitude:13.8,latitude:52.4,height:100}),
     modelFactory:async()=>{loads++;return {ready:true,destroy(){this.destroyed=true;}};},
     collisionFactory:async()=>floor(0),...options});
   return {manager,primitives,credits,loads:()=>loads};

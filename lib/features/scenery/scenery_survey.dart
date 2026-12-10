@@ -87,6 +87,7 @@ Map<String, dynamic> validateScenerySurvey(
     'replacementRegions',
     'resources',
     'orthophotoBounds',
+    'buildingFeatureIds',
   });
   if (survey['version'] is! int ||
       survey['version'] != surveyExtensionVersion) {
@@ -272,6 +273,33 @@ Map<String, dynamic> validateScenerySurvey(
           !resources.containsKey('orthophotoVisual')) {
     _invalid('replacementRegions: corresponding survey resources are required');
   }
+  final featureIds = survey['buildingFeatureIds'];
+  if (featureIds != null) {
+    final uuid = RegExp(r'^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$');
+    if (featureIds is! List ||
+        featureIds.isEmpty ||
+        featureIds.length > 1024 ||
+        featureIds.any((id) => id is! String || !uuid.hasMatch(id)) ||
+        featureIds.toSet().length != featureIds.length ||
+        producer['application'] != 'FPVManager regional converter' ||
+        producer['method'] != 'official-geodata' ||
+        !(reference['horizontalCrs'] as String)
+            .split('; ')
+            .every((v) => v == 'EPSG:2056+5728') ||
+        (collision['assetIds'] as List).isEmpty) {
+      _invalid(
+        'buildingFeatureIds: expected complete Swiss source UUIDs and collision assets',
+      );
+    }
+    final replacement = doc['replacement'] as Map?;
+    final rules =
+        (replacement?['buildings'] as Map?)?['features'] as List? ?? [];
+    if (rules.any((f) => !surveyBuildingFeatureAllowed(f as Map, survey))) {
+      _invalid(
+        'buildingFeatureIds: replacement outside declared source identities',
+      );
+    }
+  }
   return {
     ...survey,
     'coverage': coverage,
@@ -328,6 +356,12 @@ String? surveyPlacementConflict(Map<String, dynamic> doc) {
   return null;
 }
 
+/// Only exact declared Swiss UUIDs, not a broad EGID or arbitrary property.
+bool surveyBuildingFeatureAllowed(Map feature, Map survey) =>
+    feature['provider'] == 'swisstopo' &&
+    feature['property'] == 'UUID' &&
+    ((survey['buildingFeatureIds'] as List?) ?? []).contains(feature['id']);
+
 /// Interchange requires canonical metric placement. Local catalog edits can
 /// retain source metadata but cannot be exported as a calibrated survey until
 /// restored to the original pose.
@@ -346,7 +380,10 @@ void validateSurveyPackagePlacement(Map<String, dynamic> doc, Map survey) {
     final active = replacement[k] as Map;
     if (active['enabled'] != true) continue;
     final allowed = (plans[k] as List).map(_regionKey).toSet();
-    if (k == 'buildings' && (active['features'] as List).isNotEmpty ||
+    if (k == 'buildings' &&
+            (active['features'] as List).any(
+              (f) => !surveyBuildingFeatureAllowed(f as Map, survey),
+            ) ||
         (active['regions'] as List).any(
           (p) => !allowed.contains(
             _regionKey(k == 'terrain' ? (p as Map)['polygon'] : p),
