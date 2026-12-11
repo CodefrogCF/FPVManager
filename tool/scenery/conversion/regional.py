@@ -35,7 +35,7 @@ MAX_FILE = 512*MIB
 MAX_TOTAL = 1024*MIB
 MAX_ASSETS = 64
 MAX_PAGES = 16
-ALLOWED = {'buildingDownload2', 'buildingDownload3', 'terrainRaster', 'satelliteRaster', 'tlmDownload'}
+ALLOWED = {'buildingDownload2', 'buildingDownload3', 'terrainRaster', 'satelliteRaster', 'tlmDownload', 'surfaceLidar'}
 
 
 def require(condition, message):

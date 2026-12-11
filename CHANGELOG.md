@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.21.18] - 2026-12-11
+
+### Nationwide building geometry completion preview
+
+- Support a contentless Cartesian root container for the opt-in nationwide Swiss building experiment, conservatively expanding its original oriented box in local units and preserving the source transform. Unknown/content-bearing Cartesian headers remain unsupported.
+- Add a bounded world-space affine displacement for Swiss building content regions up to 6 km when rigid translation cannot meet the previous limits. Certify the entire declared region (all intersected grid cells and height extrema) against the unchanged 10 cm displacement approximation budget. All 34 recorded skip regions now pass offline; actual service manifests and mesh loading remain subject to live verification.
+- Avoid unnecessary matrix inversion and region/unchanged-node copies in streamed header rewriting. Keep original evidence and grid bytes unchanged. Expose affine correction counts, maximum certified approximation bound and expanded root-container counts.
+- Avoid deprecated affine tuple multiplication in local scenery raster coordinate conversions, without requiring a newer affine dependency.
+- Keep production flags disabled. Offline bridge catalogue, native offline precision, incremental RF traversal, other tunnel profiles and nationwide provider/functional release acceptance remain pending.
+
+
+## [0.21.17] - 2026-12-11
+
+### Surface and precision reference qualification
+
+- Archive reviewed public REFRAME evidence, terrain controls, exact precision replay and streamed header diagnostics with byte-level hashes; validate the recorded surface and full height profiles offline. Ignore local qualification workspaces and developer artifacts, preserve fixture bytes across platforms, and detect tracked ignored artifacts in Git checkouts. No provider or production flag change.
+
+- Keep the bundled offline surface grid unchanged. Qualify against official height-service terrain anchors and actual LN02 heights with distinct surface/subsurface statistics; retain the fixed-height legacy test for comparison. Record the live height-sweep evidence without fitting a correction from four sites.
+- Add explicit full-height REFRAME precision point transformation and exact offline evidence replay, with no implicit grid fallback. Permit reviewed precision anchor evidence in the generic scenery converter while rejecting silent changes of an existing ENU origin. New offline precision calculations, native DLL/JAR integration and full survey mesh conversion remain pending.
+- Add separate bounded terrain, LiDAR and infrastructure metadata discovery plans, optional building-year selection and local raster/classified point-cloud control extraction with source hashes and reviewed CRS. Candidates do not certify a streamed feature; no automatic acquisition or promotion.
+- Make streamed header diagnostics transactional and retain bounded failing header paths, source editions, skipped content locations and processing time. Large or unsupported geometries are still not corrected automatically; production flags remain disabled by default.
+- Add edition-bound comparison evidence and an optional national-size synthetic CPU/retained-memory stress benchmark. Live regional qualification, incompatible tile handling, native precision and release acceptance remain open.
+
+
+## [0.21.16] - 2026-12-10
+
+### Nationwide qualification preview
+
+- Add explicit nationwide Swiss grid experiments for building and vegetation headers; infrastructure is separately opted in. Existing local defaults are unchanged. Bound tile approximation using crossed grid-cell extrema and report skipped headers.
+- Add paired multi-region surface qualification reports, input hashes, explicit REFRAME checks and terrain batch diagnostics. Unidentified hits remain shift-only evidence; no automatic production promotion.
+- Keep public release activation, national live qualification, large/unsupported tile handling, RF continuation and persisted-data migration pending independent evidence.
+
+
+
 ## [0.21.15] - 2026-12-09
 
 ### Extended geospatial evidence and imagery resilience

@@ -87,3 +87,31 @@ __pycache__/
 /regional-test-output/
 /regional-output/
 /aargau-output/
+
+# Local geospatial qualification workspace (reviewed fixtures live in test/fixtures).
+/qualification/
+
+# Additional Python environments and tool caches.
+/.venv/
+/.venv-*/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node dependencies and local browser reports.
+node_modules/
+/playwright-report/
+/test-results/
+
+# Downloaded raw OpenStreetMap extracts, not the bundled derived indices.
+*.osm.pbf
+
+# Local configuration and credentials; keep public example files.
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Operating system files.
+Thumbs.db
+Desktop.ini

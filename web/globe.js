@@ -1232,9 +1232,22 @@ function postToFlutter(message) {
         observeStreamedVerticalBatch: (provider,controls,options={}) => {
             if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
             if(!['buildings','vegetation','structures'].includes(provider))throw Error('Unsupported batch provider');
+            const initial=sceneEnvironment.verticalObservation(provider);
             return globalThis.FPVVerticalReference.observeSurfaceBatch(
                 (control,probeOptions)=>sceneEnvironment.observeVerticalSurface(provider,control,probeOptions),controls,
-                {mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()});
+                {mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()}).then(report=>({...report,provider,initial,final:sceneEnvironment.verticalObservation(provider)}));
+        },
+        observeTerrainVerticalBatch: controls => {
+            if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
+            const provider=terrainManager.provider,signal=new AbortController().signal;
+            const reference=provider?.fpvVerticalReference??globalThis.FPVVerticalReference.describe('custom');
+            return globalThis.FPVVerticalReference.observeSurfaceBatch(async control=>{
+                if(provider!==terrainManager.provider)throw Error('Terrain provider changed');
+                const sample=await queryTerrainElevation(control,signal,true);
+                if(provider!==terrainManager.provider)throw Error('Terrain provider changed');
+                return {status:'unverified-observation',reference,renderedEllipsoidHeightM:sample.heightMeters,samplingMethod:sample.samplingMethod};
+            },controls,{canContinue:()=>rendererReady&&!navigationActive()&&provider===terrainManager.provider})
+                .then(report=>({...report,reference,terrainExperiment:provider?.fpvSwissDatumTest?.stats??null}));
         },
         imageryProviderObservation: () => ({satelliteFallback: activeBaseLayer?.imageryProvider?.fpvImageryFallback??null,
             maximumLevel:activeBaseLayer?.imageryProvider?.maximumLevel??null}),
@@ -1396,6 +1409,8 @@ function postToFlutter(message) {
             forestComposition:globalThis.FPVForestComposition?.create(),
             buildingDatumExperiment:new URLSearchParams(window.location.search).get("swissBuildingDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
             vegetationDatumExperiment:new URLSearchParams(window.location.search).get("swissVegetationDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
+            nationwideDatumExperiment:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1",
+            structuresDatumExperiment:new URLSearchParams(window.location.search).get("swissStructuresDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
             loadBuildingHeightGrid:()=>FPVTerrain.loadSwissHeightGrid(),
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',bridgeSupports,
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],

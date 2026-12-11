@@ -8,7 +8,7 @@ const fs=require('node:fs');
 
 test('generated provider descriptors are immutable and preserve explicit usage restrictions',()=>{
   assert.equal(Sources.schemaVersion,1);
-  assert.equal(Object.keys(Sources.datasets).length,46);
+  assert.equal(Object.keys(Sources.datasets).length,47);
   const ids=new Set();
   for(const entry of Object.values(Sources.datasets)){
     assert.ok(!ids.has(entry.datasetId));ids.add(entry.datasetId);
@@ -24,6 +24,9 @@ test('generated provider descriptors are immutable and preserve explicit usage r
   assert.ok(new RegExp(Sources.datasets.vegetationVhi.stacAssetPattern).test('swisseo_vhi_v200_mosaic_1991-01-01t235959_vegetation-30m.tif'));
   assert.ok(!new RegExp(Sources.datasets.vegetationVhi.stacAssetPattern).test('swisseo_vhi_v200_mosaic_1991-01-01t235959_forest-30m.tif'));
   assert.equal(Sources.datasets.satellite.caching,'stream-only');
+  assert.equal(Sources.datasets.surfaceLidar.datasetId,'ch.swisstopo.swisssurface3d');
+  assert.equal(Sources.datasets.surfaceLidar.caching,'explicit-developer-download');
+  assert.equal(Sources.datasets.surfaceLidar.redistribution,'not-authorized-by-registry');
   assert.equal(Sources.discovery.swissgeo.runtimeAdapter,false);
 });
 test('legacy map and offline requests keep the same official endpoints',()=>{

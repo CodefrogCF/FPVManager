@@ -1,0 +1,42 @@
+{
+  "source": [
+    2686526.653686167,
+    1156701.143957397,
+    2000.0
+  ],
+  "wgs84": [
+    8.56700035829974,
+    46.55600040853421,
+    2051.9751084782183
+  ],
+  "evidence": [
+    {
+      "url": "https://geodesy.geo.admin.ch/reframe/ln02tobessel?easting=2686526.653686&northing=1156701.143957&altitude=2000.000000&format=json",
+      "response": {
+        "easting": "2686526.653686",
+        "northing": "1156701.143957",
+        "altitude": "2002.4266961736773"
+      }
+    },
+    {
+      "url": "https://geodesy.geo.admin.ch/reframe/lv95towgs84?easting=2686526.653686&northing=1156701.143957&altitude=2002.426696&format=json",
+      "response": {
+        "easting": "8.56700035829974",
+        "northing": "46.55600040853421",
+        "altitude": "2051.9751084782183"
+      }
+    }
+  ],
+  "method": "official-reframe-ln02-bessel-wgs84-v1",
+  "mode": "precision",
+  "sourceCrs": "EPSG:2056+5728",
+  "targetReference": "WGS84_ELLIPSOID",
+  "replayed": true,
+  "observedUtc": "2026-12-10T23:50:23.412531+00:00",
+  "anchor": {
+    "longitude": 8.56700035829974,
+    "latitude": 46.55600040853421,
+    "heightM": 2051.9751084782183,
+    "reference": "WGS84_ELLIPSOID"
+  }
+}

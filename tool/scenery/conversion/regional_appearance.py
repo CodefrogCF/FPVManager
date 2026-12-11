@@ -87,7 +87,7 @@ def build_visual(models, identities, frame, ortho_path=None, roof_only=None, gro
         wall=(np.abs(normals[:,2])<.35)&(~roof)
         if only_roof: wall[:]=False
         if atlas is not None and roof.any():
-            geo=frame.to_geographic(tris.reshape(-1,3)); x,y=transform.transform(geo[:,0],geo[:,1]); col,row=inverse*(np.asarray(x),np.asarray(y)); coords=np.column_stack([col,row]).reshape(-1,3,2)
+            geo=frame.to_geographic(tris.reshape(-1,3)); x,y=transform.transform(geo[:,0],geo[:,1]); x,y=np.asarray(x),np.asarray(y); col,row=inverse.a*x+inverse.b*y+inverse.c,inverse.d*x+inverse.e*y+inverse.f; coords=np.column_stack([col,row]).reshape(-1,3,2)
         for i,t in enumerate(tris):
             if roof[i]:
                 if atlas is not None:

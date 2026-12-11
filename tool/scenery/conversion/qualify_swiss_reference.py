@@ -51,29 +51,9 @@ def install_grid(allow_download=False):
 
 
 def reference_xyz(source, get=r.fetch):
-    """LN02 -> Bessel -> ETRS89/WGS84 (REFRAME). Keep raw responses."""
-    root = r.registry.load()['services']['geodesy']
-    r.require(root == 'https://geodesy.geo.admin.ch', 'Unexpected REFRAME origin')
-    evidence = []
-    xyz = list(map(float, source))
-    for endpoint in ('ln02tobessel', 'lv95towgs84'):
-        url = root + '/reframe/' + endpoint + '?' + urlencode(dict(
-            easting=f'{xyz[0]:.6f}', northing=f'{xyz[1]:.6f}',
-            altitude=f'{xyz[2]:.6f}', format='json'))
-        raw = get(url)
-        r.require(len(raw) <= 65536, 'Unexpected REFRAME response size')
-        response = json.loads(raw)
-        result = [float(response[k]) for k in ('easting','northing','altitude')]
-        r.require(all(math.isfinite(v) for v in result), 'Invalid REFRAME result')
-        if endpoint == 'ln02tobessel':
-            r.require(math.hypot(result[0]-xyz[0], result[1]-xyz[1]) <= .01,
-                      'REFRAME height operation changed horizontal coordinates')
-        else:
-            r.require(5 < result[0] < 12 and 45 < result[1] < 49 and -1000 < result[2] < 10000,
-                      'REFRAME returned unexpected geographic coordinates')
-        evidence.append({'url':url,'response':response})
-        xyz = result
-    return {'source':list(map(float,source)), 'wgs84':xyz, 'evidence':evidence}
+    """Shared full-height REFRAME transformation; retain raw responses."""
+    from swiss_precision_reference import precision
+    return precision(source, get=get)
 
 
 def finite_attribute(value):

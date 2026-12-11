@@ -1,0 +1,667 @@
+{
+  "buildings": {
+    "reference": {
+      "id": "swissBuildings",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-lenzburg-evidence-only"
+    },
+    "visible": true,
+    "boundingSphere": {
+      "ecef": [
+        4328266.622259673,
+        625705.0918415281,
+        4628374.240432109
+      ],
+      "radiusM": 208365.818535803,
+      "centerEllipsoidHeightM": 859.7728409703492
+    },
+    "rootTransform": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelMatrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "qualification": "experimental-national-mixed",
+    "correctionApplied": true,
+    "experiment": {
+      "provider": "swissBuildings",
+      "scope": "swiss-grid-experiment",
+      "bounds": [
+        5.85,
+        45.75,
+        10.5,
+        47.85
+      ],
+      "corrected": 81236,
+      "skipped": 34,
+      "external": 22,
+      "manifests": 8,
+      "sourceVersions": [
+        "20261116"
+      ],
+      "skipReasons": {
+        "approximation-budget": 6,
+        "tile-too-large": 28
+      },
+      "skippedSamples": [
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/1/2/1/0/3/0/0/2/1",
+          "uri": "9/359/146.b3dm",
+          "region": [
+            0.1594825369100765,
+            0.8071688898696073,
+            0.1596188695028331,
+            0.8074292733004281,
+            344.1180000000022,
+            962.911044832319
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/2/0/2/2/1/3/1/1/0",
+          "uri": "9/374/360.b3dm",
+          "region": [
+            0.1616842162176107,
+            0.8171486092881739,
+            0.1620985816239986,
+            0.8172500624190785,
+            1088.962,
+            1108.741999482736
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/2/1/0/3/0/2/0/0/0",
+          "uri": "9/394/296.b3dm",
+          "region": [
+            0.1648877471953015,
+            0.8140547236499621,
+            0.1650468870549955,
+            0.8144281752897334,
+            868.2660000000033,
+            1183.236997424625
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/2/1/3/3/3/1/0/0/1",
+          "uri": "9/395/368.b3dm",
+          "region": [
+            0.1649457715932974,
+            0.817453724342423,
+            0.1653181558683629,
+            0.8176125387501292,
+            569.0890000000072,
+            621.5789995761588
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/2/2/0/0/2/0/2/2/2",
+          "uri": "9/407/407.b3dm",
+          "region": [
+            0.1669377068628204,
+            0.8191533938718008,
+            0.167111288771356,
+            0.8195326735749477,
+            525.4189999999944,
+            571.9699999168515
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/2/2/0/3/0/3/0/1/2",
+          "uri": "9/407/425.b3dm",
+          "region": [
+            0.1669005875093614,
+            0.8200463933130793,
+            0.1671359445121573,
+            0.8203607602835128,
+            596.3120000000054,
+            908.8984306473285
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/0/1/0/0/0/3/2/0",
+          "uri": "9/67/262.b3dm",
+          "region": [
+            0.1143778737127208,
+            0.8125117433146425,
+            0.1145175526429575,
+            0.8127948302843458,
+            466.6720000000059,
+            510.1729961396195
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/0/2/0/3/1/2/3/2",
+          "uri": "9/77/343.b3dm",
+          "region": [
+            0.1157754307653871,
+            0.816272383971508,
+            0.1163394228794932,
+            0.8165694710662568,
+            428.1089999999967,
+            460.0399985993281
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/0/2/0/3/3/1/1/1",
+          "uri": "9/71/344.b3dm",
+          "region": [
+            0.1146952554338302,
+            0.8164211063622077,
+            0.1153409000622554,
+            0.8164634363281131,
+            450.400999999998,
+            544.0419550039805
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/0/2/1/2/0/1/2/0",
+          "uri": "9/84/370.b3dm",
+          "region": [
+            0.1167249138087246,
+            0.8175821477399117,
+            0.1172838798655495,
+            0.817708582267778,
+            436.4940000000061,
+            495.9519950915128
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/1/0/0/0/1/1/3/0",
+          "uri": "9/180/506.b3dm",
+          "region": [
+            0.1314793084661814,
+            0.8238469585106768,
+            0.1323059474396121,
+            0.8239991351392245,
+            425.2920000000013,
+            465.4885779824108
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset2.json",
+          "path": "root/3/1/0/0/1/1/2/1/1",
+          "uri": "9/175/508.b3dm",
+          "region": [
+            0.1308319293286453,
+            0.8239354360383705,
+            0.1314064712778249,
+            0.8240737317625569,
+            433.525999999998,
+            461.4259904921055
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/0/2/1/2/0/2/0/3",
+          "uri": "9/20/117.b3dm",
+          "region": [
+            0.1067653877157157,
+            0.8057840250337971,
+            0.1075430909836231,
+            0.8061225392537101,
+            380.5979999999981,
+            434.16199658392
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/0/2/1/2/0/3/0/0",
+          "uri": "9/16/116.b3dm",
+          "region": [
+            0.1064837710834367,
+            0.8057111019279742,
+            0.1066401085103821,
+            0.8061074716685352,
+            384.752999999997,
+            425.2946862899698
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/0/2/1/2/2/3/1/3",
+          "uri": "9/26/125.b3dm",
+          "region": [
+            0.107800363087089,
+            0.8062084348420848,
+            0.1082614905001447,
+            0.806459679211684,
+            410.5099999999948,
+            442.3479979545809
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/0/2/1/2/3/3/2/1",
+          "uri": "9/19/126.b3dm",
+          "region": [
+            0.106700837572978,
+            0.8061455676073951,
+            0.1075034477733176,
+            0.806599687419585,
+            367.7949999999983,
+            428.706399732735
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/0/2/1/3/2/2/2/1",
+          "uri": "9/15/126.b3dm",
+          "region": [
+            0.1062543046903823,
+            0.8062787493348262,
+            0.1066245497496824,
+            0.8064955095755214,
+            373.5819999999949,
+            463.2312229089439
+          ]
+        },
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/1/3/2/3/3/1/1/0",
+          "uri": "9/166/120.b3dm",
+          "region": [
+            0.1296740223896695,
+            0.8060189154379599,
+            0.1297787452668269,
+            0.8061872745648226,
+            1145.373000000007,
+            1421.650382874999
+          ]
+        },
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/1/3/3/2/0/0/0/1",
+          "uri": "9/145/112.b3dm",
+          "region": [
+            0.1264154984578071,
+            0.8057202480929951,
+            0.126572228598487,
+            0.8057687357078134,
+            1068.176999999996,
+            1477.442999181338
+          ]
+        },
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/1/3/3/2/0/0/0/2",
+          "uri": "9/145/113.b3dm",
+          "region": [
+            0.1264160335267538,
+            0.8057669036592828,
+            0.1265696978222508,
+            0.8058140164787532,
+            1099.010999999999,
+            1468.97199903708
+          ]
+        },
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/1/3/3/2/0/0/3/0",
+          "uri": "9/145/114.b3dm",
+          "region": [
+            0.1264159340385977,
+            0.8058147884425099,
+            0.1265702829967478,
+            0.8058545017167392,
+            1121.404999999999,
+            1299.58299949998
+          ]
+        },
+        {
+          "reason": "approximation-budget",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/2/0/0/1/1/0/1/1",
+          "uri": "9/155/128.b3dm",
+          "region": [
+            0.1279473752551856,
+            0.8064449808992887,
+            0.1281625205393686,
+            0.8065150538565227,
+            626.3169999999955,
+            727.4579987181351
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/0/0/0/1/2/3/1",
+          "uri": "9/13/134.b3dm",
+          "region": [
+            0.1056670788878602,
+            0.8066313477271521,
+            0.1066063752237895,
+            0.806924155065374,
+            420.1530000000057,
+            456.0059632207267
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/0/0/1/0/3/2/2",
+          "uri": "9/19/135.b3dm",
+          "region": [
+            0.1066620049012444,
+            0.8066089590358149,
+            0.1072789869298036,
+            0.8069718334821122,
+            387.2200000000012,
+            487.2159825512208
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/1/0/1/3/1/3/0",
+          "uri": "9/116/138.b3dm",
+          "region": [
+            0.1217133409451876,
+            0.806733549566213,
+            0.1222392585790213,
+            0.8071166597958824,
+            401.7780000000057,
+            456.3469982482493
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/1/0/3/1/1/2/2",
+          "uri": "9/111/147.b3dm",
+          "region": [
+            0.1211394703173652,
+            0.8072434345862253,
+            0.1213818061552283,
+            0.8074993904728129,
+            397.8249999999971,
+            538.8811420779675
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/1/3/0/0/3/0",
+          "uri": "9/108/210.b3dm",
+          "region": [
+            0.1205634871097062,
+            0.8100762565834682,
+            0.120909843380804,
+            0.8104742435205737,
+            371.2309999999998,
+            424.7729995688424
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/1/3/2/1/2/0",
+          "uri": "9/102/222.b3dm",
+          "region": [
+            0.1194626353615447,
+            0.8107416231627042,
+            0.1203625366768866,
+            0.8108835859448976,
+            376.0380000000005,
+            473.7818470462225
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/2/0/0/0/2/2",
+          "uri": "9/96/227.b3dm",
+          "region": [
+            0.1186021366176674,
+            0.8109820218408983,
+            0.119308869219578,
+            0.8111173563152745,
+            369.5430000000051,
+            431.8838276192546
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/3/1/0/1/0/3",
+          "uri": "9/84/241.b3dm",
+          "region": [
+            0.1167053064461517,
+            0.8115926756256766,
+            0.1174328112340139,
+            0.8118230884624377,
+            385.0610000000015,
+            725.7924446649849
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/3/2/2/1/3/0",
+          "uri": "9/76/250.b3dm",
+          "region": [
+            0.1156603005007552,
+            0.8119016987190122,
+            0.1161177239982546,
+            0.8123157448365048,
+            488.4429999999993,
+            649.0669990754686
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/2/3/2/3/1/0/2",
+          "uri": "9/69/249.b3dm",
+          "region": [
+            0.1145527887976303,
+            0.8118928305960595,
+            0.1148721383094579,
+            0.8122404357728746,
+            383.9790000000066,
+            433.6589959473349
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/3/1/2/2/1/3/1",
+          "uri": "9/37/218.b3dm",
+          "region": [
+            0.1095687745339654,
+            0.8105463629985696,
+            0.1100780058834568,
+            0.8106841831618089,
+            428.0910000000003,
+            483.3188177277334
+          ]
+        },
+        {
+          "reason": "tile-too-large",
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset1.json",
+          "path": "root/3/3/2/1/2/1/2/3",
+          "uri": "9/58/239.b3dm",
+          "region": [
+            0.1126805154450159,
+            0.8114367698483326,
+            0.1134461718306402,
+            0.8117495941152987,
+            376.6009999999951,
+            424.0150750041939
+          ]
+        }
+      ],
+      "failedManifests": [
+        {
+          "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json",
+          "sourceVersion": "unversioned",
+          "reason": "Unsupported streamed header: geographic region required",
+          "path": "root",
+          "volumeKeys": [
+            "box"
+          ],
+          "nodeKeys": [
+            "boundingVolume",
+            "refine",
+            "geometricError",
+            "children"
+          ],
+          "contentKeys": [],
+          "contentVolumeKeys": [],
+          "uri": "",
+          "attemptedHeaders": 1,
+          "discardedCorrections": 0,
+          "discardedSkips": 0
+        }
+      ],
+      "visitedHeaders": 146499,
+      "attemptedHeaders": 146500,
+      "rewriteWallMs": 1752.9999999701977,
+      "unsupported": 1,
+      "lastError": "Unsupported streamed header: geographic region required"
+    }
+  },
+  "vegetation": {
+    "reference": {
+      "id": "swissVegetation",
+      "horizontal": "3D Tiles",
+      "reference": "unverified",
+      "candidate": "ln02",
+      "status": "local-single-tree-live-validated"
+    },
+    "visible": true,
+    "boundingSphere": {
+      "ecef": [
+        4323455.316718639,
+        624774.2363204149,
+        4624599.281990589
+      ],
+      "radiusM": 208914.80154366328,
+      "centerEllipsoidHeightM": -5242.557600564446
+    },
+    "rootTransform": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelMatrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "qualification": "experimental-national-mixed",
+    "correctionApplied": true,
+    "experiment": {
+      "provider": "swissVegetation",
+      "scope": "swiss-grid-experiment",
+      "bounds": [
+        5.85,
+        45.75,
+        10.5,
+        47.85
+      ],
+      "corrected": 37827,
+      "skipped": 0,
+      "external": 11,
+      "manifests": 2,
+      "sourceVersions": [
+        "unversioned",
+        "20250728"
+      ],
+      "skipReasons": {},
+      "skippedSamples": [],
+      "failedManifests": [],
+      "visitedHeaders": 52899,
+      "attemptedHeaders": 52899,
+      "rewriteWallMs": 735.4000000059605
+    }
+  }
+}

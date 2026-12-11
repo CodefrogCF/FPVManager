@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "gridPath": "assets/geo/chgeo2004_ln02.bin",
+  "gridSha256": "533558782c5c30159264e1628de215a2446a9524f8e49af8deb8dcc83d370ae8",
+  "productionApproved": false,
+  "files": {
+    "providers/swiss-streamed-20261211.json": "42c1c9d9bf31b506025cf940a95edcd573e834783bb5d4510a838781b79959b6",
+    "swiss/grid-height-profile.json": "35721b9cdf6f4d807609abdd18a2d3fb0e72f8629e12cad6893283ecfc616756",
+    "swiss/grid-surface.json": "d3e76c5e501d3388d1cc28fbdb60f4578455cb02e3acec514e16ade56cbbd57e",
+    "swiss/precision-point-replay.json": "377f19f77e91eca67655645252497b07be0baec5b7985421020d2ae9d784a947",
+    "swiss/precision-point.json": "15fcc2f8a3c77ad105ac598cc898ca2bad6a8bf8dbbf05ffd0050c269e47ae46",
+    "swiss/terrain-controls.json": "6451dac61227d3ec5fe99809192cd775bfd814cbe2c964c718264052d97f8d18"
+  }
+}

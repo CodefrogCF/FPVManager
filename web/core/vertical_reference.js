@@ -88,7 +88,7 @@
         function matrix(m){const a=Array.from({length:16},(_,i)=>m?.[i]);return a.every(Number.isFinite)?a:null;}
         return {reference:tileset.fpvVerticalReference??describe('custom'),visible:tileset.show===true,
             boundingSphere:sphere(tileset.boundingSphere),rootTransform:matrix(tileset.root?.computedTransform),
-            modelMatrix:matrix(tileset.modelMatrix),qualification:tileset.fpvVerticalExperiment?'experimental-local-mixed':'unverified',correctionApplied:!!tileset.fpvVerticalExperiment?.corrected,experiment:tileset.fpvVerticalExperiment??null};
+            modelMatrix:matrix(tileset.modelMatrix),qualification:tileset.fpvVerticalExperiment?(tileset.fpvVerticalExperiment.scope==='swiss-grid-experiment'?'experimental-national-mixed':'experimental-local-mixed'):'unverified',correctionApplied:!!tileset.fpvVerticalExperiment?.corrected,experiment:tileset.fpvVerticalExperiment??null};
     }
     // Explicit, synchronous developer probe of a resident rendered surface.
     // A terrain/other-provider pick, absent tile or mismatched ID is not a control.
@@ -213,73 +213,186 @@
     // translation per small content tile approximates the location-dependent
     // grid; the source matrix is retained for unqualified content/children.
     const lenzburgExperiment=Object.freeze([8.168,47.379,8.192,47.396]);
-    function createLocalGeometryExperiment(C,grid,kind){
+    function createLocalGeometryExperiment(C,grid,kind,{nationwide=false}={}){
         if(C.VERSION!=='1.145.0'||grid?.reference!=='ln02'||!grid.covers)throw Error('Unsupported streamed datum experiment');
-        const vegetation=kind==='vegetation';
-        const stats={provider:vegetation?'swissVegetation':'swissBuildings',scope:'lenzburg-local-experiment',bounds:lenzburgExperiment,corrected:0,skipped:0,external:0,manifests:0,sourceVersions:[]};
-        const officialRoot=vegetation?'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/':'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/';
-        const directPattern=vegetation?/\.(?:i3dm|b3dm|cmpt|glb)(?:[?#]|$)/i:/\.(?:b3dm|glb)(?:[?#]|$)/i;
+        const vegetation=kind==='vegetation',structures=kind==='structures';
+        if(!['buildings','vegetation','structures'].includes(kind))throw Error('Unknown geometry provider');
+        const bounds=nationwide?Object.freeze([5.85,45.75,10.5,47.85]):lenzburgExperiment;
+        const stats={provider:structures?'swissStructures':vegetation?'swissVegetation':'swissBuildings',scope:nationwide?'swiss-grid-experiment':'lenzburg-local-experiment',bounds,corrected:0,skipped:0,external:0,manifests:0,sourceVersions:[],skipReasons:{},skippedSamples:[],failedManifests:[],visitedHeaders:0,attemptedHeaders:0,rewriteWallMs:0,affineCorrected:0,cartesianContainers:0,maxAffineBoundM:0};
+        const officialRoot=structures?'https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/':vegetation?'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/':'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/';
+        const directPattern=vegetation||structures?/\.(?:i3dm|b3dm|cmpt|glb)(?:[?#]|$)/i:/\.(?:b3dm|glb)(?:[?#]|$)/i;
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap();
         const M=C.Matrix4,deg=180/Math.PI,rad=1/deg;
-        const intersects=r=>r[0]*deg<lenzburgExperiment[2]&&r[2]*deg>lenzburgExperiment[0]&&r[1]*deg<lenzburgExperiment[3]&&r[3]*deg>lenzburgExperiment[1];
+        const intersects=r=>r[0]*deg<bounds[2]&&r[2]*deg>bounds[0]&&r[1]*deg<bounds[3]&&r[3]*deg>bounds[1];
         const valid=r=>Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3]&&r[4]<=r[5]&&r[0]>=-Math.PI&&r[2]<=Math.PI&&r[1]>=-Math.PI/2&&r[3]<=Math.PI/2;
         function envelope(r){return [r[0]-1e-6,r[1]-1e-6,r[2]+1e-6,r[3]+1e-6,r[4]-1,r[5]+61];}
-        function union(a,b){return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3]),Math.min(a[4],b[4]),Math.max(a[5],b[5])];}
-        function correction(r){
-            if(!valid(r))return null;
+        function union(a,b){if(a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3]&&a[4]<=b[4]&&a[5]>=b[5])return a;return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3]),Math.min(a[4],b[4]),Math.max(a[5],b[5])];}
+        function correction(r,reject,onAffine){
+            if(!valid(r))return reject('invalid-region');
             const b=r.slice(0,4).map(x=>x*deg),[w,s,e,n]=b;
-            if(w<lenzburgExperiment[0]||s<lenzburgExperiment[1]||e>lenzburgExperiment[2]||n>lenzburgExperiment[3]||!grid.covers(b))return null;
+            if(w<bounds[0]||s<bounds[1]||e>bounds[2]||n>bounds[3])return reject('outside-scope');
+            if(!grid.covers(b))return reject('grid-nodata');
             const lon=(w+e)/2,lat=(s+n)/2;
             const diameter=Math.hypot((e-w)*111320*Math.cos(lat*rad),(n-s)*111320);
-            if(diameter>1800)return null;
+            if(diameter>1800&&(!nationwide||kind!=='buildings'||diameter>6000))return reject('tile-too-large');
             const offset=transform(0,'ln02',canonical,lon,lat,grid);
-            const offsets=[[w,s],[w,n],[e,s],[e,n]].map(([x,y])=>grid.offset(x,y));
+            // Include every crossed grid line: bilinear interpolation extrema on
+            // each clipped cell occur at its corners, not just tile corners.
+            const xs=[w,e],ys=[s,n];
+            for(let i=Math.ceil((w-5.85)*120);5.85+i/120<e;i++)xs.push(5.85+i/120);
+            for(let i=Math.ceil((s-45.75)*120);45.75+i/120<n;i++)ys.push(45.75+i/120);
+            let rigid=true;
+            for(const x of xs)for(const y of ys){const value=grid.offset(x,y);if(!Number.isFinite(value))return reject('grid-nodata');if(Math.abs(value-offset)>.07)rigid=false;}
             // Bound grid variation and local-up approximation before use.
-            if(!offsets.every(x=>Number.isFinite(x)&&Math.abs(x-offset)<=.08)||Math.abs(offset)*diameter/6370000>.03)return null;
-            const a=C.Cartesian3.fromDegrees(lon,lat,0),z=C.Cartesian3.fromDegrees(lon,lat,offset);
-            return M.fromTranslation(C.Cartesian3.subtract(z,a,new C.Cartesian3()));
+            if(diameter<=1800&&rigid&&Math.abs(offset)*diameter/6370000<=.03){
+                const a=C.Cartesian3.fromDegrees(lon,lat,0),z=C.Cartesian3.fromDegrees(lon,lat,offset);
+                return M.fromTranslation(C.Cartesian3.subtract(z,a,new C.Cartesian3()));
+            }
+            if(!nationwide||kind!=='buildings')return reject('approximation-budget');
+            // A bounded world-space affine approximation to the displacement
+            // field. No global scale, no vertex edits and no change of datum
+            // for unrelated children. Certify the entire declared content
+            // region, including height extremes and every intersected grid cell.
+            const affine=affineCorrection(r,xs,ys,grid,lon,lat);
+            if(!affine)return reject('affine-budget');
+            onAffine(affine.bound);return affine.matrix;
+        }
+        function affineCorrection(r,xs,ys,grid,lon,lat){
+            if(r[4]<-1000||r[5]>10000||r[5]-r[4]>3000)return null;
+            xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
+            // Remove coincident edges caused by floating-point grid boundaries.
+            xs=xs.filter((v,i)=>!i||v-xs[i-1]>1e-10);ys=ys.filter((v,i)=>!i||v-ys[i-1]>1e-10);
+            if(xs.length<2||ys.length<2)return null;
+            const P=C.Cartesian3,vec=(x,y,z)=>new P(x,y,z),sub=(a,b)=>P.subtract(a,b,new P()),mag=P.magnitude;
+            const displacement=(x,y)=>{const h=grid.offset(x,y);if(!Number.isFinite(h))throw Error('Affine grid sample unavailable');return vec(h*Math.cos(y*rad)*Math.cos(x*rad),h*Math.cos(y*rad)*Math.sin(x*rad),h*Math.sin(y*rad));};
+            const h=(r[4]+r[5])/2,origin=P.fromDegrees(lon,lat,h),frame=C.Transforms.eastNorthUpToFixedFrame(origin),inv=M.inverseTransformation(frame,new M());
+            const t=displacement(lon,lat),w=xs[0],e=xs.at(-1),s=ys[0],n=ys.at(-1);
+            const local=(x,y,z)=>M.multiplyByPoint(inv,P.fromDegrees(x,y,z),new P());
+            const east=P.divideByScalar(sub(displacement(e,lat),displacement(w,lat)),local(e,lat,h).x-local(w,lat,h).x,new P());
+            const north=P.divideByScalar(sub(displacement(lon,n),displacement(lon,s)),local(lon,n,h).y-local(lon,s,h).y,new P());
+            const norm=mag(east)+mag(north);
+            if(!Number.isFinite(norm)||norm>0.001)return null;
+            // Bounded local linear displacement; Frobenius/operator bound is
+            // conservatively majorized by the sum of the column lengths.
+            const predict=p=>P.add(t,P.add(P.multiplyByScalar(east,p.x,new P()),P.multiplyByScalar(north,p.y,new P()),new P()),new P());
+            const samples=xs.map(x=>ys.map(y=>({d:displacement(x,y),g:grid.offset(x,y)})));
+            let worst=0;
+            for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){
+                const dx=(xs[i+1]-xs[i])*rad,dy=(ys[j+1]-ys[j])*rad;
+                const a=samples[i][j].g,b=samples[i+1][j].g,c=samples[i][j+1].g,d=samples[i+1][j+1].g;
+                const gx=Math.max(Math.abs(b-a),Math.abs(d-c))/dx,gy=Math.max(Math.abs(c-a),Math.abs(d-b))/dy;
+                let corner=0;
+                for(const k of [i,i+1])for(const l of [j,j+1])for(const z of [r[4],r[5]])corner=Math.max(corner,mag(sub(samples[k][l].d,predict(local(xs[k],ys[l],z)))));
+                // Linear interpolation error <= max |f''| * interval^2/8.
+                // The grid is bilinear per cell; unit-normal first/second
+                // angular derivatives are <=1. For WGS84 and the allowed
+                // heights, 1e7 m/rad² bounds pure ECEF angular derivatives.
+                // ECEF and the prediction are linear in height.
+                const remainder=((60+2*gx+1e7*norm)*dx*dx+(60+2*gy+1e7*norm)*dy*dy)/8;
+                worst=Math.max(worst,corner+remainder+1e-6);
+            }
+            if(!Number.isFinite(worst)||worst>.1)return null;
+            // Columns are world-space displacement derivatives in the ENU
+            // frame. Add them to the identity in world coordinates.
+            const localDelta=M.fromArray([east.x,east.y,east.z,0,north.x,north.y,north.z,0,0,0,0,0,t.x,t.y,t.z,1]);
+            // localDelta maps ENU positions to displacement plus homogeneous
+            // coordinate; compose with world->ENU then add the identity linear
+            // part (not the homogeneous component).
+            const matrix=M.multiply(localDelta,inv,new M());
+            matrix[0]+=1;matrix[5]+=1;matrix[10]+=1;
+            return {matrix,bound:worst};
+        }
+        // Only a contentless root container can use a Cartesian box here.
+        // Expand its original oriented box in local units to contain a world
+        // displacement of up to 61m. Never reinterpret local box coordinates
+        // as geographic degrees or use its centre as a datum observation.
+        function expandedRootBox(box,world){
+            if(!Array.isArray(box)||box.length!==12||!box.every(Number.isFinite))throw Error('Invalid Cartesian root box');
+            const P=C.Cartesian3,axes=[3,6,9].map(i=>new P(...box.slice(i,i+3))),lengths=axes.map(P.magnitude);
+            if(lengths.some(x=>x<=0))throw Error('Degenerate Cartesian root box');
+            const unit=axes.map((a,i)=>P.divideByScalar(a,lengths[i],new P()));
+            if(Math.abs(P.dot(unit[0],unit[1]))>1e-6||Math.abs(P.dot(unit[0],unit[2]))>1e-6||Math.abs(P.dot(unit[1],unit[2]))>1e-6)throw Error('Nonorthogonal Cartesian root box');
+            const inverse=M.inverse(world,new M());
+            if(!M.equalsEpsilon(M.multiply(world,inverse,new M()),M.IDENTITY,1e-7))throw Error('Singular Cartesian root transform');
+            const expanded=box.slice(0,3);
+            for(let i=0;i<3;i++){
+                const u=unit[i],localRow=new P(u.x*inverse[0]+u.y*inverse[1]+u.z*inverse[2],u.x*inverse[4]+u.y*inverse[5]+u.z*inverse[6],u.x*inverse[8]+u.y*inverse[9]+u.z*inverse[10]);
+                const length=lengths[i]+61*P.magnitude(localRow);
+                if(!Number.isFinite(length))throw Error('Invalid Cartesian expansion');
+                expanded.push(u.x*length,u.y*length,u.z*length);
+            }
+            return expanded;
         }
         function rewrite(json,parent=M.IDENTITY,sourceUrl=officialRoot+"tileset.json"){
             if(!officialUrl(sourceUrl))return json;
             if(seen.has(json))return seen.get(json);
-            if(!json?.root||!['1.0','1.1','0.0'].includes(json.asset?.version))return json;
-            let count=0,skipped=0,external=0,visited=0;
-            // Only explicit geographic-region trees are understood. Unknown
+            const start=typeof performance!=='undefined'?performance.now():Date.now();
+            let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,context={path:'root'};
+            const reasons={},samples=[];
+            const version=/\/v1\/(\d{8})\//.exec(sourceUrl)?.[1]??json?.asset?.tilesetVersion??'unversioned';
+            const shortUrl=String(sourceUrl).split(/[?#]/)[0].slice(0,300);
+            const fail=reason=>{throw Error(reason);};
+            const safeKeys=v=>Object.keys(v??{}).slice(0,12).map(k=>k.slice(0,80));
+            function sample(reason,r,uri){
+                reasons[reason]=(reasons[reason]??0)+1;
+                if(samples.length<64)samples.push({reason,manifest:shortUrl,path:context.path,uri:String(uri??'').split(/[?#]/)[0].slice(0,200),region:r?.slice(0,6)});
+                return null;
+            }
+            // Explicit geographic-region trees and a bounded Cartesian root container. Unknown
             // metadata/implicit formats fail closed for the complete manifest.
-            function visit(node,rawParent,fixedParent,depth){
-                if(++visited>300000||depth>128||!valid(node?.boundingVolume?.region))throw Error('Unsupported streamed header');
-                const region=node.boundingVolume.region;
-                if(!intersects(region)&&M.equals(rawParent,fixedParent))return node;
-                if(node.boundingVolume.extensions||node.metadata||node.implicitTiling||node.extensions?.['3DTILES_implicit_tiling']||node.viewerRequestVolume||node.contents)throw Error('Unsupported streamed header');
-                if(node.transform&&(!Array.isArray(node.transform)||node.transform.length!==16||!node.transform.every(Number.isFinite)))throw Error('Invalid tile matrix');
+            function visit(node,rawParent,fixedParent,depth,path){
+                context={path,node};
+                if(++visited>300000||depth>128)fail('Manifest traversal budget exceeded');
+                const region=node?.boundingVolume?.region;
+                const boxRoot=nationwide&&kind==='buildings'&&depth===0&&!node?.content&&Array.isArray(node?.children)&&node.children.length>0&&Array.isArray(node?.boundingVolume?.box);
+                if(!boxRoot&&!valid(region))fail('Unsupported streamed header: geographic region required');
+                if(!boxRoot&&!intersects(region)&&M.equals(rawParent,fixedParent))return node;
+                if(node.boundingVolume.extensions||node.metadata||node.implicitTiling||node.extensions?.['3DTILES_implicit_tiling']||node.viewerRequestVolume||node.contents)fail('Unsupported streamed header: extensions, metadata, request volume or multiple contents');
+                if(node.transform&&(!Array.isArray(node.transform)||node.transform.length!==16||!node.transform.every(Number.isFinite)||node.transform[3]!==0||node.transform[7]!==0||node.transform[11]!==0||node.transform[15]!==1))throw Error('Invalid tile matrix');
                 const source=node.transform?M.unpack(node.transform):M.IDENTITY;
                 const raw=M.multiply(rawParent,source,new M());
+                if(boxRoot){
+                    const out={...node,boundingVolume:{...node.boundingVolume,box:expandedRootBox(node.boundingVolume.box,raw)},children:node.children.map((c,i)=>visit(c,raw,raw,depth+1,`${path}/${i}`))};
+                    boxCount++;return out;
+                }
                 const content=node.content,uri=content?.uri??content?.url;
                 const childJson=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&/\.json(?:[?#]|$)/i.test(uri);
                 const direct=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&directPattern.test(uri);
                 const contentRegion=content?.boundingVolume?.region??region;
                 if(content?.metadata||content?.boundingVolume&&(content.boundingVolume.extensions||!valid(content.boundingVolume.region)))throw Error('Unsupported content bounds');
-                const delta=direct?correction(contentRegion):null;
+                const delta=direct?correction(contentRegion,reason=>intersects(contentRegion)?sample(reason,contentRegion,uri):null,bound=>{affineCount++;maxBound=Math.max(maxBound,bound);}):null;
                 if(delta)count++;else if(direct&&intersects(contentRegion))skipped++;
                 if(childJson&&intersects(region))external++;
                 const fixed=delta?M.multiply(delta,raw,new M()):raw;
-                const local=M.multiply(M.inverse(fixedParent,new M()),fixed,new M());
+                const needsMatrix=!!delta||!M.equals(rawParent,fixedParent);
                 const out={...node};
-                if(delta||!M.equals(rawParent,fixedParent))out.transform=M.pack(local,[]);
+                if(needsMatrix)out.transform=M.pack(M.multiply(M.inverse(fixedParent,new M()),fixed,new M()),[]);
                 // Geographic regions ignore the tile transform in 3D Tiles.
                 // Enclose old and translated content, including unloaded external
                 // children, before Cesium performs culling and distance tests.
                 let bounds=delta||childJson&&intersects(region)?envelope(region):region;
                 if((delta||childJson&&intersects(contentRegion))&&content){out.content={...content};if(content.boundingVolume)out.content.boundingVolume={...content.boundingVolume,region:envelope(contentRegion)};bounds=union(bounds,envelope(contentRegion));}
-                if(node.children){out.children=node.children.map(c=>visit(c,raw,fixed,depth+1));for(const c of out.children)bounds=union(bounds,c.boundingVolume.region);}
+                let childrenChanged=false;
+                if(node.children){const children=node.children.map((c,i)=>visit(c,raw,fixed,depth+1,`${path}/${i}`));for(let i=0;i<children.length;i++){bounds=union(bounds,children[i].boundingVolume.region);childrenChanged ||= children[i]!==node.children[i];}if(childrenChanged)out.children=children;}
                 if(bounds!==region)out.boundingVolume={...node.boundingVolume,region:bounds};
-                return out;
+                return needsMatrix||out.content!==node.content||childrenChanged||bounds!==region?out:node;
             }
             let out;
-            try{out={...json,root:visit(json.root,parent,parent,0)};}catch(error){stats.unsupported=(stats.unsupported??0)+1;stats.lastError=String(error.message??error);return json;}
-            stats.corrected+=count;stats.skipped+=skipped;stats.external+=external;stats.manifests++;
-            const version=/\/v1\/(\d{8})\//.exec(sourceUrl)?.[1]??json.asset?.tilesetVersion??'unversioned';
+            try{
+                if(!json?.root||!['1.0','1.1','0.0'].includes(json.asset?.version))fail('Unsupported manifest asset version or missing root');
+                out={...json,root:visit(json.root,parent,parent,0,'root')};
+            }catch(error){
+                stats.unsupported=(stats.unsupported??0)+1;stats.lastError=String(error.message??error);
+                if(stats.failedManifests.length<24)stats.failedManifests.push({manifest:shortUrl,sourceVersion:version,reason:stats.lastError,path:context.path,volumeKeys:safeKeys(context.node?.boundingVolume),nodeKeys:safeKeys(context.node),contentKeys:safeKeys(context.node?.content),contentVolumeKeys:safeKeys(context.node?.content?.boundingVolume),uri:String(context.node?.content?.uri??context.node?.content?.url??'').split(/[?#]/)[0].slice(0,200),attemptedHeaders:visited,discardedCorrections:count,discardedSkips:skipped});
+                stats.attemptedHeaders+=visited;stats.rewriteWallMs+=(typeof performance!=='undefined'?performance.now():Date.now())-start;
+                // Failed traversal is transactional: do not count provisional corrections/skips.
+                seen.set(json,json);return json;
+            }
+            stats.corrected+=count;stats.affineCorrected+=affineCount;stats.cartesianContainers+=boxCount;stats.maxAffineBoundM=Math.max(stats.maxAffineBoundM,maxBound);stats.skipped+=skipped;stats.external+=external;stats.manifests++;
+            stats.visitedHeaders+=visited;stats.attemptedHeaders+=visited;stats.rewriteWallMs+=(typeof performance!=='undefined'?performance.now():Date.now())-start;
+            for(const [reason,n] of Object.entries(reasons))stats.skipReasons[reason]=(stats.skipReasons[reason]??0)+n;
+            stats.skippedSamples.push(...samples.slice(0,Math.max(0,64-stats.skippedSamples.length)));
             if(stats.sourceVersions.length<16&&!stats.sourceVersions.includes(version))stats.sourceVersions.push(version);
             seen.set(json,out);seen.set(out,out);return out;
         }
@@ -291,8 +404,9 @@
         }
         return {stats,rewrite,rootResource};
     }
-    const createBuildingExperiment=(C,grid)=>createLocalGeometryExperiment(C,grid,'buildings');
-    const createVegetationExperiment=(C,grid)=>createLocalGeometryExperiment(C,grid,'vegetation');
+    const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
+    const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);
+    const createStructuresExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'structures',options);
     function describe(id){return providers[id]??providers.custom;}
-    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,compareStreamedControls});
+    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,compareStreamedControls});
 });

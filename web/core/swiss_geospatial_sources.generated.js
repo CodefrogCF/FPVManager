@@ -1186,6 +1186,37 @@ const config = {
         ],
         "download": []
       }
+    },
+    "surfaceLidar": {
+      "datasetId": "ch.swisstopo.swisssurface3d",
+      "provider": "geo.admin.ch",
+      "publisher": "swisstopo",
+      "services": {
+        "stac": "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swisssurface3d",
+        "download": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/"
+      },
+      "metadataEndpoint": "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swisssurface3d",
+      "edition": null,
+      "horizontalReference": "EPSG:2056 (review selected asset)",
+      "verticalReference": "EPSG:5728 (verify edition; 2025 correction notice)",
+      "attribution": "swisstopo · geo.admin.ch",
+      "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+      "caching": "explicit-developer-download",
+      "redistribution": "not-authorized-by-registry",
+      "metadataEndpointKind": "stac-collection",
+      "licenseStatus": "review dataset-specific terms; registry does not grant additional permissions",
+      "formats": {
+        "stac": [
+          "application/json",
+          "application/geo+json"
+        ],
+        "download": [
+          "LAS",
+          "LAZ",
+          "COPC",
+          "ZIP"
+        ]
+      }
     }
   },
   "discovery": {

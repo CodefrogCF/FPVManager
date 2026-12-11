@@ -267,7 +267,7 @@ def dem(path,spec,frame,base):
                 require(ortho.crs and 0<ortho.width<=4096 and 0<ortho.height<=4096 and ortho.count in (3,4),'Use cropped RGB(A) orthophoto <=4096 px')
                 require(all(t=='uint8' for t in ortho.dtypes),'Orthophoto must be uint8')
                 xx,yy=transform(CRS.from_user_input(ds.crs).to_2d().to_wkt(),CRS.from_user_input(ortho.crs).to_2d().to_wkt(),x[good].tolist(),y[good].tolist()); inv=~ortho.transform
-                col,row=inv*(np.array(xx),np.array(yy)); require(np.all((col>=0)&(col<=ortho.width)&(row>=0)&(row<=ortho.height)),'Orthophoto does not cover DEM')
+                x,y=np.asarray(xx),np.asarray(yy); col,row=inv.a*x+inv.b*y+inv.c,inv.d*x+inv.e*y+inv.f; require(np.all((col>=0)&(col<=ortho.width)&(row>=0)&(row<=ortho.height)),'Orthophoto does not cover DEM')
                 uv=np.zeros((h*w,2)); uv[good.ravel()]=np.column_stack([col/ortho.width,row/ortho.height]); image=Image.fromarray(ortho.read([1,2,3]).transpose(1,2,0))
                 size=spec.get('textureMaxSize',4096); require(type(size) is int and 1<=size<=4096,'Invalid texture size'); image.thumbnail((size,size),Image.Resampling.LANCZOS)
         return [Mesh(v,f,uv,image)]
@@ -414,11 +414,32 @@ def collision(meshes):
     return data,dict(localBounds=info['bounds'],vertices=info['vertices'],triangles=info['triangles'],textures=0,estimatedBytes=len(data),byteLength=len(data))
 
 
+def resolve_anchor(recipe, base):
+    """Explicit opt-in for exact REFRAME evidence; never move existing ENU silently."""
+    evidence_path = recipe.get('precisionAnchorEvidence')
+    if evidence_path is None:
+        return recipe['anchor'], None
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data'))
+    from swiss_precision_reference import precision
+    path = Path(base) / evidence_path
+    require(path.is_file() and 0 < path.stat().st_size <= 65536, 'Missing or oversized precision anchor evidence')
+    raw = path.read_bytes()
+    doc = json.loads(raw)
+    point = precision(doc['source'], recorded=doc)
+    anchor = point['wgs84']
+    if 'anchor' in recipe:
+        require(recipe['anchor'] == anchor, 'Precision anchor differs from existing ENU anchor; review local geometry explicitly')
+    return anchor, 'REFRAME precision anchor evidence SHA-256=' + hashlib.sha256(raw).hexdigest()
+
+
 def convert(recipe, base, output, *, prepared_visual=None):
     require(recipe.get('redistributionAllowed') is True,'Explicit redistribution permission required')
     ident=recipe['id']; require(re.fullmatch('[a-z0-9_-]{1,80}',ident),'Invalid scenery ID')
     revision=recipe.get('revision',1); require(type(revision) is int and 1<=revision<=2147483647,'Invalid revision')
-    frame=Frame(recipe['anchor']); assets=[]; entries={}; lods={}; provenance=[]
+    anchor, anchor_provenance = resolve_anchor(recipe, base)
+    frame=Frame(anchor); assets=[]; entries={}; lods={}; provenance=[]
+    if anchor_provenance: provenance.append(anchor_provenance)
     def add(id,role,fmt,specs):
         require(specs,'Empty source list')
         meshes=[]

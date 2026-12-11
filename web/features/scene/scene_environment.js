@@ -163,7 +163,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
+        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -385,11 +385,12 @@
                 C.Cesium3DTileContentFactory?.i3dm&&globalThis.location?.href;
             let experiment=null;
             l.pending=Promise.resolve().then(async()=>{
-                const experimental=key==='buildings'&&buildingDatumExperiment||key==='vegetation'&&vegetationDatumExperiment;
+                const experimental=key==='buildings'&&buildingDatumExperiment||key==='vegetation'&&vegetationDatumExperiment||key==='structures'&&structuresDatumExperiment;
                 if(experimental&&url===sources[key]&&loadBuildingHeightGrid){
                     if(!tileLoader.status?.().supported)throw Error('Unsupported scene loader for vertical datum experiment');
                     const grid=await loadBuildingHeightGrid();
-                    experiment=key==='vegetation'?Vertical.createVegetationExperiment(C,grid):Vertical.createBuildingExperiment(C,grid);
+                    const create=({vegetation:Vertical.createVegetationExperiment,buildings:Vertical.createBuildingExperiment,structures:Vertical.createStructuresExperiment})[key];
+                    experiment=create(C,grid,{nationwide:nationwideDatumExperiment});
                 }
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;

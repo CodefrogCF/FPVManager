@@ -24,3 +24,24 @@ const experiment=V.createVegetationExperiment(C,grid);const start=performance.no
 if(experiment.stats.corrected!==100||rewritten===source)throw Error('Synthetic benchmark failed to exercise correction');
 const second=performance.now();if(experiment.rewrite(rewritten)!==rewritten)throw Error('Repeated transform');
 console.log(JSON.stringify({fixture:'synthetic-local-header-tree-plus-shared-grid-controls',iterations,gridElapsedMs:sampling.elapsedMs,transformsPerSecond:iterations/(sampling.elapsedMs/1000),checksum:sampling.checksum,headerCount:100,headerRewriteMs:rewriteMs,repeatHeaderMs:performance.now()-second,corrected:experiment.stats.corrected,note:'CPU only; no live data loading, rendering, collision or RF qualification.'},null,2));
+
+// Optional nationwide-size synthetic stress: measure post-rewrite heap, not peak GPU/RAM.
+if(process.argv[3]!==undefined){
+    const count=Number(process.argv[3]);
+    if(!Number.isSafeInteger(count)||count<100||count>250000)throw Error('Expected 100–250000 synthetic headers');
+    const rootRegion=region(8.168,47.379,8.192,47.396);
+    const header={asset:{version:'1.0'},root:{boundingVolume:{region:rootRegion},geometricError:100,children:[]}};
+    for(let i=0;i<count;i++){
+        const w=8.169+(i%10)*.002,s=47.380+(Math.floor(i/10)%10)*.0015;
+        header.root.children.push({boundingVolume:{region:region(w,s,w+.001,s+.001)},geometricError:0,content:{uri:`20261116/${i}.b3dm`}});
+    }
+    if(global.gc)global.gc();const memoryBefore=process.memoryUsage();
+    const national=V.createBuildingExperiment(C,grid,{nationwide:true});const begin=performance.now();
+    const result=national.rewrite(header);const ms=performance.now()-begin;
+    if(national.stats.corrected!==count||result===header)throw Error('Stress benchmark incomplete');
+    if(global.gc)global.gc();const memoryAfter=process.memoryUsage();
+    console.log(JSON.stringify({fixture:'synthetic-national-size-local-tiles',headerCount:count,headerRewriteMs:ms,
+        corrected:national.stats.corrected,heapDeltaMiB:(memoryAfter.heapUsed-memoryBefore.heapUsed)/1048576,
+        rssDeltaMiB:(memoryAfter.rss-memoryBefore.rss)/1048576,gcAvailable:!!global.gc,
+        note:'Retained post-rewrite memory; repeated local synthetic headers, no live source or device FPS.'},null,2));
+}

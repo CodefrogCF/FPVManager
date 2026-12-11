@@ -3,6 +3,9 @@ String globePagePath({
   bool cachedMaps = false,
   bool floatingControls = false,
 }) {
+  const nationwideDatum = bool.fromEnvironment(
+    'FPV_SWISS_NATIONWIDE_DATUM_TEST',
+  );
   const sceneryPreset = String.fromEnvironment('FPV_SCENERY_PRESET');
   final parameters = {
     if (const ['low', 'balanced', 'high'].contains(sceneryPreset))
@@ -16,15 +19,21 @@ String globePagePath({
     if (const bool.fromEnvironment('FPV_SCENERY_COLLISION_DEBUG'))
       'sceneryCollisionDebug': '1',
     // Explicit diagnostic build; do not normalize unverified sources by default.
-    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+    if (nationwideDatum ||
+        const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
         const bool.fromEnvironment('FPV_SWISS_LN02_TERRAIN_TEST'))
       'swissTerrainDatumTest': '1',
-    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+    if (nationwideDatum ||
+        const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
         const bool.fromEnvironment('FPV_SWISS_LN02_BUILDINGS_TEST'))
       'swissBuildingDatumTest': '1',
-    if (const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
+    if (nationwideDatum ||
+        const bool.fromEnvironment('FPV_SWISS_VERTICAL_REFERENCE_TEST') ||
         const bool.fromEnvironment('FPV_SWISS_LN02_VEGETATION_TEST'))
       'swissVegetationDatumTest': '1',
+    if (nationwideDatum) 'swissNationwideDatumTest': '1',
+    if (const bool.fromEnvironment('FPV_SWISS_LN02_STRUCTURES_TEST'))
+      'swissStructuresDatumTest': '1',
     if (const bool.fromEnvironment('FPV_REGIONAL_3D_TEST'))
       'regional3DTest': '1',
   };

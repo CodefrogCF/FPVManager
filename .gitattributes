@@ -6,3 +6,6 @@ web/vendor/h5wasm/** -text
 assets/geo/*.bin -text
 # Preserve the exact source bytes referenced by the synthetic regional recipe.
 tool/scenery/conversion/examples/regional_synthetic.geojson -text
+
+# Preserve original qualification evidence bytes across platforms.
+test/fixtures/vertical_reference/**/*.json -text

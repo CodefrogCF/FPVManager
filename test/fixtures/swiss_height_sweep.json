@@ -1,0 +1,182 @@
+{
+  "provenance": "User live REFRAME height sweep; console values rounded to 0.01 cm; not survey ground heights or interpolation coefficients",
+  "heightsM": [
+    500,
+    1000,
+    1500,
+    2000,
+    2500,
+    3000,
+    3500
+  ],
+  "rows": [
+    {
+      "region": "lenzburg",
+      "referenceAt500M": {
+        "source": [
+          2655992.855142045,
+          1248761.036830761,
+          500.0
+        ],
+        "wgs84": [
+          8.180190092044768,
+          47.387300118658175,
+          547.8686629133299
+        ],
+        "evidence": [
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/ln02tobessel?easting=2655992.855142&northing=1248761.036831&altitude=500.000000&format=json",
+            "response": {
+              "easting": "2655992.855142",
+              "northing": "1248761.036831",
+              "altitude": "500.06049695535245"
+            }
+          },
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/lv95towgs84?easting=2655992.855142&northing=1248761.036831&altitude=500.060497&format=json",
+            "response": {
+              "easting": "8.180190092044768",
+              "northing": "47.387300118658175",
+              "altitude": "547.8686629133299"
+            }
+          }
+        ]
+      },
+      "residualsCm": [
+        -0.56,
+        -4.23,
+        -7.9,
+        -11.57,
+        -15.25,
+        -18.92,
+        -22.59
+      ]
+    },
+    {
+      "region": "gotthard",
+      "referenceAt500M": {
+        "source": [
+          2686526.653686167,
+          1156701.143957397,
+          500.0
+        ],
+        "wgs84": [
+          8.56700009636183,
+          46.556000110587014,
+          551.7406309740618
+        ],
+        "evidence": [
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/ln02tobessel?easting=2686526.653686&northing=1156701.143957&altitude=500.000000&format=json",
+            "response": {
+              "easting": "2686526.653686",
+              "northing": "1156701.143957",
+              "altitude": "502.1922178921686"
+            }
+          },
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/lv95towgs84?easting=2686526.653686&northing=1156701.143957&altitude=502.192218&format=json",
+            "response": {
+              "easting": "8.56700009636183",
+              "northing": "46.556000110587014",
+              "altitude": "551.7406309740618"
+            }
+          }
+        ]
+      },
+      "residualsCm": [
+        24.19,
+        16.37,
+        8.56,
+        0.74,
+        -7.07,
+        -14.89,
+        -22.71
+      ]
+    },
+    {
+      "region": "saentis",
+      "referenceAt500M": {
+        "source": [
+          2744153.6532478337,
+          1234869.6801993088,
+          500.0
+        ],
+        "wgs84": [
+          9.343000107150333,
+          47.249000116188384,
+          547.7041927529499
+        ],
+        "evidence": [
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/ln02tobessel?easting=2744153.653248&northing=1234869.680199&altitude=500.000000&format=json",
+            "response": {
+              "easting": "2744153.653248",
+              "northing": "1234869.680199",
+              "altitude": "500.7413242388098"
+            }
+          },
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/lv95towgs84?easting=2744153.653248&northing=1234869.680199&altitude=500.741324&format=json",
+            "response": {
+              "easting": "9.343000107150333",
+              "northing": "47.249000116188384",
+              "altitude": "547.7041927529499"
+            }
+          }
+        ]
+      },
+      "residualsCm": [
+        23.86,
+        17.26,
+        10.66,
+        4.05,
+        -2.55,
+        -9.15,
+        -15.76
+      ]
+    },
+    {
+      "region": "zermatt",
+      "referenceAt500M": {
+        "source": [
+          2624035.1762507656,
+          1096619.839533812,
+          500.0
+        ],
+        "wgs84": [
+          7.74900008522682,
+          46.020700106280515,
+          554.6950346045196
+        ],
+        "evidence": [
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/ln02tobessel?easting=2624035.176251&northing=1096619.839534&altitude=500.000000&format=json",
+            "response": {
+              "easting": "2624035.176251",
+              "northing": "1096619.839534",
+              "altitude": "503.0645605297789"
+            }
+          },
+          {
+            "url": "https://geodesy.geo.admin.ch/reframe/lv95towgs84?easting=2624035.176251&northing=1096619.839534&altitude=503.064561&format=json",
+            "response": {
+              "easting": "7.74900008522682",
+              "northing": "46.020700106280515",
+              "altitude": "554.6950346045196"
+            }
+          }
+        ]
+      },
+      "residualsCm": [
+        15.68,
+        8.53,
+        1.38,
+        -5.77,
+        -12.93,
+        -20.08,
+        -27.23
+      ]
+    }
+  ]
+}

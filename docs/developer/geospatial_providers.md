@@ -26,7 +26,7 @@ The first command regenerates the Dart constants/descriptor JSON and the immutab
 | geodesy.geo.admin.ch | Explicit REFRAME transformations | Horizontal and vertical reference conversion |
 | SWISSGEO / geocat.ch / geodienste.ch | Documented discovery entry points; no new production dependency | Future adapter only after published contract and dataset rights review |
 
-The registry currently describes 46 datasets, including the cantonal themes already accessed via federal services. No direct cantonal geodienste.ch service is introduced. Dataset IDs, publisher/provider, endpoints, edition, horizontal and vertical reference, attribution, license reference, cache and redistribution restrictions and expected formats are represented. Unknown values stay null; `current` and service API versions are not survey acquisition dates. Some metadata links are documentation references rather than machine-readable endpoints. The inventory is a configuration aid, not a complete authoritative licence register. Specific existing source notices, feature-specific rights, coordinate transformations, checksums, source host allowlists, download limits and no-store policies remain authoritative. A descriptor does not authorize any new caching, downloading or redistribution. See [map sources and attribution](../user/map_sources_and_attribution.md).
+The registry currently describes 47 datasets, including the cantonal themes already accessed via federal services. No direct cantonal geodienste.ch service is introduced. Dataset IDs, publisher/provider, endpoints, edition, horizontal and vertical reference, attribution, license reference, cache and redistribution restrictions and expected formats are represented. Unknown values stay null; `current` and service API versions are not survey acquisition dates. Some metadata links are documentation references rather than machine-readable endpoints. The inventory is a configuration aid, not a complete authoritative licence register. Specific existing source notices, feature-specific rights, coordinate transformations, checksums, source host allowlists, download limits and no-store policies remain authoritative. A descriptor does not authorize any new caching, downloading or redistribution. See [map sources and attribution](../user/map_sources_and_attribution.md).
 
 ## Discovery, pagination and compatibility
 
@@ -345,3 +345,120 @@ The CPU-only benchmark can be run with
 interpolation and local synthetic tile-header processing, not browser FPS,
 actual source tiles, physical collision or RF accuracy. Production and device
 acceptance remains open, including provider transitions and LOD changes.
+
+### Nationwide qualification (0.21.16, opt-in only)
+
+The existing local developer flag retains its original Lenzburg scope. A separate
+`FPV_SWISS_NATIONWIDE_DATUM_TEST=true` Dart define enables the existing terrain
+correction and extends supported building and vegetation header translations to
+covered cells of the Swiss grid. Infrastructure requires the additional
+`FPV_SWISS_LN02_STRUCTURES_TEST=true` define; it is an unverified hypothesis,
+not a production correction. Do not use either nationwide experiment in a public
+release. Unsupported and oversized tiles may still render uncorrected. Inspect
+`streamedVerticalObservation` for per-provider scope, source versions and skip
+reasons. The grid bounding rectangle is not a national boundary or a datum claim.
+No provider defaults or persisted user heights have changed.
+
+Qualification procedure:
+
+1. List the twelve proposed regions with `python tool/data/qualify_swiss_providers.py regions`. Generate bounded building metadata discovery plans with `python tool/data/qualify_swiss_providers.py plan --directory qualification`. The suggested areas may need relocation if no suitable feature exists.
+2. From the scenery environment, run `python tool/data/qualify_swiss_providers.py grid --output qualification/grid.json` to compare actual terrain-relative LV95/LN02 reference heights against REFRAME (see the newer profiles below). These are transformation controls, not terrain surveys. Network access is explicit. Preserve the response evidence.
+3. Acquire and review a suitable official building asset using the existing regional discovery/acquisition workflow. Generate its controls with `tool/scenery/conversion/qualify_swiss_reference.py` and `--inspect-only --stream-controls --report`. Repeat per region; no unreviewed bulk download is enabled. For vegetation/forest and structures, use independently reviewed surface points and matching feature identities where available. LiDAR canopy heights alone do not certify a generated tree's exact shape or footpoint.
+4. In an idle Globe iframe, load controls (maximum 64, use the report's `streamControls` array) and use `await FPVManager.observeStreamedVerticalBatch('buildings', controls, {mostDetailed:true})`. Save complete JSON as `before.json` from a build **without** any datum flags. Repeat with the nationwide flag and save `after.json`. Keep the same official service edition and disable replacement scenery for the measurements. Use `vegetation` for both forest and isolated trees, and `structures` for infrastructure. Terrain-only sampling is available through `FPVManager.observeTerrainVerticalBatch(controls)`; it is separate from the geometry comparator and remains unverified.
+5. Run `python tool/data/qualify_swiss_providers.py compare --region lenzburg --provider buildings --controls controls.json --before before.json --after after.json --source-version REVIEWED_EDITION --output qualification/lenzburg-buildings.json` (substitute actual version). Reports preserve missing/unmatched observations, hashes and P95 errors. An observed shift without independent matching feature IDs is shift-only. Candidate thresholds are not a production approval. Older Lenzburg raw fixtures lack actual feature properties, so the strict comparator intentionally treats them as shift-only.
+6. Review results and source versions, inspect missed tiles, validate forest separately, and verify terrain surfaces against independent raster controls. Run real device, border, offline, RF, collision and route migration checks before removing experimental flags. There is no automatic promotion from a report to production.
+
+The regional bounds and test thresholds are engineering choices. Large or
+unsupported headers need a separate geometry strategy before production; no
+fallback is silently declared canonical. Incremental RF traversal and migration
+of persisted routes are not part of this experimental change.
+
+### Surface and precision qualification (0.21.17)
+
+The bundled CHGeo2004/HTRANS grid is a surface approximation, not a height-independent exact transformation. The four-site REFRAME sweep is retained in the test fixtures. It shows height-dependent residuals; it is not used to fit regional correction coefficients. Surface conversion is still offline and unchanged in runtime. Full-height precision point conversion is explicit and uses two REFRAME operations at the supplied LN02 height; failure never falls back to the approximate grid. The official DLL/JAR is available under BSD-3-Clause from [swisstopo](https://www.swisstopo.admin.ch/en/geodetic-software-resources-dll-jar). No native library is bundled or qualified yet.
+
+From the scenery virtual environment:
+
+```powershell
+python tool/data/qualify_swiss_providers.py grid --profile surface --output qualification/grid-surface.json --terrain-controls qualification/terrain-controls.json
+python tool/data/qualify_swiss_providers.py grid --profile all --output qualification/grid-height-profile.json
+```
+
+The surface profile uses 36 terrain heights and 108 REFRAME comparisons (252 requests). The all profile additionally tests terrain minus 50 and 500 m (180 comparisons, 396 requests total). Legacy fixed-height controls use `--profile legacy`; `--region gotthard` limits a debug run and cannot qualify the whole country. The terrain service response is retained with its LN02 assumption, not treated as a surveyed point; raster/edition validation remains required. Separate surface and subsurface P95 and max statistics are reported. Missing requests block candidate status. Candidate status is never a production approval.
+
+Explicit precision mode, for one real LV95/LN02 point (example coordinates):
+
+```powershell
+python tool/data/swiss_precision_reference.py --mode precision --source 2686526.653686167 1156701.143957397 2000 --online --output qualification/precision-point.json
+python tool/data/swiss_precision_reference.py --mode precision --source 2686526.653686167 1156701.143957397 2000 --evidence qualification/precision-point.json --output qualification/precision-point-replay.json
+```
+
+Online sends the coordinates to swisstopo; offline replay validates the exact point and the two recorded requests and responses, not authenticity of user-edited evidence. `--mode surface` is an explicitly approximate offline alternative. New arbitrary precision points need the official service until a native offline implementation is independently reviewed. The generic converter accepts a recipe field `precisionAnchorEvidence` pointing at the saved JSON relative to the recipe. Omit `anchor` only for a new model explicitly authored around that surveyed ENU origin, or provide the identical ellipsoid anchor array. A mismatching existing anchor is rejected. Only the anchor is transformed precisely; absolute LN02 mesh vertices still follow the selected conversion adapter. No persisted route or scenery migration is implicit.
+
+Create separate discovery plans without overwriting the previous ones:
+
+```powershell
+python tool/data/qualify_swiss_providers.py plan --extended --building-year 2026 --directory qualification/v17
+python tool/scenery/conversion/regional.py discover qualification/v17/bern-terrain-discovery.json qualification/v17/bern-terrain-plan.json
+python tool/scenery/conversion/regional.py discover qualification/v17/bern-lidar-discovery.json qualification/v17/bern-lidar-plan.json
+python tool/scenery/conversion/regional.py discover qualification/v17/bern-structures-discovery.json qualification/v17/bern-structures-plan.json
+```
+
+The four plans per region are metadata only. Review actual edition, rights, size, spatial coverage and CRS. National building archives and older zipped LAS may exceed the existing regional acquisition cap; do not bypass it silently. For local extracted LAS/LAZ/COPC or a terrain GeoTIFF, `python tool/data/build_swiss_vertical_controls.py --help` describes the required SHA-256, reviewed LN02 declaration, bounded LV95 AOI, explicit edition-specific classification and optional online precision transformation. The 2025 swissSURFACE3D vertical datum correction must be considered before selecting files. LiDAR returns are reference candidates, not a one-to-one match of generated tree shape or infrastructure model. Missing matching feature identities still block qualification.
+
+The existing browser observation now includes `failedManifests`, `skippedSamples`, `attemptedHeaders`, `visitedHeaders` and `rewriteWallMs`. A failed manifest does not publish provisional skip/correction statistics. Sample counts are bounded; `unsupported` and `skipped` remain separate blockers. No new geometry format support is claimed. Save the actual failed manifest URL and path for further investigation; do not disable the diameter or error budgets. For a synthetic scale check:
+
+```powershell
+node --expose-gc tool/benchmarks/benchmark_vertical_reference.cjs 100000 240000
+```
+
+This measures CPU rewrite and retained process memory, not peak browser GPU memory or live scene FPS. The production flag remains opt-in. A compare report's `editionBoundCandidate` additionally requires an observed matching single source version, the nationwide scope and no skipped/unsupported headers; it is still not automatic release approval.
+
+### Recorded qualification evidence and local workspace
+
+Use root `qualification/` for generated discovery plans, downloads, ad hoc
+survey results and live diagnostics; it is ignored by Git. Reviewed public
+control evidence belongs in [the vertical reference fixtures](../../test/fixtures/vertical_reference/README.md)
+with a byte-level hash manifest bound to the bundled grid. The December 2026
+surface and full profile reports are retained, along with terrain controls,
+precision replay and a diagnostic record of the unsupported building root.
+The offline regression recalculates recorded heights and statistics; the
+geometry counters are historical diagnostics, not approval. Neither the reports
+nor a matching hash enable production mode. Keep private coordinates and
+credentials out of the repository.
+
+The repository layout check also detects tracked paths matching repository
+ignore rules when run in a Git checkout (not a source archive). Review the
+reported paths before removing them from the index; ignore rules do not remove
+previously committed files or history.
+
+
+### Nationwide building geometry completion preview (0.21.18)
+
+The nationwide experiment (`FPV_SWISS_NATIONWIDE_DATUM_TEST=true`) accepts a
+contentless Cartesian building root with an explicit child tree and an invertible
+affine transform. It expands the original oriented box in local units to cover
+a 61 m world-space displacement; its coordinates do not establish a vertical
+reference. Content-bearing boxes, unsupported nested boxes and unknown header
+structures continue to fail the manifest transaction.
+
+Small content retains the original bounded rigid translation. For nationwide
+building content only, up to 6 km horizontal extent, a local ENU-derived
+world-space affine displacement may be used when the rigid path is insufficient.
+The matrix approximates the position-dependent grid offset and ellipsoid normal;
+its error is checked over all intersected bilinear grid cells and both height
+extrema. A conservative interpolation-remainder bound is added to the maximum
+corner error. The 0.10 m approximation limit is unchanged and is separate from
+source accuracy and the surface-grid qualification. Excessive extent, missing
+grid coverage, height range or affine error still prevent correction. Children
+retain their original world transform or receive their own independently
+computed correction, not a second inherited correction.
+
+The recorded 34 skipped geographic regions from the December provider evidence
+are exercised offline, with dense point checks and a separate real Cesium header
+construction test for a synthetic Cartesian root. These are not actual mesh
+observations. Check `cartesianContainers`, `affineCorrected`, `maxAffineBoundM`,
+`skipped`, `failedManifests` and `skippedSamples` in the live browser observation.
+Any remaining unsupported or skipped content blocks edition-bound qualification.
+National production activation, other provider qualification and simulation
+acceptance remain separate. No imported scenery or grid rebuild is needed.

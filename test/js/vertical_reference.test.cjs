@@ -206,3 +206,160 @@ test('bounded sequential developer batch preserves failures and stops when navig
     await assert.rejects(V.observeSurfaceBatch(()=>{},[controls[0],controls[0]]),/Repeated/);
     await assert.rejects(V.observeSurfaceBatch(()=>{},Array(65).fill(controls[0])),/1–64/);
 });
+
+test('national experiment is explicit, uses position-dependent shifts and keeps local defaults',()=>{
+    const C=require('../../web/cesium/index.cjs');
+    for(const [lon,lat] of [[6.1432,46.2044],[8.567,46.556],[7.749,46.0207],[9.5329,46.8508]]){
+        const region=[lon-.0004,lat-.0004,lon+.0004,lat+.0004].map(C.Math.toRadians).concat(400,450);
+        const header={asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:0,content:{uri:'20250728/a.b3dm'}}};
+        const local=V.createBuildingExperiment(C,grid),national=V.createBuildingExperiment(C,grid,{nationwide:true});
+        assert.equal(local.rewrite(header).root.transform,undefined);
+        const corrected=national.rewrite(header);
+        assert.equal(national.stats.corrected,1);
+        assert.equal(national.stats.scope,'swiss-grid-experiment');
+        const delta=C.Matrix4.getTranslation(C.Matrix4.unpack(corrected.root.transform),new C.Cartesian3());
+        assert.ok(Math.abs(C.Cartesian3.magnitude(delta)-grid.offset(lon,lat))<.001);
+        assert.equal(national.rewrite(corrected),corrected);
+    }
+});
+
+test('national geometry rejects large tiles and keeps infrastructure separate',()=>{
+    const C=require('../../web/cesium/index.cjs');
+    const region=[7.44,46.94,7.50,47.00].map(C.Math.toRadians).concat(400,450);
+    const h={asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:0,content:{uri:'a.b3dm'}}};
+    const e=V.createBuildingExperiment(C,grid,{nationwide:true});
+    assert.equal(e.rewrite(h).root.transform,undefined);
+    assert.equal(e.stats.skipReasons['tile-too-large'],1);
+    const small=[7.447,46.948,7.448,46.949].map(C.Math.toRadians).concat(400,450);
+    const s=V.createStructuresExperiment(C,grid,{nationwide:true});
+    const header={...h,root:{...h.root,boundingVolume:{region:small}}};
+    assert.equal(s.rewrite(header,C.Matrix4.IDENTITY,'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json'),header);
+    assert.ok(s.rewrite(header).root.transform);
+    assert.equal(s.stats.provider,'swissStructures');
+    assert.equal(V.describe('swissStructures').reference,'unverified');
+});
+
+test('national unsupported manifest diagnostics identify the failing header and discard provisional counts',()=>{
+    const C=require('../../web/cesium/index.cjs');
+    const region=[7.447,46.948,7.448,46.949].map(C.Math.toRadians).concat(400,450);
+    const large=[7.44,46.94,7.50,47.00].map(C.Math.toRadians).concat(400,450);
+    const url='https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/example.json';
+    const node=(r,uri)=>({boundingVolume:{region:r},geometricError:0,content:{uri}});
+    const h={asset:{version:'1.0'},root:{boundingVolume:{region:large},geometricError:100,children:[node(region,'a.b3dm'),node(large,'b.b3dm'),{boundingVolume:{box:Array(12).fill(0)},geometricError:0}]}};
+    const e=V.createBuildingExperiment(C,grid,{nationwide:true});
+    assert.equal(e.rewrite(h,C.Matrix4.IDENTITY,url),h);
+    assert.equal(e.stats.corrected,0);assert.equal(e.stats.skipped,0);assert.deepEqual(e.stats.skipReasons,{});
+    assert.equal(e.stats.unsupported,1);assert.equal(e.stats.failedManifests[0].path,'root/2');
+    assert.equal(e.stats.failedManifests[0].manifest,url);assert.deepEqual(e.stats.failedManifests[0].volumeKeys,['box']);
+    assert.equal(e.stats.failedManifests[0].discardedCorrections,1);assert.equal(e.stats.failedManifests[0].discardedSkips,1);
+    assert.equal(e.rewrite(h,C.Matrix4.IDENTITY,url),h);assert.equal(e.stats.unsupported,1);
+    const valid={asset:{version:'1.0'},root:node(large,'b.b3dm')};
+    e.rewrite(valid,C.Matrix4.IDENTITY,url);assert.equal(e.stats.skipped,1);assert.equal(e.stats.skippedSamples[0].reason,'tile-too-large');
+    assert.equal(e.stats.skippedSamples[0].uri,'b.b3dm');assert.equal(e.stats.visitedHeaders,1);assert.equal(e.stats.attemptedHeaders,5);
+});
+
+test('all 34 recorded building skip regions now fit the bounded affine displacement budget',()=>{
+    const C=require('../../web/cesium/index.cjs'),M=C.Matrix4,P=C.Cartesian3;
+    const evidence=require('../fixtures/vertical_reference/providers/swiss-streamed-20261211.json').buildings.experiment;
+    assert.equal(evidence.skippedSamples.length,34);
+    let largest=0;
+    for(const sample of evidence.skippedSamples){
+        const source={asset:{version:'1.0'},root:{boundingVolume:{region:sample.region},geometricError:0,content:{uri:sample.uri}}};
+        const experiment=V.createBuildingExperiment(C,grid,{nationwide:true});
+        const fixed=experiment.rewrite(source,M.IDENTITY,sample.manifest);
+        assert.equal(experiment.stats.corrected,1,sample.uri);
+        assert.equal(experiment.stats.affineCorrected,1,sample.uri);
+        assert.equal(experiment.stats.skipped,0,sample.uri);
+        assert.equal(source.root.transform,undefined);
+        const matrix=M.unpack(fixed.root.transform),[w,s,e,n,h,z]=sample.region;
+        assert.ok(experiment.stats.maxAffineBoundM<=.1);
+        largest=Math.max(largest,experiment.stats.maxAffineBoundM);
+        // Independently test actual world-space point errors throughout the
+        // declared volume, not just the grid vertices used to fit the matrix.
+        for(let i=0;i<=20;i++)for(let j=0;j<=20;j++)for(const altitude of [h,(h+z)/2,z]){
+            const lon=w+(e-w)*i/20,lat=s+(n-s)*j/20;
+            const original=P.fromRadians(lon,lat,altitude);
+            const target=P.fromRadians(lon,lat,altitude+grid.offset(C.Math.toDegrees(lon),C.Math.toDegrees(lat)));
+            const actual=M.multiplyByPoint(matrix,original,new P());
+            assert.ok(P.distance(actual,target)<=experiment.stats.maxAffineBoundM+1e-7,`${sample.uri} ${P.distance(actual,target)}`);
+        }
+        assert.equal(experiment.rewrite(fixed),fixed);
+    }
+    assert.ok(largest>.03&&largest<.1);
+});
+
+test('contentless Cartesian root expands in local axes and preserves corrected child transforms',()=>{
+    const C=require('../../web/cesium/index.cjs'),M=C.Matrix4,P=C.Cartesian3;
+    const evidence=require('../fixtures/vertical_reference/providers/swiss-streamed-20261211.json').buildings.experiment;
+    const r=evidence.skippedSamples[0].region;
+    const center=P.fromRadians((r[0]+r[2])/2,(r[1]+r[3])/2,500);
+    const frame=C.Transforms.eastNorthUpToFixedFrame(center);
+    const rootTransform=M.multiplyByScale(frame,new P(2,3,4),new M());
+    const region=[8.179,47.386,8.181,47.388].map(C.Math.toRadians).concat(400,450);
+    const child={boundingVolume:{region:r},geometricError:0,content:{uri:'20261116/a.b3dm'}};
+    const other={boundingVolume:{region},geometricError:0,content:{uri:'https://foreign.invalid/a.b3dm'}};
+    const box=[0,0,0,10000,0,0,0,10000,0,0,0,1000];
+    const source={asset:{version:'1.0'},root:{boundingVolume:{box},transform:M.pack(rootTransform,[]),geometricError:100,children:[child,other]}};
+    const before=JSON.stringify(source),experiment=V.createBuildingExperiment(C,grid,{nationwide:true});
+    const fixed=experiment.rewrite(source);
+    assert.equal(JSON.stringify(source),before);
+    assert.equal(experiment.stats.cartesianContainers,1);assert.equal(experiment.stats.affineCorrected,1);
+    assert.deepEqual(fixed.root.transform,source.root.transform);
+    const b=fixed.root.boundingVolume.box;
+    for(const [i,scale] of [[3,2],[7,3],[11,4]])assert.ok(Math.abs(b[i]-box[i]-61/scale)<1e-8);
+    assert.equal(fixed.root.children[1],other);
+    const world=M.multiply(rootTransform,M.unpack(fixed.root.children[0].transform),new M());
+    const expected=P.fromRadians((r[0]+r[2])/2,(r[1]+r[3])/2,500+grid.offset(C.Math.toDegrees((r[0]+r[2])/2),C.Math.toDegrees((r[1]+r[3])/2)));
+    assert.ok(P.distance(M.multiplyByPoint(world,P.ZERO,new P()),expected)<.1);
+    // Load the resulting box/region hierarchy through real Cesium's header path.
+    const tileset=new C.Cesium3DTileset({});
+    try{tileset._root=tileset.loadTileset(new C.Resource(evidence.failedManifests[0].manifest),fixed);
+        assert.equal(tileset._root.children.length,2);
+        assert.ok(M.equalsEpsilon(tileset._root.children[0].computedTransform,world,1e-7));
+        assert.ok(tileset._root.boundingSphere.radius>0);
+    }finally{tileset.destroy();}
+    const contentRoot={...source,root:{...source.root,content:{uri:'a.b3dm'}}};
+    const reject=V.createBuildingExperiment(C,grid,{nationwide:true});
+    assert.equal(reject.rewrite(contentRoot),contentRoot);assert.equal(reject.stats.unsupported,1);
+    assert.equal(V.createBuildingExperiment(C,grid).rewrite(source),source);
+});
+
+test('affine correction still rejects a nonlinear displacement outside the 10cm budget',()=>{
+    const C=require('../../web/cesium/index.cjs');
+    // Piecewise bilinear model with a steep local peak at an interior grid
+    // node: a centre/edge-only test could miss this non-affine variation.
+    const x=8.175,y=47.38333333333333;
+    const custom={reference:'ln02',covers:()=>true,offset:(lon,lat)=>48+Math.max(0,1-Math.abs(lon-x)*120)*Math.max(0,1-Math.abs(lat-y)*120)};
+    const region=[x-.01,y-.01,x+.01,y+.01].map(C.Math.toRadians).concat(400,450);
+    const source={asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:0,content:{uri:'a.b3dm'}}};
+    const experiment=V.createBuildingExperiment(C,custom,{nationwide:true});
+    assert.equal(experiment.rewrite(source).root.transform,undefined);
+    assert.equal(experiment.stats.skipReasons['affine-budget'],1);
+    assert.equal(experiment.stats.affineCorrected,0);
+});
+
+test('affine parent does not double-correct descendants and survives header partitioning',async()=>{
+    const C=require('../../web/cesium/index.cjs'),M=C.Matrix4,P=C.Cartesian3;
+    const {partition}=require('../../web/features/scene/scene_tile_loading.js');
+    const sample=require('../fixtures/vertical_reference/providers/swiss-streamed-20261211.json').buildings.experiment.skippedSamples[0];
+    const r=sample.region,lon=(r[0]+r[2])/2,lat=(r[1]+r[3])/2;
+    const anchor=P.fromRadians(lon,lat,500),frame=C.Transforms.eastNorthUpToFixedFrame(anchor);
+    const small=[lon-1e-6,lat-1e-6,lon+1e-6,lat+1e-6,400,600];
+    const children=Array.from({length:8},(_,i)=>({boundingVolume:{region:small},geometricError:0,
+        content:{uri:i===0?'https://foreign.invalid/unmodified.b3dm':`child${i}.b3dm`}}));
+    const source={asset:{version:'1.0'},root:{boundingVolume:{region:r},transform:M.pack(frame,[]),geometricError:100,content:{uri:sample.uri},children}};
+    const e=V.createBuildingExperiment(C,grid,{nationwide:true}),fixed=e.rewrite(source,M.IDENTITY,sample.manifest);
+    assert.equal(e.stats.affineCorrected,1);assert.equal(e.stats.corrected,8);
+    const parts=new Map(),fragmented=await partition(fixed,sample.manifest,{maxNodes:4,makeUrl:j=>{const u='blob:fixture/'+parts.size;parts.set(u,j);return u;}});
+    assert.ok(parts.size>0);
+    function matrices(root){const result=new Map();function visit(node,parent){const world=M.multiply(parent,node.transform?M.unpack(node.transform):M.IDENTITY,new M());const uri=node.content?.uri;
+        if(parts.has(uri))visit(parts.get(uri).root,world);
+        else if(uri)result.set(new URL(uri,sample.manifest).href,world);
+        for(const child of node.children||[])visit(child,world);
+    }visit(root,M.IDENTITY);return result;}
+    const before=matrices(fixed.root),after=matrices(fragmented.root);
+    assert.equal(after.size,before.size);
+    for(const [uri,m] of before){assert.ok(M.equalsEpsilon(m,after.get(uri),1e-7));
+        if(uri.includes('foreign.invalid'))assert.ok(M.equalsEpsilon(m,frame,1e-7));
+        else {const actual=M.multiplyByPoint(m,P.ZERO,new P());const target=P.fromRadians(lon,lat,500+grid.offset(C.Math.toDegrees(lon),C.Math.toDegrees(lat)));assert.ok(P.distance(actual,target)<.1);}}
+});
