@@ -72,7 +72,10 @@ test('official Swiss satellite retries HTTP 400 using same-layer WMS; known non-
     const p=adapter.imagery('satellite');
     assert.ok(p.fpvImageryFallback);error={statusCode:503};await assert.rejects(p.requestImage(1,2,3));assert.equal(p.fpvImageryFallback.wmsRequests,0);
     error={statusCode:400};for(let i=0;i<4;i++)assert.equal(await p.requestImage(1,2,3),'image');
-    assert.equal(p.fpvImageryFallback.xyzFailures,3);assert.equal(p.fpvImageryFallback.wmsRequests,4);assert.equal(p.fpvImageryFallback.usingWms,true);
+    assert.equal(p.fpvImageryFallback.xyzFailures,1);assert.equal(p.fpvImageryFallback.wmsRequests,4);assert.equal(p.fpvImageryFallback.negativeTileHits,3);assert.equal(p.fpvImageryFallback.usingWms,false);
+    await p.requestImage(2,2,3);await p.requestImage(3,2,3);assert.equal(p.fpvImageryFallback.usingWms,true);
+    const before=p.fpvImageryFallback.xyzRequests;await p.requestImage(4,2,3);assert.equal(p.fpvImageryFallback.xyzRequests,before);
+    error={statusCode:503};await assert.rejects(p.requestImage(4,2,4));assert.equal(p.fpvImageryFallback.xyzRequests,before+1,'a different level is not in backoff');
     const opts=seen.find(x=>x[0]==='options')[1];assert.equal(opts.layers,'ch.swisstopo.swissimage');assert.equal(opts.tilingScheme,p.tilingScheme);assert.equal(opts.parameters.format,'image/jpeg');
 });
 

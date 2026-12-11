@@ -34,7 +34,7 @@ This avoids Windows file-sharing errors from native handles retained by pyosmium
 Only one scratch index is needed at a time; a failed worker leaves the existing
 catalogue unchanged. If disk-backed indexing still fails locally, retry with
 `--location-index=flex_mem` and adequate free RAM. The manual **Prepare Swiss
-tunnel offline index** CI workflow can also produce an artifact for release
+tunnel and bridge offline indices** CI workflow can also produce an artifact for release
 preparation; it is not an automatic app update.
 
 ## Building-passage exclusion
@@ -125,3 +125,28 @@ products. See [map sources and attribution](../user/map_sources_and_attribution.
 `snapshotDateUtc` records the local source-file modification time. It is not a
 certified survey or per-tunnel revision date. Rebuilding from an updated extract
 can change coverage; record the catalogue shipped with each release.
+
+
+## Swiss bridge catalogue (0.21.18+139)
+
+The bridge builder reuses the exact same downloaded PBF cache. Before packaging:
+
+```sh
+python tool/data/build_ch_bridge_index.py --download
+python tool/data/build_ch_bridge_index.py --verify
+```
+
+The first preview ships an explicitly ungenerated placeholder; replace it with the
+real generated `web/data/bridges/ch_bridges_v1.json` and commit the generated
+ODbL database. Never commit the raw PBF. The manual infrastructure workflow
+produces separate tunnel and bridge artifacts. Runtime loads the bridge catalogue
+once on demand (20 MiB input limit, matching the offline web asset limit), spatially indexes candidate axes and mapped
+supports, and prefers local discovery. A missing catalogue is diagnosed and the
+existing online fallback remains available. XML test fixtures are not production
+catalogues. The snapshot timestamp records local source file mtime; source bytes
+are identified by SHA-256. OSM is not evidence of absolute deck elevation.
+Native classified deck observations and explicit height estimates retain their
+existing checks; the offline index does not replace or download the native 3D
+bridge deck. Inspect `FPVManager.bridgeProviderObservation()` in the Cesium
+console. The experimental infrastructure datum switch is separate from the
+nationwide building/vegetation switch until the provider has been qualified.

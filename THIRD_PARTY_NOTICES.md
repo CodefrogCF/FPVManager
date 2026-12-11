@@ -29,6 +29,7 @@ for the full notices in the resolved packages or native build artifacts.
 | Material | Separate terms and provenance |
 |---|---|
 | Bundled Swiss tunnel centreline index | [OpenStreetMap/Geofabrik ODbL notice](web/data/tunnels/ODBL_NOTICE.txt). This is a separately licensed derived database. |
+| Swiss bridge axis and mapped support index | [OpenStreetMap/Geofabrik ODbL notice](web/data/bridges/ODBL_NOTICE.txt). Separately licensed derived database; no surveyed deck heights. |
 | CHGeo2004 height-conversion grid | [CC0 notice and provenance](assets/geo/chgeo2004_ln02.NOTICE.txt). |
 | Bundled forest composition overview | BAFU / WSL · Waldmischungsgrad LFI 2023. [Metadata and Opendata BY terms](docs/user/map_sources_and_attribution.md). The bundled raster is a derived 320 m overview. |
 | Native Ganter bridge regression subset | [swisstopo source, modifications and retrieval date](test/fixtures/bridges/README.md). The source geometry is not Apache-licensed by FPVManager. |

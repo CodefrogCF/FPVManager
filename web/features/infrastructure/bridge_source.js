@@ -179,9 +179,9 @@
     }
     function create(C,viewer,{getDeckTileset,fetcher=(...args)=>fetch(...args),cachedOnly=false,
         isOnline=()=>globalThis.navigator?.onLine!==false,now=()=>Date.now(),
-        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false,adaptivePressure=()=>0,hasValidatedGeometry=()=>false}={}){
+        yieldBatch=afterFrame,isNavigationActive=()=>false,mobile=false,incremental=false,prefetchRoads=incremental,lookahead=()=>[],sessionReuse=false,pickBudget=null,discoveryV2=false,adaptivePressure=()=>0,hasValidatedGeometry=()=>false,offlineIndex=null}={}){
         const scene=viewer.scene;let disposed=false,cache=null,nativeCache=null,pending=null,controller=null,retryAt=-Infinity;
-        let roadFailures=0,roadError=null;
+        let roadFailures=0,roadError=null,lastRoadSource=null,lastRoadCount=0,lastNativeCount=0;
         // Positive classifications are tied to the current source tileset, not
         // its camera-dependent selected LOD. Never persist to disk.
         const probeCache=new Map(),negativeCache=new Map(),retryPoints=new Map(),axisAttempts=new Map(),previewBackoff=new Map(),axisMisses=new Map(),PROBE_LIMIT=4096,PROBE_TTL=120000;
@@ -261,12 +261,18 @@
         }
         async function roads(center,signal){
             signal?.throwIfAborted?.();
+            // OSM supplies candidate axes only; native feature classification and
+            // measured deck height are still required for every admitted span.
+            if(offlineIndex){const data=await offlineIndex.query(center);signal?.throwIfAborted?.();
+                const routes=(data?.elements??[]).filter(e=>e.type==='way'&&(e.tags.highway||e.tags.railway)&&e.tags.bridge&&!/^(no|false|0)$/i.test(e.tags.bridge)&&!e.tags['bridge:support']&&e.tags.man_made!=='bridge_pier').map(e=>({id:`osm-axis:${e.id}:${e.part??0}`,sourceId:`osm-way/${e.id}`,positionSource:"OpenStreetMap",coordinates:e.geometry.map(p=>({longitude:p.lon,latitude:p.lat}))})).filter(r=>r.coordinates.length>=2&&r.coordinates.every(valid));
+                if(routes.length){lastRoadSource='offline-osm';lastRoadCount=routes.length;return discoveryV2?canonicalAxes(routes):routes;}
+            }
             if(prefetchRoads){
                 const found=roadAreas.find(a=>distance(center,a.center)<250&&now()-a.time<300000);
-                if(found){if(metrics)metrics.nativeRoadAreaHits++;return found.routes;}
+                if(found){if(metrics)metrics.nativeRoadAreaHits++;lastRoadSource='official-cache';lastRoadCount=found.routes.length;return found.routes;}
             }
-            if(cache&&distance(center,cache.center)<250&&now()-cache.time<300000)return cache.routes;
-            if(cachedOnly||!isOnline())return [];
+            if(cache&&distance(center,cache.center)<250&&now()-cache.time<300000){lastRoadSource='official-cache';lastRoadCount=cache.routes.length;return cache.routes;}
+            if(cachedOnly||!isOnline()){lastRoadSource='unavailable';lastRoadCount=0;return [];}
             const stale=cache&&distance(center,cache.center)<250&&now()-cache.time<1800000?cache.routes:null;
             if(now()<retryAt)return stale??[];
             const generation=epoch,timeout=new AbortController(),cancel=()=>timeout.abort();
@@ -278,7 +284,7 @@
                 if(disposed||generation!==epoch)return [];
                 cache={center:{...center},time:now(),routes};
                 if(prefetchRoads){roadAreas.push(cache);if(roadAreas.length>8)roadAreas.shift();}
-                retryAt=-Infinity;roadFailures=0;roadError=null;return routes;
+                retryAt=-Infinity;roadFailures=0;roadError=null;lastRoadSource='official-online';lastRoadCount=routes.length;return routes;
             }catch(error){
                 if(!signal?.aborted){roadError=String(error?.message??error).slice(0,160);retryAt=now()+Math.min(300000,30000*2**Math.min(roadFailures++,4));if(stale)return stale;}
                 throw error;
@@ -397,7 +403,7 @@
                     // surveyed underside measurement.
                     if(Math.abs(left.height-right.height)>span*.35+.5){if(metrics)metrics.nativeHeightRejected++;
                         markInvalid(`${spanKey(a.route,from,left)}:1`);continue;}
-                    bridges.push({id:spanKey(a.route,from,left),sourceId:left.nativeId,source:SOURCE,
+                    bridges.push({id:spanKey(a.route,from,left),sourceId:left.nativeId,source:SOURCE,...(a.route.positionSource?{positionSource:a.route.positionSource}:{}),
                         name:left.name,coordinates:[left,right].map(({longitude,latitude,height})=>({longitude,latitude,height})),
                         mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:left.code,stableSection:true});
                 }
@@ -680,7 +686,7 @@
                         const along=12+24*k,point=heightAt(along);
                         nativeStations.push({...point,station:k,probes:[heightAt(Math.max(first,along-4)),point,heightAt(Math.min(last,along+4))]});
                     }
-                    bridges.push({id:`${route.id}:${part}`,sourceId:anchor.nativeId||route.sourceId,source:SOURCE,
+                    bridges.push({id:`${route.id}:${part}`,sourceId:anchor.nativeId||route.sourceId,source:SOURCE,...(route.positionSource?{positionSource:route.positionSource}:{}),
                         name:anchor.name,coordinates:coordinates.map(({longitude,latitude,height})=>({longitude,latitude,height})),
                         mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:anchor.code,nativeIdentified:!!anchor.nativeId,stableSection:sessionReuse,nativeStationKey:route.id,nativeStations});
                 }
@@ -730,12 +736,12 @@
             controller?.abort();controller=new AbortController();
             const current=controller,cancel=()=>current.abort();
             signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)current.abort();
-            const operation=run(center,current.signal,preparation).finally(()=>{
+            const operation=run(center,current.signal,preparation).then(result=>{if(!current.signal.aborted)lastNativeCount=result.bridges.length;return result;}).finally(()=>{
                 signal?.removeEventListener('abort',cancel);if(pending?.promise===operation)pending=null;
             });
             pending={center:{...center},signal:current.signal,promise:operation};return operation;
         }
-        return {discover,prepareRoute,commitValidated,invalidate,setDiagnosticsEnabled,diagnostics,dispose(){disposed=true;invalidate();cache=null;roadAreas.length=0;metrics=null;}};
+        return {discover,prepareRoute,commitValidated,invalidate,setDiagnosticsEnabled,diagnostics,status:()=>({roadSource:lastRoadSource,roadAxes:lastRoadCount,validatedBridgeProfiles:lastNativeCount,roadError,roadFailures,roadRetryAt:Number.isFinite(retryAt)?retryAt:null,pending:!!pending}),dispose(){disposed=true;invalidate();cache=null;roadAreas.length=0;metrics=null;}};
     }
     return {create,createPickBudget,parseIdentify,urlFor,BRIDGE_CODES,nativeAvailability,residentHint,nativeTileScope};
 });

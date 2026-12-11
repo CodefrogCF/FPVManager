@@ -1220,6 +1220,7 @@ function postToFlutter(message) {
     window.FPVManager = {
         receive: bridge.receive,
         // Explicit console-only diagnostic; no automatic picks or height changes.
+        bridgeProviderObservation: () => ({terrainReference:terrainManager?.provider?.fpvVerticalReference??null,terrainExperiment:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,structures:sceneEnvironment?.structuresObservation?.()??null,supports:bridgeSupports?.status?.()??null,native:bridgeSource?.status?.()??null,nativeDiagnostics:bridgeSource?.diagnostics?.()??null}),
         streamedVerticalObservation: provider => provider==="bkgBuildings"?regional3D?.verticalObservation():sceneEnvironment?.verticalObservation(provider),
         probeStreamedVerticalSurface: (provider,control) => {
             if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");
@@ -1391,12 +1392,13 @@ function postToFlutter(message) {
         viewer.scene.preUpdate.addEventListener(()=>infrastructureScheduler.beginFrame());
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
             scheduler:infrastructureScheduler,initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
+        const offlineBridgeIndex=globalThis.FPVBridgeOfflineIndex?.create();
         bridgeSource=typeof FPVBridgeSource!=='undefined'?FPVBridgeSource.create(Cesium,viewer,{
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
-            getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,adaptivePressure:()=>adaptivePressure,hasValidatedGeometry:()=>bridgeSupports?.hasGeometry?.()===true,pickBudget:bridgePickBudget,
+            offlineIndex:offlineBridgeIndex,getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,adaptivePressure:()=>adaptivePressure,hasValidatedGeometry:()=>bridgeSupports?.hasGeometry?.()===true,pickBudget:bridgePickBudget,
             lookahead:()=>routePlayback?.sceneryLookahead()??[]}):null;
         bridgeSupports=typeof FPVBridgeSupports!=='undefined'
-            ?FPVBridgeSupports.create(Cesium,viewer,{sampleTerrain:sampleSceneTerrain,
+            ?FPVBridgeSupports.create(Cesium,viewer,{offlineIndex:offlineBridgeIndex,sampleTerrain:sampleSceneTerrain,
                 ready:terrainAvailable,cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
                 isNavigationActive:bridgeFlightActive,terrainIdentity:()=>terrainManager.provider,
                 getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),

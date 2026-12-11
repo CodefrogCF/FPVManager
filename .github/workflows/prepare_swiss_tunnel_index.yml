@@ -1,4 +1,4 @@
-name: Prepare Swiss tunnel offline index (manual)
+name: Prepare Swiss tunnel and bridge offline indices (manual)
 
 on:
   workflow_dispatch:
@@ -25,10 +25,21 @@ jobs:
         run: python tool/data/build_ch_tunnel_index.py --download
       - name: Verify non-empty output
         run: python tool/data/build_ch_tunnel_index.py --verify
+      - name: Generate and verify bridge index from the same PBF cache
+        run: |
+          python tool/data/build_ch_bridge_index.py --download
+          python tool/data/build_ch_bridge_index.py --verify
       - name: Upload generated offline asset
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: fpvmanager-swiss-tunnel-index
           path: web/data/tunnels/ch_tunnels_v1.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload generated bridge asset
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fpvmanager-swiss-bridge-index
+          path: web/data/bridges/ch_bridges_v1.json
           if-no-files-found: error
           retention-days: 30

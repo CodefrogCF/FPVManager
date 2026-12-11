@@ -345,19 +345,23 @@
                 context={path,node};
                 if(++visited>300000||depth>128)fail('Manifest traversal budget exceeded');
                 const region=node?.boundingVolume?.region;
-                const boxRoot=nationwide&&kind==='buildings'&&depth===0&&!node?.content&&Array.isArray(node?.children)&&node.children.length>0&&Array.isArray(node?.boundingVolume?.box);
+                const content=node?.content,uri=content?.uri??content?.url;
+                const childJson=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&/\.json(?:[?#]|$)/i.test(uri);
+                const boxRoot=nationwide&&(kind==='buildings'||structures)&&Array.isArray(node?.boundingVolume?.box)&&
+                    (!content&&Array.isArray(node?.children)&&node.children.length>0||childJson&&!node.children?.length)&&
+                    !content?.boundingVolume&&!content?.metadata&&!content?.extensions&&M.equals(rawParent,fixedParent);
                 if(!boxRoot&&!valid(region))fail('Unsupported streamed header: geographic region required');
                 if(!boxRoot&&!intersects(region)&&M.equals(rawParent,fixedParent))return node;
                 if(node.boundingVolume.extensions||node.metadata||node.implicitTiling||node.extensions?.['3DTILES_implicit_tiling']||node.viewerRequestVolume||node.contents)fail('Unsupported streamed header: extensions, metadata, request volume or multiple contents');
                 if(node.transform&&(!Array.isArray(node.transform)||node.transform.length!==16||!node.transform.every(Number.isFinite)||node.transform[3]!==0||node.transform[7]!==0||node.transform[11]!==0||node.transform[15]!==1))throw Error('Invalid tile matrix');
                 const source=node.transform?M.unpack(node.transform):M.IDENTITY;
-                const raw=M.multiply(rawParent,source,new M());
+                const raw=source===M.IDENTITY?rawParent:M.multiply(rawParent,source,new M());
                 if(boxRoot){
-                    const out={...node,boundingVolume:{...node.boundingVolume,box:expandedRootBox(node.boundingVolume.box,raw)},children:node.children.map((c,i)=>visit(c,raw,raw,depth+1,`${path}/${i}`))};
+                    const out={...node,boundingVolume:{...node.boundingVolume,box:expandedRootBox(node.boundingVolume.box,raw)}};
+                    if(node.children)out.children=node.children.map((c,i)=>visit(c,raw,raw,depth+1,`${path}/${i}`));
+                    if(childJson)external++;
                     boxCount++;return out;
                 }
-                const content=node.content,uri=content?.uri??content?.url;
-                const childJson=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&/\.json(?:[?#]|$)/i.test(uri);
                 const direct=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&directPattern.test(uri);
                 const contentRegion=content?.boundingVolume?.region??region;
                 if(content?.metadata||content?.boundingVolume&&(content.boundingVolume.extensions||!valid(content.boundingVolume.region)))throw Error('Unsupported content bounds');
@@ -374,7 +378,7 @@
                 let bounds=delta||childJson&&intersects(region)?envelope(region):region;
                 if((delta||childJson&&intersects(contentRegion))&&content){out.content={...content};if(content.boundingVolume)out.content.boundingVolume={...content.boundingVolume,region:envelope(contentRegion)};bounds=union(bounds,envelope(contentRegion));}
                 let childrenChanged=false;
-                if(node.children){const children=node.children.map((c,i)=>visit(c,raw,fixed,depth+1,`${path}/${i}`));for(let i=0;i<children.length;i++){bounds=union(bounds,children[i].boundingVolume.region);childrenChanged ||= children[i]!==node.children[i];}if(childrenChanged)out.children=children;}
+                if(node.children){const children=node.children.map((c,i)=>visit(c,raw,fixed,depth+1,`${path}/${i}`));for(let i=0;i<children.length;i++){if(!valid(children[i].boundingVolume.region))fail('Unsupported mixed Cartesian child of geographic container');bounds=union(bounds,children[i].boundingVolume.region);childrenChanged ||= children[i]!==node.children[i];}if(childrenChanged)out.children=children;}
                 if(bounds!==region)out.boundingVolume={...node.boundingVolume,region:bounds};
                 return needsMatrix||out.content!==node.content||childrenChanged||bounds!==region?out:node;
             }

@@ -363,3 +363,30 @@ test('affine parent does not double-correct descendants and survives header part
         if(uri.includes('foreign.invalid'))assert.ok(M.equalsEpsilon(m,frame,1e-7));
         else {const actual=M.multiplyByPoint(m,P.ZERO,new P());const target=P.fromRadians(lon,lat,500+grid.offset(C.Math.toDegrees(lon),C.Math.toDegrees(lat)));assert.ok(P.distance(actual,target)<.1);}}
 });
+
+
+test('live national root/0 external JSON box is expanded without modifying source transforms',()=>{
+    const C=require('../../web/cesium/index.cjs'),M=C.Matrix4;
+    const box=[4300000,600000,4600000,200000,0,0,0,200000,0,0,0,200000];
+    const ext={boundingVolume:{box},geometricError:20,refine:'REPLACE',content:{uri:'20261116/sb2_0/tileset.json'}};
+    const source={asset:{version:'1.0'},root:{boundingVolume:{box},geometricError:100,children:[ext]}};
+    const e=V.createBuildingExperiment(C,grid,{nationwide:true});const before=JSON.stringify(source);const fixed=e.rewrite(source);
+    assert.notEqual(fixed,source);assert.equal(JSON.stringify(source),before);
+    assert.equal(e.stats.cartesianContainers,2);assert.equal(e.stats.external,1);assert.equal(e.stats.unsupported??0,0);
+    assert.equal(fixed.root.children[0].content,ext.content);assert.equal(fixed.root.children[0].transform,undefined);
+    assert.equal(fixed.root.children[0].boundingVolume.box[3],box[3]+61);
+    const region=[8.179,47.386,8.181,47.388].map(C.Math.toRadians).concat(400,450);
+    const json={asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:0,content:{uri:'a.b3dm'}}};
+    const out=e.rewrite(json,M.IDENTITY,'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset.json');
+    assert.equal(e.stats.corrected,1);assert.equal(e.rewrite(out),out);assert.equal(e.stats.corrected,1);
+    const foreign={...source,root:{...source.root,children:[{...ext,content:{uri:'https://example.org/tileset.json'}}]}};
+    assert.equal(e.rewrite(foreign),foreign);assert.equal(e.stats.unsupported,1);
+});
+
+
+test('opt-in national infrastructure experiment accepts structural box JSON references without promoting provider',()=>{
+    const C=require('../../web/cesium/index.cjs'),box=[4300000,600000,4600000,200000,0,0,0,200000,0,0,0,200000];
+    const source={asset:{version:'1.0'},root:{boundingVolume:{box},geometricError:10,content:{uri:'20261116/tileset.json'}}};
+    const e=V.createStructuresExperiment(C,grid,{nationwide:true});const out=e.rewrite(source);
+    assert.notEqual(out,source);assert.equal(e.stats.cartesianContainers,1);assert.equal(e.stats.corrected,0);assert.equal(V.describe('swissStructures').reference,'unverified');
+});

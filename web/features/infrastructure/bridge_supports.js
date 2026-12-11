@@ -86,7 +86,7 @@
         const bridges=[],piers=[],seen=new Set();let vertices=0;
         for(const element of document.elements.slice(0,512)){
             if(!element||!Number.isSafeInteger(element.id)||!element.tags)continue;
-            const tags=element.tags,key=`${element.type}/${element.id}`;
+            const tags=element.tags,key=`${element.type}/${element.id}${element.part?`:${element.part}`:''}`;
             if(seen.has(key))continue;seen.add(key);
             const geometry=element.type==='node'?[element]:element.geometry;
             if(!Array.isArray(geometry)||geometry.length<1||geometry.length>256)continue;
@@ -99,7 +99,7 @@
             }
             if(element.type!=='way'||(!tags.highway&&!tags.railway)||!tags.bridge||
                 /^(?:no|false|0)$/i.test(tags.bridge)||coordinates.length<2||bridges.length>=48)continue;
-            bridges.push({id:`osm-bridge:${element.id}`,coordinates,
+            bridges.push({id:`osm-bridge:${element.id}${element.part?`:${element.part}`:''}`,coordinates,
                 name:String(tags.name||'Bridge').slice(0,120),source:'OpenStreetMap',sourceId:`way/${element.id}`,
                 mappedOnly:mappedOnlyBridge(tags)});
         }
@@ -224,7 +224,7 @@
                     if(center&&distance(p,center)>RADIUS+100)continue;
                     if(onMappedOnlySpan(p,p.probes[0],p.probes[2],mappedOnly)||result.some(q=>distance(p,q)<2))continue;
                     result.push({...p,id:JSON.stringify(['native-axis-pier',bridge.nativeStationKey,bridge.sourceId,p.station,p.longitude.toFixed(7),p.latitude.toFixed(7)]),
-                        sourceId:bridge.sourceId,source:bridge.source,mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,nativeIdentified:bridge.nativeIdentified===true});
+                        sourceId:bridge.sourceId,source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,nativeIdentified:bridge.nativeIdentified===true});
                     if(result.length>=budget)return result;
                 }
                 continue;
@@ -236,7 +236,7 @@
                 if(center&&distance(p,center)>RADIUS+100)continue;
                 if(result.some(q=>distance(p,q)<2))continue;
                 result.push({...p,id:bridge.nativeStationKey?JSON.stringify(['native-pier',bridge.nativeStationKey,bridge.sourceId,p.longitude.toFixed(6),p.latitude.toFixed(6)]):`${bridge.id}:${i}`,sourceId:bridge.sourceId,
-                    source:bridge.source,mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,sourceSetId:bridge.sourceSetId,sourceFeatureId:bridge.id,
+                    source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,sourceSetId:bridge.sourceSetId,sourceFeatureId:bridge.id,
                     probes:[at(along-4),p,at(along+4)]});
                 if(result.length>=budget)return result;
             }
@@ -253,7 +253,7 @@
         isOnline=()=>globalThis.navigator?.onLine!==false,isNavigationActive=()=>false,
         getDeckTileset=null,discoverBridges=null,disposeDiscovery=()=>{},
         fetcher=(...args)=>fetch(...args),now=()=>Date.now(),yieldBatch=afterFrame,terrainIdentity=()=>null,
-        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false,scheduler=null}={}){
+        mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false,scheduler=null,offlineIndex=null}={}){
         const scene=viewer.scene;
         let enabled=false,structuresEnabled=false,benchmarkSuppressed=false,disposed=false,profile='balanced',opacity=1,revision=0,controller=null;
         const sourceSets=new Map();
@@ -404,7 +404,7 @@
         }
         let supportEpoch=-1,supports=[],cache=null,pending=null,pendingCenter=null,lastCenter=null,lastRefreshAt=-Infinity;
         let lastFrameAt=-Infinity,error=null,retryAt=-Infinity,credited=false;
-        let remoteFailures=0,remoteError=null;
+        let remoteFailures=0,remoteError=null,offlineArea=null;
         function remoteFailure(err){remoteError=String(err?.message??err).slice(0,160);
             retryAt=now()+Math.min(300000,30000*2**Math.min(remoteFailures++,4));}
         let mapFocus=null;
@@ -434,7 +434,7 @@
         }
         const status=()=>({enabled:enabled&&!disposed,count:supports.length,pending:!!pending,
             sourceCount:sourceSets.size,mappedCount:supports.filter(p=>p.mapped).length,
-            quality:'simulation-only',error,remoteError,remoteFailures,remoteRetryAt:Number.isFinite(retryAt)?retryAt:null,supports:supports.map(p=>({...p}))});
+            quality:'simulation-only',error,remoteError,remoteFailures,offlineIndex:offlineIndex?.status?.()??null,offlineArea,remoteRetryAt:Number.isFinite(retryAt)?retryAt:null,supports:supports.map(p=>({...p}))});
         const audit=[];
         const idHash=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16).padStart(8,'0');};
         function auditEvent(id,reason){if(!metrics)return;audit.push(`${idHash(id)}:${reason}`);if(audit.length>6)audit.shift();}
@@ -881,7 +881,7 @@
             return groups;
         }
         function refineMappedPositions(center,signal){
-            if(sourceQuery||cachedOnly||!isOnline()||now()<retryAt||
+            if(offlineArea?.available||sourceQuery||cachedOnly||!isOnline()||now()<retryAt||
                 (cache&&distance(center,cache.center)<250&&now()-cache.time<300000))return;
             sourceQuery=fetchRoutes(center,signal).then(()=>{
                 if(!disposed&&enabled&&!signal.aborted){lastRefreshAt=-Infinity;void refresh(lastCenter||center);}
@@ -932,6 +932,15 @@
                     for(const data of sourceSets.values()){
                         local.bridges.push(...data.bridges);local.piers.push(...data.piers);
                     }
+                    let indexed=null;
+                    if(offlineIndex){
+                        try{indexed=await offlineIndex.query(center);signal.throwIfAborted?.();}
+                        catch(err){if(signal.aborted)throw err;}
+                    }
+                    if(token!==revision||disposed||!enabled)return status();
+                    if(indexed){const data=parseBridgeData(indexed);local.bridges.push(...data.bridges);local.piers.push(...data.piers);
+                        offlineArea={available:true,bridges:data.bridges.length,piers:data.piers.length,incomplete:indexed.incomplete===true};}
+                    else offlineArea={available:false,bridges:0,piers:0};
                     // Restore source-validated station transforms before waiting for new
                     // road or GPU queries. Honor known structural exclusions.
                     if(discoveryV2&&sessionReuse&&supportEpoch===deckEpoch&&getDeckTileset?.()===deckTileset){
@@ -963,10 +972,10 @@
                     // by an optional public-service request or its backoff.
                     // A source entry elsewhere in Switzerland must not prevent
                     // discovery of bridges in the current camera area.
-                    if(!available.length&&structuresEnabled&&
+                    if(!indexed&&!available.length&&structuresEnabled&&
                         (!getDeckTileset||getDeckTileset())&&now()>=retryAt){
-                        remote=await fetchRoutes(center,signal);
-                    }else if(cache&&distance(center,cache.center)<250&&now()-cache.time<1800000)remote=cache.data;
+                        try{remote=await fetchRoutes(center,signal);}catch(err){if(signal.aborted)throw err;error=String(err?.message??err).slice(0,160);}
+                    }else if(!indexed&&cache&&distance(center,cache.center)<250&&now()-cache.time<1800000)remote=cache.data;
                     if(token!==revision||disposed||!enabled)return status();
                     const candidates=stations([...native.bridges,...local.bridges,...remote.bridges],center,BUDGETS[profile],
                         [...native.piers,...local.piers,...remote.piers]);

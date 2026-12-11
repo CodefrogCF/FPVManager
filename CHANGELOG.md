@@ -2,6 +2,14 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Provider robustness and offline infrastructure preview (+139)
+
+- Expand verified structural Cartesian box nodes with official external JSON references without translating their content twice; keep unsupported direct Cartesian geometry and mixed hierarchy guards.
+- Defer uncertain Swiss satellite XYZ requests while bounded capabilities metadata is loading; remember rejected HTTP 400 tile coordinates and retain same-layer WMS fallback.
+- Add ODbL Swiss offline bridge-axis and mapped-support catalogue generator sharing the tunnel PBF cache. Prefer local candidate axes and mapped positions in bridge discovery; keep native class/height validation, explicit height estimates and existing simulation-only support rules. Missing catalogue is diagnosed, not interpreted as an empty generated index. Generate and verify the real asset before release.
+- Expose bridge-provider diagnostics with native structures visibility, phase, tile counts, vertical experiment and offline catalogue status. The actual streamed deck remains the source of bridge geometry; an unqualified OSM line is not a replacement deck.
+- Reuse parent matrices for transformless tile headers. Production datum switches remain gated; nationwide live provider acceptance is pending.
+
 ### Nationwide building geometry completion preview
 
 - Support a contentless Cartesian root container for the opt-in nationwide Swiss building experiment, conservatively expanding its original oriented box in local units and preserving the source transform. Unknown/content-bearing Cartesian headers remain unsupported.

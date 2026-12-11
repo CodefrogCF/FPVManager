@@ -407,3 +407,13 @@ test('bridge ray residency is geodetically scoped and unavailable content stays 
     near.content={};assert.notEqual(scope(),first);near.contentReady=false;assert.equal(scope(),null);
     near.contentReady=true;delete far.boundingSphere;assert.equal(scope(),null);
 });
+
+
+test('offline OSM axis still requires native bridge classification and uses native deck height',async()=>{
+    const geom=fixture.identify.results[0].geometry;const line=geom.type==='MultiLineString'?geom.coordinates[0]:geom.coordinates;
+    const offlineIndex={query:async()=>({elements:[{type:'way',id:42,tags:{highway:'primary',bridge:'yes'},geometry:line.map(p=>({lon:p[0],lat:p[1]}))}]})};
+    const f=setup({offlineIndex,cachedOnly:true});
+    try{const result=await f.manager.discover(center);assert.ok(result.bridges.length>0);assert.equal(f.calls.length,0);assert.ok(result.bridges.every(b=>b.coordinates.every(p=>p.height===1450)));
+        f.setClass(100);assert.equal((await f.manager.discover(center)).bridges.length,0);assert.equal(f.calls.length,0);
+    }finally{f.manager.dispose();}
+});

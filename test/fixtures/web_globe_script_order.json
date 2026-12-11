@@ -28,6 +28,7 @@
   "capture_mode.js",
   "flight_rendering.js",
   "tunnel_offline_index.js",
+  "bridge_offline_index.js",
   "bridge_source.js",
   "bridge_supports.js",
   "scene_tile_loading.js",

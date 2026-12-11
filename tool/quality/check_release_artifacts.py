@@ -40,7 +40,7 @@ class RendererScripts(HTMLParser):
 
 
 def renderer_files(root=ROOT):
-    paths = ['NOTICE', *DECODERS]
+    paths = ['NOTICE', *DECODERS, 'web/data/bridges/ch_bridges_v1.json', 'web/data/bridges/ODBL_NOTICE.txt']
     for page in ('web/globe.html', 'web/offline_preparation.html'):
         scripts = RendererScripts()
         scripts.feed((root / page).read_text(encoding='utf-8'))
@@ -161,8 +161,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for kind in ('apk', 'windows', 'web'):
         parser.add_argument('--' + kind, type=Path)
+    parser.add_argument('--require-generated-bridge-index',action='store_true',help='Reject the development placeholder before public release')
     args = parser.parse_args()
-    if not any(vars(args).values()):
+    if args.require_generated_bridge_index:
+        import sys
+        sys.path.insert(0,str(ROOT/'tool/data'))
+        from build_ch_bridge_index import verify, MAX_BYTES, OUTPUT
+        try:
+            if OUTPUT.stat().st_size>MAX_BYTES: raise ValueError('Bridge index exceeds offline asset size limit')
+            verify(json.loads(OUTPUT.read_text(encoding='utf-8')))
+        except (OSError,ValueError,RuntimeError) as error:
+            parser.exit(1,f'Bridge release gate: {error}\n')
+    if not any(getattr(args,k) for k in ('apk','windows','web')):
         parser.error('Specify at least one built artifact')
     for kind, check in [('apk', check_apk), ('windows', check_windows), ('web', check_web)]:
         path = getattr(args, kind)

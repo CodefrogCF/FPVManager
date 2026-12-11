@@ -279,8 +279,10 @@
     }
     function withSwissSatelliteFallback(C,primary,sourceCredit,maximumLevel){
         if(typeof primary.requestImage!=='function'||typeof C.WebMapServiceImageryProvider!=='function')return primary;
-        let fallback=null,failures=0,useWms=false,metadata=null,retryAt=0;
-        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null};
+        let fallback=null,metadata=null;
+        const levelFailures=new Map(),levelRetryAt=new Map();
+        const badTiles=new Map(),BAD_TILE_LIMIT=2048,BAD_TILE_TTL=600000;
+        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null,negativeTileHits:0,negativeTiles:0,metadataDeferred:0,levelBackoff:{}};
         const pendingMetadata=satelliteMetadata();
         if(pendingMetadata){stats.metadataState='loading';pendingMetadata.then(result=>{
             metadata=result;
@@ -301,20 +303,29 @@
             return Promise.resolve(pending).catch(error=>{stats.wmsFailures++;throw error;});
         }
         primary.requestImage=(x,y,level,request)=>{
+            // Cesium retries an undefined request on a later frame. Wait for the
+            // bounded capabilities request before attempting uncertain XYZ tiles.
+            if(level>1&&stats.metadataState==='loading'){stats.metadataDeferred++;return undefined;}
             const route=satelliteTileRoute(metadata,x,y,level);stats.lastRoute=route;
             if(route!=='xyz'){
                 if(route==='coarse-wms')stats.coarseWms++;else stats.metadataWms++;
                 return wms(x,y,level,request);
             }
-            if(useWms&&Date.now()>=retryAt){useWms=false;failures=0;stats.usingWms=false;stats.retryAt=null;}
-            if(useWms){stats.lastRoute='failure-wms';return wms(x,y,level,request);}
+            const key=`${level}/${x}/${y}`,until=badTiles.get(key);
+            if(until!==undefined){if(Date.now()<until){stats.negativeTileHits++;stats.lastRoute='negative-tile-wms';return wms(x,y,level,request);}badTiles.delete(key);stats.negativeTiles=badTiles.size;}
+            const now=Date.now();for(const [z,until] of levelRetryAt)if(now>=until){levelRetryAt.delete(z);levelFailures.delete(z);delete stats.levelBackoff[z];}
+            stats.usingWms=levelRetryAt.size>0;stats.retryAt=stats.usingWms?Math.max(...levelRetryAt.values()):null;
+            if(levelRetryAt.has(level)){stats.lastRoute='failure-wms';return wms(x,y,level,request);}
             const pending=requestImage(x,y,level,request);
             if(pending===undefined)return undefined;
             stats.xyzRequests++;
-            return Promise.resolve(pending).then(image=>{if(!useWms)failures=0;return image;},error=>{
+            return Promise.resolve(pending).then(image=>image,error=>{
                 if(request?.cancelled||error?.name==='AbortError'||globalThis.navigator?.onLine===false||
                     (Number.isFinite(error?.statusCode)&&error.statusCode!==400))throw error;
-                stats.xyzFailures++;if(++failures>=3){useWms=true;stats.usingWms=true;stats.retryAt=retryAt=Date.now()+60000;}
+                stats.xyzFailures++;
+                if(error?.statusCode===400){badTiles.delete(key);badTiles.set(key,Date.now()+BAD_TILE_TTL);while(badTiles.size>BAD_TILE_LIMIT)badTiles.delete(badTiles.keys().next().value);stats.negativeTiles=badTiles.size;}
+                const current=Date.now(),recent=levelFailures.get(level),count=recent&&current-recent.at<60000?recent.count+1:1;
+                levelFailures.set(level,{count,at:current});if(count>=3){const retryAt=current+60000;levelRetryAt.set(level,retryAt);stats.levelBackoff[level]=retryAt;stats.usingWms=true;stats.retryAt=Math.max(...levelRetryAt.values());}
                 stats.lastRoute='retry-wms';return wms(x,y,level,undefined,error);
             });
         };

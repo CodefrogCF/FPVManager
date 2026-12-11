@@ -913,3 +913,20 @@ test('benchmark cooldown stops new bridge work and preserves resident support ge
         f.manager.setQuiescent(false);await f.manager.refresh(ORIGIN);assert.ok(f.manager.benchmarkCoverage().computed.length>=before.computed.length);
     }finally{f.manager.dispose();}
 });
+
+
+test('offline bridge axes and mapped piers remain usable without Overpass; unknown deck never fabricated',async()=>{
+    let queries=0,remote=0;
+    const offlineIndex={query:async()=>{queries++;return {elements:[way()]};},status:()=>({state:'ready'})};
+    const p=fixture({offlineIndex,cachedOnly:true,fetcher:async()=>{remote++;throw Error('offline');}});
+    p.manager.setEnabled(true);
+    try{const state=await p.manager.refresh(ORIGIN);assert.equal(state.count,5);assert.equal(state.offlineArea.bridges,1);assert.equal(remote,0);assert.ok(queries>0);}
+    finally{p.manager.dispose();}
+    const q=fixture({offlineIndex,cachedOnly:true});q.setDeck(undefined);q.manager.setEnabled(true);
+    try{assert.equal((await q.manager.refresh(ORIGIN)).count,0);assert.equal(q.fetches.length,0);}finally{q.manager.dispose();}
+});
+
+test('offline bridge index prevents online requests even when the public service would fail',async()=>{
+    let remote=0;const p=fixture({offlineIndex:{query:async()=>({elements:[way()]}),status:()=>({state:'ready'})},fetcher:async()=>{remote++;throw Error('502');}});
+    p.manager.setEnabled(true);try{assert.equal((await p.manager.refresh(ORIGIN)).count,5);assert.equal(remote,0);}finally{p.manager.dispose();}
+});

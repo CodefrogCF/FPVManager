@@ -649,6 +649,7 @@
             probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
             observeVerticalSurface(key,control,options){return Vertical.observeStreamedSurface(C,scene,layers[key]?.tileset,control,options);},
             buildingsTileset(){return layers.buildings.tileset;},
+            structuresObservation(){const l=layers.structures,t=l.tileset;return {requested:l.requested,phase:l.phase,failed:l.failed,visible:t?.show===true,cameraHeightM:viewer.camera.positionCartographic.height,readyContent:t?.statistics?.numberOfTilesWithContentReady??null,selectedTiles:t?._selectedTiles?.length??null,vertical:Vertical?.tilesetObservation(C,t)??null};},
             structuresTileset(){return layers.structures.requested?layers.structures.tileset:null;},
             loadingDiagnostics(){return tileLoader.status?.()??{supported:false};},
             dispose(){

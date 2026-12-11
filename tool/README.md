@@ -33,6 +33,7 @@ settings, scenario gates and interpretation of raw timing deltas.
 ```sh
 python tool/data/generate_battery_chemistries.py --check
 python tool/data/build_ch_tunnel_index.py --verify
+python tool/data/build_ch_bridge_index.py --verify
 python tool/build/prepare_sqlite_android.py
 python tool/build/prepare_offline_web.py
 python tool/quality/check_release_artifacts.py --web build/web
