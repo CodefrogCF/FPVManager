@@ -101,7 +101,7 @@
                 /^(?:no|false|0)$/i.test(tags.bridge)||coordinates.length<2||bridges.length>=48)continue;
             bridges.push({id:`osm-bridge:${element.id}${element.part?`:${element.part}`:''}`,coordinates,
                 name:String(tags.name||'Bridge').slice(0,120),source:'OpenStreetMap',sourceId:`way/${element.id}`,
-                mappedOnly:mappedOnlyBridge(tags)});
+                mappedOnly:mappedOnlyBridge(tags),bridgeType:String(tags['bridge:structure']??tags.bridge??'').slice(0,80)});
         }
         return {bridges,piers};
     }
@@ -178,6 +178,11 @@
     }
     function stations(bridges,center,budget=96,piers=[]){
         const result=[],matched=new Set(),mappedOnly=bridges.filter(mappedOnlyBridge);
+        const wayId=b=>/^(?:way\/|osm-way\/|osm-axis:)(\d+)(?:$|:)/.exec(b.nativeStationKey??b.sourceId??'')?.[1]??
+            /(?:^|:)osm-way\/(\d+)(?:$|:)/.exec(b.nativeStationKey??'')?.[1];
+        const native=bridges.filter(b=>b.profileMethod==='loaded-native-road'&&b.nativeIdentified&&wayId(b));
+        const shadowed=(bridge,p,a,b)=>{const id=wayId(bridge);return !!id&&bridge.source==='OpenStreetMap'&&
+            native.some(n=>wayId(n)===id&&onMappedOnlySpan(p,a,b,[n]));};
         for(const bridge of bridges){
             const line=bridge.coordinates,cumulative=[0];
             for(let i=1;i<line.length;i++)cumulative.push(cumulative.at(-1)+distance(line[i-1],line[i]));
@@ -224,19 +229,21 @@
                     if(center&&distance(p,center)>RADIUS+100)continue;
                     if(onMappedOnlySpan(p,p.probes[0],p.probes[2],mappedOnly)||result.some(q=>distance(p,q)<2))continue;
                     result.push({...p,id:JSON.stringify(['native-axis-pier',bridge.nativeStationKey,bridge.sourceId,p.station,p.longitude.toFixed(7),p.latitude.toFixed(7)]),
-                        sourceId:bridge.sourceId,source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,nativeIdentified:bridge.nativeIdentified===true});
+                        sourceId:bridge.sourceId,source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,nativeIdentified:bridge.nativeIdentified===true,axisSourceId:wayId(bridge),bridgeType:bridge.bridgeType});
                     if(result.length>=budget)return result;
                 }
                 continue;
             }
-            const spans=Math.max(2,Math.ceil(total/28));
+            const spacing=/^(?:beam|girder|viaduct)$/i.test(bridge.bridgeType??'')?36:28;
+            const spans=Math.max(2,Math.ceil(total/spacing));
             for(let i=1;i<spans;i++){
                 const along=total*i/spans,p=at(along);
-                if(onMappedOnlySpan(p,at(Math.max(0,along-4)),at(Math.min(total,along+4)),mappedOnly))continue;
+                const before=at(Math.max(0,along-4)),after=at(Math.min(total,along+4));
+                if(onMappedOnlySpan(p,before,after,mappedOnly)||shadowed(bridge,p,before,after))continue;
                 if(center&&distance(p,center)>RADIUS+100)continue;
                 if(result.some(q=>distance(p,q)<2))continue;
                 result.push({...p,id:bridge.nativeStationKey?JSON.stringify(['native-pier',bridge.nativeStationKey,bridge.sourceId,p.longitude.toFixed(6),p.latitude.toFixed(6)]):`${bridge.id}:${i}`,sourceId:bridge.sourceId,
-                    source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,sourceSetId:bridge.sourceSetId,sourceFeatureId:bridge.id,
+                    source:bridge.source,...(bridge.positionSource?{positionSource:bridge.positionSource}:{}),mapped:false,deckMetersWgs84:p.height,profileMethod:bridge.profileMethod,sourceSetId:bridge.sourceSetId,sourceFeatureId:bridge.id,axisSourceId:wayId(bridge),bridgeType:bridge.bridgeType,
                     probes:[at(along-4),p,at(along+4)]});
                 if(result.length>=budget)return result;
             }
@@ -1025,7 +1032,7 @@
                         let support={id:p.id,sourceId:p.sourceId,source:p.source||'OpenStreetMap',
                             sourceSetId:p.sourceSetId,sourceFeatureId:p.sourceFeatureId,
                             positionSourceSetId:p.positionSourceSetId,positionFeatureId:p.positionFeatureId,
-                            positionSource:p.positionSource||p.source||'OpenStreetMap',mapped:!!p.mapped,heightMethod,
+                            positionSource:p.positionSource||p.source||'OpenStreetMap',axisSourceId:p.axisSourceId,bridgeType:p.bridgeType,mapped:!!p.mapped,heightMethod,
                             longitude:p.longitude,latitude:p.latitude,bottom:base-.3,top:deck-.1,
                             radius:p.radius||(gap>45?1:.7),quality:'simulation-only'};
                         // Record only newly validated source-backed geometry.
@@ -1072,7 +1079,8 @@
                         const ids=new Set(fresh.map(p=>p.id));
                         return [...fresh,...retained.filter(old=>!ids.has(old.id)&&!fresh.some(p=>
                             distance(p,old)<(p.sourceId===old.sourceId&&!sessionReuse?8:2)&&(!old.mapped||p.mapped)&&
-                            Math.abs(p.top-old.top)<=2.8))];
+                            Math.abs(p.top-old.top)<=2.8)&&!(!old.mapped&&old.source==='OpenStreetMap'&&old.axisSourceId&&fresh.some(p=>p.axisSourceId===old.axisSourceId&&p.source!==old.source)&&native.bridges.some(b=>b.nativeIdentified&&
+                            b.nativeStationKey?.includes(`osm-way/${old.axisSourceId}:`)&&onMappedOnlySpan(old,validatedSupports.get(old.id)?.candidate?.probes?.[0]??old,validatedSupports.get(old.id)?.candidate?.probes?.[2]??old,[b]))))];
                     };
                     // A bounded scan can miss one of several nearby bridges.
                     // Retain nearby validated piers even if another portion of

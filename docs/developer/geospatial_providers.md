@@ -462,3 +462,63 @@ observations. Check `cartesianContainers`, `affineCorrected`, `maxAffineBoundM`,
 Any remaining unsupported or skipped content blocks edition-bound qualification.
 National production activation, other provider qualification and simulation
 acceptance remain separate. No imported scenery or grid rebuild is needed.
+
+### Infrastructure completion and stable scene preview (0.21.18+140)
+
+With both `FPV_SWISS_NATIONWIDE_DATUM_TEST=true` and
+`FPV_SWISS_LN02_STRUCTURES_TEST=true`, swissTLM3D may use the existing affine
+correction method for geographic content regions up to 60 km. This is an
+upper work limit, not a relaxation of the 0.10 m approximation budget. The
+algorithm checks the crossed grid cells and height extremes; excessive
+nonlinearity, missing grid data, out-of-scope regions or work limits remain
+rejection conditions. Known rejected intersecting direct content is removed
+from the experimental manifest but its independently transformable descendants
+remain. Unsupported infrastructure manifests fail the load rather than silently
+returning the original raw source. Coverage gaps are not certified clear space.
+A finer per-content geometry correction for rejected regions remains required.
+
+The recorded December infrastructure diagnosis (source edition `20260520`) is
+preserved as `test/fixtures/vertical_reference/providers/swiss-structures-20261211.json`
+(SHA-256 `c29b87132cba2e6d3947c358fad27fd85fea533ca19e7575425666c2533189c8`).
+This is a supplemental diagnostic, not part of the six-file REFRAME evidence
+manifest. Its 64 recorded prior skip regions are replayed offline: 47 can be
+certified by the expanded affine method and 17 remain quarantined. The sample
+is not representative of the whole provider. The original report contained
+810 corrections and 2,223 skips. No absolute datum or per-mesh accuracy is
+established by this test.
+
+`FPVManager.streamedVerticalObservation('structures')` reports `quarantined`,
+`oversizeAttempted`, `skipReasons` and the affine bound. `partial` status is
+expected while content is quarantined. In scope, model collision residency
+reuse is unavailable at a known gap; the current approximate collision and RF
+interfaces do not guarantee obstacle completeness.
+
+In an idle ready Cesium console, discover actual indexed axes before selecting
+an exact way and part for a bridge-profile observation:
+
+```javascript
+const center = {longitude: 8.052147, latitude: 46.295329};
+const ganterCandidates = await FPVManager.bridgeProfileCandidates(center);
+console.table(ganterCandidates.candidates.map(({wayId, part, name, bridgeType}) => ({wayId, part, name, bridgeType})));
+```
+
+Select the appropriate exact OSM way and part from that result, then call
+`FPVManager.observeOfflineBridgeProfile(center, wayId, part, featureId, {spacingM:25})`
+with the independently identified native UUID. Each part is sampled separately
+with at most 64 controls. Use the Ganterbrücke UUID
+`{5D51F25F-57AC-4574-9E4F-29BD4E724CCE}` only on the matching bridge span;
+missing/mismatched results are not accepted as height controls. The ordinary
+`observeBridgeProfile(axis, featureId, options)` accepts an explicit polyline.
+Do not infer a surveyed deck shape or pier arrangement from OSM or a single
+native ray hit. Mapped supports remain preferred; inferred beam/girder/viaduct
+spacing is simulation-only. Known arch/suspension/cable-stayed classes still
+require mapped supports rather than generic guesses.
+
+The official SWISSIMAGE XYZ endpoint is unchanged. Linked matrix identifiers
+are matched with their EPSG:3857 CRS rather than assuming a single spelling.
+The fixed conservative envelope (5.5–11° E, 45.5–48.5° N) prevents network
+requests for wholly disjoint tiles, retaining partial overlaps even when
+capabilities are unavailable. These geographic bounds are an engineering
+fallback, not the exact official product extent. `outsideCoverage` counts
+locally returned transparent tiles. Real capabilities and edge imagery need
+live verification.

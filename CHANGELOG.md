@@ -2,6 +2,14 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Infrastructure completion and scene stability preview (+140)
+
+- Extend the explicit nationwide swissTLM3D experiment to certified affine corrections for geographic content up to 60 km, with bounded cell work and the existing 10 cm displacement approximation limit. Quarantine rejected content without deleting valid descendant headers; unsupported manifests fail the experimental infrastructure load instead of publishing raw geometry. Recorded infrastructure header evidence: 47 of 64 prior skips corrected, 17 quarantined; not a full provider or mesh qualification.
+- Carry OSM route identity and structural type through native bridge discovery, suppress redundant inferred OSM piers on matching native spans, and retain source-validated profiles during cache growth. Add console-only offline axis lookup and UUID-matched multi-point bridge observations. No invented absolute deck height or surveyed pier claims.
+- Experimentally increase desktop scene cache budgets with bounded sustained-pressure growth; preserve conservative mobile/low-memory budgets. Use larger bounded building header groups (512 nodes) to reduce artificial external boundaries, with legacy and wide-group comparison flags. Add resident/selected tile, load/unload, SSE, cache and header diagnostics. Quarantined infrastructure invalidates local collision residency reuse; missing geometry remains incomplete.
+- Match linked Web Mercator matrix-set aliases by supported CRS, and avoid SWISSIMAGE network requests for fully disjoint tiles using a conservative regional envelope even without WMTS metadata. Keep intersecting boundary tiles and existing WMS fallback.
+- Add original 20260520 infrastructure diagnostics, synthetic Zurich header stress benchmark and regressions for bridge identity, coverage, cache hysteresis, hierarchy and collision residency. Generated Swiss bridge catalogue, existing qualification evidence and height grid remain untouched. Live visual/functional release acceptance is pending.
+
 ### Provider robustness and offline infrastructure preview (+139)
 
 - Expand verified structural Cartesian box nodes with official external JSON references without translating their content twice; keep unsupported direct Cartesian geometry and mixed hierarchy guards.

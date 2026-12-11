@@ -195,7 +195,7 @@
                     result=json;
                     const created=[];
                     try{
-                        const task=preparation.then(()=>partition(json,resource.url,{signal,onBoundsExpanded:count=>{expandedBounds+=count;},makeUrl:data=>{
+                        const task=preparation.then(()=>partition(json,resource.url,{signal,maxNodes:owner.maxHeaderNodes,onBoundsExpanded:count=>{expandedBounds+=count;},makeUrl:data=>{
                             const buffer=encoder.encode(JSON.stringify(data)).buffer;
                             if(owner.bytes+buffer.byteLength>owner.headerBudgetBytes){
                                 const error=Error('Local tileset header budget reached');error.code='FPV_HEADER_BUDGET';throw error;
@@ -248,8 +248,9 @@
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite){
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite};active.add(owner);
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64}={}){
+                if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);
@@ -263,7 +264,7 @@
             status:registry.status,
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
-                return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes}:null;
+                return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
             },
             dispose(){if(disposed)return;disposed=true;for(const owner of active)registry.releaseOwner(owner);active.clear();registry.release();}
         };

@@ -264,7 +264,7 @@
             // OSM supplies candidate axes only; native feature classification and
             // measured deck height are still required for every admitted span.
             if(offlineIndex){const data=await offlineIndex.query(center);signal?.throwIfAborted?.();
-                const routes=(data?.elements??[]).filter(e=>e.type==='way'&&(e.tags.highway||e.tags.railway)&&e.tags.bridge&&!/^(no|false|0)$/i.test(e.tags.bridge)&&!e.tags['bridge:support']&&e.tags.man_made!=='bridge_pier').map(e=>({id:`osm-axis:${e.id}:${e.part??0}`,sourceId:`osm-way/${e.id}`,positionSource:"OpenStreetMap",coordinates:e.geometry.map(p=>({longitude:p.lon,latitude:p.lat}))})).filter(r=>r.coordinates.length>=2&&r.coordinates.every(valid));
+                const routes=(data?.elements??[]).filter(e=>e.type==='way'&&(e.tags.highway||e.tags.railway)&&e.tags.bridge&&!/^(no|false|0)$/i.test(e.tags.bridge)&&!e.tags['bridge:support']&&e.tags.man_made!=='bridge_pier').map(e=>({id:`osm-axis:${e.id}:${e.part??0}`,sourceId:`osm-way/${e.id}`,positionSource:"OpenStreetMap",bridgeType:String(e.tags["bridge:structure"]??e.tags.bridge??"").slice(0,80),coordinates:e.geometry.map(p=>({longitude:p.lon,latitude:p.lat}))})).filter(r=>r.coordinates.length>=2&&r.coordinates.every(valid));
                 if(routes.length){lastRoadSource='offline-osm';lastRoadCount=routes.length;return discoveryV2?canonicalAxes(routes):routes;}
             }
             if(prefetchRoads){
@@ -405,7 +405,7 @@
                         markInvalid(`${spanKey(a.route,from,left)}:1`);continue;}
                     bridges.push({id:spanKey(a.route,from,left),sourceId:left.nativeId,source:SOURCE,...(a.route.positionSource?{positionSource:a.route.positionSource}:{}),
                         name:left.name,coordinates:[left,right].map(({longitude,latitude,height})=>({longitude,latitude,height})),
-                        mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:left.code,stableSection:true});
+                        mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:left.code,stableSection:true,nativeIdentified:!!left.nativeId,nativeStationKey:a.route.id,bridgeType:a.route.bridgeType});
                 }
             }
             bridges.sort((a,b)=>priority(a.coordinates[0],center,ahead)-priority(b.coordinates[0],center,ahead));
@@ -423,7 +423,7 @@
             const generation=epoch,flight=isNavigationActive();
             if(nativeCache?.selected===selected&&distance(center,nativeCache.center)<80&&
                 (nativeCache.result.bridges.length||nativeCache.residencySerial===residencySerial)&&
-                now()-nativeCache.time<(nativeCache.result.bridges.length&&!nativeCache.result.partial?(discoveryV2&&!hasValidatedGeometry()?2000:30000):2000)){
+                now()-nativeCache.time<(nativeCache.result.bridges.length&&!nativeCache.result.partial?(discoveryV2&&(!hasValidatedGeometry()||!flight&&nativeCache.residencySerial!==residencySerial)?2000:30000):2000)){
                 if(metrics)metrics.nativeProfileHits++;return nativeCache.result;
             }
             const routes=await roads(center,signal),bridges=[];
@@ -688,7 +688,7 @@
                     }
                     bridges.push({id:`${route.id}:${part}`,sourceId:anchor.nativeId||route.sourceId,source:SOURCE,...(route.positionSource?{positionSource:route.positionSource}:{}),
                         name:anchor.name,coordinates:coordinates.map(({longitude,latitude,height})=>({longitude,latitude,height})),
-                        mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:anchor.code,nativeIdentified:!!anchor.nativeId,stableSection:sessionReuse,nativeStationKey:route.id,nativeStations});
+                        mappedOnly:false,profileMethod:'loaded-native-road',nativeClass:anchor.code,bridgeType:route.bridgeType,nativeIdentified:!!anchor.nativeId,stableSection:sessionReuse,nativeStationKey:route.id,nativeStations});
                 }
                 if(discoveryV2&&initial&&firstAnchor?.candidate===candidate&&!bridges.some(b=>b.nativeStations?.length))
                     bounded(previewBackoff,candidate.key,now()+8000,256);

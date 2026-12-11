@@ -504,3 +504,28 @@ test('enhanced building appearance leaves third-party shaders alone and falls ba
     p.manager.performance('quality');assert.equal(building.customShader,external);
     p.manager.dispose();assert.equal(building.customShader,external);
 });
+
+test('experimental desktop urban cache grows with sustained pressure and does not thrash under transient SSE changes',async()=>{
+    let clock=0;const p=fixture(null,{stableSceneRendering:true,now:()=>clock});p.set({buildings:true});await flush();
+    const m=p.primitives[0],mb=1024*1024;assert.equal(m.cacheBytes,48*mb);assert.equal(m.maximumCacheOverflowBytes,16*mb);
+    assert.equal(m.foveatedScreenSpaceError,false);assert.equal(m.cullRequestsWhileMoving,false);assert.equal(m.loadSiblings,true);
+    m.memoryAdjustedScreenSpaceError=40;
+    for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
+    assert.equal(m.cacheBytes,72*mb);
+    for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
+    assert.equal(m.cacheBytes,96*mb);
+    m.memoryAdjustedScreenSpaceError=24;for(let i=0;i<6;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
+    assert.equal(m.cacheBytes,96*mb,'No automatic eviction pressure oscillation');
+    assert.equal(p.manager.sceneStabilityObservation().layers.buildings.cacheBytes,96*mb);
+    p.manager.performance('compatibility');assert.equal(m.cacheBytes,16*mb);p.manager.dispose();
+    const mobile=fixture(null,{stableSceneRendering:true,mobile:true});mobile.set({buildings:true});await flush();assert.equal(mobile.primitives[0].cacheBytes,32*mb);mobile.manager.dispose();
+});
+
+test('quarantined structures invalidate local depth reuse without declaring empty space safe',async()=>{
+    const p=fixture();p.set({structures:true});await flush();const t=p.manager.structuresTileset();
+    t._selectedTiles=[{contentReady:true,content:{}}];t.fpvVerticalExperiment={quarantined:1};
+    t.fpvVerticalCoverageAt=point=>point.longitude<8.5?'quarantined':'not-quarantined';
+    assert.equal(p.manager.collisionResidencySignature({longitude:8.4,latitude:47.4}),null);
+    assert.ok(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}));
+    t.fpvVerticalCoverageAt=()=> 'unknown';assert.equal(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}),null);p.manager.dispose();
+});

@@ -167,6 +167,16 @@
     }
     // Explicit developer batch: no automatic reference promotion, no parallel
     // picking (the individual probe temporarily changes globe visibility).
+    function bridgeProfileControls(axis,featureId,spacingM=25){
+        if(!Array.isArray(axis)||axis.length<2||axis.length>256||!normalizeUuid(featureId)||!Number.isFinite(spacingM)||spacingM<5||spacingM>100)throw Error('Invalid bridge profile');
+        const p=axis.map(a=>({longitude:a.longitude,latitude:a.latitude})).filter((a,i,all)=>!i||a.longitude!==all[i-1].longitude||a.latitude!==all[i-1].latitude);
+        if(p.some(a=>!Number.isFinite(a.longitude)||!Number.isFinite(a.latitude)||a.longitude<5.5||a.longitude>11||a.latitude<45.5||a.latitude>48.5))throw Error('Invalid Swiss bridge axis');
+        const ds=[0],rad=Math.PI/180;
+        for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];ds.push(ds.at(-1)+6378137*rad*Math.hypot((b.longitude-a.longitude)*Math.cos((a.latitude+b.latitude)*rad/2),b.latitude-a.latitude));}
+        const total=ds.at(-1);if(total<1||total>20000)throw Error('Invalid bridge length');
+        const segments=Math.min(63,Math.max(1,Math.ceil(total/spacingM)));
+        return Array.from({length:segments+1},(_,j)=>{const along=total*j/segments;let i=0;while(i<ds.length-2&&ds[i+1]<=along)i++;const a=p[i],b=p[i+1],t=(along-ds[i])/(ds[i+1]-ds[i]||1);return {longitude:a.longitude+(b.longitude-a.longitude)*t,latitude:a.latitude+(b.latitude-a.latitude)*t,alongM:along,featureProperty:'UUID',featureId};});
+    }
     async function observeSurfaceBatch(probe,controls,{mostDetailed=true,canContinue=()=>true}={}){
         if(typeof probe!=='function'||!Array.isArray(controls)||!controls.length||controls.length>64)
             throw Error('Expected 1–64 observation controls');
@@ -218,11 +228,13 @@
         const vegetation=kind==='vegetation',structures=kind==='structures';
         if(!['buildings','vegetation','structures'].includes(kind))throw Error('Unknown geometry provider');
         const bounds=nationwide?Object.freeze([5.85,45.75,10.5,47.85]):lenzburgExperiment;
-        const stats={provider:structures?'swissStructures':vegetation?'swissVegetation':'swissBuildings',scope:nationwide?'swiss-grid-experiment':'lenzburg-local-experiment',bounds,corrected:0,skipped:0,external:0,manifests:0,sourceVersions:[],skipReasons:{},skippedSamples:[],failedManifests:[],visitedHeaders:0,attemptedHeaders:0,rewriteWallMs:0,affineCorrected:0,cartesianContainers:0,maxAffineBoundM:0};
+        const stats={provider:structures?'swissStructures':vegetation?'swissVegetation':'swissBuildings',scope:nationwide?'swiss-grid-experiment':'lenzburg-local-experiment',bounds,corrected:0,skipped:0,external:0,manifests:0,sourceVersions:[],skipReasons:{},skippedSamples:[],failedManifests:[],visitedHeaders:0,attemptedHeaders:0,rewriteWallMs:0,affineCorrected:0,cartesianContainers:0,maxAffineBoundM:0,quarantined:0,oversizeAttempted:0};
         const officialRoot=structures?'https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/':vegetation?'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/':'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/';
         const directPattern=vegetation||structures?/\.(?:i3dm|b3dm|cmpt|glb)(?:[?#]|$)/i:/\.(?:b3dm|glb)(?:[?#]|$)/i;
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
-        const seen=new WeakMap();
+        const seen=new WeakMap(),quarantineRegions=[];let coverageUnknown=false;
+        const allowAffine=nationwide&&(kind==='buildings'||structures);
+        const maxDiameter=structures?60000:6000;
         const M=C.Matrix4,deg=180/Math.PI,rad=1/deg;
         const intersects=r=>r[0]*deg<bounds[2]&&r[2]*deg>bounds[0]&&r[1]*deg<bounds[3]&&r[3]*deg>bounds[1];
         const valid=r=>Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3]&&r[4]<=r[5]&&r[0]>=-Math.PI&&r[2]<=Math.PI&&r[1]>=-Math.PI/2&&r[3]<=Math.PI/2;
@@ -235,7 +247,7 @@
             if(!grid.covers(b))return reject('grid-nodata');
             const lon=(w+e)/2,lat=(s+n)/2;
             const diameter=Math.hypot((e-w)*111320*Math.cos(lat*rad),(n-s)*111320);
-            if(diameter>1800&&(!nationwide||kind!=='buildings'||diameter>6000))return reject('tile-too-large');
+            if(diameter>1800&&(!allowAffine||diameter>maxDiameter))return reject('tile-too-large');
             const offset=transform(0,'ln02',canonical,lon,lat,grid);
             // Include every crossed grid line: bilinear interpolation extrema on
             // each clipped cell occur at its corners, not just tile corners.
@@ -249,7 +261,8 @@
                 const a=C.Cartesian3.fromDegrees(lon,lat,0),z=C.Cartesian3.fromDegrees(lon,lat,offset);
                 return M.fromTranslation(C.Cartesian3.subtract(z,a,new C.Cartesian3()));
             }
-            if(!nationwide||kind!=='buildings')return reject('approximation-budget');
+            if(!allowAffine)return reject('approximation-budget');
+            if(xs.length*ys.length>4096)return reject('affine-work-budget');
             // A bounded world-space affine approximation to the displacement
             // field. No global scale, no vertex edits and no change of datum
             // for unrelated children. Certify the entire declared content
@@ -328,8 +341,8 @@
             if(!officialUrl(sourceUrl))return json;
             if(seen.has(json))return seen.get(json);
             const start=typeof performance!=='undefined'?performance.now():Date.now();
-            let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,context={path:'root'};
-            const reasons={},samples=[];
+            let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,quarantined=0,oversizeAttempted=0,context={path:'root'};
+            const reasons={},samples=[],rejectedRegions=[];
             const version=/\/v1\/(\d{8})\//.exec(sourceUrl)?.[1]??json?.asset?.tilesetVersion??'unversioned';
             const shortUrl=String(sourceUrl).split(/[?#]/)[0].slice(0,300);
             const fail=reason=>{throw Error(reason);};
@@ -363,9 +376,14 @@
                     boxCount++;return out;
                 }
                 const direct=typeof uri==='string'&&officialUrl(uri,sourceUrl)&&directPattern.test(uri);
+                if(structures&&nationwide&&content&&!direct&&!childJson)fail('Unsupported structures content');
                 const contentRegion=content?.boundingVolume?.region??region;
                 if(content?.metadata||content?.boundingVolume&&(content.boundingVolume.extensions||!valid(content.boundingVolume.region)))throw Error('Unsupported content bounds');
                 const delta=direct?correction(contentRegion,reason=>intersects(contentRegion)?sample(reason,contentRegion,uri):null,bound=>{affineCount++;maxBound=Math.max(maxBound,bound);}):null;
+                if(structures&&direct&&intersects(contentRegion)){
+                    const r=contentRegion,mid=(r[1]+r[3])/2;
+                    if(Math.hypot((r[2]-r[0])*6378137*Math.cos(mid),(r[3]-r[1])*6378137)>1800)oversizeAttempted++;
+                }
                 if(delta)count++;else if(direct&&intersects(contentRegion))skipped++;
                 if(childJson&&intersects(region))external++;
                 const fixed=delta?M.multiply(delta,raw,new M()):raw;
@@ -375,6 +393,11 @@
                 // Geographic regions ignore the tile transform in 3D Tiles.
                 // Enclose old and translated content, including unloaded external
                 // children, before Cesium performs culling and distance tests.
+                // In the national structures experiment, do not publish a known LN02
+                // content tile into the corrected scene when its approximation failed.
+                // Keep descendants and source LOD metadata; this is a gap, not a clear volume.
+                const quarantine=structures&&nationwide&&direct&&!delta&&intersects(contentRegion);
+                if(quarantine){delete out.content;quarantined++;if(rejectedRegions.length<8192)rejectedRegions.push(contentRegion.slice(0,6));}
                 let bounds=delta||childJson&&intersects(region)?envelope(region):region;
                 if((delta||childJson&&intersects(contentRegion))&&content){out.content={...content};if(content.boundingVolume)out.content.boundingVolume={...content.boundingVolume,region:envelope(contentRegion)};bounds=union(bounds,envelope(contentRegion));}
                 let childrenChanged=false;
@@ -391,8 +414,12 @@
                 if(stats.failedManifests.length<24)stats.failedManifests.push({manifest:shortUrl,sourceVersion:version,reason:stats.lastError,path:context.path,volumeKeys:safeKeys(context.node?.boundingVolume),nodeKeys:safeKeys(context.node),contentKeys:safeKeys(context.node?.content),contentVolumeKeys:safeKeys(context.node?.content?.boundingVolume),uri:String(context.node?.content?.uri??context.node?.content?.url??'').split(/[?#]/)[0].slice(0,200),attemptedHeaders:visited,discardedCorrections:count,discardedSkips:skipped});
                 stats.attemptedHeaders+=visited;stats.rewriteWallMs+=(typeof performance!=='undefined'?performance.now():Date.now())-start;
                 // Failed traversal is transactional: do not count provisional corrections/skips.
+                if(structures&&nationwide){coverageUnknown=true;throw Error('Unqualified structures manifest: '+stats.lastError);}
                 seen.set(json,json);return json;
             }
+            if(quarantineRegions.length+quarantined>8192||rejectedRegions.length!==quarantined)coverageUnknown=true;
+            else quarantineRegions.push(...rejectedRegions);
+            stats.quarantined+=quarantined;stats.oversizeAttempted+=oversizeAttempted;
             stats.corrected+=count;stats.affineCorrected+=affineCount;stats.cartesianContainers+=boxCount;stats.maxAffineBoundM=Math.max(stats.maxAffineBoundM,maxBound);stats.skipped+=skipped;stats.external+=external;stats.manifests++;
             stats.visitedHeaders+=visited;stats.attemptedHeaders+=visited;stats.rewriteWallMs+=(typeof performance!=='undefined'?performance.now():Date.now())-start;
             for(const [reason,n] of Object.entries(reasons))stats.skipReasons[reason]=(stats.skipReasons[reason]??0)+n;
@@ -406,11 +433,16 @@
             function wrapClone(...args){const copy=clone.apply(this,args);if(!fetched&&copy.url===url){copy.clone=wrapClone;copy.fetchJson=function(...args){const pending=fetchJson.apply(this,args);if(!pending||fetched||this.url!==url)return pending;fetched=true;return pending.then(json=>rewrite(json,M.IDENTITY,url));};}return copy;}
             resource.clone=wrapClone;return resource;
         }
-        return {stats,rewrite,rootResource};
+        function coverageAt(point){
+            if(!point||![point.longitude,point.latitude].every(Number.isFinite)||coverageUnknown)return 'unknown';
+            const x=point.longitude*rad,y=point.latitude*rad,pad=10/6378137;
+            return quarantineRegions.some(r=>x>=r[0]-pad&&x<=r[2]+pad&&y>=r[1]-pad&&y<=r[3]+pad)?'quarantined':'not-quarantined';
+        }
+        return {stats,rewrite,rootResource,coverageAt};
     }
     const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);
     const createStructuresExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'structures',options);
     function describe(id){return providers[id]??providers.custom;}
-    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,compareStreamedControls});
+    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,bridgeProfileControls,compareStreamedControls});
 });

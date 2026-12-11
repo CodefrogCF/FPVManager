@@ -157,3 +157,9 @@ test('scoped collision residency ignores distant replacements but not relevant c
     close.contentReady=false;assert.equal(signature(),null);
     close.contentReady=true;delete far.boundingSphere;assert.equal(signature(),null,'unknown bounds use conservative full selection');
 });
+
+test('an unknown residency invalidates a previously sampled contact rather than reusing it across a missing tile',()=>{
+    let signature='loaded-bridge';const f=fixture({top:130,residencySignature:()=>signature});f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+    const below={...f.a,height:120};f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),1);
+    signature=null;assert.equal(f.probe.collision(f.a,f.a),false);assert.equal(f.probe.diagnostics().residencyInvalidations,1);f.probe.dispose();
+});

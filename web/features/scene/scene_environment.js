@@ -22,6 +22,8 @@
         quality:[24,16,8],balanced:[24,16,4],performance:[40,16,2],
         compatibility:[52,16,2],navigation:[32,16,2]
     });
+    // Opt-in experimental budgets; mobile and compatibility retain conservative limits.
+    const stableBudgets=Object.freeze({quality:[192,96,64,32],balanced:[96,48,32,16],performance:[48,24,24,8],compatibility:[24,12,16,4],navigation:[48,24,24,8]});
     const buildingAppearances=new Set(['source','legacy','materials','detail']);
     const benchmarkSse=new Set([24,32,40,48,64]),benchmarkCache=new Set([16,24,32,48]);
     function validateStructureTuning(value){
@@ -163,7 +165,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
+        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -175,7 +177,7 @@
         const credit=new C.Credit('© swisstopo',false);
         const forestCredit=new C.Credit('BAFU / WSL · Waldmischungsgrad LFI 2023',false);
         const creditDisplay=viewer.cesiumWidget?.creditDisplay;
-        let diagnostics=null;
+        let diagnostics=null,lastBudgetCheck=-Infinity;
         const collisionGeometryIds=new WeakMap();let collisionGeometryId=0;
         const collisionId=value=>{if(!value||typeof value!=='object')return null;if(!collisionGeometryIds.has(value))collisionGeometryIds.set(value,++collisionGeometryId);return collisionGeometryIds.get(value);};
         const layers=Object.fromEntries(Object.keys(sources).map(key=>[key,{requested:false,tileset:null,pending:null,revision:0,
@@ -203,13 +205,17 @@
             const mode=navigating?'navigation':profile,b=budgets[mode],trees=key==='vegetation',structures=key==='structures',mb=1024*1024;
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
+            const stable=stableSceneRendering&&!mobile&&!tuning&&(urls[key]??sources[key])===sources[key],extra=stableBudgets[mode];
             const sse=adaptiveSse??tuning?.sse??defaultSse,cache=tuning?.cacheMiB??defaultCache,overflow=tuning?4:defaultOverflow;
-            return {show:false,maximumScreenSpaceError:structures?sse:b[trees?1:0],cacheBytes:(structures?cache:b[trees?3:2])*mb,
-                maximumCacheOverflowBytes:(structures?overflow:b[4])*mb,shadows:C.ShadowMode.DISABLED,
+            const cap=extra[structures?2:trees?1:0],baseline=structures?cache:b[trees?3:2];
+            const stableCache=Math.min(cap,Math.max(baseline,Math.ceil(cap/2),layers[key].adaptiveCacheMiB??0));
+            return {show:false,maximumScreenSpaceError:structures?sse:b[trees?1:0],cacheBytes:(stable?stableCache:baseline)*mb,
+                maximumCacheOverflowBytes:(stable?extra[3]:structures?overflow:b[4])*mb,shadows:C.ShadowMode.DISABLED,
                 ...(structures?{dynamicScreenSpaceError:true,dynamicScreenSpaceErrorFactor:24,
                     foveatedConeSize:.1,foveatedMinimumScreenSpaceErrorRelaxation:0}:{}),
                 preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:false,
-                cullRequestsWhileMoving:true,foveatedScreenSpaceError:true,
+                cullRequestsWhileMoving:!(stable&&key==='buildings'&&!navigating),foveatedScreenSpaceError:!(stable&&key==='buildings'&&!navigating),
+                ...(stable&&key==='buildings'?{dynamicScreenSpaceError:false,loadSiblings:!navigating}:{}),
                 ...(urls[key]===sources[key]?{}:{showCreditsOnScreen:true})};
         }
         function applyStructureStyle(){
@@ -350,6 +356,21 @@
             if(changed&&key==='structures')bridgeSupports?.invalidateLod?.();
             return changed;
         }
+        function adaptCache(){
+            if(!stableSceneRendering||mobile||benchmarkStructureTuning||now()-lastBudgetCheck<1000)return;
+            lastBudgetCheck=now();const mode=navigating?'navigation':profile,mb=1024*1024;
+            for(const [key,l] of Object.entries(layers)){
+                const t=l.tileset;if(!t?.show||(urls[key]??sources[key])!==sources[key])continue;
+                const cap=stableBudgets[mode][key==='structures'?2:key==='vegetation'?1:0];
+                const pressure=Number.isFinite(t.memoryAdjustedScreenSpaceError)&&t.memoryAdjustedScreenSpaceError>t.maximumScreenSpaceError*1.15;
+                l.cachePressure=pressure?(l.cachePressure??0)+1:0;
+                if(l.cachePressure>=3&&t.cacheBytes/mb<cap){
+                    l.adaptiveCacheMiB=Math.min(cap,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;
+                    // Growing only the cache does not change source identity or abort native bridge discovery.
+                    t.cacheBytes=l.adaptiveCacheMiB*mb;if(key==='structures')bridgeSupports?.invalidateVisualPicking?.();scene.requestRender();
+                }
+            }
+        }
         function visibility(key){
             const l=layers[key];if(!l.tileset)return false;
             const height=viewer.camera.positionCartographic.height;
@@ -395,7 +416,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite),
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64}),
                 replaceTrees&&forestComposition?.load(),
             ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}
@@ -405,15 +426,20 @@
                     credits();
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
-                if(experiment)tileset.fpvVerticalExperiment=experiment.stats;
+                if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;}
+                l.residency={loads:0,unloads:0,visibleEvents:0};
+                for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
+                    // Avoid per-tile visible callbacks in the render hot path.
+                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(()=>{if(current())l.residency[counter]++;}));
+                }
                 l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
-                l.phase=isOnline()?'ready':'offline';publish(key);
+                l.phase=isOnline()?(experiment?.stats.quarantined?'partial':'ready'):'offline';publish(key);
                 l.removers.push(tileset.tileFailed.addEventListener(()=>{if(!current())return;l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
                 l.removers.push(tileset.loadProgress.addEventListener((pending,processing)=>{
                     if(!current()||l.failed)return;
                     if(diagnostics){const d=diagnostics[key]??={peak:0,events:0};d.pending=pending;d.processing=processing;d.peak=Math.max(d.peak,pending+processing);d.events++;const t=performance.now();if(pending+processing>0)d.since??=t;else if(d.since!=null){d.lastBusyMs=t-d.since;delete d.since;}}
-                    l.phase=isOnline()?(pending+processing>0?'loading':'ready'):'offline';publish(key);
+                    l.phase=isOnline()?(pending+processing>0?'loading':experiment?.stats.quarantined?'partial':'ready'):'offline';publish(key);
                     if(key==='structures'&&pending+processing===0)bridgeSupports?.refresh?.();
                 }));
                 if(key==='structures')bridgeSupports?.refresh?.();
@@ -465,7 +491,7 @@
             // Only crossing a camera-height threshold changes model visibility.
             // Do not repeatedly write `show` or request another frame.
             for(const key of Object.keys(layers))visibility(key);
-            refreshPortalShaders();
+            adaptCache();refreshPortalShaders();
             updatePortalEyeOrigins();
         });
         return {
@@ -484,7 +510,10 @@
                 const values=[];let relevant=0;
                 for(const [key,l] of Object.entries(layers)){
                     if(l.tileset?.show!==true)continue;
-                    const t=l.tileset,scope=collisionTileScope(C,t._selectedTiles,point,collisionId);
+                    const t=l.tileset;
+                    // A quarantined infrastructure tile is not proof of free space.
+                    if(key==='structures'&&(t.fpvVerticalCoverageAt?.(point)==='quarantined'||t.fpvVerticalCoverageAt?.(point)==='unknown'&&t.fpvVerticalExperiment?.quarantined>0||t.fpvVerticalExperiment?.unsupported>0))return null;
+                    const scope=collisionTileScope(C,t._selectedTiles,point,collisionId);
                     if(!scope)return null;
                     relevant+=scope.ids.length;
                     values.push(`${key}:${collisionId(t)}:${l.revision}:${scope.scoped?'local':'full'}:${scope.ids.join(',')}`);
@@ -598,7 +627,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -645,6 +674,7 @@
                     sceneTileLoading:diagnostics?tileLoader.status?.()??null:null,
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
+            sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,...tileLoader.ownerStats?.(t)}];}))};},
             verticalObservation(key){return Vertical?.tilesetObservation(C,layers[key]?.tileset)??null;},
             probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
             observeVerticalSurface(key,control,options){return Vertical.observeStreamedSurface(C,scene,layers[key]?.tileset,control,options);},

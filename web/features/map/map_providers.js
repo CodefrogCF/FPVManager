@@ -210,22 +210,25 @@
         const layer=children(contents,'Layer').find(n=>value(n,'Identifier')===Swiss.datasets.satellite.datasetId);
         if(!layer)throw Error('SWISSIMAGE missing from WMTS capabilities');
         const is3857=id=>/^(?:EPSG:)?3857$/i.test(id??'');
-        const matrixSet=children(contents,'TileMatrixSet').find(n=>is3857(value(n,'Identifier')));
-        const link=children(layer,'TileMatrixSetLink').find(n=>is3857(value(n,'TileMatrixSet')));
+        const isMercatorCrs=id=>/(?:^|[:/])3857$/i.test(id??'');
+        const sets=children(contents,'TileMatrixSet'),links=children(layer,'TileMatrixSetLink');
+        const matrixSet=sets.find(n=>links.some(l=>value(l,'TileMatrixSet')===value(n,'Identifier'))&&
+            (value(n,'SupportedCRS')?isMercatorCrs(value(n,'SupportedCRS')):is3857(value(n,'Identifier'))));
+        const link=links.find(n=>value(n,'TileMatrixSet')===value(matrixSet,'Identifier'));
         if(!matrixSet||!link)throw Error('SWISSIMAGE WebMercator matrix set unavailable');
         const levels=new Map();
         for(const matrix of children(matrixSet,'TileMatrix')){
-            const id=value(matrix,'Identifier');
-            if(!/^\d+$/.test(id??''))continue;
-            const z=Number(id),w=Number(value(matrix,'MatrixWidth')),h=Number(value(matrix,'MatrixHeight'));
+            const id=value(matrix,'Identifier'),match=/^(?:[^:]+:)*(\d+)$/.exec(id??'');
+            if(!match)continue;
+            const z=Number(match[1]),w=Number(value(matrix,'MatrixWidth')),h=Number(value(matrix,'MatrixHeight'));
             if(!Number.isInteger(z)||z<0||z>30||w!==2**z||h!==2**z)continue;
-            levels.set(z,{minX:0,maxX:w-1,minY:0,maxY:h-1});
+            levels.set(z,{minX:0,maxX:w-1,minY:0,maxY:h-1,matrixId:id});
         }
         const limits=child(link,'TileMatrixSetLimits');
         if(limits){
             const limited=new Map();
             for(const entry of children(limits,'TileMatrixLimits')){
-                const z=Number(value(entry,'TileMatrix')),full=levels.get(z);
+                const identifier=value(entry,'TileMatrix'),z=[...levels].find(([,m])=>m.matrixId===identifier)?.[0],full=levels.get(z);
                 if(!full)continue;
                 const raw=['MinTileCol','MaxTileCol','MinTileRow','MaxTileRow'].map(k=>value(entry,k));
                 if(!raw.every(v=>/^\d+$/.test(v??'')))continue;
@@ -266,6 +269,14 @@
         }).catch(error=>({error:String(error?.message??error).slice(0,200)})).finally(()=>clearTimeout(timer));
         return entry.promise;
     }
+    function satelliteIntersectsCoverage(x,y,z){
+        if(!Number.isInteger(z)||z<0||z>30)return false;
+        const n=2**z;if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=n||y>=n)return false;
+        const lat=row=>Math.atan(Math.sinh(Math.PI*(1-2*row/n)))*180/Math.PI;
+        const west=x/n*360-180,east=(x+1)/n*360-180;
+        // Generous envelope of Switzerland and its immediate surroundings, not a national boundary.
+        return east>5.5&&west<11&&lat(y)>45.5&&lat(y+1)<48.5;
+    }
     function satelliteTileRoute(metadata,x,y,level){
         // The live log showed HTTP 400 for level 1. Use WMS at the two
         // coarsest levels without claiming the authoritative minimum zoom.
@@ -279,10 +290,10 @@
     }
     function withSwissSatelliteFallback(C,primary,sourceCredit,maximumLevel){
         if(typeof primary.requestImage!=='function'||typeof C.WebMapServiceImageryProvider!=='function')return primary;
-        let fallback=null,metadata=null;
+        let fallback=null,metadata=null,blank=null;
         const levelFailures=new Map(),levelRetryAt=new Map();
         const badTiles=new Map(),BAD_TILE_LIMIT=2048,BAD_TILE_TTL=600000;
-        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null,negativeTileHits:0,negativeTiles:0,metadataDeferred:0,levelBackoff:{}};
+        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null,negativeTileHits:0,negativeTiles:0,metadataDeferred:0,outsideCoverage:0,levelBackoff:{}};
         const pendingMetadata=satelliteMetadata();
         if(pendingMetadata){stats.metadataState='loading';pendingMetadata.then(result=>{
             metadata=result;
@@ -306,6 +317,13 @@
             // Cesium retries an undefined request on a later frame. Wait for the
             // bounded capabilities request before attempting uncertain XYZ tiles.
             if(level>1&&stats.metadataState==='loading'){stats.metadataDeferred++;return undefined;}
+            // Independent conservative coverage envelope, even without capabilities.
+            // The entire failed tile must be disjoint; border tiles stay eligible.
+            if(!satelliteIntersectsCoverage(x,y,level)){
+                stats.outsideCoverage=(stats.outsideCoverage??0)+1;stats.lastRoute='outside-coverage';
+                if(typeof document!=='undefined'){if(!blank){blank=document.createElement('canvas');blank.width=blank.height=1;}return Promise.resolve(blank);}
+                return Promise.resolve({width:1,height:1});
+            }
             const route=satelliteTileRoute(metadata,x,y,level);stats.lastRoute=route;
             if(route!=='xyz'){
                 if(route==='coarse-wms')stats.coarseWms++;else stats.metadataWms++;
@@ -533,7 +551,7 @@
         return {observe,reset:detach,status:()=>({supported:compatible,active:boost,fixedQuality:boost&&reason==='fixed-quality',levelBias:boost?1:0,
             promotions,demotions,refinements,reloads,maxRequestedLevel,lastResidentCount,p50Ms:p50,p95Ms:p95,reason})};
     }
-    return { createAdapters, parseSatelliteCapabilities, satelliteTileRoute, createImageryDetailController, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
+    return { createAdapters, parseSatelliteCapabilities, satelliteTileRoute,satelliteIntersectsCoverage, createImageryDetailController, escapeCredit, defaultImagery: imagery, defaultTerrain: terrain,
         defaultRegionalImagery:regionalImagery, regionalBounds,germanyBounds,germanyImagery,
         prepareCredits,configureCredits,observeCreditHeight,retainStaticCredit,releaseStaticCredit,weatherCredits };
 });

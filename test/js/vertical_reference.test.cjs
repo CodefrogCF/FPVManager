@@ -390,3 +390,40 @@ test('opt-in national infrastructure experiment accepts structural box JSON refe
     const e=V.createStructuresExperiment(C,grid,{nationwide:true});const out=e.rewrite(source);
     assert.notEqual(out,source);assert.equal(e.stats.cartesianContainers,1);assert.equal(e.stats.corrected,0);assert.equal(V.describe('swissStructures').reference,'unverified');
 });
+
+test('live 20260520 infrastructure skip regions are certified or quarantined, never raw LN02 inside the experiment',()=>{
+    const C=require('../../web/cesium/index.cjs'),source=require('../fixtures/vertical_reference/providers/swiss-structures-20261211.json');
+    assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('test/fixtures/vertical_reference/providers/swiss-structures-20261211.json')).digest('hex'),'c29b87132cba2e6d3947c358fad27fd85fea533ca19e7575425666c2533189c8');
+    const samples=source.experiment.skippedSamples,e=V.createStructuresExperiment(C,grid,{nationwide:true});
+    assert.equal(samples.length,64);assert.deepEqual(source.experiment.skipReasons,{'tile-too-large':2099,'approximation-budget':124});
+    let accepted=0,rejected=0;
+    for(const sample of samples){
+        const h={asset:{version:'1.0'},root:{boundingVolume:{region:sample.region},geometricError:0,content:{uri:sample.uri}}};
+        const out=e.rewrite(h,C.Matrix4.IDENTITY,sample.manifest);
+        assert.ok(h.root.content,'Original header stays untouched');
+        if(out.root.content){assert.ok(out.root.transform);accepted++;}
+        else {assert.equal(out.root.transform,undefined);rejected++;const r=sample.region;assert.equal(e.coverageAt({longitude:C.Math.toDegrees((r[0]+r[2])/2),latitude:C.Math.toDegrees((r[1]+r[3])/2)}),'quarantined');}
+    }
+    assert.equal(accepted,47);assert.equal(rejected,17);assert.equal(e.stats.corrected,47);assert.equal(e.stats.quarantined,17);
+    assert.ok(e.stats.oversizeAttempted>0);assert.ok(e.stats.affineCorrected>0);assert.ok(e.stats.maxAffineBoundM<=.1);
+});
+
+test('rejected infrastructure parent leaves valid children reachable and unknown formats fail closed',()=>{
+    const C=require('../../web/cesium/index.cjs'),e=V.createStructuresExperiment(C,grid,{nationwide:true});
+    const r=[6,46,10,47].map(C.Math.toRadians).concat(400,900),small=[8.54,47-0.5,8.541,47-0.499].map(C.Math.toRadians).concat(400,450);
+    const h={asset:{version:'1.0'},root:{boundingVolume:{region:r},geometricError:100,refine:'REPLACE',content:{uri:'a.b3dm'},children:[{boundingVolume:{region:small},geometricError:0,content:{uri:'b.b3dm'}}]}};
+    const out=e.rewrite(h);assert.equal(out.root.content,undefined);assert.ok(out.root.children[0].content);assert.ok(out.root.children[0].transform);
+    assert.equal(e.coverageAt({longitude:8,latitude:46.5}),'quarantined');
+    assert.throws(()=>e.rewrite({...h,root:{...h.root,content:{uri:'unknown.pnts'}}}),/Unqualified structures manifest/);
+    assert.equal(e.coverageAt({longitude:8,latitude:46.5}),'unknown');
+});
+
+test('bridge profile controls preserve source UUID, route bends, endpoints and bounded sampling',()=>{
+    const id='{5D51F25F-57AC-4574-9E4F-29BD4E724CCE}',axis=[{longitude:8.052147,latitude:46.295329},{longitude:8.053,latitude:46.296},{longitude:8.054,latitude:46.2958}];
+    const p=V.bridgeProfileControls(axis,id,25);assert.ok(p.length>3&&p.length<=64);
+    assert.deepEqual([p[0].longitude,p[0].latitude],[axis[0].longitude,axis[0].latitude]);
+    assert.deepEqual([p.at(-1).longitude,p.at(-1).latitude],[axis.at(-1).longitude,axis.at(-1).latitude]);
+    assert.ok(p.every((x,i)=>x.featureId===id&&x.featureProperty==='UUID'&&(!i||x.alongM>p[i-1].alongM)));
+    assert.throws(()=>V.bridgeProfileControls(axis,'missing',25),/Invalid/);
+    assert.throws(()=>V.bridgeProfileControls([axis[0],axis[0]],id,25),/Invalid/);
+});

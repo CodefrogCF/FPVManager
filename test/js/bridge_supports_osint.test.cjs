@@ -176,3 +176,14 @@ test('hiding an OSINT bridge while its terrain loads cannot install late pillars
         assert.equal(f.primitives.length,0);
     }finally{f.manager.dispose();}
 });
+
+test('identity-matched native bridge sections replace duplicate OSM guesses, not independent crossing bridges',()=>{
+    const coords=[-72,72].map(x=>({longitude:at(x)[0],latitude:center.latitude,height:532.6}));
+    const osm={id:'osm-bridge:24978194',sourceId:'way/24978194',source:'OpenStreetMap',coordinates:coords};
+    const native={id:'native',sourceId:'{E032E90E-F753-4810-83C6-ECF9C1A66F33}',source:'ch.swisstopo.swisstlm3d.3d',nativeStationKey:'swisstopo-native:osm-way/24978194:33f23363-47412df',nativeIdentified:true,profileMethod:'loaded-native-road',coordinates:coords};
+    const independent={...osm,id:'other',sourceId:'way/24978195',coordinates:coords.map((p,i)=>({...p,latitude:p.latitude+(i?72:-72)/111319.49,longitude:center.longitude}))};
+    for(const order of [[native,osm],[osm,native]]){
+        const p=B.stations([...order,independent],center);assert.ok(p.some(s=>s.sourceId===native.sourceId));assert.ok(p.every(s=>s.sourceId!==osm.sourceId));assert.ok(p.some(s=>s.sourceId===independent.sourceId));
+    }
+    assert.ok(B.stations([{...native,nativeIdentified:false},osm],center).length>=1);
+});

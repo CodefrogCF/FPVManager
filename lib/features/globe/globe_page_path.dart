@@ -32,6 +32,10 @@ String globePagePath({
         const bool.fromEnvironment('FPV_SWISS_LN02_VEGETATION_TEST'))
       'swissVegetationDatumTest': '1',
     if (nationwideDatum) 'swissNationwideDatumTest': '1',
+    if (const bool.fromEnvironment('FPV_LEGACY_SCENE_RENDERING_TEST'))
+      'fpvLegacySceneRendering': '1',
+    if (const bool.fromEnvironment('FPV_WIDE_SCENE_HEADERS_TEST'))
+      'fpvWideSceneHeadersTest': '1',
     if (const bool.fromEnvironment('FPV_SWISS_LN02_STRUCTURES_TEST'))
       'swissStructuresDatumTest': '1',
     if (const bool.fromEnvironment('FPV_REGIONAL_3D_TEST'))

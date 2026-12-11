@@ -75,7 +75,7 @@ function postToFlutter(message) {
         if (!event.persisted) mapCredits?.dispose();
     });
     let rendererReady = false;
-    let obstacleWms = null, obstacleVectors = null, hazardAreas = null, bridgeSupports = null, bridgeSource = null, obstacleViewportTracker = null, obstacleViewportKey = null;
+    let obstacleWms = null, obstacleVectors = null, hazardAreas = null, bridgeSupports = null, bridgeSource = null, offlineBridgeIndex = null, obstacleViewportTracker = null, obstacleViewportKey = null;
     let obstaclePreparation=null,preparingFlightId=null,preparingViewport=null,flightStartup={state:'idle',waitMs:0};
     let situationalLayers = null, roadNavigation = null, mapCompass = null;
     let terrainManager = null;
@@ -1220,6 +1220,25 @@ function postToFlutter(message) {
     window.FPVManager = {
         receive: bridge.receive,
         // Explicit console-only diagnostic; no automatic picks or height changes.
+        sceneStabilityObservation: () => sceneEnvironment?.sceneStabilityObservation?.()??null,
+        bridgeProfileCandidates: async center => {
+            if(!rendererReady||navigationActive())throw Error('Bridge profile requires idle ready scene');
+            const result=await offlineBridgeIndex?.query(center);
+            if(!result)throw Error('Offline bridge index unavailable');
+            return {incomplete:result.incomplete,candidates:result.elements.filter(e=>e.type==='way'&&(e.tags.highway||e.tags.railway)&&e.tags.bridge&&!e.tags['bridge:support']&&e.tags.man_made!=='bridge_pier').slice(0,48).map(e=>({wayId:e.id,part:e.part,name:e.tags.name??null,bridgeType:e.tags['bridge:structure']??e.tags.bridge,axis:e.geometry.map(p=>({longitude:p.lon,latitude:p.lat}))}))};
+        },
+        observeOfflineBridgeProfile: async (center,wayId,part,featureId,options={}) => {
+            if(!Number.isSafeInteger(wayId)||!Number.isInteger(part)||part<0)throw Error('Expected exact OSM way and part');
+            const report=await window.FPVManager.bridgeProfileCandidates(center);
+            const found=report.candidates.find(c=>c.wayId===wayId&&c.part===part);
+            if(!found)throw Error('Bridge axis not found in local catalogue');
+            return window.FPVManager.observeBridgeProfile(found.axis,featureId,options);
+        },
+        observeBridgeProfile: (axis,featureId,options={}) => {
+            if(!rendererReady||navigationActive())throw Error('Bridge probe requires idle ready scene');
+            const controls=globalThis.FPVVerticalReference.bridgeProfileControls(axis,featureId,options.spacingM??25);
+            return globalThis.FPVVerticalReference.observeSurfaceBatch((control,probeOptions)=>sceneEnvironment.observeVerticalSurface('structures',control,probeOptions),controls,{mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()});
+        },
         bridgeProviderObservation: () => ({terrainReference:terrainManager?.provider?.fpvVerticalReference??null,terrainExperiment:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,structures:sceneEnvironment?.structuresObservation?.()??null,supports:bridgeSupports?.status?.()??null,native:bridgeSource?.status?.()??null,nativeDiagnostics:bridgeSource?.diagnostics?.()??null}),
         streamedVerticalObservation: provider => provider==="bkgBuildings"?regional3D?.verticalObservation():sceneEnvironment?.verticalObservation(provider),
         probeStreamedVerticalSurface: (provider,control) => {
@@ -1392,7 +1411,7 @@ function postToFlutter(message) {
         viewer.scene.preUpdate.addEventListener(()=>infrastructureScheduler.beginFrame());
         const bridgePickBudget=globalThis.FPVBridgeSource?.createPickBudget({mobile:mobileBridgeBudget,
             scheduler:infrastructureScheduler,initialRecovery:true,adaptivePressure:()=>adaptivePressure,active:bridgeFlightActive,hasGeometry:()=>bridgeSupports?.hasGeometry?.()===true,frameMs:()=>bridgeFrameMs});
-        const offlineBridgeIndex=globalThis.FPVBridgeOfflineIndex?.create();
+        offlineBridgeIndex=globalThis.FPVBridgeOfflineIndex?.create();
         bridgeSource=typeof FPVBridgeSource!=='undefined'?FPVBridgeSource.create(Cesium,viewer,{
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',
             offlineIndex:offlineBridgeIndex,getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),isNavigationActive:bridgeFlightActive,mobile:mobileBridgeBudget,incremental:false,prefetchRoads:true,sessionReuse:true,discoveryV2:true,adaptivePressure:()=>adaptivePressure,hasValidatedGeometry:()=>bridgeSupports?.hasGeometry?.()===true,pickBudget:bridgePickBudget,
@@ -1413,6 +1432,9 @@ function postToFlutter(message) {
             vegetationDatumExperiment:new URLSearchParams(window.location.search).get("swissVegetationDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
             nationwideDatumExperiment:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1",
             structuresDatumExperiment:new URLSearchParams(window.location.search).get("swissStructuresDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
+            mobile:mobileBridgeBudget||(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4),
+            wideSceneHeaders:new URLSearchParams(window.location.search).get('fpvWideSceneHeadersTest')==='1',
+            stableSceneRendering:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'&&new URLSearchParams(window.location.search).get('fpvLegacySceneRendering')!=='1',
             loadBuildingHeightGrid:()=>FPVTerrain.loadSwissHeightGrid(),
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',bridgeSupports,
             getTunnelApertures:()=>tunnelVolumes?.apertureSpecs?.()||[],

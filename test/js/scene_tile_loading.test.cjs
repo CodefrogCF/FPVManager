@@ -137,3 +137,18 @@ test('concurrent scene owners restore hooks only after disposal and abort unfini
     assert.equal(b.status().liveFragments,0);assert.equal(f.factory.externalTileset,f.original);
     tile.destroy();
 });
+
+test('urban comparison path preserves full LOD hierarchy without allocating local fragments',async()=>{
+    const f=fixture(),loader=create(f.runtime),tile=await loader.load(base,{},null,null,{preserveHierarchy:true});
+    try{const source=tree(5,4),result=await f.factory.externalTileset(tile,{},new C.Resource(base),source);
+        assert.equal(nodes(result.json.root),1365);assert.deepEqual(collect(result.json),collect(source));
+        assert.equal(loader.ownerStats(tile).headerFragments,0);assert.equal(loader.ownerStats(tile).headerBytes,0);assert.equal(loader.ownerStats(tile).preserveHierarchy,true);
+    }finally{tile.destroy();loader.dispose();}
+});
+
+test('bounded desktop header groups preserve content metadata and avoid unbounded eager trees',async()=>{
+    const f=fixture(),loader=create(f.runtime),tile=await loader.load(base,{},null,null,{maxHeaderNodes:512});
+    try{const result=await f.factory.externalTileset(tile,{},new C.Resource(base),tree(5,4));
+        assert.ok(nodes(result.json.root)<=512);assert.ok(loader.ownerStats(tile).headerFragments>0);assert.equal(loader.ownerStats(tile).maxHeaderNodes,512);
+    }finally{tile.destroy();loader.dispose();}
+});

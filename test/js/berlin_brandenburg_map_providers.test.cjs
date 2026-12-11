@@ -70,12 +70,12 @@ test('official Swiss satellite retries HTTP 400 using same-layer WMS; known non-
     class WMS{constructor(options){seen.push(['options',options]);}requestImage(...args){seen.push(['wms',...args]);return Promise.resolve('image');}}
     const adapter=P.createAdapters({...C,UrlTemplateImageryProvider:XYZ,WebMapServiceImageryProvider:WMS});
     const p=adapter.imagery('satellite');
-    assert.ok(p.fpvImageryFallback);error={statusCode:503};await assert.rejects(p.requestImage(1,2,3));assert.equal(p.fpvImageryFallback.wmsRequests,0);
-    error={statusCode:400};for(let i=0;i<4;i++)assert.equal(await p.requestImage(1,2,3),'image');
+    assert.ok(p.fpvImageryFallback);error={statusCode:503};await assert.rejects(p.requestImage(132,89,8));assert.equal(p.fpvImageryFallback.wmsRequests,0);
+    error={statusCode:400};for(let i=0;i<4;i++)assert.equal(await p.requestImage(132,89,8),'image');
     assert.equal(p.fpvImageryFallback.xyzFailures,1);assert.equal(p.fpvImageryFallback.wmsRequests,4);assert.equal(p.fpvImageryFallback.negativeTileHits,3);assert.equal(p.fpvImageryFallback.usingWms,false);
-    await p.requestImage(2,2,3);await p.requestImage(3,2,3);assert.equal(p.fpvImageryFallback.usingWms,true);
-    const before=p.fpvImageryFallback.xyzRequests;await p.requestImage(4,2,3);assert.equal(p.fpvImageryFallback.xyzRequests,before);
-    error={statusCode:503};await assert.rejects(p.requestImage(4,2,4));assert.equal(p.fpvImageryFallback.xyzRequests,before+1,'a different level is not in backoff');
+    await p.requestImage(133,89,8);await p.requestImage(134,89,8);assert.equal(p.fpvImageryFallback.usingWms,true);
+    const before=p.fpvImageryFallback.xyzRequests;await p.requestImage(135,89,8);assert.equal(p.fpvImageryFallback.xyzRequests,before);
+    error={statusCode:503};await assert.rejects(p.requestImage(267,178,9));assert.equal(p.fpvImageryFallback.xyzRequests,before+1,'a different level is not in backoff');
     const opts=seen.find(x=>x[0]==='options')[1];assert.equal(opts.layers,'ch.swisstopo.swissimage');assert.equal(opts.tilingScheme,p.tilingScheme);assert.equal(opts.parameters.format,'image/jpeg');
 });
 
@@ -84,8 +84,8 @@ test('SWISSIMAGE coarse levels use WMS directly without sending failing XYZ requ
     class XYZ{constructor(options){Object.assign(this,options);this.tileWidth=this.tileHeight=256;}requestImage(){xyz++;return Promise.resolve('xyz');}}
     class WMS{requestImage(){wms++;return Promise.resolve('wms');}}
     const provider=P.createAdapters({...C,UrlTemplateImageryProvider:XYZ,WebMapServiceImageryProvider:WMS}).imagery('satellite');
-    assert.equal(await provider.requestImage(0,0,0),'wms');assert.equal(await provider.requestImage(1,1,1),'wms');
-    assert.equal(await provider.requestImage(4,4,3),'xyz');assert.equal(xyz,1);assert.equal(wms,2);
+    assert.equal(await provider.requestImage(0,0,0),'wms');assert.equal(await provider.requestImage(1,0,1),'wms');
+    assert.equal(await provider.requestImage(4,2,3),'xyz');assert.equal(xyz,1);assert.equal(wms,2);
     assert.equal(provider.fpvImageryFallback.coarseWms,2);assert.equal(provider.fpvImageryFallback.xyzFailures,0);
 });
 
@@ -102,4 +102,28 @@ test('WMTS layer matrix limits and formats determine safe XYZ routing',()=>{
     assert.equal(P.satelliteTileRoute(meta,133,88,9),'metadata-level-wms');
     assert.equal(P.satelliteTileRoute({...meta,xyzCompatible:false},133,88,8),'metadata-format-wms');
     assert.throws(()=>P.parseSatelliteCapabilities({documentElement:n('parsererror')}),/Invalid/);
+});
+
+test('all recorded north-of-Switzerland failures are filtered before the network, but border tiles survive',async()=>{
+    const bad=[[3,4,1],[4,8,3],[2,2,0],[4,8,4],[5,16,9],[5,16,10],[6,33,21],[3,4,0],[7,66,43],[7,67,43],[8,133,87],[8,134,87],[8,132,87],[8,135,87],[8,134,86],[8,133,86],[5,17,9],[5,17,10],[6,32,21],[7,65,43],[6,34,21],[7,68,43]];
+    // Every recorded failure is disjoint from the generous Swiss envelope.
+    const disjoint=bad.filter(([z,x,y])=>!P.satelliteIntersectsCoverage(x,y,z));
+    assert.equal(disjoint.length,bad.length);
+    let xyz=0,wms=0;
+    class XYZ{constructor(o){Object.assign(this,o);}requestImage(){xyz++;return Promise.resolve('xyz');}}
+    class WMS{requestImage(){wms++;return Promise.resolve('wms');}}
+    const p=P.createAdapters({...C,UrlTemplateImageryProvider:XYZ,WebMapServiceImageryProvider:WMS}).imagery('satellite');
+    for(const [z,x,y] of disjoint)assert.deepEqual(await p.requestImage(x,y,z),{width:1,height:1});
+    assert.equal(xyz,0);assert.equal(wms,0);assert.equal(p.fpvImageryFallback.outsideCoverage,disjoint.length);
+    assert.equal(await p.requestImage(133,88,8),'xyz');assert.equal(xyz,1);
+});
+
+test('WMTS linked matrix aliases are accepted only with explicit EPSG 3857 CRS',()=>{
+    const n=(localName,textContent='',children=[])=>({localName,textContent,children});
+    const matrix=n('TileMatrix','',[n('Identifier','GoogleMapsCompatible:8'),n('MatrixWidth','256'),n('MatrixHeight','256')]);
+    const layer=n('Layer','',[n('Identifier','ch.swisstopo.swissimage'),n('Format','image/jpeg'),n('Style','',[n('Identifier','default')]),n('TileMatrixSetLink','',[n('TileMatrixSet','GoogleMapsCompatible')])]);
+    const crs=n('SupportedCRS','urn:ogc:def:crs:EPSG::3857');
+    const doc={documentElement:n('Capabilities','',[n('Contents','',[layer,n('TileMatrixSet','',[n('Identifier','GoogleMapsCompatible'),crs,matrix])])])};
+    assert.equal(P.parseSatelliteCapabilities(doc).levels.get(8).matrixId,'GoogleMapsCompatible:8');
+    crs.textContent='urn:ogc:def:crs:EPSG::2056';assert.throws(()=>P.parseSatelliteCapabilities(doc),/matrix set unavailable/);
 });

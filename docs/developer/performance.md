@@ -859,3 +859,43 @@ shared Swiss grid interpolation and processing of 100 synthetic local
 instanced-content headers. Record device/Node version separately when
 comparing runs. This CPU benchmark is not a live rendering, RF or physics
 benchmark and does not qualify additional geographic providers.
+
+### Desktop urban scene stability preview (0.21.18+140)
+
+With the nationwide experimental datum flag, official desktop scene layers
+use a bounded per-profile cache policy. Low-memory devices (reported device
+memory at most 4 GiB) and mobile retain the previous policy. In balanced mode,
+buildings start at 48 MiB, vegetation at 24 MiB, structures at 16 MiB. After
+three consecutive one-second observations of memory-adjusted SSE exceeding
+requested SSE by 15%, the affected cache grows by 1.5x up to 96/48/32 MiB.
+Budgets do not automatically shrink on short recovery; profile/navigation
+changes still apply the relevant ceilings. These are per-tileset budgets,
+not GPU or total process limits. Map-mode building requests use sibling
+preloading and disable movement culling and foveated SSE; flight mode keeps
+movement-aware limits.
+
+The default desktop experiment increases artificial header group size from
+64 to 512 nodes. A/B comparisons use `FPV_LEGACY_SCENE_RENDERING_TEST=true`
+with the same datum flags to restore old settings. An additional diagnostic
+`FPV_WIDE_SCENE_HEADERS_TEST=true` admits groups up to 16,384 nodes, **not**
+unbounded eager construction of national manifests. The normal production
+mode remains unchanged. Observe `FPVManager.sceneStabilityObservation()` to
+compare selected/ready tiles, load/unload events, memory-adjusted SSE, cache,
+fragment counts and phase. Hold the camera stationary in Zurich (for example
+47.3744° N, 8.5404° E), then repeat the same camera movement and graphics
+profile in the legacy comparison. The live test must check for visible holes
+rather than inferring absence from counters alone.
+
+Reproduce the synthetic header CPU/heap benchmark in independent processes:
+
+```powershell
+node --expose-gc tool/benchmarks/benchmark_scene_stability.cjs partition 128
+node --expose-gc tool/benchmarks/benchmark_scene_stability.cjs coarse 128
+node --expose-gc tool/benchmarks/benchmark_scene_stability.cjs preserve 128
+```
+
+The 16,384 generated content headers cover a synthetic Zurich extent. The
+partitioned path measures initial construction before deferred fragments load;
+the unpartitioned path constructs the entire tree. This benchmark is not a
+live city render, device FPS, GPU allocation or maximum memory measurement.
+Large eager trees are deliberately not the runtime default.
