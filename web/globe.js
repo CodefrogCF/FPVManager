@@ -1221,6 +1221,17 @@ function postToFlutter(message) {
         receive: bridge.receive,
         // Explicit console-only diagnostic; no automatic picks or height changes.
         sceneStabilityObservation: () => sceneEnvironment?.sceneStabilityObservation?.()??null,
+        measureSceneStability: async ({seconds=30,intervalSeconds=5,layer='buildings'}={}) => {
+            if(!rendererReady||navigationActive()||!['buildings','vegetation','structures'].includes(layer)||!Number.isFinite(seconds)||seconds<5||seconds>60||!Number.isFinite(intervalSeconds)||intervalSeconds<1||intervalSeconds>10)throw Error('Expected idle scene and bounded sampling interval');
+            const start=performance.now(),samples=[];
+            for(let i=0;i<=Math.floor(seconds/intervalSeconds);i++){
+                if(!rendererReady||navigationActive())break;
+                const obs=sceneEnvironment?.sceneStabilityObservation?.(),l=obs?.layers[layer];if(!l)break;
+                samples.push({seconds:(performance.now()-start)/1000,profile:obs.profile,loads:l.loads,unloads:l.unloads,ready:l.ready,selected:l.selected,memoryMiB:l.bytes/1048576,cacheMiB:l.cacheBytes/1048576,sse:l.effectiveSse,cachePressure:l.cachePressure,churnPressure:l.churnPressure});
+                if(i<Math.floor(seconds/intervalSeconds))await new Promise(r=>setTimeout(r,intervalSeconds*1000));
+            }
+            return samples;
+        },
         bridgeProfileCandidates: async center => {
             if(!rendererReady||navigationActive())throw Error('Bridge profile requires idle ready scene');
             const result=await offlineBridgeIndex?.query(center);
@@ -1239,7 +1250,7 @@ function postToFlutter(message) {
             const controls=globalThis.FPVVerticalReference.bridgeProfileControls(axis,featureId,options.spacingM??25);
             return globalThis.FPVVerticalReference.observeSurfaceBatch((control,probeOptions)=>sceneEnvironment.observeVerticalSurface('structures',control,probeOptions),controls,{mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()});
         },
-        bridgeProviderObservation: () => ({terrainReference:terrainManager?.provider?.fpvVerticalReference??null,terrainExperiment:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,structures:sceneEnvironment?.structuresObservation?.()??null,supports:bridgeSupports?.status?.()??null,native:bridgeSource?.status?.()??null,nativeDiagnostics:bridgeSource?.diagnostics?.()??null}),
+        bridgeProviderObservation: () => ({terrainReference:terrainManager?.provider?.fpvVerticalReference??null,terrainExperiment:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,structures:sceneEnvironment?.structuresObservation?.()??null,supports:bridgeSupports?.status?.()??null,native:bridgeSource?.status?.()??null,nativeDiagnostics:bridgeSource?.diagnostics?.()??(bridgeSource?{metricsEnabled:false,...bridgeSource.status?.()}:null)}),
         streamedVerticalObservation: provider => provider==="bkgBuildings"?regional3D?.verticalObservation():sceneEnvironment?.verticalObservation(provider),
         probeStreamedVerticalSurface: (provider,control) => {
             if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");

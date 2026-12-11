@@ -9,3 +9,6 @@ tool/scenery/conversion/examples/regional_synthetic.geojson -text
 
 # Preserve original qualification evidence bytes across platforms.
 test/fixtures/vertical_reference/**/*.json -text
+
+# Preserve CRLF in the original infrastructure observation.
+test/fixtures/vertical_reference/providers/swiss-structures-build140-20261211.json whitespace=cr-at-eol

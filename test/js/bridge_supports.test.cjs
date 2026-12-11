@@ -930,3 +930,36 @@ test('offline bridge index prevents online requests even when the public service
     let remote=0;const p=fixture({offlineIndex:{query:async()=>({elements:[way()]}),status:()=>({state:'ready'})},fetcher:async()=>{remote++;throw Error('502');}});
     p.manager.setEnabled(true);try{assert.equal((await p.manager.refresh(ORIGIN)).count,5);assert.equal(remote,0);}finally{p.manager.dispose();}
 });
+
+test('Ganter bridge stations follow documented asymmetric spans, not generic suspension-bridge guesses',()=>{
+    const f=require('../fixtures/vertical_reference/providers/ganter-offline-axis-20261212.json');
+    const bridge={source:'OpenStreetMap',sourceId:'way/8115449',bridgeType:'cable-stayed',coordinates:f.axis.map(([longitude,latitude])=>({longitude,latitude}))};
+    const stations=B.reviewedGanterStations(bridge);
+    assert.equal(stations.length,7);assert.deepEqual(stations.map(p=>p.chainageM),[35,85,165,292,466,593,643]);
+    assert.ok(stations.every(p=>p.expectedUuid===f.nativeUuid&&p.reviewedStation&&p.probes.length===3&&!p.mapped));
+    assert.deepEqual(B.reviewedGanterStations({...bridge,coordinates:bridge.coordinates.slice().reverse()}),stations);
+    assert.equal(B.reviewedGanterStations({...bridge,sourceId:'way/8115450'}).length,0);
+    assert.equal(B.reviewedGanterStations({...bridge,coordinates:bridge.coordinates.slice(2)}).length,0);
+    assert.equal(B.stations([bridge],{longitude:8.052147,latitude:46.295329}).length,7);
+    assert.equal(B.stations([{...bridge,sourceId:'way/8115450'}],{longitude:8.052147,latitude:46.295329}).length,0);
+});
+
+test('reviewed Ganter stations cannot use generic sampleHeight or an unconfirmed native UUID',async()=>{
+    const f=require('../fixtures/vertical_reference/providers/ganter-offline-axis-20261212.json'),center={longitude:8.052147,latitude:46.295329};
+    const tileset={show:true,fpvVerticalExperiment:{provider:'swissStructures',scope:'swiss-grid-experiment'}};
+    const element={type:'way',id:8115449,part:0,tags:{highway:'primary',bridge:'yes','bridge:structure':'cable-stayed'},geometry:f.axis.map(([lon,lat])=>({lon,lat}))};
+    let hits=0;const previous=globalThis.FPVVerticalReference;
+    try{
+        globalThis.FPVVerticalReference={probeStreamedSurface:()=>{hits++;return {status:'no-matching-feature'};}};
+        const p=fixture({getDeckTileset:()=>tileset,offlineIndex:{query:async()=>({elements:[element]})},sampleTerrain:async points=>points.map(()=>1400)});
+        p.manager.setEnabled(true);await p.manager.refresh(center);
+        assert.equal(p.manager.status().count,0);assert.equal(p.manager.status().admission.reviewed.length,7);
+        assert.equal(p.manager.status().admission.rejected['uuid-deck-unconfirmed'],7);assert.equal(hits,21);
+        assert.equal(p.excluded.length,0,'No generic deck sampling for reviewed stations');p.manager.dispose();
+        globalThis.FPVVerticalReference={probeStreamedSurface:(_C,_scene,target,control)=>{assert.equal(target,tileset);assert.equal(control.featureId,f.nativeUuid);return {status:'observed',renderedEllipsoidHeightM:1450};}};
+        const q=fixture({getDeckTileset:()=>tileset,offlineIndex:{query:async()=>({elements:[element]})},sampleTerrain:async points=>points.map(()=>1400)});
+        q.manager.setEnabled(true);await q.manager.refresh(center);
+        assert.equal(q.manager.status().count,7);assert.ok(q.manager.status().supports.every(p=>p.heightMethod==='uuid-matched-deck'&&p.quality==='simulation-only'));
+        assert.equal(q.manager.status().admission.reviewed.filter(p=>p.status==='accepted').length,7);q.manager.dispose();
+    }finally{if(previous===undefined)delete globalThis.FPVVerticalReference;else globalThis.FPVVerticalReference=previous;}
+});

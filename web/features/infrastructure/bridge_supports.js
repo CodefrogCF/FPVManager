@@ -176,6 +176,20 @@
     function parseBridges(document){
         return parseBridgeData(document).bridges.filter(bridge=>!bridge.mappedOnly);
     }
+    // Published Ganter bridge span sequence, south to north. Only this exact
+    // offline OSM way is eligible; positions are chainage estimates, not surveyed.
+    const ganterUuid='{5D51F25F-57AC-4574-9E4F-29BD4E724CCE}';
+    const ganterSpans=[35,50,80,127,174,127,50,35];
+    function reviewedGanterStations(bridge){
+        if(bridge.source!=='OpenStreetMap'||bridge.sourceId!=='way/8115449'||bridge.bridgeType!=='cable-stayed')return [];
+        const line=bridge.coordinates.slice();if(line.length<2||!line.every(valid))return [];
+        if(line[0].latitude>line.at(-1).latitude)line.reverse();
+        if(distance(line[0],{longitude:8.054888,latitude:46.2949856})>8||distance(line.at(-1),{longitude:8.0478045,latitude:46.2979185})>8)return [];
+        const distances=[0];for(let i=1;i<line.length;i++)distances.push(distances.at(-1)+distance(line[i-1],line[i]));
+        const total=distances.at(-1);if(Math.abs(total-678)>35)return [];
+        const at=d=>{let i=0;while(i<distances.length-2&&distances[i+1]<d)i++;const a=line[i],b=line[i+1],t=(d-distances[i])/(distances[i+1]-distances[i]||1);return {longitude:a.longitude+(b.longitude-a.longitude)*t,latitude:a.latitude+(b.latitude-a.latitude)*t};};
+        let chainage=0;return ganterSpans.slice(0,-1).map((span,i)=>{chainage+=span;const d=chainage*total/678,p=at(d);return {...p,id:`ganter-reviewed:8115449:${i+1}`,sourceId:ganterUuid,source:'ch.swisstopo.swisstlm3d.3d',positionSource:'OpenStreetMap',axisSourceId:'8115449',bridgeType:'cable-stayed',mapped:false,reviewedStation:true,expectedUuid:ganterUuid,chainageM:chainage,probes:[at(d-4),p,at(d+4)],radius: i===3||i===4?2.5:1.5};});
+    }
     function stations(bridges,center,budget=96,piers=[]){
         const result=[],matched=new Set(),mappedOnly=bridges.filter(mappedOnlyBridge);
         const wayId=b=>/^(?:way\/|osm-way\/|osm-axis:)(\d+)(?:$|:)/.exec(b.nativeStationKey??b.sourceId??'')?.[1]??
@@ -223,7 +237,14 @@
                 }
                 continue;
             }
-            if(mappedOnlyBridge(bridge))continue;
+            if(mappedOnlyBridge(bridge)){
+                for(const p of reviewedGanterStations(bridge)){
+                    if(center&&distance(p,center)>RADIUS+100)continue;
+                    if(!result.some(q=>distance(p,q)<2))result.push(p);
+                    if(result.length>=budget)return result;
+                }
+                continue;
+            }
             if(Array.isArray(bridge.nativeStations)){
                 for(const p of bridge.nativeStations){
                     if(center&&distance(p,center)>RADIUS+100)continue;
@@ -412,6 +433,7 @@
         let supportEpoch=-1,supports=[],cache=null,pending=null,pendingCenter=null,lastCenter=null,lastRefreshAt=-Infinity;
         let lastFrameAt=-Infinity,error=null,retryAt=-Infinity,credited=false;
         let remoteFailures=0,remoteError=null,offlineArea=null;
+        let admission={candidates:0,rejected:{},reviewed:[]};
         function remoteFailure(err){remoteError=String(err?.message??err).slice(0,160);
             retryAt=now()+Math.min(300000,30000*2**Math.min(remoteFailures++,4));}
         let mapFocus=null;
@@ -441,7 +463,7 @@
         }
         const status=()=>({enabled:enabled&&!disposed,count:supports.length,pending:!!pending,
             sourceCount:sourceSets.size,mappedCount:supports.filter(p=>p.mapped).length,
-            quality:'simulation-only',error,remoteError,remoteFailures,offlineIndex:offlineIndex?.status?.()??null,offlineArea,remoteRetryAt:Number.isFinite(retryAt)?retryAt:null,supports:supports.map(p=>({...p}))});
+            quality:'simulation-only',admission:JSON.parse(JSON.stringify(admission)),error,remoteError,remoteFailures,offlineIndex:offlineIndex?.status?.()??null,offlineArea,remoteRetryAt:Number.isFinite(retryAt)?retryAt:null,supports:supports.map(p=>({...p}))});
         const audit=[];
         const idHash=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16).padStart(8,'0');};
         function auditEvent(id,reason){if(!metrics)return;audit.push(`${idHash(id)}:${reason}`);if(audit.length>6)audit.shift();}
@@ -710,6 +732,20 @@
                 // against the selected native tileset. Re-picking every pier's
                 // three neighbours would repeat up to 384 GPU passes in quality.
                 if(p.profileMethod==='loaded-native-road'&&finite(p.deckMetersWgs84)){publish(i);continue;}
+                if(p.reviewedStation){
+                    // Only exact UUID hits in the corrected native tileset. Do not
+                    // use sampleHeightMostDetailed or interpolated source heights.
+                    if(!isNavigationActive()&&selected?.fpvVerticalExperiment?.provider==='swissStructures'&&selected.fpvVerticalExperiment.scope==='swiss-grid-experiment'&&finite(ground[i])){
+                        for(const q of p.probes){
+                            await yieldBatch(signal);signal.throwIfAborted?.();
+                            if(generation!==deckEpoch||getDeckTileset?.()!==selected)throw Error('Bridge deck changed during sampling');
+                            const hit=globalThis.FPVVerticalReference?.probeStreamedSurface(C,scene,selected,{...q,featureProperty:'UUID',featureId:p.expectedUuid});
+                            groups[i].push(hit?.status==='observed'?hit.renderedEllipsoidHeightM:null);
+                        }
+                    }
+                    if(plausibleDeck(p,groups[i],ground[i]))publish(i);
+                    continue;
+                }
                 if(!finite(ground[i])||ground[i]< -500||ground[i]>9000){if(metrics)metrics.deckInvalidGround++;continue;}
                 const key=deckKey(p,ground[i]),stableKey=flightDeckKey(p),hit=deckCache.get(key);
                 const confirmed=confirmedDecks.get(stableKey);
@@ -814,7 +850,7 @@
             const missing=[];
             for(let i=0;i<candidates.length;i++){
                 const p=candidates[i],base=ground[i];
-                if(!suspectIndices.has(i)&&finite(base)&&base>=-500&&base<=9000&&!finite(p.deckMetersWgs84)&&
+                if(!p.reviewedStation&&!suspectIndices.has(i)&&finite(base)&&base>=-500&&base<=9000&&!finite(p.deckMetersWgs84)&&
                     !finite(p.heightMeters)&&!plausibleDeck(p,groups[i],base)){
                     // A resident pick can return the terrain instead of the
                     // unloaded bridge. Finite values alone do not validate a deck.
@@ -953,7 +989,7 @@
                     if(discoveryV2&&sessionReuse&&supportEpoch===deckEpoch&&getDeckTileset?.()===deckTileset){
                         const mappedOnly=[...local.bridges,...(cache&&distance(center,cache.center)<250?cache.data.bridges:[])].filter(mappedOnlyBridge);
                         const reused=retainedPool().filter(p=>{const record=validatedSupports.get(p.id);return usableRecord(record)&&retainInArea(p,center)&&
-                            !(!p.mapped&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));});
+                            !(!p.mapped&&!record.candidate.reviewedStation&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));});
                         const existing=new Set(supports.map(p=>p.id)),admitted=reused.sort((a,b)=>priority(a)-priority(b)).slice(0,BUDGETS[profile]);
                         if(admitted.some(p=>!existing.has(p.id))){if(metrics)metrics.sessionReadmitted+=admitted.filter(p=>!existing.has(p.id)).length;
                             draw(admitted,'session-revisit');}
@@ -989,6 +1025,7 @@
                     // Keep the existing admission budget but resolve nearby
                     // supports first; retain the previous primitive until done.
                     candidates.sort((a,b)=>priority(a)-priority(b));
+                    admission={candidates:candidates.length,rejected:{},reviewed:candidates.filter(p=>p.reviewedStation).map(p=>({id:p.id,chainageM:p.chainageM,status:'pending'}))};
                     const mappedOnly=[...local.bridges,...remote.bridges].filter(mappedOnlyBridge);
                     if(!candidates.length){
                         // An empty native scan is not evidence that a previously
@@ -998,7 +1035,7 @@
                         const selectedNow=getDeckTileset?.();
                         const retained=reuseFlightDeck&&supportEpoch===deckEpoch&&selectedNow===deckTileset?
                             retainedPool().filter(p=>{const record=validatedSupports.get(p.id);return usableRecord(record)&&retainInArea(p,center)&&
-                                !(!p.mapped&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));}):[];
+                                !(!p.mapped&&!record.candidate.reviewedStation&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));}):[];
                         if(retained.length){if(metrics)metrics.retainedSupports+=retained.length;draw(retained.sort((a,b)=>priority(a)-priority(b)).slice(0,BUDGETS[profile]),'refresh-admission');}
                         else draw([],'outside-search-area');
                         if(metrics)metrics.refreshCompleted++;return status();
@@ -1014,10 +1051,13 @@
                     const selected=getDeckTileset?.();
                     if(selected!==deckTileset){deckTileset=selected;invalidateDeckCache(false);}
                     const progressEpoch=deckEpoch;samplingEpoch=progressEpoch;
+                    const rejectionByCandidate=new Map();
                     const makeSupport=(i,heights)=>{
                         const p=candidates[i],base=ground?.[i];
-                        if(!finite(base)||base< -500||base>9000)return null;
+                        const reject=reason=>{const previous=rejectionByCandidate.get(p.id);if(previous!==reason){if(previous)admission.rejected[previous]--;admission.rejected[reason]=(admission.rejected[reason]??0)+1;rejectionByCandidate.set(p.id,reason);}const row=admission.reviewed.find(r=>r.id===p.id);if(row)row.status=reason;return null;};
+                        if(!finite(base)||base< -500||base>9000)return reject('invalid-ground');
                         const coherent=plausibleDeck(p,heights,base);
+                        if(p.reviewedStation&&!coherent)return reject('uuid-deck-unconfirmed');
                         let deck=coherent&&heights[1]-base>=2.5?heights[1]:null;
                         let heightMethod='loaded-deck';
                         if(!finite(deck)&&finite(p.deckMetersWgs84)){
@@ -1028,11 +1068,13 @@
                             deck=base+p.heightMeters;heightMethod='mapped-height-estimate';
                         }
                         const gap=deck-base;
-                        if(!finite(deck)||gap<2.5||gap>150)return null;
+                        if(!finite(deck)||gap<2.5||gap>150)return reject(!finite(deck)?'deck-unavailable':'clearance-outside-budget');
+                        const previousRejection=rejectionByCandidate.get(p.id);if(previousRejection){admission.rejected[previousRejection]--;rejectionByCandidate.delete(p.id);}
+                        const reviewedRow=admission.reviewed.find(r=>r.id===p.id);if(reviewedRow)reviewedRow.status='accepted';
                         let support={id:p.id,sourceId:p.sourceId,source:p.source||'OpenStreetMap',
                             sourceSetId:p.sourceSetId,sourceFeatureId:p.sourceFeatureId,
                             positionSourceSetId:p.positionSourceSetId,positionFeatureId:p.positionFeatureId,
-                            positionSource:p.positionSource||p.source||'OpenStreetMap',axisSourceId:p.axisSourceId,bridgeType:p.bridgeType,mapped:!!p.mapped,heightMethod,
+                            positionSource:p.positionSource||p.source||'OpenStreetMap',axisSourceId:p.axisSourceId,bridgeType:p.bridgeType,mapped:!!p.mapped,heightMethod:p.reviewedStation?'uuid-matched-deck':heightMethod,reviewedStation:p.reviewedStation===true,
                             longitude:p.longitude,latitude:p.latitude,bottom:base-.3,top:deck-.1,
                             radius:p.radius||(gap>45?1:.7),quality:'simulation-only'};
                         // Record only newly validated source-backed geometry.
@@ -1089,7 +1131,7 @@
                         const record=validatedSupports.get(p.id);
                         return usableRecord(record)&&retainInArea(p,center)&&
                             !samePosition(candidateKeys.get(p.id)||{},p)&&
-                            !(!p.mapped&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));
+                            !(!p.mapped&&!record.candidate.reviewedStation&&onMappedOnlySpan(p,record.candidate.probes[0],record.candidate.probes[2],mappedOnly));
                     }):[];
                     const previous=supportEpoch===progressEpoch?retainedPool().filter(p=>{
                         const candidate=candidateKeys.get(p.id);
@@ -1263,5 +1305,5 @@
             dispose(){if(disposed)return;disposed=true;enabled=false;++revision;controller?.abort();pending=null;
                 removeFrame?.();clear();cache=null;groundCache.clear();invalidateDeckCache();deckTileset=null;metrics=null;sourceSets.clear();disposeDiscovery();}};
     }
-    return {create,parseBridges,parseBridgeData,parseSourceFeatures,stations,BUDGETS};
+    return {create,parseBridges,parseBridgeData,parseSourceFeatures,stations,reviewedGanterStations,BUDGETS};
 });

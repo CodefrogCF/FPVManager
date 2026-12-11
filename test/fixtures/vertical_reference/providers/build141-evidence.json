@@ -1,0 +1,12 @@
+{
+  "productionApproved": false,
+  "files": {
+    "swiss-structures-build140-20261211.json": "2117282f264e2dab9635884a1cd653c398bfbb507271d6f3f93a4d4452e57e58",
+    "ganter-offline-axis-20261212.json": "b271824668c3ffd9ba655b64328c620afab4f2785e5c5d35de7cf2e5fdf6d9b7"
+  },
+  "sourceNotes": {
+    "swiss-structures-build140-20261211.json": "Original build 140 browser observation supplied by user",
+    "ganter-offline-axis-20261212.json": "Curated exact OSM axis coordinates supplied in browser console; not surveyed geometry"
+  },
+  "osmAttribution": "\u00a9 OpenStreetMap contributors, ODbL 1.0; https://www.openstreetmap.org/copyright"
+}

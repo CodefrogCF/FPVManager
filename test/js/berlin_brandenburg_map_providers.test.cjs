@@ -127,3 +127,16 @@ test('WMTS linked matrix aliases are accepted only with explicit EPSG 3857 CRS',
     assert.equal(P.parseSatelliteCapabilities(doc).levels.get(8).matrixId,'GoogleMapsCompatible:8');
     crs.textContent='urn:ogc:def:crs:EPSG::2056';assert.throws(()=>P.parseSatelliteCapabilities(doc),/matrix set unavailable/);
 });
+
+test('advertised same-layer REST WMTS format/style can replace incompatible fixed JPEG template; untrusted host cannot',()=>{
+    const n=(localName,textContent='',children=[],attrs={})=>({localName,textContent,children,getAttribute:key=>attrs[key]??null});
+    const matrix=n('TileMatrix','',[n('Identifier','GoogleMapsCompatible:8'),n('MatrixWidth','256'),n('MatrixHeight','256')]);
+    const resource=n('ResourceURL','',[],{resourceType:'tile',format:'image/png',template:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/{Style}/{Time}/{TileMatrixSet}/{TileMatrix}/{TileCol}/{TileRow}.png'});
+    const layer=n('Layer','',[n('Identifier','ch.swisstopo.swissimage'),n('Format','image/png'),n('Style','',[n('Identifier','standard')],{isDefault:'true'}),n('Dimension','',[n('Identifier','Time'),n('Default','current')]),n('TileMatrixSetLink','',[n('TileMatrixSet','GoogleMapsCompatible')]),resource]);
+    const doc={documentElement:n('Capabilities','',[n('Contents','',[layer,n('TileMatrixSet','',[n('Identifier','GoogleMapsCompatible'),n('SupportedCRS','urn:ogc:def:crs:EPSG::3857'),matrix])])])};
+    const meta=P.parseSatelliteCapabilities(doc);assert.equal(meta.xyzCompatible,false);assert.equal(meta.xyzChecks.jpeg,false);assert.equal(meta.chosenStyle,'standard');assert.equal(meta.restFormat,'image/png');
+    assert.equal(meta.restTemplate,'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/standard/current/GoogleMapsCompatible/{wmtsMatrix}/{x}/{y}.png');
+    assert.equal(P.satelliteTileRoute(meta,133,88,8),'metadata-wmts');assert.equal(P.satelliteTileRoute(meta,133,88,9),'metadata-level-wms');
+    const old=resource.getAttribute;resource.getAttribute=k=>k==='template'?'https://example.test/ch.swisstopo.swissimage/{TileMatrix}/{TileCol}/{TileRow}.png':old(k);
+    assert.equal(P.parseSatelliteCapabilities(doc).restTemplate,null);
+});

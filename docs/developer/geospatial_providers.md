@@ -522,3 +522,71 @@ capabilities are unavailable. These geographic bounds are an engineering
 fallback, not the exact official product extent. `outsideCoverage` counts
 locally returned transparent tiles. Real capabilities and edge imagery need
 live verification.
+
+### Infrastructure mesh fallback (+141, experimental)
+
+Build 140's live 20260520 swissTLM3D manifest contains 2,463 accepted content
+headers and 570 `affine-budget` skips (3,033 content headers). Build 141 may
+keep those rejected b3dm content references as deferred mesh candidates. The
+viewer-specific Cesium 1.145 content factory intercepts the selected candidate
+before the native importer. It verifies the accumulated source ECEF matrix,
+actual Cesium up/forward axes, source region, b3dm feature table/RTC_CENTER,
+static embedded glTF 2.0 layout, vertex/index counts, and finite coordinates.
+The correction is evaluated at each vertex with the existing Swiss surface
+grid. The original batch table, feature IDs, index buffers, materials and
+unmodified attributes remain intact; new float32 position/normal/tangent
+accessors are appended. Node transforms are retained. A conservative bound
+uses the maximum grid sample gradients, lower Swiss geographic metric factors,
+triangle diameter and position encoding error. Limits: 16 MiB tile, 100k
+vertices, 200k triangles, 100 m maximum edge, 2 cm encoding and 10 cm combined
+chord bound. A margin around the declared content region must be covered by the
+grid. Work is serialized per experiment with cooperative yields; no eager
+nationwide mesh download. Unsupported encodings (including Draco, meshopt,
+quantization, instancing, external textures), changed transforms, oversized
+triangles or missing content remain incomplete; no raw fallback. This is not
+an independent qualification of the source datum or a proof of actual surveyed
+feature accuracy. Source editions other than 20260520 do not enter this fallback.
+
+`meshCandidates` counts deferred header jobs, `meshAccepted` counts unique
+successfully passed native factory calls, `meshFailed` counts rejected jobs,
+`meshAttempts` counts attempts (including reloads), and `meshErrors` lists the
+first 64 failures. `skipped` remains the count of header approximation skips;
+`quarantined` includes pending and rejected mesh jobs and falls on successful
+conversion. This does not prove the mesh is still resident, visible, or that RF
+has complete collision coverage. Source-region checks retain conservative
+unknown coverage for pending/failed regions. Native rendering, picking and
+existing geometry queries receive the same corrected content bytes. Further
+real browser, vertex format, collision and performance acceptance is required.
+
+Capture `FPVManager.streamedVerticalObservation('structures')` after loading;
+`skippedSamples` now records the raw source transform. Individual content can be
+replayed in a local ignored qualification directory using the exact same kernel:
+
+```powershell
+node tool/data/correct_swiss_structure_mesh.cjs --header qualification/structures.json --sample 0 --download --up-axis Y --output qualification/corrected-0.b3dm --report qualification/mesh-report-0.json
+```
+
+For an already downloaded tile replace `--download` with `--input path.b3dm`.
+The up axis must be checked against the actual root tileset. Source URL is
+restricted to the known official edition; the grid, source and output hashes
+are recorded. These files are diagnostic candidates, not release assets.
+
+Ganter bridge: the recorded OSM way 8115449 is `cable-stayed` and has no mapped
+piers. Generic inferred piers remain forbidden for this type. An explicitly
+scoped reference uses published south-to-north span lengths 35, 50, 80, 127,
+174, 127, 50, 35 m (total 678 m):
+https://www.heinze.de/architekturobjekt/ganterbruecke-wallis-schweiz/12704270/.
+Require the matching full way, endpoint and length checks; scale station
+chainage to the OSM polyline (approximate positions, not surveyed pier
+coordinates). Require three coherent, UUID-matched native deck samples in the
+corrected idle viewer, valid terrain and clearance before creating each
+simulation-only support. Generic support rules for other cable-stayed, arch or
+suspension bridges are unchanged. Radius estimates and cylinders do not
+reproduce the original engineering structure. `supports.admission` exposes
+candidate counts and rejection reasons, including the seven reviewed stations.
+
+SWISSIMAGE reports actual advertised formats/styles, matrix set and individual
+fixed XYZ compatibility checks. If compatible fixed JPEG routing is unavailable,
+a same-layer HTTPS REST tile template with supported advertised format, style,
+current time and Web Mercator matrix identifiers can be used; unknown URLs or
+unavailable formats retain the WMS fallback and coverage guard.

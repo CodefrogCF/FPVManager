@@ -899,3 +899,20 @@ partitioned path measures initial construction before deferred fragments load;
 the unpartitioned path constructs the entire tree. This benchmark is not a
 live city render, device FPS, GPU allocation or maximum memory measurement.
 Large eager trees are deliberately not the runtime default.
+
+### Stationary urban churn and mesh fallback (+141)
+
+Build 140's second Zurich idle series settles after about 10 s (no further
+load/unload or selection changes for the remaining samples). High occupancy or
+normal initial loading alone is not evidence of ongoing tile thrashing. The
+existing experimental desktop cache starts at the previous nominal budgets. A
+further growth path up to 256 MiB for balanced/quality buildings requires >=8
+GiB reported device memory, stationary camera orientation/position, >=90% cache
+occupancy and both loading and unloading at >=2 events/s for three checks.
+No automatic growth beyond the old cap on mobile, unknown memory, or while
+navigating. Normal SSE-triggered nominal growth remains. The additional cache
+is experimental; actual GPU/CPU memory headroom and frame times are not proven
+by the reported device-memory estimate. Measure with
+`await FPVManager.measureSceneStability()` and copy the returned data separately
+in DevTools. The b3dm fallback is CPU bounded and cooperatively yielded; real
+browser frame-time and RF/collision acceptance remain open.

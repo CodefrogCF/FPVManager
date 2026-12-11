@@ -2,6 +2,14 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Infrastructure mesh correction and urban stability preview (+141)
+
+- Defer eligible 20260520 swissTLM3D affine-budget b3dm content to a viewer-scoped, bounded vertex correction before native Cesium import. Preserve feature/batch data, transforms and indices; correct positions/normals/tangents, verify source bounds and conservative chord error; keep pending/failed or unsupported content quarantined. Add offline single-content replay CLI and mesh diagnostics. Not a production provider approval.
+- Use seven documented Ganter bridge span stations for the exact observed OSM axis and native UUID, admitting simulation-only supports only after three coherent UUID-matched deck samples. Preserve generic structural exclusions and mapped support priority, expose candidate rejection details.
+- Extend experimental desktop building cache growth for sustained stationary load/unload churn at high occupancy on devices reporting >=8 GiB RAM, capped at 256 MiB. Keep existing nominal and mobile budgets. Add compact timed scene sampling and non-null lightweight bridge diagnostic status.
+- Expose actual WMTS capabilities format/style/time compatibility checks; permit same-layer advertised current REST WMTS templates with conservative host, matrix and format checks, retaining WMS and geographic coverage safeguards.
+- Preserve original bridge/tunnel indexes and Swiss qualification grid; add build 140 infrastructure and Ganter OSM evidence and regression tests. Real native mesh, bridge, urban rendering, RF, mobile and production acceptance remain pending.
+
 ### Infrastructure completion and scene stability preview (+140)
 
 - Extend the explicit nationwide swissTLM3D experiment to certified affine corrections for geographic content up to 60 km, with bounded cell work and the existing 10 cm displacement approximation limit. Quarantine rejected content without deleting valid descendant headers; unsupported manifests fail the experimental infrastructure load instead of publishing raw geometry. Recorded infrastructure header evidence: 47 of 64 prior skips corrected, 17 quarantined; not a full provider or mesh qualification.

@@ -94,6 +94,9 @@
             const root={...node};delete root.transform;
             const uri=makeUrl({...template,root});
             const proxy={...node,content:{uri}};delete proxy.contents;delete proxy.children;
+            // The synthetic JSON proxy is not the b3dm content. Only the
+            // deferred root retains the vertex-correction marker.
+            if(proxy.extras?.fpvStructureMeshCorrection===true){proxy.extras={...proxy.extras};delete proxy.extras.fpvStructureMeshCorrection;if(!Object.keys(proxy.extras).length)delete proxy.extras;}
             sizes.set(proxy,1);return proxy;
         }
         for(let i=nodes.length-1;i>=0;i--){
@@ -148,6 +151,8 @@
         let registry=registries.get(factory);
         if(!registry){
             const external=factory.externalTileset,getUrl=resourcePrototype.getUrlComponent;
+            const binaryFactories=new Map(Object.entries(factory).filter(([name,fn])=>name!=='externalTileset'&&typeof fn==='function'));
+            const meshWrappers=new Map();
             const fetchBuffer=resourcePrototype.fetchArrayBuffer;
             const owners=new WeakMap(),localFragments=new Map(),queue=[];
             const encoder=new TextEncoder(),prefix='fpv-scene-fragment://local/';
@@ -227,30 +232,51 @@
             async function slicedExternal(tileset,tile,resource,json){
                 const owner=owners.get(tileset);
                 if(!owner)return external(tileset,tile,resource,json);
+                if(tile?._header?.extras?.fpvStructureMeshCorrection===true)throw Error('Expected qualified b3dm, received external tileset');
                 const signal=owner.abort.signal,result=await prepare(owner,resource,json,tile.computedTransform);
                 return enqueue(()=>{
                     expandedBounds+=encloseTileAncestors(tile,result.root?.boundingVolume?.region);
                     return external(tileset,tile,resource,result);
                 },signal);
             }
+            for(const [kind,original] of binaryFactories){
+                meshWrappers.set(kind,function(tileset,tile,resource,buffer,offset=0,...rest){
+                    const owner=owners.get(tileset);
+                    if(tile?._header?.extras?.fpvStructureMeshCorrection!==true)return original.apply(this,arguments);
+                    if(!owner)throw Error('Missing owner for corrected structures content');
+                    if(!owner.prepareMesh||kind!=='b3dm'){const error=Error('Unqualified structure mesh content format');owner.finishMesh?.(resource,null,error);throw error;}
+                    const signal=owner.abort.signal,upAxis=tileset._modelUpAxis===C.Axis?.Y?'Y':tileset._modelUpAxis===C.Axis?.Z?'Z':null;
+                    if(!upAxis||tileset._modelForwardAxis!==C.Axis?.X){const error=Error('Unsupported Cesium mesh axis');owner.finishMesh?.(resource,null,error);throw error;}
+                    const context=this;
+                    return Promise.resolve().then(()=>owner.prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis})).then(async result=>{
+                        if(!result?.buffer)throw Error('Missing qualified mesh correction');signal.throwIfAborted();
+                        try{
+                            const content=await original.call(context,tileset,tile,resource,result.buffer,0,...rest);
+                            signal.throwIfAborted();owner.finishMesh?.(resource,result,null);return content;
+                        }catch(error){if(!signal.aborted)owner.finishMesh?.(resource,null,error);throw error;}
+                    });
+                });
+            }
             registry={
                 acquire(){if(references++===0){factory.externalTileset=slicedExternal;resourcePrototype.getUrlComponent=urlComponent;
-                    resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;}},
+                    resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;
+                    for(const [kind,fn] of meshWrappers)factory[kind]=fn;}},
                 release(){if(--references===0){
                     if(factory.externalTileset===slicedExternal)factory.externalTileset=external;
                     if(resourcePrototype.getUrlComponent===urlComponent)resourcePrototype.getUrlComponent=getUrl;
                     if(resourcePrototype.fetchArrayBuffer===fetchArrayBuffer)resourcePrototype.fetchArrayBuffer=fetchBuffer;
+                    for(const [kind,fn] of meshWrappers)if(factory[kind]===fn)factory[kind]=binaryFactories.get(kind);
                 }},
                 owners,releaseOwner:release,prepare,
-                status:()=>({supported:true,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
+                status:()=>({supported:true,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
             };
             registries.set(factory,registry);
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,finishMesh=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,finishMesh};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);

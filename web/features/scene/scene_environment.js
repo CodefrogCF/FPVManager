@@ -165,7 +165,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,now=()=>Date.now()}={}){
+        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -207,8 +207,8 @@
             const tuning=benchmarkStructureTuning;
             const stable=stableSceneRendering&&!mobile&&!tuning&&(urls[key]??sources[key])===sources[key],extra=stableBudgets[mode];
             const sse=adaptiveSse??tuning?.sse??defaultSse,cache=tuning?.cacheMiB??defaultCache,overflow=tuning?4:defaultOverflow;
-            const cap=extra[structures?2:trees?1:0],baseline=structures?cache:b[trees?3:2];
-            const stableCache=Math.min(cap,Math.max(baseline,Math.ceil(cap/2),layers[key].adaptiveCacheMiB??0));
+            const cap=key==='buildings'&&stable&&!navigating&&['balanced','quality'].includes(mode)?256:extra[structures?2:trees?1:0],baseline=structures?cache:b[trees?3:2];
+            const stableCache=Math.min(cap,Math.max(baseline,Math.ceil(extra[structures?2:trees?1:0]/2),layers[key].adaptiveCacheMiB??0));
             return {show:false,maximumScreenSpaceError:structures?sse:b[trees?1:0],cacheBytes:(stable?stableCache:baseline)*mb,
                 maximumCacheOverflowBytes:(stable?extra[3]:structures?overflow:b[4])*mb,shadows:C.ShadowMode.DISABLED,
                 ...(structures?{dynamicScreenSpaceError:true,dynamicScreenSpaceErrorFactor:24,
@@ -361,9 +361,21 @@
             lastBudgetCheck=now();const mode=navigating?'navigation':profile,mb=1024*1024;
             for(const [key,l] of Object.entries(layers)){
                 const t=l.tileset;if(!t?.show||(urls[key]??sources[key])!==sources[key])continue;
-                const cap=stableBudgets[mode][key==='structures'?2:key==='vegetation'?1:0];
+                const nominalCap=stableBudgets[mode][key==='structures'?2:key==='vegetation'?1:0];
+                const camera=viewer.camera.positionCartographic;
+                const point=[camera.longitude,camera.latitude,camera.height,viewer.camera.heading,viewer.camera.pitch,viewer.camera.roll];
+                const previous=l.budgetSample,loads=l.residency?.loads??0,unloads=l.residency?.unloads??0;
+                const stationary=!!previous&&point.every((v,i)=>Number.isFinite(v)&&Number.isFinite(previous.point[i])&&Math.abs(v-previous.point[i])< (i===2?.5:1e-7));
+                l.budgetSample={point,loads,unloads,at:lastBudgetCheck};
+                const dt=previous?Math.max(1,(lastBudgetCheck-previous.at)/1000):1;
+                const churn=stationary&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
+                const occupancy=(t.totalMemoryUsageInBytes??0)/Math.max(1,t.cacheBytes);
+                const headroom=Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB>=8;
+                const urbanPressure=key==='buildings'&&!navigating&&['balanced','quality'].includes(mode)&&headroom&&churn&&occupancy>=.9;
+                l.churnPressure=urbanPressure?(l.churnPressure??0)+1:0;
+                const cap=l.churnPressure>=3?256:Math.max(nominalCap,l.adaptiveCacheMiB??0);
                 const pressure=Number.isFinite(t.memoryAdjustedScreenSpaceError)&&t.memoryAdjustedScreenSpaceError>t.maximumScreenSpaceError*1.15;
-                l.cachePressure=pressure?(l.cachePressure??0)+1:0;
+                l.cachePressure=pressure||urbanPressure?(l.cachePressure??0)+1:0;
                 if(l.cachePressure>=3&&t.cacheBytes/mb<cap){
                     l.adaptiveCacheMiB=Math.min(cap,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;
                     // Growing only the cache does not change source identity or abort native bridge discovery.
@@ -383,7 +395,7 @@
         function release(l){
             if(l===layers.structures){bridgeSupports?.setEnabled?.(false);bridgeSupports?.invalidateSource?.();}
             clearTimer(l.timer);l.timer=null;
-            l.revision++;l.pending=null;for(const remove of l.removers)remove();l.removers=[];
+            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;for(const remove of l.removers)remove();l.removers=[];
             l.releaseVegetationModels?.();l.releaseVegetationModels=null;l.usesForestComposition=false;
             if(l.tileset){
                 if(l.detailShader&&l.tileset.customShader===l.detailShader)l.tileset.customShader=undefined;
@@ -411,12 +423,12 @@
                     if(!tileLoader.status?.().supported)throw Error('Unsupported scene loader for vertical datum experiment');
                     const grid=await loadBuildingHeightGrid();
                     const create=({vegetation:Vertical.createVegetationExperiment,buildings:Vertical.createBuildingExperiment,structures:Vertical.createStructuresExperiment})[key];
-                    experiment=create(C,grid,{nationwide:nationwideDatumExperiment});
+                    experiment=create(C,grid,{nationwide:nationwideDatumExperiment,meshCorrection:key==='structures'&&tileLoader.status?.().meshCorrectionSupported===true});
                 }
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64}),
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,finishMesh:experiment?.finishMesh}),
                 replaceTrees&&forestComposition?.load(),
             ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}
@@ -627,7 +639,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.budgetSample=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -674,7 +686,7 @@
                     sceneTileLoading:diagnostics?tileLoader.status?.()??null:null,
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
-            sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,...tileLoader.ownerStats?.(t)}];}))};},
+            sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
             verticalObservation(key){return Vertical?.tilesetObservation(C,layers[key]?.tileset)??null;},
             probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
             observeVerticalSurface(key,control,options){return Vertical.observeStreamedSurface(C,scene,layers[key]?.tileset,control,options);},

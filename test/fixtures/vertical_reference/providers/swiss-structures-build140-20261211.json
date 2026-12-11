@@ -1,0 +1,984 @@
+{
+  "reference": {
+    "id": "swissStructures",
+    "horizontal": "3D Tiles",
+    "reference": "unverified",
+    "status": "unqualified"
+  },
+  "visible": true,
+  "boundingSphere": {
+    "ecef": [
+      4327579.957555815,
+      625489.3767465634,
+      4628840.611685793
+    ],
+    "radiusM": 208846.4017869773,
+    "centerEllipsoidHeightM": 713.6785717566062
+  },
+  "rootTransform": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "modelMatrix": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "qualification": "experimental-national-mixed",
+  "correctionApplied": true,
+  "experiment": {
+    "provider": "swissStructures",
+    "scope": "swiss-grid-experiment",
+    "bounds": [
+      5.85,
+      45.75,
+      10.5,
+      47.85
+    ],
+    "corrected": 2463,
+    "skipped": 570,
+    "external": 1,
+    "manifests": 2,
+    "sourceVersions": [
+      "unversioned",
+      "20260520"
+    ],
+    "skipReasons": {
+      "affine-budget": 570
+    },
+    "skippedSamples": [
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/0/2",
+        "uri": "4/1/1.b3dm",
+        "region": [
+          0.10808321592412944,
+          0.8063095161137321,
+          0.11949976889926342,
+          0.8071774438339435,
+          371.9020080566406,
+          1417.8450927734375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/0/0",
+        "uri": "5/4/0.b3dm",
+        "region": [
+          0.12105031894946977,
+          0.8034111496926787,
+          0.12262948668473812,
+          0.8040655498291274,
+          1048.3260498046875,
+          1999.179931640625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/0/0/1",
+        "uri": "6/8/1.b3dm",
+        "region": [
+          0.12039414816021111,
+          0.803847585638144,
+          0.12158373189569388,
+          0.8040364926564126,
+          1031.135009765625,
+          2228.131103515625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/0/2",
+        "uri": "5/5/1.b3dm",
+        "region": [
+          0.1230514376656493,
+          0.8041714359499079,
+          0.12381512964634903,
+          0.8049456890424513,
+          453.98101806640625,
+          821.5630493164062
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/0/2/0",
+        "uri": "6/10/2.b3dm",
+        "region": [
+          0.12278660820452453,
+          0.8041122755530002,
+          0.12331520502356662,
+          0.8045356327899494,
+          480.81402587890625,
+          906.4410400390625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/0/3",
+        "uri": "5/4/1.b3dm",
+        "region": [
+          0.12132397926141136,
+          0.8040798771845757,
+          0.12274052413980259,
+          0.8049208187811622,
+          659.8180541992188,
+          2088.9169921875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/0/0",
+        "uri": "6/12/0.b3dm",
+        "region": [
+          0.12390968676988645,
+          0.8008832927237484,
+          0.12459713511468423,
+          0.8023480247141515,
+          1340.80908203125,
+          2457.30322265625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/0/1",
+        "uri": "6/13/0.b3dm",
+        "region": [
+          0.12469160503959441,
+          0.8005646050345234,
+          0.12563308285389557,
+          0.8024934003237515,
+          1732.18212890625,
+          2449.22412109375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/0/2",
+        "uri": "6/13/1.b3dm",
+        "region": [
+          0.1248032621983641,
+          0.8025091908421577,
+          0.1256149797321828,
+          0.8033787961657382,
+          1073.998046875,
+          2049.336181640625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/0/3",
+        "uri": "6/12/1.b3dm",
+        "region": [
+          0.12397423199680603,
+          0.8025232074667167,
+          0.12476732891064683,
+          0.8035252826092985,
+          849.719970703125,
+          2200.14111328125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/1",
+        "uri": "5/7/0.b3dm",
+        "region": [
+          0.12567986650850935,
+          0.8014950289816191,
+          0.12736386448655831,
+          0.8035536505532292,
+          1333.861083984375,
+          2369.858154296875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/1/0",
+        "uri": "6/14/0.b3dm",
+        "region": [
+          0.12564391093318802,
+          0.8011151942020822,
+          0.12628313053720966,
+          0.8024153296601568,
+          1391.026123046875,
+          2245.697998046875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/2",
+        "uri": "5/7/1.b3dm",
+        "region": [
+          0.1255981395152714,
+          0.8036098085439972,
+          0.1262149552958196,
+          0.8042991933313905,
+          814.5549926757812,
+          1655.1170654296875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/2/0",
+        "uri": "6/15/2.b3dm",
+        "region": [
+          0.12626235914262468,
+          0.8038290765054315,
+          0.12742591995339447,
+          0.8043296101400409,
+          879.719970703125,
+          2917.51318359375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/2/0/0",
+        "uri": "7/31/4.b3dm",
+        "region": [
+          0.12666960962506937,
+          0.8035823069391329,
+          0.12698111117486546,
+          0.8038917128769374,
+          1045.2720947265625,
+          1327.7451171875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/3",
+        "uri": "5/6/1.b3dm",
+        "region": [
+          0.12396065959718847,
+          0.803570115604249,
+          0.12563213433527634,
+          0.8048850702187463,
+          457.34503173828125,
+          2164.503173828125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/1/3/0",
+        "uri": "6/13/2.b3dm",
+        "region": [
+          0.1247909510967811,
+          0.8036127481088716,
+          0.12561787909369473,
+          0.8041309452863835,
+          737.989013671875,
+          2237.3330078125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/2/0",
+        "uri": "5/6/2.b3dm",
+        "region": [
+          0.12397325454836816,
+          0.8050128323018885,
+          0.1257388188877831,
+          0.8058115206639238,
+          457.6710205078125,
+          739.4490356445312
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/2/2",
+        "uri": "5/7/3.b3dm",
+        "region": [
+          0.12580453643113346,
+          0.8056731964554418,
+          0.12739416023168793,
+          0.8071659191200533,
+          472.5140075683594,
+          2206.958984375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/2/2/0",
+        "uri": "6/14/6.b3dm",
+        "region": [
+          0.12579102573203135,
+          0.8058902197712804,
+          0.12649798150633704,
+          0.8062114934085293,
+          471.2950134277344,
+          498.0870361328125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/2/3",
+        "uri": "5/6/3.b3dm",
+        "region": [
+          0.12519699870371495,
+          0.8058334634059553,
+          0.12570731735230944,
+          0.8063195293142841,
+          465.73101806640625,
+          1082.3880615234375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/2/3/0",
+        "uri": "6/12/7.b3dm",
+        "region": [
+          0.12409524765192083,
+          0.8062794144622457,
+          0.12515665690390074,
+          0.8070460799406751,
+          1178.0140380859375,
+          2460.822998046875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/0",
+        "uri": "5/4/2.b3dm",
+        "region": [
+          0.1200556140298004,
+          0.8052066590357406,
+          0.12164043258946912,
+          0.8061814926416844,
+          868.833984375,
+          2028.6180419921875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/1/0",
+        "uri": "6/10/4.b3dm",
+        "region": [
+          0.12185600481773715,
+          0.8049339048466985,
+          0.12288616542622585,
+          0.8053286244665567,
+          449.16900634765625,
+          2201.510986328125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/1/1",
+        "uri": "6/11/4.b3dm",
+        "region": [
+          0.12289414062496669,
+          0.8049456420463087,
+          0.12393209182049889,
+          0.8053280992957137,
+          450.3380126953125,
+          477.1830139160156
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/1/3",
+        "uri": "6/10/5.b3dm",
+        "region": [
+          0.12176058493008153,
+          0.8053584388720533,
+          0.12287736036742823,
+          0.806149224051127,
+          446.9830322265625,
+          1612.9271240234375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/2",
+        "uri": "5/5/3.b3dm",
+        "region": [
+          0.12173729032896762,
+          0.8062444806934573,
+          0.12395863447415237,
+          0.8071978437497884,
+          405.0099792480469,
+          1592.426025390625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/2/0",
+        "uri": "6/11/6.b3dm",
+        "region": [
+          0.12236791971733431,
+          0.8061909857126586,
+          0.12329795005047742,
+          0.8066471116512017,
+          408.197021484375,
+          2147.869140625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/3/1",
+        "uri": "6/9/6.b3dm",
+        "region": [
+          0.12061300667643865,
+          0.8062983091699584,
+          0.12167745727759734,
+          0.8068041572735611,
+          714.2550048828125,
+          1524.8441162109375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/1/3/3/2",
+        "uri": "6/9/7.b3dm",
+        "region": [
+          0.12064863160974316,
+          0.8068343077363523,
+          0.12152173445958414,
+          0.8071935691333199,
+          413.9790344238281,
+          1039.1990966796875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/0",
+        "uri": "5/4/4.b3dm",
+        "region": [
+          0.1206274510891724,
+          0.8072024253632735,
+          0.1212082966423067,
+          0.8081911038038496,
+          379.9610290527344,
+          1307.239013671875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/0/1",
+        "uri": "6/8/9.b3dm",
+        "region": [
+          0.11955827036959603,
+          0.8076761810416988,
+          0.12056816802963838,
+          0.8082417653653146,
+          390.0990295410156,
+          1897.3641357421875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/1",
+        "uri": "5/5/4.b3dm",
+        "region": [
+          0.12123751222093046,
+          0.807201360100981,
+          0.12287081023309641,
+          0.8082110820659506,
+          389.4360046386719,
+          878.01904296875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/2",
+        "uri": "5/5/5.b3dm",
+        "region": [
+          0.12120731058462238,
+          0.8082630565993133,
+          0.12270522403944611,
+          0.8092351899447165,
+          390.4510192871094,
+          1918.18603515625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/3",
+        "uri": "5/4/5.b3dm",
+        "region": [
+          0.12044832588694325,
+          0.8082593964721939,
+          0.12116333077268839,
+          0.8093607714879217,
+          374.0130310058594,
+          815.9730224609375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/0/3/1",
+        "uri": "6/8/11.b3dm",
+        "region": [
+          0.11951827672279373,
+          0.80870632458364,
+          0.1204294340108553,
+          0.8093464250634443,
+          373.3440246582031,
+          1059.4930419921875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/1/1",
+        "uri": "5/7/4.b3dm",
+        "region": [
+          0.12447431376193549,
+          0.8078060289464293,
+          0.12588457131384698,
+          0.8082319492677634,
+          1421.7430419921875,
+          1895.8150634765625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/1/1/0/0/0",
+        "uri": "8/63/32.b3dm",
+        "region": [
+          0.12643301793597111,
+          0.8072644880508487,
+          0.12715394524590995,
+          0.8075366664939044,
+          1173.7750244140625,
+          1443.0999755859375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/1/3",
+        "uri": "5/6/5.b3dm",
+        "region": [
+          0.12288596893776496,
+          0.8089524579101952,
+          0.12440707802259013,
+          0.8093753406625346,
+          883.75,
+          1405.612060546875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/2/1/1",
+        "uri": "6/15/12.b3dm",
+        "region": [
+          0.1265280654520676,
+          0.8093841588498237,
+          0.12717375738265968,
+          0.8098001042524433,
+          1150.99609375,
+          1397.9970703125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/2/1/2",
+        "uri": "6/14/13.b3dm",
+        "region": [
+          0.12549589543536321,
+          0.8097896537606878,
+          0.12630076940844578,
+          0.8104326768597516,
+          1372.828125,
+          1921.60107421875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/3/1",
+        "uri": "5/5/6.b3dm",
+        "region": [
+          0.12131483560694868,
+          0.8094043013408175,
+          0.1228460147553395,
+          0.8103135903317088,
+          616.6849975585938,
+          1550.47509765625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/2/3/2",
+        "uri": "5/5/7.b3dm",
+        "region": [
+          0.12095455879742426,
+          0.81056344661788,
+          0.12274854039794751,
+          0.8111310467863465,
+          814.2560424804688,
+          1758.5631103515625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/3/0",
+        "uri": "4/0/2.b3dm",
+        "region": [
+          0.1070154652579049,
+          0.8072654997769249,
+          0.11003670224913947,
+          0.8095688601432508,
+          371.8590087890625,
+          509.8460388183594
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/3/2",
+        "uri": "4/1/3.b3dm",
+        "region": [
+          0.11021105621277279,
+          0.8095896689587901,
+          0.11951367592625098,
+          0.8111525381002448,
+          372.2190246582031,
+          480.25
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/0/3/3/3",
+        "uri": "5/0/7.b3dm",
+        "region": [
+          0.10616738087836818,
+          0.8102848497182521,
+          0.10877781060544704,
+          0.8111120381434426,
+          500.885009765625,
+          1668.0970458984375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/0/0",
+        "uri": "5/8/0.b3dm",
+        "region": [
+          0.12801263272282093,
+          0.8019617153716609,
+          0.12838771521286832,
+          0.8033747525822968,
+          1633.5140380859375,
+          2512.295166015625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/0/0/0",
+        "uri": "6/16/1.b3dm",
+        "region": [
+          0.1274502783790325,
+          0.803196203087587,
+          0.12791934504367586,
+          0.803758189165841,
+          1484.861083984375,
+          2217.28515625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/0/1",
+        "uri": "5/9/0.b3dm",
+        "region": [
+          0.12842044569714586,
+          0.8015028293115773,
+          0.13012409308113157,
+          0.8039595690465445,
+          1976.924072265625,
+          2881.025146484375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/0/2",
+        "uri": "5/9/1.b3dm",
+        "region": [
+          0.12870767952074497,
+          0.8049591638692954,
+          0.13010295034010236,
+          0.8056147838773672,
+          970.7340698242188,
+          2080.02099609375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/0/2/1",
+        "uri": "6/19/2.b3dm",
+        "region": [
+          0.12922582122572518,
+          0.8042662061032702,
+          0.1300399723074428,
+          0.8047472456557725,
+          2024.8099365234375,
+          2622.501220703125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/0/1",
+        "uri": "6/21/1.b3dm",
+        "region": [
+          0.1307953409398697,
+          0.8039572944006129,
+          0.13169505960142944,
+          0.8043750009379494,
+          1421.93408203125,
+          1858.339111328125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/1",
+        "uri": "5/11/0.b3dm",
+        "region": [
+          0.13173052708006303,
+          0.8034642891219631,
+          0.13335625073609977,
+          0.8041897246881051,
+          1830.8720703125,
+          2622.59423828125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/1/0",
+        "uri": "6/23/0.b3dm",
+        "region": [
+          0.133562846531354,
+          0.8016293568084467,
+          0.1345236182968363,
+          0.8031253188867373,
+          2024.7420654296875,
+          3478.17919921875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/2",
+        "uri": "5/11/1.b3dm",
+        "region": [
+          0.13185100099622216,
+          0.8045205693159299,
+          0.13401583353309565,
+          0.8053811910088272,
+          1665.8699951171875,
+          2758.732177734375
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/2/0",
+        "uri": "6/23/3.b3dm",
+        "region": [
+          0.1328406217325529,
+          0.8050493397666089,
+          0.13323396102218932,
+          0.8055750982167756,
+          1553.0390625,
+          2142.048095703125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/2/1",
+        "uri": "6/22/3.b3dm",
+        "region": [
+          0.13196083470458284,
+          0.8050788535109726,
+          0.13283675255845756,
+          0.8054737911817441,
+          1998.673095703125,
+          2650.086181640625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/3/0",
+        "uri": "6/21/2.b3dm",
+        "region": [
+          0.13079805171422001,
+          0.8044486171626081,
+          0.13148762010939596,
+          0.8048433109663984,
+          1344.291015625,
+          2284.668212890625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/1/3/1",
+        "uri": "6/20/3.b3dm",
+        "region": [
+          0.13012450206136913,
+          0.8048530855057974,
+          0.13073310634830174,
+          0.8055915672162746,
+          1102.3580322265625,
+          2333.80419921875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/2/0",
+        "uri": "5/10/2.b3dm",
+        "region": [
+          0.1301511892637894,
+          0.8057303932351934,
+          0.13192916728502602,
+          0.8059874945315633,
+          1490.06201171875,
+          2705.80517578125
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/2/0/1",
+        "uri": "6/21/5.b3dm",
+        "region": [
+          0.13106611697065976,
+          0.8060262144985205,
+          0.1320150578704828,
+          0.8064630440470523,
+          1876.8221435546875,
+          2728.692138671875
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/2/1",
+        "uri": "5/11/2.b3dm",
+        "region": [
+          0.13210012376587912,
+          0.805816136015643,
+          0.13436714478463127,
+          0.8065658430155356,
+          1121.777099609375,
+          2322.6572265625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/2/1/0",
+        "uri": "6/23/4.b3dm",
+        "region": [
+          0.13281511076312819,
+          0.8056050278610469,
+          0.13431711650990993,
+          0.8060898823540221,
+          1454.299072265625,
+          2367.291015625
+        ]
+      },
+      {
+        "reason": "affine-budget",
+        "manifest": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json",
+        "path": "root/0/0/1/0/2/2",
+        "uri": "5/11/3.b3dm",
+        "region": [
+          0.13211775008670837,
+          0.8065967527441861,
+          0.13349658658460795,
+          0.8068663654645849,
+          920.9220581054688,
+          2686.8662109375
+        ]
+      }
+    ],
+    "failedManifests": [],
+    "visitedHeaders": 3311,
+    "attemptedHeaders": 3311,
+    "rewriteWallMs": 388.60000002384186,
+    "affineCorrected": 1653,
+    "cartesianContainers": 0,
+    "maxAffineBoundM": 0.09993740895880608,
+    "quarantined": 570,
+    "oversizeAttempted": 2099
+  }
+}

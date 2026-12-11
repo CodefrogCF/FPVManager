@@ -529,3 +529,27 @@ test('quarantined structures invalidate local depth reuse without declaring empt
     assert.ok(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}));
     t.fpvVerticalCoverageAt=()=> 'unknown';assert.equal(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}),null);p.manager.dispose();
 });
+
+test('stationary high-occupancy load/unload churn allows bounded desktop growth beyond nominal budget; quiet or moving scenes do not',async()=>{
+    let clock=0;const p=fixture(null,{stableSceneRendering:true,deviceMemoryGiB:8,now:()=>clock});
+    Object.assign(p.viewer.camera,{heading:0,pitch:-1,roll:0});Object.assign(p.viewer.camera.positionCartographic,{longitude:.14,latitude:.82});
+    p.set({buildings:true});await flush();const t=p.primitives[0],mb=1048576;
+    t.memoryAdjustedScreenSpaceError=40;
+    for(let i=0;i<6;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
+    assert.equal(t.cacheBytes,96*mb);t.memoryAdjustedScreenSpaceError=24;
+    // No new load/unload events -> high occupancy alone cannot grow it.
+    t.totalMemoryUsageInBytes=t.cacheBytes*.99;
+    for(let i=0;i<5;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
+    assert.equal(t.cacheBytes,96*mb);
+    p.manager.dispose();
+    // Real event counters are captured on content load/unload.
+    let q; q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{stableSceneRendering:true,deviceMemoryGiB:8,now:()=>clock});
+    Object.assign(q.viewer.camera,{heading:0,pitch:-1,roll:0});Object.assign(q.viewer.camera.positionCartographic,{longitude:.14,latitude:.82});
+    q.set({buildings:true});await flush();const b=q.primitives[0];b.memoryAdjustedScreenSpaceError=40;
+    for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,96*mb);b.memoryAdjustedScreenSpaceError=24;
+    const tick=moving=>{b.totalMemoryUsageInBytes=b.cacheBytes*.99;for(let j=0;j<3;j++){b.tileLoad.fire();b.tileUnload.fire();}if(moving)q.viewer.camera.heading+=.01;clock+=1000;q.viewer.scene.preUpdate.fire();};
+    for(let i=0;i<5;i++)tick(true);assert.equal(b.cacheBytes,96*mb);
+    for(let i=0;i<10;i++)tick(false);assert.equal(b.cacheBytes,256*mb);
+    for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,256*mb);
+    q.manager.dispose();
+});

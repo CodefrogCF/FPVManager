@@ -233,7 +233,7 @@
                 const raw=['MinTileCol','MaxTileCol','MinTileRow','MaxTileRow'].map(k=>value(entry,k));
                 if(!raw.every(v=>/^\d+$/.test(v??'')))continue;
                 const [minX,maxX,minY,maxY]=raw.map(Number);
-                if(minX<=maxX&&minY<=maxY&&maxX<=full.maxX&&maxY<=full.maxY)limited.set(z,{minX,maxX,minY,maxY});
+                if(minX<=maxX&&minY<=maxY&&maxX<=full.maxX&&maxY<=full.maxY)limited.set(z,{minX,maxX,minY,maxY,matrixId:full.matrixId});
             }
             levels.clear();for(const [z,range] of limited)levels.set(z,range);
         }
@@ -242,9 +242,27 @@
         const times=children(time,'Value').map(n=>n.textContent.trim());
         const defaultTime=value(time,'Default')??null;
         const formats=children(layer,'Format').map(n=>n.textContent.trim());
+        const jpeg=formats.some(f=>/^(?:image\/jpeg|image\/jpg)$/i.test(f));
         const styles=children(layer,'Style').map(n=>value(n,'Identifier'));
-        return {levels,defaultTime,xyzCompatible:formats.includes('image/jpeg')&&styles.includes('default')&&
-            (!time||defaultTime==='current'||times.includes('current')),minimumLevel:Math.min(...levels.keys()),maximumLevel:Math.max(...levels.keys())};
+        const xyzChecks={jpeg,defaultStyle:styles.includes('default'),currentTime:!time||defaultTime==='current'||times.includes('current')};
+        // Prefer the advertised default style and image format if the fixed
+        // historical XYZ URL is not compatible. Never substitute another layer,
+        // CRS, arbitrary host, or historical imagery date.
+        const matrixSetId=value(matrixSet,'Identifier');
+        const defaultStyle=children(layer,'Style').find(n=>n.getAttribute?.('isDefault')==='true');
+        const chosenStyle=value(defaultStyle,'Identifier')??(styles.includes('default')?'default':styles.length===1?styles[0]:null);
+        let restTemplate=null,restFormat=null;
+        if(chosenStyle&&xyzChecks.currentTime){
+            for(const node of children(layer,'ResourceURL').sort((a,b)=>Number(!/jpeg/i.test(a.getAttribute?.('format')??''))-Number(!/jpeg/i.test(b.getAttribute?.('format')??'')))){
+                const format=node.getAttribute?.('format'),template=node.getAttribute?.('template');
+                if(node.getAttribute?.('resourceType')!=='tile'||!['image/jpeg','image/jpg','image/png','image/webp'].includes(format)||!formats.includes(format)||typeof template!=='string')continue;
+                if(!template.startsWith('https://wmts.geo.admin.ch/1.0.0/'+Swiss.datasets.satellite.datasetId+'/')||template.includes('..')||/[?#\\]/.test(template))continue;
+                const converted=template.replace(/\{Style\}/gi,encodeURIComponent(chosenStyle)).replace(/\{Time\}/gi,'current').replace(/\{TileMatrixSet\}/gi,encodeURIComponent(matrixSetId)).replace(/\{TileMatrix\}/gi,'{wmtsMatrix}').replace(/\{TileCol\}/gi,'{x}').replace(/\{TileRow\}/gi,'{y}');
+                if(!['{wmtsMatrix}','{x}','{y}'].every(tag=>converted.split(tag).length===2)||/[{}]/.test(converted.replace(/\{(?:wmtsMatrix|x|y)\}/g,'')))continue;
+                restTemplate=converted;restFormat=format;break;
+            }
+        }
+        return {levels,defaultTime,formats,styles,matrixSet:matrixSetId,xyzChecks,xyzCompatible:Object.values(xyzChecks).every(Boolean),restTemplate,restFormat,chosenStyle,minimumLevel:Math.min(...levels.keys()),maximumLevel:Math.max(...levels.keys())};
     }
     function satelliteMetadata(){
         // Node and native mocks must not issue implicit live requests.
@@ -282,24 +300,24 @@
         // coarsest levels without claiming the authoritative minimum zoom.
         if(level<=1)return 'coarse-wms';
         if(!metadata||metadata.error)return 'xyz';
-        if(!metadata.xyzCompatible)return 'metadata-format-wms';
+        if(!metadata.xyzCompatible&&!metadata.restTemplate)return 'metadata-format-wms';
         const r=metadata.levels.get(level);
         if(!r)return 'metadata-level-wms';
         if(x<r.minX||x>r.maxX||y<r.minY||y>r.maxY)return 'metadata-coverage-wms';
-        return 'xyz';
+        return metadata.xyzCompatible?'xyz':'metadata-wmts';
     }
     function withSwissSatelliteFallback(C,primary,sourceCredit,maximumLevel){
         if(typeof primary.requestImage!=='function'||typeof C.WebMapServiceImageryProvider!=='function')return primary;
-        let fallback=null,metadata=null,blank=null;
+        let fallback=null,metadata=null,blank=null,advertised=null;
         const levelFailures=new Map(),levelRetryAt=new Map();
         const badTiles=new Map(),BAD_TILE_LIMIT=2048,BAD_TILE_TTL=600000;
-        const stats={xyzFailures:0,xyzRequests:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null,negativeTileHits:0,negativeTiles:0,metadataDeferred:0,outsideCoverage:0,levelBackoff:{}};
+        const stats={xyzFailures:0,xyzRequests:0,wmtsRequests:0,wmtsFailures:0,wmsRequests:0,wmsFailures:0,usingWms:false,coarseWms:0,metadataWms:0,metadataState:'unavailable',lastRoute:null,retryAt:null,negativeTileHits:0,negativeTiles:0,metadataDeferred:0,outsideCoverage:0,levelBackoff:{}};
         const pendingMetadata=satelliteMetadata();
         if(pendingMetadata){stats.metadataState='loading';pendingMetadata.then(result=>{
             metadata=result;
             stats.metadataState=result.error?'unavailable':'ready';
             if(result.error)stats.metadataError=result.error;
-            else Object.assign(stats,{minimumLevel:result.minimumLevel,maximumLevel:result.maximumLevel,defaultTime:result.defaultTime,xyzCompatible:result.xyzCompatible});
+            else Object.assign(stats,{minimumLevel:result.minimumLevel,maximumLevel:result.maximumLevel,defaultTime:result.defaultTime,xyzCompatible:result.xyzCompatible,formats:result.formats,styles:result.styles,matrixSet:result.matrixSet,xyzChecks:result.xyzChecks,restTemplate:result.restTemplate,restFormat:result.restFormat,chosenStyle:result.chosenStyle});
         });}
         const requestImage=primary.requestImage.bind(primary);
         function wms(x,y,level,request,originalError){
@@ -325,7 +343,7 @@
                 return Promise.resolve({width:1,height:1});
             }
             const route=satelliteTileRoute(metadata,x,y,level);stats.lastRoute=route;
-            if(route!=='xyz'){
+            if(route!=='xyz'&&route!=='metadata-wmts'){
                 if(route==='coarse-wms')stats.coarseWms++;else stats.metadataWms++;
                 return wms(x,y,level,request);
             }
@@ -334,13 +352,19 @@
             const now=Date.now();for(const [z,until] of levelRetryAt)if(now>=until){levelRetryAt.delete(z);levelFailures.delete(z);delete stats.levelBackoff[z];}
             stats.usingWms=levelRetryAt.size>0;stats.retryAt=stats.usingWms?Math.max(...levelRetryAt.values()):null;
             if(levelRetryAt.has(level)){stats.lastRoute='failure-wms';return wms(x,y,level,request);}
-            const pending=requestImage(x,y,level,request);
+            let pending;
+            if(route==='metadata-wmts'){
+                try{
+                    advertised??=new C.UrlTemplateImageryProvider({url:metadata.restTemplate,tilingScheme:primary.tilingScheme,maximumLevel,tileWidth:primary.tileWidth,tileHeight:primary.tileHeight,credit:sourceCredit,customTags:{wmtsMatrix:(_p,_x,_y,z)=>metadata.levels.get(z)?.matrixId??String(z)}});
+                    pending=advertised.requestImage(x,y,level,request);
+                }catch(error){stats.wmtsFailures++;stats.lastRoute='advertised-wmts-construction-wms';return wms(x,y,level,request);}
+                if(pending!==undefined)stats.wmtsRequests++;
+            }else {pending=requestImage(x,y,level,request);if(pending!==undefined)stats.xyzRequests++;}
             if(pending===undefined)return undefined;
-            stats.xyzRequests++;
             return Promise.resolve(pending).then(image=>image,error=>{
                 if(request?.cancelled||error?.name==='AbortError'||globalThis.navigator?.onLine===false||
                     (Number.isFinite(error?.statusCode)&&error.statusCode!==400))throw error;
-                stats.xyzFailures++;
+                if(route==='metadata-wmts')stats.wmtsFailures++;else stats.xyzFailures++;
                 if(error?.statusCode===400){badTiles.delete(key);badTiles.set(key,Date.now()+BAD_TILE_TTL);while(badTiles.size>BAD_TILE_LIMIT)badTiles.delete(badTiles.keys().next().value);stats.negativeTiles=badTiles.size;}
                 const current=Date.now(),recent=levelFailures.get(level),count=recent&&current-recent.at<60000?recent.count+1:1;
                 levelFailures.set(level,{count,at:current});if(count>=3){const retryAt=current+60000;levelRetryAt.set(level,retryAt);stats.levelBackoff[level]=retryAt;stats.usingWms=true;stats.retryAt=Math.max(...levelRetryAt.values());}
