@@ -255,3 +255,26 @@ test('unloaded independent collision resources use the same wrapped geographic f
   assert.equal(near.complete,false);assert.equal(near.obstructions,0);
  }finally{f.manager.dispose();}
 });
+
+test('incremental manager resumes exact observations, restarts on motion and catalog changes',async()=>{
+ let time=0,limited=true;const f=fixture({rfClock:()=>limited?(time+=.5):time});
+ try{await f.manager.initialize();await flush();f.manager.tick(true);await flush();
+  const p=geo([2,0,-2]),q=geo([2,0,9]);let r=f.manager.radioPath(p,q,868,.6);
+  assert.equal(r.complete,false);assert.ok(r.pendingTraversals>0);assert.equal(r.reusedTraversals,0);
+  const moved=f.manager.radioPath(p,{...q,height:q.height+.001},868,.6);assert.equal(moved.reusedTraversals,0);
+  let slices=1;while(!r.complete&&r.pendingTraversals){r=f.manager.radioPath(p,q,868,.6);assert.ok(r.reusedTraversals>0);assert.ok(++slices<100);}
+  assert.equal(r.complete,true);assert.ok(r.obstructions>0);assert.equal(r.pendingTraversals,0);assert.ok(slices>1);
+  const cached=f.manager.radioPath(p,q,868,.6);assert.equal(cached.complete,true);assert.equal(cached.triangles,0);assert.equal(cached.lossDb,r.lossDb);
+  f.manager.setEnabled('custom',false);assert.equal(f.manager.radioPath(p,q,868,.6).obstructions,0);
+  f.manager.setEnabled('custom',true);limited=false;await flush();f.manager.tick(true);await flush();
+  const again=f.manager.radioPath(p,q,868,.6);assert.equal(again.reusedTraversals,0);assert.equal(again.complete,true);assert.equal(again.lossDb,r.lossDb);
+ }finally{f.manager.dispose();}
+});
+test('fixed route queries yield and resume within bounded slices, with cancellation',async()=>{
+ let time=0;const f=fixture({rfClock:()=>time+=.25});
+ try{await f.manager.initialize();await flush();f.manager.tick(true);await flush();
+  const command={pilot:geo([2,0,-2]),rays:[geo([2,0,9])],frequencyMhz:868,fraction:.6};
+  const r=await f.manager.radioPaths(command);assert.equal(r.paths[0].complete,true);assert.ok(r.paths[0].reusedTraversals>0);
+  const abort=new AbortController();const next=f.manager.radioPaths({...command,frequencyMhz:5800},abort.signal);abort.abort();await assert.rejects(next,{name:'AbortError'});
+ }finally{f.manager.dispose();}
+});

@@ -755,3 +755,18 @@ incomplete evidence or a validation error. Do not overwrite earlier reports.
 The build 146 snapshot has 564 passing historical CPU records and six earlier
 resource-budget failures awaiting replay; none are untested. The original
 browser integration test and platform-specific acceptance remain separate.
+
+
+### Final build 146 CPU retry evidence (recorded in build 147)
+
+The four retry reports for original offsets 148, 212, 340 and 468
+(`swiss-structures-retry-*-build146-report.json` under the provider fixtures)
+close the last six resource-budget failures. A regression merges all 570
+historical records and verifies 17,404,162 output vertices, 11,668,162
+triangles, maximum chord bound 0.068169312 m and maximum encoding error
+0.004130516 m. The original reports and replay manifests are unchanged.
+These are reported historical CPU results, not a fresh download/replay of all
+meshes; no runtime cache population, renderer, collision or source datum
+approval follows. In a new browser session, candidates remain quarantined
+until their actual runtime admission events; zero mesh attempts means no
+candidate was requested at that observation, not a new CPU failure.

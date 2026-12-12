@@ -76,3 +76,11 @@ test('building RF respects the injected deadline and recovers without clearing c
  assert.equal(expired.crossings.length,0);
  const recovered=s.trace(...ray,868,0,budget());assert.equal(recovered.complete,true);assert.equal(recovered.crossings.length,2);
 });
+
+test('resident building proxy traversal resumes across small slices and rechecks overlap',async()=>{
+ const s=await ready(region([building('a',-20,-5),building('b',20,-5)]));await s.warm(...ray,868,0);
+ let result,steps=0;do{result=s.trace(...ray,868,0,{nodes:1,triangles:2,clock:()=>0});assert.ok(++steps<100);}while(result.pendingTraversals);
+ assert.equal(result.complete,true);assert.equal(result.crossings.length,4);assert.ok(steps>1);
+ const suppressed=s.trace(...ray,868,0,budget(),[[.35,.50]]);assert.equal(suppressed.complete,false);assert.equal(suppressed.crossings.length,2);assert.ok(suppressed.crossings.every(h=>h.id==='b'));
+ s.configure(false);s.configure(true);await s.warm(...ray,868,0);const fresh=s.trace(...ray,868,0,{nodes:1,triangles:2,clock:()=>0});assert.equal(fresh.reusedTraversals,0);assert.equal(fresh.complete,false);
+});

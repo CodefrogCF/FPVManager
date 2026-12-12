@@ -295,3 +295,18 @@ test('complete nationwide CPU evidence merges exact historical batches and retri
     const retry=structuredClone(reports.find(r=>r.data.offset===null));retry.hash='2'.repeat(64);retry.data.inventoryIndices.reverse();assert.throws(()=>summarize(inventory,[...reports,retry]),/Retry selection mismatch/);
     const mismatch=structuredClone(replays[1]);mismatch.data.files[0].sourceRegion[0]+=1;assert.throws(()=>summarize(inventory,reports,[mismatch]),/does not match captured header/);
 });
+
+test('build 146 final six retry reports close all 570 historical CPU records without production approval',()=>{
+    const {summarize,read}=require('../../tool/data/summarize_structure_mesh_qualification.cjs'),p=path.join(root,'providers');
+    const inventory=read(path.join(p,'swiss-structures-inventory-build143.json'));
+    const originals=['swiss-structures-batch0-build143.json','swiss-structures-batch10-build143.json','swiss-structures-batch20-build144.json','swiss-structures-batch84-build144.json'];
+    const reports=[...originals,...Object.keys(large.reports)].map(name=>read(path.join(p,name)));
+    const retries=[148,212,340,468].map(offset=>read(path.join(p,`swiss-structures-retry-${offset}-build146-report.json`)));
+    assert.deepEqual(retries.flatMap(r=>r.data.inventoryIndices),[157,161,210,226,351,491]);
+    for(const {data:r} of retries){assert.equal(r.accepted,r.requested);assert.equal(r.failed,0);assert.ok(r.rows.every(x=>x.vertexLimit===200000&&x.vertices>100000&&x.outputBytes<=16*1024*1024));}
+    const replays=[read(path.join(dir,'batch-id-recovery-manifest.json')),read(path.join(dir,'large-draco-manifest.json'))];
+    const result=summarize(inventory,[...reports,...retries],replays);
+    assert.equal(result.passed,570);assert.equal(result.failed,0);assert.equal(result.notTested,0);assert.equal(result.productionApproved,false);assert.deepEqual(result.remaining,[]);
+    assert.equal(result.vertices,17404162);assert.equal(result.triangles,11668162);assert.ok(result.maxChordBoundM<=.10);assert.ok(result.maxPositionEncodingErrorM<=.02);
+    assert.equal(summarize(inventory,[...reports,...retries,...retries],replays).passed,570);
+});

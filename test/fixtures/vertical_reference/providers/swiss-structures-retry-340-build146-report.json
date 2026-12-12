@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "provider": "ch.swisstopo.swisstlm3d.3d",
+  "sourceVersion": "20260520",
+  "productionApproved": false,
+  "qualification": "cpu-replay-only",
+  "inventorySha256": "15ed48099be12ca5fdd5c0d4622fc5720e481cf1d941d1c25d1c1c295827a44a",
+  "inventoryTotal": 570,
+  "offset": null,
+  "selection": "failed-from-report",
+  "sourceReportSha256": "908710d1119dd16ad90b5de75faa3f22fd18a0ace6c5e64936f0be3abe3c6d86",
+  "sourceReportOffset": 340,
+  "inventoryIndices": [
+    351
+  ],
+  "requested": 1,
+  "accepted": 1,
+  "failed": 0,
+  "rows": [
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/4/12/7.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v4-bounded-large-draco",
+      "draco": {
+        "primitives": 2,
+        "vertices": 183408,
+        "triangles": 72228,
+        "maxBatchIdError": 0,
+        "maxBatchIdStep": 0.0002442002442002442,
+        "batchIdRecovered": 0
+      },
+      "sourceSha256": "90adb728720a651c1fae7b7842080bbd87195663e2dbc8dca0346c3660b0d3e6",
+      "outputSha256": "c28ca4b68a711c75784e4c208a550ab918a25ed36408317d61b8bf2d8cff1ee2",
+      "vertices": 189456,
+      "triangles": 84324,
+      "vertexLimit": 200000,
+      "outputBytes": 10653952,
+      "maxChordBoundM": 0.06630982865270896,
+      "maxPositionEncodingErrorM": 0.00042252340930203915,
+      "maxSourceHeightOverrunM": 0.4407396752085333,
+      "boundsMethod": "captured-header",
+      "report": "4-12-7.json"
+    }
+  ]
+}

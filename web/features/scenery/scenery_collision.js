@@ -142,57 +142,85 @@
         if(i< -1e-8||j< -1e-8||i+j>1+1e-8||t<=1e-9||t>=1-1e-9)return null;
         return {fraction:t,cosine:Math.min(1,Math.abs(det)/(norm*length)),normal:n.map(x=>x/norm)};
     }
-    function rfTrace(mesh,p,q,scale,frequency,fraction,budget){
+    // A traversal owns one immutable ray and one validated mesh snapshot.
+    // Keep the node stack AND the leaf cursor across time slices; restarting a
+    // partially visited leaf can otherwise exhaust the same budget forever.
+    function createRfTraversal(mesh,p,q,scale,frequency,fraction){
+        p=[...p];q=[...q];
         const d=sub(q,p),length=Math.hypot(...d),distance=length*scale,hits=[];
-        let fresnel=false,complete=true;
-        if(length<1e-9||!mesh?.bounds||!mesh?.children)return {hits,fresnel,complete:false};
+        let fresnel=false,phase='line',leaf=null;
+        const stack=[0];
         const coefficient=fraction*Math.sqrt(299.792458/frequency*distance)/scale;
         const radius=t=>coefficient*Math.sqrt(Math.max(0,t*(1-t)));
         const maxRadius=(lo,hi)=>radius(Math.max(lo,Math.min(hi,.5)));
-        // An exact conservative root-box rejection is constant work and needs
-        // no traversal budget. A scheduler stall must not turn a distant scene
-        // into an incomplete RF result when neither ray nor Fresnel can reach it.
-        if(!rfBoxInterval(mesh.bounds,0,p,d,maxRadius(0,1)))return {hits,fresnel,complete:true};
-        const clock=budget.clock??(()=>performance.now());
-        const exhausted=()=>budget.nodes<=0||budget.triangles<=0||hits.length>=128||
-            (budget.deadline!==undefined&&clock()>=budget.deadline);
-        // First traverse the exact line. A dense Fresnel fringe must not
-        // consume the work budget before a real wall is checked.
-        const stack=[0];
-        while(stack.length){
-            if(exhausted()){complete=false;break;}
-            budget.nodes--;const node=stack.pop(),offset=node*6;
-            if(!rfBoxInterval(mesh.bounds,offset,p,d))continue;
-            const left=mesh.children[node*2],right=mesh.children[node*2+1];if(left>=0){stack.push(right,left);continue;}
-            for(let k=-left-1;k<-left-1+right;k++){
-                if(exhausted()){complete=false;break;}
-                budget.triangles--;const hit=rfIntersection(p,d,triangle(mesh,k),length);
-                if(hit)hits.push({...hit,triangle:k});
-            }
-            if(!complete)break;
-        }
-        if(hits.length&&fraction>0)fresnel=true;
-        if(complete&&!fresnel&&fraction>0){
-            stack.push(0);
-            while(stack.length&&!fresnel){
-                if(exhausted()){complete=false;break;}
-                budget.nodes--;const node=stack.pop(),offset=node*6;
-                const interval=rfBoxInterval(mesh.bounds,offset,p,d,maxRadius(0,1));if(!interval)continue;
-                const r=maxRadius(...interval),near=rfBoxInterval(mesh.bounds,offset,p,d,r);if(!near)continue;
-                const left=mesh.children[node*2],right=mesh.children[node*2+1];if(left>=0){stack.push(right,left);continue;}
-                const a=lerp(p,q,near[0]),b=lerp(p,q,near[1]);
-                for(let k=-left-1;k<-left-1+right;k++){
-                    if(exhausted()){complete=false;break;}
-                    budget.triangles--;
-                    if(r>0&&T.sweptSphereHitsTriangle(a,b,triangle(mesh,k),r*r)){fresnel=true;break;}
+        if(length<1e-9||!mesh?.bounds||!mesh?.children)phase='limited';
+        else if(!rfBoxInterval(mesh.bounds,0,p,d,maxRadius(0,1)))phase='done';
+        function advance(budget){
+            const clock=budget.clock??(()=>performance.now());
+            const expired=()=>budget.deadline!==undefined&&clock()>=budget.deadline;
+            while(phase==='line'||phase==='fresnel'){
+                if(!leaf&&!stack.length){
+                    if(phase==='line'&&fraction>0&&!hits.length){phase='fresnel';stack.push(0);continue;}
+                    phase='done';break;
                 }
-                if(!complete)break;
+                // A hard crossing cap is terminal; never present it as a
+                // resumable time slice or a fully evaluated clear path.
+                if(hits.length>=128){phase='limited';break;}
+                if(leaf){
+                    if(budget.triangles<=0||expired())break;
+                    const k=leaf.next++;budget.triangles--;
+                    if(phase==='line'){
+                        const hit=rfIntersection(p,d,triangle(mesh,k),length);
+                        if(hit){hits.push({...hit,triangle:k});if(fraction>0)fresnel=true;}
+                    }else if(leaf.r>0&&T.sweptSphereHitsTriangle(leaf.a,leaf.b,triangle(mesh,k),leaf.r*leaf.r)){
+                        fresnel=true;phase='done';
+                    }
+                    if(leaf.next===leaf.end)leaf=null;
+                    continue;
+                }
+                if(budget.nodes<=0||expired())break;
+                budget.nodes--;const node=stack.pop(),offset=node*6;
+                let near=null,r=0;
+                if(phase==='line'){if(!rfBoxInterval(mesh.bounds,offset,p,d))continue;}
+                else{
+                    const interval=rfBoxInterval(mesh.bounds,offset,p,d,maxRadius(0,1));if(!interval)continue;
+                    r=maxRadius(...interval);near=rfBoxInterval(mesh.bounds,offset,p,d,r);if(!near)continue;
+                }
+                const left=mesh.children[node*2],right=mesh.children[node*2+1];
+                if(left>=0){stack.push(right,left);continue;}
+                leaf={next:-left-1,end:-left-1+right,...(near?{a:lerp(p,q,near[0]),b:lerp(p,q,near[1]),r}:{})};
             }
+            // Sort a copy: an in-progress traversal retains its raw hits and
+            // deduplicates all accumulated crossings, not just this slice.
+            const unique=[];
+            for(const hit of [...hits].sort((a,b)=>a.fraction-b.fraction)){
+                const last=unique.at(-1),copy={...hit,normal:[...hit.normal]};
+                if(last&&(hit.fraction-last.fraction)*distance<=.01){if(hit.cosine>last.cosine)unique[unique.length-1]=copy;}
+                else unique.push(copy);
+            }
+            return {hits:unique,fresnel,complete:phase==='done'};
         }
-        // Coplanar face triangles and shared edges are one surface crossing.
-        hits.sort((a,b)=>a.fraction-b.fraction);const unique=[];
-        for(const hit of hits){const last=unique.at(-1);if(last&&(hit.fraction-last.fraction)*distance<=.01){if(hit.cosine>last.cosine)unique[unique.length-1]=hit;}else unique.push(hit);}
-        return {hits:unique,fresnel,complete};
+        return {advance,get pending(){return phase==='line'||phase==='fresnel';}};
+    }
+    function rfTrace(mesh,p,q,scale,frequency,fraction,budget){
+        return createRfTraversal(mesh,p,q,scale,frequency,fraction).advance(budget);
+    }
+    // Exact-ray, per-mesh LRU. Weak keys do not pin unloaded collision assets.
+    // Never round positions or frequencies: a changed ray may cross an opening.
+    function createRfTraversalCache(maxPerMesh=4){
+        if(!Number.isInteger(maxPerMesh)||maxPerMesh<1||maxPerMesh>16)throw Error('Invalid RF traversal cache budget');
+        let meshes=new WeakMap();
+        function trace(mesh,p,q,scale,frequency,fraction,budget){
+            let cache=meshes.get(mesh);if(!cache){cache=new Map();meshes.set(mesh,cache);}
+            const key=JSON.stringify([p,q,scale,frequency,fraction]);
+            let traversal=cache.get(key);const reused=!!traversal;
+            if(!traversal)traversal=createRfTraversal(mesh,p,q,scale,frequency,fraction);
+            cache.delete(key);cache.set(key,traversal);
+            if(cache.size>maxPerMesh)cache.delete(cache.keys().next().value);
+            const result=traversal.advance(budget);
+            return {...result,pending:traversal.pending,reused};
+        }
+        return {trace,clear(){meshes=new WeakMap();}};
     }
     // Same WGS84 local ENU transform as scenery_alignment.modelMatrix,
     // including clockwise heading and the Cesium model's uniform scale.
@@ -218,7 +246,7 @@
     function createBuildingRf(){
         const cell=250,maxBuildings=4096,maxCells=256,maxCandidates=128,maxResident=256;
         let enabled=false,data=null,revision=0,pending=new Set(),scheduled=false;
-        const cache=new Map();let hits=0,misses=0,evictions=0,queries=0,incomplete=0;
+        const cache=new Map(),traversals=createRfTraversalCache();let hits=0,misses=0,evictions=0,queries=0,incomplete=0;
         const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
         const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=512;
         const box=v=>Array.isArray(v)&&v.length===4&&v.every(x=>finite(x,-5000,5000))&&v[0]<v[2]&&v[1]<v[3];
@@ -244,7 +272,7 @@
             }
             visit(0,indices.length/3);return {vertices,indices,bounds:new Float64Array(bounds),children:new Int32Array(children)};
         }
-        function reset(){revision++;cache.clear();pending.clear();scheduled=false;hits=misses=evictions=queries=incomplete=0;}
+        function reset(){revision++;cache.clear();traversals.clear();pending.clear();scheduled=false;hits=misses=evictions=queries=incomplete=0;}
         async function install(input,signal){
             const token=revision;const a=input?.anchor,s=input?.source;
             if(input?.schemaVersion!==1||input.frame!=='WGS84_ENU_METRES'||!a||!finite(a.longitude,-180,180)||!finite(a.latitude,-85,85)||!finite(a.heightM,-10000,20000)||
@@ -289,20 +317,19 @@
         async function warm(from,to,frequency,fraction,signal){if(!enabled)return;const token=revision;const {candidates}=select(from,to,frequency,fraction);let n=0;
             for(const {b} of candidates){signal?.throwIfAborted?.();if(token!==revision)throw Error('Building RF configuration changed');pending.delete(b);load(b);if(++n%8===0)await new Promise(r=>setTimeout(r,0));}}
         function trace(from,to,frequency,fraction,budget,overlaps=[]){
-            if(!enabled)return null;queries++;const clock=budget.clock??(()=>performance.now());const selected=select(from,to,frequency,fraction),crossings=[];let {complete,reason}=selected,fresnel=false,suppressed=0;
+            if(!enabled)return null;queries++;const selected=select(from,to,frequency,fraction),crossings=[];let {complete,reason}=selected,fresnel=false,suppressed=0,pendingTraversals=0,reusedTraversals=0;
             for(const {b,interval} of selected.candidates){
                 if(overlaps.some(r=>r[0]<=interval[1]&&r[1]>=interval[0])){suppressed++;complete=false;reason='Building RF overlaps custom scenery; proxy omitted';continue;}
-                if(budget.nodes<=0||budget.triangles<=0||(budget.deadline!==undefined&&clock()>=budget.deadline)){complete=false;reason='Building RF work limit';break;}
                 const mesh=cache.get(b.id);if(!mesh){misses++;if(pending.size<maxResident)pending.add(b);complete=false;reason='Building RF geometry pending';continue;}
                 hits++;cache.delete(b.id);cache.set(b.id,mesh);
                 if(inside(b,selected.p)||inside(b,selected.q)){complete=false;reason='Building RF endpoint inside proxy';}
-                const result=rfTrace(mesh,selected.p,selected.q,1,frequency,fraction,budget);if(!result.complete){complete=false;reason='Building RF work limit';}fresnel||=result.fresnel;
+                const result=traversals.trace(mesh,selected.p,selected.q,1,frequency,fraction,budget);if(result.pending)pendingTraversals++;if(result.reused)reusedTraversals++;if(!result.complete){complete=false;reason='Building RF work limit';}fresnel||=result.fresnel;
                 for(const hit of result.hits){if(crossings.length>=128){complete=false;reason='Building RF crossing limit';break;}crossings.push({id:b.id,material:b.material.material,at:hit.fraction*selected.distance,...rfCrossing(b.material,frequency,hit.cosine)});}
                 if(crossings.length>=128){complete=false;reason='Building RF crossing limit';break;}
             }
-            schedule();if(!complete)incomplete++;return {complete,reason,crossings,fresnel,suppressed,candidates:selected.candidates.length};
+            schedule();if(!complete)incomplete++;return {complete,reason,crossings,fresnel,suppressed,candidates:selected.candidates.length,pendingTraversals,reusedTraversals};
         }
         return {install,configure,clear,status,warm,trace};
     }
-    return {parse,parseAsync,load,sweep,transform,contact,visualize,maxBytes,rfTrace,rfBoxInterval,normalizeRf,rfLoss,rfCrossing,rfPathLoss,createBuildingRf};
+    return {parse,parseAsync,load,sweep,transform,contact,visualize,maxBytes,rfTrace,createRfTraversal,createRfTraversalCache,rfBoxInterval,normalizeRf,rfLoss,rfCrossing,rfPathLoss,createBuildingRf};
 });

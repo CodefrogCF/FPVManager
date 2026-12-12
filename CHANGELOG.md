@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Nationwide CPU evidence complete and incremental scenery RF (+147)
+
+- Preserve the last four user-supplied failure-only reports byte-for-byte; verify all six remaining large Draco tiles passed captured-header CPU replay and all 570 candidates have historical passing records. Keep renderer, collision, independent datum and device approval separate; no runtime admission or experimental flag changes.
+- Resume exact RF rays across work slices in resident FPC and building-proxy BVHs, retaining node stack, leaf cursor and raw crossings. Keep direct intersections ahead of Fresnel and retain incomplete state on deadline, missing geometry or hard crossing cap. Reuse up to four exact local rays per mesh with weak ownership; no position rounding, reuse across changed geometry or new failsafe thresholds.
+- Yield between up to 16 cooperative slices for a fixed route ray with cancellation and catalog revision guards; live observations reuse only identical rays. Report pending/reused traversals and per-slice work. Add deterministic small-budget regressions and a bundled FPC replay benchmark.
+
 ### Bounded large Draco meshes and complete CPU evidence inventory (+146)
 
 - Permit up to 200k vertices only for fully Draco-compressed static tiles (including subdivided output); retain the legacy 100k vertex limit for uncompressed/mixed layouts, the 200k triangle and 16 MiB byte limits, serialized conversion, 16 MiB cache, 100 m maximum edge and 10 cm / 2 cm accuracy limits. Preflight cumulative declared decode counts and byte allocation before worker invocation; remove an unused ECEF scratch array. This is an experimental resource tier, not a mobile performance approval.

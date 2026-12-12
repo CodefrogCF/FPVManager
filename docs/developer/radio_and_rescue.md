@@ -179,18 +179,38 @@ height-reference restrictions (including the BKG beta gate) still apply.
 
 ### Bounded work and benchmark
 
-One band query shares a maximum of 8192 BVH nodes, 4096 triangles and 128 raw
-crossings with a 6 ms cooperative deadline. This is a soft monotonic wall-clock deadline,
-not a real-time guarantee. Scheduler delays count against it. Geometry
-regression tests inject a deterministic clock; separate tests advance it past
-the deadline and verify that the next observation recovers. Exhaustion produces an incomplete result; no new
-mesh copies, GPU readbacks or network requests are made for RF. The existing
-live sampling intervals and fixed-step physics clock are unchanged.
+One band query slice shares a maximum of 8192 BVH nodes, 4096 triangle tests
+and a 6 ms cooperative deadline. This is a soft monotonic wall-clock deadline,
+not a real-time guarantee. Scheduler delays count against it. Each traversal
+retains its node stack, current leaf cursor and raw hits between slices;
+direct intersections finish before the optional Fresnel pass. A raw crossing
+cap of 128 is a hard limit, not a resumable timeout. The manager still caps
+combined crossings at 128. Exhaustion produces an incomplete result.
+
+A weak-key cache retains up to four exact local rays per resident mesh
+(including the frequency, Fresnel fraction and scale). Changed endpoints or
+mesh identity start new work; there is no position rounding. Catalog changes
+clear custom traversal state. Building proxy install/configure/clear resets
+its own state, and overlap and availability checks run on every observation.
+No cached result can qualify an unloaded or unavailable mesh. Fixed route rays
+can resume over up to 16 slices with a yield and cancellation/revision checks
+between slices. Live observations resume only if the ray is identical; moving
+endpoints can still restart. `pendingTraversals` and `reusedTraversals` describe
+resumable and reused work; node/triangle counts and duration describe the current
+slice. In the Cesium console, `FPVManager.liveRadioObservation()?.scenery`
+reports the last published per-band scenery result (not a fresh probe). No mesh copies, GPU readbacks or network requests are made for traversal.
+The existing live sampling intervals and fixed-step physics clock are unchanged.
+
+`benchmark_incremental_rf.cjs` compares a one-shot trace with a resumed trace
+on the bundled FPC using fixed 32-node/16-triangle quotas and checks identical
+final intersections, Fresnel and traversal work. It does not measure device
+latency or validate the complete live terrain/RF chain.
 
 Run from the repository root:
 
 ```sh
 node tool/benchmarks/benchmark_scenery_rf.cjs 200
+node tool/benchmarks/benchmark_incremental_rf.cjs
 ```
 
 CPU-only reference results are in `tool/benchmarks/reference/scenery_rf_node.json`; see [device measurement](performance.md) for full validation.

@@ -1221,6 +1221,7 @@ function postToFlutter(message) {
         receive: bridge.receive,
         // Explicit console-only diagnostic; no automatic picks or height changes.
         sceneStabilityObservation: () => sceneEnvironment?.sceneStabilityObservation?.()??null,
+        liveRadioObservation: () => liveRadio?.diagnostics?.()??null,
         measureSceneStability: async ({seconds=30,intervalSeconds=5,layer='buildings'}={}) => {
             if(!rendererReady||navigationActive()||!['buildings','vegetation','structures'].includes(layer)||!Number.isFinite(seconds)||seconds<5||seconds>60||!Number.isFinite(intervalSeconds)||intervalSeconds<1||intervalSeconds>10)throw Error('Expected idle scene and bounded sampling interval');
             const start=performance.now(),samples=[];
