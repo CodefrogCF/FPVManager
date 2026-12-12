@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><title>swissTLM3D Draco correction</title>
+<script>window.CESIUM_BASE_URL='/cesium/';</script>
+<script src="/cesium/Cesium.js"></script>
+<script src="/core/vertical_reference.js"></script>
+<style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
+<script>
+(async()=>{
+const C=Cesium,V=FPVVerticalReference,P=C.Cartesian3,M=C.Matrix4,checks=[],metrics=[];
+const check=(v,label)=>{if(!v)throw Error(label);checks.push(label);};
+const finish=(status,error)=>{document.body.dataset.status=status;document.getElementById('result').textContent=JSON.stringify({status,checks,metrics,error});};
+let viewer;
+const urls=[];
+const blob=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));urls.push(u);return u;};
+const parse=buffer=>{const d=new DataView(buffer),start=28+[12,16,20,24].reduce((s,i)=>s+d.getUint32(i,true),0),j=d.getUint32(start+12,true),text=(o,n)=>JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,o,n)));return {doc:text(start+20,j),ft:text(28,d.getUint32(12,true)),bt:text(28+d.getUint32(12,true)+d.getUint32(16,true),d.getUint32(20,true)),binStart:start+28+j};};
+const matrix=(ft,node)=>M.multiply(M.multiply(M.fromTranslation(new P(...ft.RTC_CENTER)),C.Axis.Y_UP_TO_Z_UP,new M()),M.fromTranslationQuaternionRotationScale(new P(...(node.translation??[0,0,0])),new C.Quaternion(...(node.rotation??[0,0,0,1])),new P(...(node.scale??[1,1,1]))),new M());
+const wait=async(predicate,label)=>{const end=performance.now()+30000;while(performance.now()<end){if(predicate())return;viewer.scene.requestRender();await new Promise(r=>setTimeout(r,50));}throw Error(label);};
+try{
+ const dir='/test/fixtures/vertical_reference/meshes/',manifest=await(await fetch(dir+'manifest.json')).json();
+ const grid=V.swissHeightGrid(await(await fetch('/assets/geo/chgeo2004_ln02.bin')).arrayBuffer());
+ viewer=new C.Viewer('scene',{baseLayer:false,terrainProvider:new C.EllipsoidTerrainProvider(),animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,requestRenderMode:true,scene3DOnly:true});
+ viewer.scene.globe.show=false;
+ for(const entry of manifest.files){
+  document.body.dataset.progress=entry.file+': decoder';
+  const raw=await(await fetch(dir+entry.file)).arrayBuffer(),original=parse(raw);let start=performance.now();
+  // Use the real Cesium browser TaskProcessor/WASM (not an injected test decoder).
+  const result=await V.correctStructureB3dm(C,grid,raw,0,entry,{upAxis:entry.gltfUpAxis,yieldTask:()=>Promise.resolve()});
+  check(result.dracoPrimitives===entry.primitives&&result.vertices===entry.correctedVertices&&result.maxBoundM<=.10,entry.file+' real browser Draco/warp');
+  const corrected=parse(result.buffer),r=entry.region.slice();r[4]-=1;r[5]+=61;
+  const url=blob(result.buffer,'application/octet-stream'),tilesetUrl=blob(JSON.stringify({asset:{version:'1.0',gltfUpAxis:'Y'},geometricError:0,root:{boundingVolume:{region:r},geometricError:0,refine:'REPLACE',content:{uri:url}}}),'application/json');
+  document.body.dataset.progress=entry.file+': Cesium import';
+  const tileset=await C.Cesium3DTileset.fromUrl(tilesetUrl,{maximumScreenSpaceError:4});let loaded,failed;
+  tileset.tileLoad.addEventListener(tile=>{loaded=tile;});tileset.tileFailed.addEventListener(e=>{failed=e.message;});
+  viewer.scene.primitives.add(tileset);viewer.camera.viewBoundingSphere(tileset.boundingSphere,new C.HeadingPitchRange(0,-.8,Math.max(1500,tileset.boundingSphere.radius*2.5)));viewer.camera.lookAtTransform(M.IDENTITY);
+  await wait(()=>!!loaded||!!failed,entry.file+' native content ready timeout');
+  check(!failed&&loaded?.contentReady,entry.file+' native content ready '+(failed??''));
+  check(loaded.content.featuresLength===entry.batchLength,entry.file+' batch count');
+  for(let i=0;i<entry.batchLength;i++)check(loaded.content.getFeature(i).getProperty('UUID')===original.bt.UUID[i],entry.file+' feature UUID '+i);
+  // Probe the interior of a large corrected triangle using the native scene
+  // ray path. No original mesh is added, so a hit must be corrected content.
+  const doc=corrected.doc,typed={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+  const get=(i)=>{const a=doc.accessors[i],v=doc.bufferViews[a.bufferView];return new typed[a.componentType](result.buffer,corrected.binStart+(v.byteOffset??0)+(a.byteOffset??0),a.count*({SCALAR:1,VEC3:3}[a.type]));};
+  let best=null,area=0;
+  for(const node of doc.nodes){const world=matrix(corrected.ft,node);for(const prim of doc.meshes[node.mesh].primitives){const pos=get(prim.attributes.POSITION),ids=get(prim.indices),batches=get(prim.attributes._BATCHID);const getPoint=i=>M.multiplyByPoint(world,new P(pos[i*3],pos[i*3+1],pos[i*3+2]),new P());for(let i=0;i<ids.length;i+=3){const [a,b,c]=[ids[i],ids[i+1],ids[i+2]].map(getPoint),n=P.cross(P.subtract(b,a,new P()),P.subtract(c,a,new P()),new P()),size=P.magnitude(n);if(size>area){area=size;best={point:P.divideByScalar(P.add(P.add(a,b,new P()),c,new P()),3,new P()),normal:P.normalize(n,n),batch:batches[ids[i]]};}}}}
+  document.body.dataset.progress=entry.file+': native ray';
+  check(!!best&&area>0,entry.file+' triangle target');
+  const origin=P.add(best.point,P.multiplyByScalar(best.normal,2,new P()),new P()),ray=new C.Ray(origin,P.negate(best.normal,new P()));
+  const hit=await viewer.scene.pickFromRayMostDetailed(ray,[],.05);check(!!hit?.position&&P.distance(hit.position,best.point)<3,entry.file+' native ray hit');
+  check(hit.object?.getProperty?.('UUID')===original.bt.UUID[best.batch],entry.file+' native ray feature UUID');
+  metrics.push({file:entry.file,vertices:result.vertices,triangles:result.triangles,maxBoundM:result.maxBoundM,wallMs:performance.now()-start});
+  viewer.scene.primitives.remove(tileset);
+ }
+ finish('pass');
+}catch(error){finish('fail',String(error?.stack??error));}finally{viewer?.destroy();for(const url of urls)URL.revokeObjectURL(url);}
+})();
+</script></body></html>

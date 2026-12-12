@@ -442,12 +442,12 @@
                 l.residency={loads:0,unloads:0,visibleEvents:0};
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
-                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(()=>{if(current())l.residency[counter]++;}));
+                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;experiment?.meshResidency?.(tile,event==='tileLoad');}}));
                 }
                 l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
                 l.phase=isOnline()?(experiment?.stats.quarantined?'partial':'ready'):'offline';publish(key);
-                l.removers.push(tileset.tileFailed.addEventListener(()=>{if(!current())return;l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
+                l.removers.push(tileset.tileFailed.addEventListener(event=>{if(!current())return;experiment?.meshContentFailed?.(event);l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
                 l.removers.push(tileset.loadProgress.addEventListener((pending,processing)=>{
                     if(!current()||l.failed)return;
                     if(diagnostics){const d=diagnostics[key]??={peak:0,events:0};d.pending=pending;d.processing=processing;d.peak=Math.max(d.peak,pending+processing);d.events++;const t=performance.now();if(pending+processing>0)d.since??=t;else if(d.since!=null){d.lastBusyMs=t-d.since;delete d.since;}}

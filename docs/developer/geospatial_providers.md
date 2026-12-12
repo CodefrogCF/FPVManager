@@ -541,16 +541,33 @@ triangle diameter and position encoding error. Limits: 16 MiB tile, 100k
 vertices, 200k triangles, 100 m maximum edge, 2 cm encoding and 10 cm combined
 chord bound. A margin around the declared content region must be covered by the
 grid. Work is serialized per experiment with cooperative yields; no eager
-nationwide mesh download. Unsupported encodings (including Draco, meshopt,
-quantization, instancing, external textures), changed transforms, oversized
-triangles or missing content remain incomplete; no raw fallback. This is not
+nationwide mesh download. From build 142, `KHR_draco_mesh_compression` is decoded by the existing local
+Cesium 1.145.0 / Draco 1.5.7 worker. Materialized accessors retain source
+materials, texture bytes and batch metadata. Float batch IDs are rounded only
+within 0.01 of an integer in the valid batch range; ambiguous IDs are rejected.
+Overlong decoded triangles are subdivided using shared binary edge midpoints,
+continuous supported attributes and unchanged categorical IDs. The original
+resource and accuracy limits still apply, including the final vertex/index
+budget and cumulative subdivision encoding error. Unsupported encodings
+(including meshopt, unsupported quantized attributes, instancing and external
+textures), changed transforms, budget failures or missing content remain
+incomplete; no raw fallback. This is not
 an independent qualification of the source datum or a proof of actual surveyed
 feature accuracy. Source editions other than 20260520 do not enter this fallback.
 
-`meshCandidates` counts deferred header jobs, `meshAccepted` counts unique
-successfully passed native factory calls, `meshFailed` counts rejected jobs,
+`meshCandidates` counts deferred header jobs; `meshDecoded` counts unique jobs
+that completed Draco decoding; `meshTransformed` counts jobs that passed
+correction; `meshAccepted` counts unique successful native factory calls;
+`meshReady` counts jobs observed in native tileLoad events; `meshResident`
+counts currently resident marked tiles. `meshFailed` counts rejected jobs,
 `meshAttempts` counts attempts (including reloads), and `meshErrors` lists the
-first 64 failures. `skipped` remains the count of header approximation skips;
+first 64 failures with stage, original bounds, matrix and up axis for exact
+replay. `meshStageFailures` groups failures. The per-experiment memory cache
+holds at most 16 MiB / 8 entries, keyed by source URL, exact source SHA-256 and
+up axis, with the grid/algorithm fixed for its lifetime. Cache hits return
+separate byte copies; no persistent cache or new network dependency. The source
+queue is bounded to 16 jobs and 64 MiB (`meshQueueRejected`); exceeding it
+leaves incomplete coverage. `skipped` remains the count of header approximation skips;
 `quarantined` includes pending and rejected mesh jobs and falls on successful
 conversion. This does not prove the mesh is still resident, visible, or that RF
 has complete collision coverage. Source-region checks retain conservative
@@ -567,9 +584,29 @@ node tool/data/correct_swiss_structure_mesh.cjs --header qualification/structure
 ```
 
 For an already downloaded tile replace `--download` with `--input path.b3dm`.
-The up axis must be checked against the actual root tileset. Source URL is
+Select an actual failed URI with `--failed-sample 0` or `--uri 5/15/5.b3dm`
+when the matching build 142 error record contains its original header. The up
+axis must be checked against the actual root tileset; when captured, it can be
+omitted on the command line and conflicts are rejected. Source URL is
 restricted to the known official edition; the grid, source and output hashes
 are recorded. These files are diagnostic candidates, not release assets.
+
+Three actual compressed provider files are retained in
+[test fixtures](../../test/fixtures/vertical_reference/meshes/README.md).
+Their original exact headers were not available in the capped skipped sample
+list; the offline regions are derived from decoded vertices using the observed
+identity/Y-up convention. These are not official bounding volumes or datum
+proof. To replay them without any network use:
+
+```powershell
+node --test test/js/structure_draco.test.cjs
+node --expose-gc tool/benchmarks/benchmark_structure_draco.cjs 3
+node --test test/js/structure_draco_browser.test.cjs
+```
+
+The browser smoke test separately exercises the real worker, actual Cesium
+content import and native ray picking. Its completion and live-provider
+qualification are required independently of the offline CPU results.
 
 Ganter bridge: the recorded OSM way 8115449 is `cable-stayed` and has no mapped
 piers. Generic inferred piers remain forbidden for this type. An explicitly

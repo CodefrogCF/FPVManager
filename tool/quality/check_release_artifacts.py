@@ -1,6 +1,7 @@
 """Check built FPVManager packages before attaching them to a release."""
 
 import argparse
+import hashlib
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -39,8 +40,36 @@ class RendererScripts(HTMLParser):
             self.paths.append(source)
 
 
+def draco_renderer_files(root=ROOT):
+    """Verify the complete locally shipped static dependency graph, not just WASM.
+
+    This is the pinned Cesium worker's module graph. No extra decoder download
+    is permitted when checking a release package.
+    """
+    cesium = root / 'web/cesium'
+    manifest = json.loads((cesium / 'manifest.json').read_text(encoding='utf-8'))
+    if manifest.get('version') != '1.145.0':
+        raise ValueError('Requalify the Draco correction worker for the new Cesium version')
+    pattern = re.compile(r"\b(?:from\s*|import\s*)[\"'](\./[\w.-]+\.js)[\"']")
+    pending = ['Workers/decodeDraco.js']
+    found = {'ThirdParty/draco_decoder.wasm', 'LICENSE.md', 'ThirdParty.json'}
+    while pending:
+        name = pending.pop()
+        if name in found:
+            continue
+        found.add(name)
+        content = (cesium / name).read_text(encoding='utf-8')
+        pending.extend('Workers/' + relative[2:] for relative in pattern.findall(content))
+    for name in found:
+        expected = manifest['files'].get(name)
+        data = (cesium / name).read_bytes()
+        if not expected or len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
+            raise ValueError('Unqualified Cesium Draco dependency: ' + name)
+    return ['web/cesium/manifest.json', *('web/cesium/' + name for name in sorted(found))]
+
+
 def renderer_files(root=ROOT):
-    paths = ['NOTICE', *DECODERS, 'web/data/bridges/ch_bridges_v1.json', 'web/data/bridges/ODBL_NOTICE.txt']
+    paths = ['NOTICE', *DECODERS, *draco_renderer_files(root), 'web/data/bridges/ch_bridges_v1.json', 'web/data/bridges/ODBL_NOTICE.txt']
     for page in ('web/globe.html', 'web/offline_preparation.html'):
         scripts = RendererScripts()
         scripts.feed((root / page).read_text(encoding='utf-8'))

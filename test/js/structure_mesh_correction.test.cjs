@@ -52,8 +52,8 @@ test('b3dm correction transforms exact source vertices, normals and accessor bou
     }
 });
 
-test('mesh fallback rejects compressed/shared accessors, wrong frame, long triangles and cancellation',async()=>{
-    await assert.rejects(V.correctStructureB3dm(C,grid,fixture({extension:'KHR_draco_mesh_compression'}).buffer,0,job),/Unsupported static/);
+test('mesh fallback rejects invalid Draco declarations/shared accessors, wrong frame, long triangles and cancellation',async()=>{
+    await assert.rejects(V.correctStructureB3dm(C,grid,fixture({extension:'KHR_draco_mesh_compression'}).buffer,0,job),/Draco extension declared without compressed primitives/);
     await assert.rejects(V.correctStructureB3dm(C,grid,fixture({shared:true}).buffer,0,job),/Shared transformed/);
     await assert.rejects(V.correctStructureB3dm(C,grid,fixture().buffer,0,{...job,sourceToEcef:C.Matrix4.pack(C.Matrix4.IDENTITY,[])}),/Invalid world vertex|outside declared/);
     await assert.rejects(V.correctStructureB3dm(C,grid,fixture({length:180}).buffer,0,job),/Triangle chord bound/);

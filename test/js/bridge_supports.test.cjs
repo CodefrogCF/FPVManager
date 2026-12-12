@@ -963,3 +963,17 @@ test('reviewed Ganter stations cannot use generic sampleHeight or an unconfirmed
         assert.equal(q.manager.status().admission.reviewed.filter(p=>p.status==='accepted').length,7);q.manager.dispose();
     }finally{if(previous===undefined)delete globalThis.FPVVerticalReference;else globalThis.FPVVerticalReference=previous;}
 });
+
+test('Ganter seven reviewed supports replay the captured 29-point native deck and terrain profile',async()=>{
+    const f=require('../fixtures/vertical_reference/providers/ganter-offline-axis-20261212.json'),profile=require('../fixtures/vertical_reference/providers/ganter-deck-profile-build141.json'),center={longitude:8.052147,latitude:46.295329};
+    const element={type:'way',id:8115449,part:0,tags:{highway:'primary',bridge:'yes','bridge:structure':'cable-stayed'},geometry:f.axis.map(([lon,lat])=>({lon,lat}))};
+    const tileset={show:true,fpvVerticalExperiment:{provider:'swissStructures',scope:'swiss-grid-experiment'}},rows=profile.rows;
+    // Interpolate the recorded samples along the nearest measured axis
+    // segment; this is a replay of rendered observations, not surveyed terrain.
+    function at(point,key){let best=Infinity,value=null;for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i],x=(b.longitude-a.longitude)*.69,y=b.latitude-a.latitude,px=(point.longitude-a.longitude)*.69,py=point.latitude-a.latitude,t=Math.max(0,Math.min(1,(px*x+py*y)/(x*x+y*y))),dist=Math.hypot(px-t*x,py-t*y);if(dist<best){best=dist;value=a[key]+(b[key]-a[key])*t;}}assert.ok(best<.0002);return value;}
+    const previous=globalThis.FPVVerticalReference;
+    try{globalThis.FPVVerticalReference={probeStreamedSurface:(_C,_scene,target,control)=>{assert.equal(target,tileset);assert.equal(control.featureId,f.nativeUuid);return {status:'observed',renderedEllipsoidHeightM:at(control,'renderedEllipsoidHeightM')};}};
+        const p=fixture({getDeckTileset:()=>tileset,offlineIndex:{query:async()=>({elements:[element]})},sampleTerrain:async points=>points.map(point=>at(point,'renderedTerrainHeightM'))});
+        p.manager.setEnabled(true);try{await p.manager.refresh(center);const status=p.manager.status();assert.equal(status.count,7);assert.equal(status.admission.reviewed.filter(p=>p.status==='accepted').length,7);assert.ok(status.supports.every(p=>p.top-p.bottom>2.5&&p.top-p.bottom<150&&p.quality==='simulation-only'));assert.ok(status.supports.some(p=>p.top-p.bottom>100),'preserve tall main support');}finally{p.manager.dispose();}
+    }finally{if(previous===undefined)delete globalThis.FPVVerticalReference;else globalThis.FPVVerticalReference=previous;}
+});

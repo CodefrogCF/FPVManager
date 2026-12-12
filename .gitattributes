@@ -12,3 +12,8 @@ test/fixtures/vertical_reference/**/*.json -text
 
 # Preserve CRLF in the original infrastructure observation.
 test/fixtures/vertical_reference/providers/swiss-structures-build140-20261211.json whitespace=cr-at-eol
+
+# Preserve provider source mesh and browser evidence bytes.
+test/fixtures/vertical_reference/meshes/*.b3dm -text
+test/fixtures/vertical_reference/providers/ganter-deck-profile-build141.json whitespace=cr-at-eol
+test/fixtures/vertical_reference/providers/swiss-structures-build141.json whitespace=cr-at-eol

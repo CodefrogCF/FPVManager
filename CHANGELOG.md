@@ -2,6 +2,14 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native Draco mesh compatibility preview (+142)
+
+- Reuse the local Cesium 1.145.0 Draco 1.5.7 worker/WASM for static swissTLM3D b3dm content; materialize decoded attributes and indices, restore unambiguous near-integer batch IDs, and preserve embedded texture bytes, UVs and feature tables.
+- Refine overlong decoded triangles within unchanged 100k vertex, 200k triangle, 16 MiB, 100 m edge, 2 cm encoding and 10 cm chord budgets. Three original edition 20260520 tiles now pass offline correction with derived test bounds; actual source-header/renderer qualification remains pending.
+- Track decode, transform, factory acceptance, native content readiness, residency, cache hits and precise failure stages separately. Include original region/matrix/axis in failure records. Reuse up to 16 MiB of corrected bytes in a per-experiment SHA-256 keyed memory cache; bound pending source work.
+- Preserve the original 29-point Ganter profile and replay seven simulation-only supports. Add native mesh fixtures, real browser smoke test, offline CPU benchmark, exact-URI CLI replay, and release checks for all local Draco worker dependencies and WASM.
+- Keep provider production approval and experimental flags unchanged until live, independent geometry, collision and platform acceptance.
+
 ### Infrastructure mesh correction and urban stability preview (+141)
 
 - Defer eligible 20260520 swissTLM3D affine-budget b3dm content to a viewer-scoped, bounded vertex correction before native Cesium import. Preserve feature/batch data, transforms and indices; correct positions/normals/tangents, verify source bounds and conservative chord error; keep pending/failed or unsupported content quarantined. Add offline single-content replay CLI and mesh diagnostics. Not a production provider approval.

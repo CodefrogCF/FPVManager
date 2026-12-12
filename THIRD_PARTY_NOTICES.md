@@ -33,6 +33,7 @@ for the full notices in the resolved packages or native build artifacts.
 | CHGeo2004 height-conversion grid | [CC0 notice and provenance](assets/geo/chgeo2004_ln02.NOTICE.txt). |
 | Bundled forest composition overview | BAFU / WSL · Waldmischungsgrad LFI 2023. [Metadata and Opendata BY terms](docs/user/map_sources_and_attribution.md). The bundled raster is a derived 320 m overview. |
 | Native Ganter bridge regression subset | [swisstopo source, modifications and retrieval date](test/fixtures/bridges/README.md). The source geometry is not Apache-licensed by FPVManager. |
+| Native swissTLM3D Draco regression samples | © swisstopo, revision 20260520; [source and terms](test/fixtures/vertical_reference/meshes/README.md). Original provider data, not relicensed by FPVManager. Draco 1.5.7 is reused from the bundled Cesium third-party distribution. |
 | Optional Rüdersdorf reference scenery | Andrea Spognetta (Spogna), *Abandoned Chemical plant Rüdersdorf – RAWscan*, CC BY-NC; [separate attribution and restrictions](web/assets/scenery/ATTRIBUTION.md). Not Apache-2.0. |
 | Experimental basemap.de 3D | © GeoBasis-DE/BKG 2026; [3D-Beta terms](https://basemap.de/data/produkte/3d/lizenzen/lizenz_basemapde_3D-Beta.pdf). Test-only, runtime streaming, no project offline cache or extracted geometry. |
 | Optional local GCG2016 RF grid | © BKG, CC BY 4.0; [source grid via PROJ-data](https://cdn.proj.org/de_bkg_gcg2016.tif), locally interpolated derivative. |

@@ -66,11 +66,156 @@
         return Object.freeze({reference:"ln02", model:"CHGeo2004+HTRANS", offset,covers,meshSlopeBound});
     }
 
+    // Reuse the version-pinned Cesium Draco worker in both the viewer and the
+    // offline CLI. No decoder CDN, no changes to the vendor distribution.
+    const dracoWorkers=new WeakMap();
+    function stageError(stage,error){const e=Error(stage+': '+String(error?.message??error));e.stage=stage;return e;}
+    async function decodeDracoPrimitive(C,parameters,signal){
+        signal?.throwIfAborted();
+        let state=dracoWorkers.get(C);
+        if(!state){state={queue:Promise.resolve(),decoder:null};dracoWorkers.set(C,state);}
+        const run=async()=>{
+            signal?.throwIfAborted();
+            let timer;
+            const timed=(promise)=>Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('worker timeout')),30000);})]).finally(()=>clearTimeout(timer));
+            if(!state.decoder){
+                try{
+                    if(typeof module==='object'&&module.exports){state.decoder=require('../../tool/data/structure_draco_node.cjs').createDecoder();}
+                    else{
+                        const worker=new C.TaskProcessor('decodeDraco',1);
+                        state.decoder={ready:worker.initWebAssemblyModule({wasmBinaryFile:'ThirdParty/draco_decoder.wasm'}),decode:p=>worker.scheduleTask(p),destroy:()=>worker.destroy()};
+                    }
+                    if(await timed(state.decoder.ready)!==true)throw Error('decoder not initialized');
+                }catch(error){state.decoder?.destroy();state.decoder=null;throw stageError('draco-init',error);}
+            }
+            signal?.throwIfAborted();
+            try{
+                const result=await timed(state.decoder.decode(parameters));
+                if(!result?.indexArray||!result.attributeData)throw Error('missing decoded mesh');
+                signal?.throwIfAborted();return result;
+            }catch(error){state.decoder?.destroy();state.decoder=null;if(signal?.aborted)throw error;throw stageError('draco-decode',error);}
+        };
+        const task=state.queue.then(run);state.queue=task.catch(()=>{});return task;
+    }
+    const dracoExtension='KHR_draco_mesh_compression';
+    const accessorTypes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
+    const accessorArrays={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+    // Materialize Draco data into fresh tightly packed accessors. Keep all
+    // original buffer views (including images) and b3dm tables unchanged.
+    async function decodeStructureDraco(C,doc,bin,batchLength,{signal,decoder=decodeDracoPrimitive,limit=16*1024*1024,vertexLimit=100000,triangleLimit=200000}={}){
+        const require=(ok,message)=>{if(!ok)throw stageError('draco-layout',message);};
+        require(Array.isArray(doc.accessors)&&Array.isArray(doc.bufferViews)&&Array.isArray(doc.meshes),'missing mesh tables');
+        const parts=[bin];let bytes=bin.byteLength,vertices=0,triangles=0,primitives=0,maxBatchIdError=0;const decodedPrimitives=new Set();
+        const refs=new Map();for(const mesh of doc.meshes)for(const p of mesh.primitives??[])for(const i of [...Object.values(p.attributes??{}),...(p.indices===undefined?[]:[p.indices])])refs.set(i,(refs.get(i)??0)+1);
+        const spec=(i,type)=>{const a=doc.accessors[i];require(a&&accessorArrays[a.componentType]&&accessorTypes[a.type]&&(!type||a.type===type)&&!a.sparse&&Number.isSafeInteger(a.count)&&a.count>0,'invalid decoded accessor '+i);return a;};
+        function append(i,data,components,target){
+            const a=spec(i);require(refs.get(i)===1&&components===accessorTypes[a.type]&&ArrayBuffer.isView(data)&&data.length===a.count*components,'decoded accessor count/type mismatch '+i);
+            const Typed=accessorArrays[a.componentType],length=data.length*Typed.BYTES_PER_ELEMENT;
+            require(bytes+length+3<=limit,'decoded buffer budget');
+            const values=new Typed(data.length);let lo=Array(components).fill(Infinity),hi=Array(components).fill(-Infinity);
+            for(let k=0;k<data.length;k++){const value=data[k];values[k]=value;require(Number.isFinite(value)&&values[k]===value,'lossy or invalid decoded accessor '+i);const j=k%components;lo[j]=Math.min(lo[j],value);hi[j]=Math.max(hi[j],value);}
+            const padding=(4-bytes%4)%4;if(padding){parts.push(new Uint8Array(padding));bytes+=padding;}
+            a.bufferView=doc.bufferViews.length;a.byteOffset=0;doc.bufferViews.push({buffer:0,byteOffset:bytes,byteLength:length,target});
+            if(a.min||a.max){a.min=lo;a.max=hi;}parts.push(new Uint8Array(values.buffer));bytes+=length;
+        }
+        for(const mesh of doc.meshes)for(const p of mesh.primitives??[]){
+            const ext=p.extensions?.[dracoExtension];if(!ext)continue;
+            require(Object.keys(p.extensions).length===1&&(p.mode??4)===4&&!p.targets&&p.indices!==undefined,'unsupported compressed primitive');
+            const attrs=p.attributes??{},map=ext.attributes??{},keys=Object.keys(attrs),v=doc.bufferViews[ext.bufferView];
+            require(keys.includes('POSITION')&&keys.includes('_BATCHID')&&keys.length===Object.keys(map).length&&keys.every(k=>Object.hasOwn(map,k)&&Number.isSafeInteger(map[k])&&map[k]>=0)&&new Set(Object.values(map)).size===keys.length,'invalid Draco attribute mapping');
+            const pos=spec(attrs.POSITION,'VEC3'),idx=spec(p.indices,'SCALAR');
+            require(pos.componentType===5126&&!pos.normalized&&[5121,5123,5125].includes(idx.componentType)&&!idx.normalized&&idx.count%3===0,'invalid position/index declaration');
+            vertices+=pos.count;triangles+=idx.count/3;require(vertices<=vertexLimit&&triangles<=triangleLimit,'declared vertex/triangle budget');
+            let estimated=idx.count*accessorArrays[idx.componentType].BYTES_PER_ELEMENT;
+            for(const k of keys){const a=spec(attrs[k]);require(a.count===pos.count,'attribute count mismatch '+k);estimated+=a.count*accessorTypes[a.type]*accessorArrays[a.componentType].BYTES_PER_ELEMENT;}
+            require(bytes+estimated+4*(keys.length+1)<=limit,'declared decoded byte budget');
+            const offset=v?.byteOffset??0;require(v&&v.buffer===0&&!v.extensions&&Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(v.byteLength)&&v.byteLength>0&&offset+v.byteLength<=bin.byteLength,'invalid compressed bufferView');
+            signal?.throwIfAborted();
+            const result=await decoder(C,{array:bin.slice(offset,offset+v.byteLength),bufferView:{byteLength:v.byteLength},compressedAttributes:map,dequantizeInShader:false},signal);
+            const ids=result.indexArray?.typedArray;require(ids&&ids.length===idx.count&&ids.every(i=>Number.isSafeInteger(i)&&i>=0&&i<pos.count),'decoded triangle indices out of bounds');
+            append(p.indices,ids,1,34963);
+            for(const k of keys){const a=spec(attrs[k]),decoded=result.attributeData?.[k];
+                require(decoded&&!decoded.data?.quantization&&decoded.data?.componentsPerAttribute===accessorTypes[a.type],'missing or quantized decoded attribute '+k);
+                let values=decoded.array;
+                if(k==='_BATCHID'){
+                    // Draco quantizes this provider's float IDs. Restore the
+                    // unambiguous integer ID; never interpolate feature IDs.
+                    require(a.type==='SCALAR'&&!a.normalized&&ArrayBuffer.isView(values)&&values.every(i=>Number.isFinite(i)&&Math.abs(i-Math.round(i))<=.01&&Math.round(i)>=0&&Math.round(i)<batchLength),'invalid decoded batch ID');
+                    for(const id of values)maxBatchIdError=Math.max(maxBatchIdError,Math.abs(id-Math.round(id)));values=values.map(Math.round);
+                }
+                append(attrs[k],values,accessorTypes[a.type],34962);
+            }
+            delete p.extensions;primitives++;decodedPrimitives.add(p);
+        }
+        require(primitives>0,'Draco extension declared without compressed primitives');
+        for(const k of ['extensionsUsed','extensionsRequired']){if(doc[k]){doc[k]=doc[k].filter(e=>e!==dracoExtension);if(!doc[k].length)delete doc[k];}}
+        const padding=(4-bytes%4)%4;if(padding){parts.push(new Uint8Array(padding));bytes+=padding;}
+        require(bytes<=limit,'decoded tile byte budget');const out=new Uint8Array(bytes);let offset=0;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
+        doc.buffers[0].byteLength=bytes;
+        return {bin:out,primitives,vertices,triangles,maxBatchIdError,decodedPrimitives};
+    }
+    // Split every overlong edge using the same binary midpoint rule in all
+    // incident triangles. This avoids T-junctions at shared edges (including
+    // duplicate seam vertices with equal source positions). Keep winding,
+    // categorical feature IDs, and all supported continuous attributes.
+    async function subdivideDracoPrimitive(C,doc,primitive,binView,world,{vertexLimit,triangleLimit,edgeLimit,byteLimit,tick}){
+        const attrs=primitive.attributes,position=doc.accessors[attrs.POSITION],n=position.count,idx=doc.accessors[primitive.indices];
+        const P=C.Cartesian3,Q=C.Matrix3,basis=C.Matrix4.getMatrix3(world,new Q());
+        const get=index=>{const a=doc.accessors[index],v=doc.bufferViews[a.bufferView],Typed=accessorArrays[a.componentType],components=accessorTypes[a.type];
+            if(!Typed||!components||!v||v.byteStride!==undefined)throw Error('Unsupported subdivision accessor');
+            return new Typed(binView.buffer,binView.byteOffset+(v.byteOffset??0)+(a.byteOffset??0),a.count*components);};
+        const positions=get(attrs.POSITION),indices=get(primitive.indices);
+        if(n>vertexLimit||indices.length/3>triangleLimit)throw Error('Subdivision input budget');
+        const length=(a,b,values)=>{const d=new P(values[a*3]-values[b*3],values[a*3+1]-values[b*3+1],values[a*3+2]-values[b*3+2]);return P.magnitude(Q.multiplyByVector(basis,d,new P()));};
+        let need=false;for(let i=0;i<indices.length;i+=3){if(length(indices[i],indices[i+1],positions)>edgeLimit||length(indices[i+1],indices[i+2],positions)>edgeLimit||length(indices[i+2],indices[i],positions)>edgeLimit){need=true;break;}await tick();}
+        if(!need)return null;
+        const values={},components={},errors=Array(n).fill(0),midpoints=new Map();
+        for(const [key,index] of Object.entries(attrs)){
+            const a=doc.accessors[index];components[key]=accessorTypes[a.type];
+            if(key!=='_BATCHID'&&(!/^(POSITION|NORMAL|TANGENT|TEXCOORD_\d+|COLOR_\d+)$/.test(key)||a.componentType!==5126||a.normalized))throw Error('Unsupported subdivision attribute '+key);
+            values[key]=Array.from(get(index));
+        }
+        const stride=Object.entries(attrs).reduce((sum,[key,index])=>sum+components[key]*accessorArrays[doc.accessors[index].componentType].BYTES_PER_ELEMENT,0);
+        let vertices=n,maxSourceError=0;
+        const midpoint=(a,b)=>{
+            const key=a<b?a+':'+b:b+':'+a;let i=midpoints.get(key);if(i!==undefined)return i;
+            if(vertices>=vertexLimit)throw Error('Subdivision vertex budget');if((vertices+1)*stride>byteLimit)throw Error('Subdivision byte budget');i=vertices++;
+            let rounding=[];
+            for(const [semantic,data] of Object.entries(values)){
+                const k=components[semantic];for(let j=0;j<k;j++){
+                    const x=data[a*k+j],y=data[b*k+j];let z;
+                    if(semantic==='_BATCHID'||(semantic==='TANGENT'&&j===3)){
+                        if(x!==y)throw Error('Subdivision crosses categorical attribute '+semantic);z=x;
+                    }else{const exact=(x+y)/2;z=Math.fround(exact);if(semantic==='POSITION')rounding.push(z-exact);}
+                    data.push(z);
+                }
+            }
+            const round=P.magnitude(Q.multiplyByVector(basis,new P(...rounding),new P()));
+            errors[i]=Math.max(errors[a],errors[b])+round;maxSourceError=Math.max(maxSourceError,errors[i]);
+            if(maxSourceError>.02)throw Error('Subdivision source encoding exceeds 2 cm');midpoints.set(key,i);return i;
+        };
+        const output=[];let total=indices.length/3;
+        for(let i=0;i<indices.length;i+=3){
+            const stack=[[indices[i],indices[i+1],indices[i+2]]];
+            while(stack.length){
+                const t=stack.pop(),long=t.map((a,j)=>length(a,t[(j+1)%3],values.POSITION)>edgeLimit),count=long.filter(Boolean).length;
+                if(!count){output.push(...t);await tick();continue;}
+                total+=count;if(total>triangleLimit)throw Error('Subdivision triangle budget');if(total*12+vertices*stride>byteLimit)throw Error('Subdivision byte budget');
+                if(count===3){const [a,b,c]=t,u=midpoint(a,b),v=midpoint(b,c),w=midpoint(c,a);stack.push([a,u,w],[u,b,v],[w,v,c],[u,v,w]);}
+                else if(count===1){const j=long.indexOf(true),a=t[j],b=t[(j+1)%3],c=t[(j+2)%3],u=midpoint(a,b);stack.push([a,u,c],[u,b,c]);}
+                else{const j=long.indexOf(false),a=t[(j+1)%3],b=t[(j+2)%3],c=t[j],u=midpoint(a,b),v=midpoint(b,c);stack.push([a,u,c],[u,b,v],[u,v,c]);}
+                await tick();
+            }
+        }
+        const result={};for(const [k,data] of Object.entries(values))result[k]=new accessorArrays[doc.accessors[attrs[k]].componentType](data);
+        return {attrs:result,components,indices:vertices>65536?new Uint32Array(output):new Uint16Array(output),vertices,sourceError:maxSourceError,addedVertices:vertices-n,addedTriangles:total-indices.length/3};
+    }
+
     // Experimental streaming fallback for static embedded b3dm/glTF 2.0.
     // Keep the source batch tables and feature IDs, nodes, index buffers and
     // all non-geometric attributes byte-for-byte. Changed accessors are appended
     // instead of editing potentially shared/interleaved buffers in place.
-    async function correctStructureB3dm(C,grid,buffer,byteOffset,job,{signal,yieldTask=()=>new Promise(r=>setTimeout(r,0)),upAxis='Y'}={}){
+    async function correctStructureB3dm(C,grid,buffer,byteOffset,job,{signal,yieldTask=()=>new Promise(r=>setTimeout(r,0)),upAxis='Y',onDecoded,dracoDecoder=decodeDracoPrimitive}={}){
         const fail=message=>{throw Error(message);},require=(value,message)=>{if(!value)fail(message);};
         require(C.VERSION==='1.145.0'&&grid?.reference==='ln02'&&Number.isFinite(grid.meshSlopeBound),'Unsupported vertex correction environment');
         require(['Y','Z'].includes(upAxis),'Unsupported glTF up axis');
@@ -87,20 +232,26 @@
         require(magic(view,start)==='glTF'&&view.getUint32(start+4,true)===2&&view.getUint32(start+8,true)===length-start,'Expected embedded glTF 2.0');
         const jsonLength=view.getUint32(start+12,true),binHeader=start+20+jsonLength;
         require(jsonLength>0&&jsonLength%4===0&&binHeader+8<=length&&view.getUint32(start+16,true)===0x4e4f534a,'Invalid GLB JSON chunk');
-        const binLength=view.getUint32(binHeader,true),binStart=binHeader+8;
+        const binStart=binHeader+8;let binLength=view.getUint32(binHeader,true);
         require(binLength%4===0&&binStart+binLength===length&&view.getUint32(binHeader+4,true)===0x004e4942,'Expected single embedded GLB BIN chunk');
-        const doc=decode(start+20,jsonLength),allowedExtensions=new Set(['KHR_materials_unlit','KHR_texture_transform']);
-        require(doc.asset?.version==='2.0'&&!doc.extensions&&!doc.extensionsRequired?.length&&!doc.animations?.length&&!doc.skins?.length&&
-            (doc.extensionsUsed??[]).every(e=>allowedExtensions.has(e))&&doc.buffers?.length===1&&!doc.buffers[0].uri&&doc.buffers[0].byteLength<=binLength&&
-            (doc.images??[]).every(image=>!image.uri)&&doc.scenes?.length===1&&(doc.scene??0)===0,'Unsupported static glTF layout or extension');
+        const doc=decode(start+20,jsonLength),allowedExtensions=new Set(['KHR_materials_unlit','KHR_texture_transform',dracoExtension]);
+        require(doc.asset?.version==='2.0'&&!doc.extensions&&!doc.animations?.length&&!doc.skins?.length&&
+            doc.buffers?.length===1&&!doc.buffers[0].uri&&doc.buffers[0].byteLength<=binLength&&
+            (doc.images??[]).every(image=>!image.uri)&&doc.scenes?.length===1&&(doc.scene??0)===0,'Unsupported static glTF layout');
+        for(const ext of doc.extensionsRequired??[])require(allowedExtensions.has(ext),'Unsupported required glTF extension: '+ext);
+        for(const ext of doc.extensionsUsed??[])require(allowedExtensions.has(ext),'Unsupported glTF extension: '+ext);
+        let bin=new Uint8Array(buffer,byteOffset+binStart,binLength),draco=null;
+        if((doc.extensionsUsed??[]).includes(dracoExtension)||(doc.extensionsRequired??[]).includes(dracoExtension)){
+            draco=await decodeStructureDraco(C,doc,bin,ft.BATCH_LENGTH,{signal,decoder:dracoDecoder,limit,vertexLimit,triangleLimit});bin=draco.bin;binLength=bin.byteLength;onDecoded?.({primitives:draco.primitives,vertices:draco.vertices,triangles:draco.triangles,maxBatchIdError:draco.maxBatchIdError});
+        }
         require(Array.isArray(doc.accessors)&&Array.isArray(doc.bufferViews)&&Array.isArray(doc.meshes)&&Array.isArray(doc.nodes),'Missing glTF mesh tables');
         const P=C.Cartesian3,M=C.Matrix4,Q=C.Matrix3,cart=C.Cartographic,raw=M.unpack(job.sourceToEcef),region=job.region;
         require(Array.isArray(region)&&region.length===6&&region.every(Number.isFinite),'Missing source content bounds');
         const deg=180/Math.PI,margin=.002; // covers chord interior for <=100m triangles
         require(grid.covers([region[0]*deg-margin,region[1]*deg-margin,region[2]*deg+margin,region[3]*deg+margin]),'Mesh grid margin not covered');
         const base=M.multiply(M.multiply(raw,M.fromTranslation(new P(...rtc)),new M()),upAxis==='Y'?C.Axis.Y_UP_TO_Z_UP:M.IDENTITY,new M());
-        const binView=new DataView(buffer,byteOffset+binStart,binLength),parts=[],seenNodes=new Set(),seenMeshes=new Set(),used=new Set();
-        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0;
+        const binView=new DataView(bin.buffer,bin.byteOffset,bin.byteLength),parts=[],seenNodes=new Set(),seenMeshes=new Set(),used=new Set();
+        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0;
         const tick=async()=>{signal?.throwIfAborted();if(++work%256===0){await yieldTask();signal?.throwIfAborted();}};
         const finiteArray=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
         function nodeMatrix(node){
@@ -121,14 +272,16 @@
         // Ensure a transformed accessor is not shared with another mesh or
         // semantic; otherwise a node-local warp would silently change both.
         const usage=new Map();for(const mesh of doc.meshes)for(const primitive of mesh.primitives??[])for(const index of [...Object.values(primitive.attributes??{}),...(primitive.indices===undefined?[]:[primitive.indices])])usage.set(index,(usage.get(index)??0)+1);
-        function writeAccessor(index,values,components){
+        function writeTypedAccessor(index,data,components,target=34962){
             require(usage.get(index)===1&&!used.has(index),'Shared transformed accessor');used.add(index);
-            const a=doc.accessors[index],data=new Float32Array(values),bytes=new Uint8Array(data.buffer);
-            require(data.every(Number.isFinite)&&newBytes+bytes.byteLength<=limit,'Corrected mesh byte budget');
-            const v={buffer:0,byteOffset:newBytes,byteLength:bytes.byteLength,target:34962};
-            a.bufferView=doc.bufferViews.length;a.byteOffset=0;doc.bufferViews.push(v);parts.push(bytes);newBytes+=bytes.byteLength;
+            const a=doc.accessors[index],bytes=new Uint8Array(data.buffer,data.byteOffset,data.byteLength),padding=(4-newBytes%4)%4;
+            require(data.every(Number.isFinite)&&newBytes+padding+bytes.byteLength<=limit,'Corrected mesh byte budget');
+            if(padding){parts.push(new Uint8Array(padding));newBytes+=padding;}
+            const v={buffer:0,byteOffset:newBytes,byteLength:bytes.byteLength,target};
+            a.bufferView=doc.bufferViews.length;a.byteOffset=0;a.count=data.length/components;doc.bufferViews.push(v);parts.push(bytes);newBytes+=bytes.byteLength;
             if(a.min||a.max||components===3){const min=Array(components).fill(Infinity),max=Array(components).fill(-Infinity);for(let i=0;i<data.length;i++){const j=i%components;min[j]=Math.min(min[j],data[i]);max[j]=Math.max(max[j],data[i]);}a.min=min;a.max=max;}
         }
+        const writeAccessor=(index,values,components)=>writeTypedAccessor(index,new Float32Array(values),components);
         const geo=p=>{const g=cart.fromCartesian(p);require(g&&[g.longitude,g.latitude,g.height].every(Number.isFinite)&&g.height>=-1000&&g.height<=10000,'Invalid world vertex');return g;};
         const warp=p=>{const g=geo(p),h=grid.offset(g.longitude*deg,g.latitude*deg);require(Number.isFinite(h),'Missing vertex grid sample');return P.fromRadians(g.longitude,g.latitude,g.height+h);};
         const apply=(m,p)=>M.multiplyByPoint(m,p,new P());
@@ -140,9 +293,12 @@
                 require(!seenMeshes.has(node.mesh)&&doc.meshes[node.mesh]&&!doc.meshes[node.mesh].weights,'Unsupported instanced mesh');seenMeshes.add(node.mesh);
                 for(const primitive of doc.meshes[node.mesh].primitives){
                     const attrs=primitive.attributes??{};require((primitive.mode??4)===4&&!primitive.targets&&!primitive.extensions&&attrs.POSITION!==undefined&&!Object.keys(attrs).some(k=>/^(JOINTS|WEIGHTS)/.test(k)),'Only static uncompressed triangles supported');
-                    const pos=readAccessor(attrs.POSITION,'VEC3',3,true),n=pos.a.count;vertices+=n;require(vertices<=vertexLimit,'Vertex budget');
+                    const subdiv=draco?.decodedPrimitives.has(primitive)?await subdivideDracoPrimitive(C,doc,primitive,binView,world,{vertexLimit:vertexLimit-vertices,triangleLimit:triangleLimit-triangles,edgeLimit:Math.min(100,.075/grid.meshSlopeBound),byteLimit:limit-newBytes,tick}):null;
+                    if(subdiv){subdivisionVertices+=subdiv.addedVertices;subdivisionTriangles+=subdiv.addedTriangles;maxSubdivisionError=Math.max(maxSubdivisionError,subdiv.sourceError);}
+                    const sourceAttr=(semantic,type,k)=>subdiv?{a:{count:subdiv.vertices},read:(i,j=0)=>subdiv.attrs[semantic][i*k+j]}:readAccessor(attrs[semantic],type,k,true);
+                    const pos=sourceAttr('POSITION','VEC3',3),n=pos.a.count;vertices+=n;require(vertices<=vertexLimit,'Vertex budget');
                     const fixed=new Float32Array(n*3),sourceWorld=new Float64Array(n*3),encodedWorld=new Float64Array(n*3);
-                    const normal=attrs.NORMAL===undefined?null:readAccessor(attrs.NORMAL,'VEC3',3,true),tangent=attrs.TANGENT===undefined?null:readAccessor(attrs.TANGENT,'VEC4',4,true);
+                    const normal=attrs.NORMAL===undefined?null:sourceAttr('NORMAL','VEC3',3),tangent=attrs.TANGENT===undefined?null:sourceAttr('TANGENT','VEC4',4);
                     require((!normal||normal.a.count===n)&&(!tangent||tangent.a.count===n),'Normal or tangent count mismatch');
                     const normals=normal?new Float32Array(n*3):null,tangents=tangent?new Float32Array(n*4):null;
                     const basis=M.getMatrix3(world,new Q()),invBasis=M.getMatrix3(inverse,new Q());
@@ -150,7 +306,7 @@
                         const p=apply(world,new P(pos.read(i,0),pos.read(i,1),pos.read(i,2))),g=geo(p),tol=.5e-6;
                         require(g.longitude>=region[0]-tol&&g.longitude<=region[2]+tol&&g.latitude>=region[1]-tol&&g.latitude<=region[3]+tol&&g.height>=region[4]-.5&&g.height<=region[5]+.5,'Vertex outside declared source region: verify RTC and transforms');
                         const corrected=warp(p),local=apply(inverse,corrected);fixed.set([local.x,local.y,local.z],i*3);
-                        const encoded=apply(world,vec(fixed,i)),err=P.distance(encoded,corrected);require(Number.isFinite(err)&&err<=.02,'Float32 error exceeds 2 cm; rebase required');maxEncoding=Math.max(maxEncoding,err);
+                        const encoded=apply(world,vec(fixed,i)),err=P.distance(encoded,corrected);require(Number.isFinite(err)&&err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound)<=.02,'Float32 error exceeds 2 cm; rebase required');maxEncoding=Math.max(maxEncoding,err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound));
                         sourceWorld.set([p.x,p.y,p.z],i*3);encodedWorld.set([encoded.x,encoded.y,encoded.z],i*3);
                         if(normal||tangent){
                             const cols=[];for(let k=0;k<3;k++){const v=Q.getColumn(basis,k,new P()),step=.25/P.magnitude(v),d=P.multiplyByScalar(v,step,new P());
@@ -162,7 +318,7 @@
                         }
                         await tick();
                     }
-                    const indices=primitive.indices===undefined?null:readAccessor(primitive.indices,'SCALAR',1,false),count=indices?.a.count??n;require(count%3===0,'Invalid triangle count');triangles+=count/3;require(triangles<=triangleLimit,'Triangle budget');
+                    const indices=subdiv?{a:{count:subdiv.indices.length},read:i=>subdiv.indices[i]}:primitive.indices===undefined?null:readAccessor(primitive.indices,'SCALAR',1,false),count=indices?.a.count??n;require(count%3===0,'Invalid triangle count');triangles+=count/3;require(triangles<=triangleLimit,'Triangle budget');
                     for(let i=0;i<count;i+=3){
                         const ids=[0,1,2].map(j=>indices?indices.read(i+j):i+j);require(ids.every(id=>id>=0&&id<n),'Invalid triangle index');
                         const [a,b,c]=ids.map(id=>vec(sourceWorld,id)),diam=Math.max(P.distance(a,b),P.distance(a,c),P.distance(b,c));
@@ -176,12 +332,15 @@
                         await tick();
                     }
                     writeAccessor(attrs.POSITION,fixed,3);if(normal)writeAccessor(attrs.NORMAL,normals,3);if(tangent)writeAccessor(attrs.TANGENT,tangents,4);
+                    if(subdiv){for(const [key,data] of Object.entries(subdiv.attrs))if(!['POSITION','NORMAL','TANGENT'].includes(key))writeTypedAccessor(attrs[key],data,subdiv.components[key]);
+                        doc.accessors[primitive.indices].componentType=subdiv.indices instanceof Uint32Array?5125:5123;writeTypedAccessor(primitive.indices,subdiv.indices,1,34963);}
                 }
             }
             for(const child of node.children??[])await visit(child,world,depth+1);
         }
         for(const node of doc.scenes[0].nodes??[])await visit(node,base,0);
         require(vertices>0&&seenMeshes.size===doc.meshes.length,'Missing or inactive meshes');
+        const endPadding=(4-newBytes%4)%4;if(endPadding){parts.push(new Uint8Array(endPadding));newBytes+=endPadding;}
         doc.buffers[0].byteLength=newBytes;
         const text=new TextEncoder().encode(JSON.stringify(doc));let padded=(text.length+3)&~3;
         if((start+28+padded+newBytes)%8===4)padded+=4;
@@ -191,9 +350,9 @@
         out.set(new Uint8Array(buffer,byteOffset,start),0);dv.setUint32(8,newLength,true);
         out.set([103,108,84,70],start);dv.setUint32(start+4,2,true);dv.setUint32(start+8,newLength-start,true);dv.setUint32(start+12,padded,true);dv.setUint32(start+16,0x4e4f534a,true);
         out.fill(32,start+20,start+20+padded);out.set(text,start+20);
-        const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(new Uint8Array(buffer,byteOffset+binStart,binLength),header+8);
+        const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(bin,header+8);
         let offset=header+8+binLength;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
-        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound};
+        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError};
     }
 
     const providers=Object.freeze(Object.fromEntries(Object.entries({
@@ -373,7 +532,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshErrors:[]});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -544,7 +703,7 @@
                 if(quarantine){
                     quarantined++;
                     if(meshEnabled&&rejection==='affine-budget'&&version==='20260520'&&/\.b3dm(?:[?#]|$)/i.test(uri)&&newMeshJobs.size+meshJobs.size<8192){
-                        const key=meshKey(uri,sourceUrl),job={key,region:contentRegion.slice(0,6),sourceToEcef:M.pack(raw,[]),state:'pending'};
+                        const key=meshKey(uri,sourceUrl),job={key,manifest:sourceUrl,uri,region:contentRegion.slice(0,6),sourceToEcef:M.pack(raw,[]),state:'pending'};
                         if(!meshJobs.has(key)&&!newMeshJobs.has(key)){
                             newMeshJobs.set(key,job);deferredMesh=true;out.extras={...node.extras,fpvStructureMeshCorrection:true};
                         }
@@ -594,35 +753,73 @@
             const inside=r=>x>=r[0]-pad&&x<=r[2]+pad&&y>=r[1]-pad&&y<=r[3]+pad;
             if(quarantineRegions.some(inside))return 'quarantined';for(const j of meshJobs.values())if(j.state!=='accepted'&&inside(j.region))return 'quarantined';return 'not-quarantined';
         }
-        let meshQueue=Promise.resolve();
+        let meshQueue=Promise.resolve(),queuedBytes=0,queuedJobs=0;
+        const meshCache=new Map(),residentTiles=new WeakMap(),cacheLimit=16*1024*1024;
+        // In-memory only; the experiment itself pins the grid/algorithm and
+        // provider revision. Include exact source bytes and axis in each key.
+        async function sourceHash(buffer,offset){
+            const bytes=new Uint8Array(buffer,offset);
+            if(typeof module==='object'&&module.exports)return require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+            if(!globalThis.crypto?.subtle)return null;
+            try{return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return null;}
+        }
+        function cacheResult(key,result){
+            if(!key||result.buffer.byteLength>cacheLimit/2)return;
+            const previous=meshCache.get(key);if(previous){stats.meshCacheBytes-=previous.buffer.byteLength;meshCache.delete(key);}
+            while(meshCache.size>=8||stats.meshCacheBytes+result.buffer.byteLength>cacheLimit){const first=meshCache.keys().next().value;stats.meshCacheBytes-=meshCache.get(first).buffer.byteLength;meshCache.delete(first);}
+            meshCache.set(key,{...result,buffer:result.buffer.slice(0)});stats.meshCacheBytes+=result.buffer.byteLength;stats.meshCacheEntries=meshCache.size;
+        }
         function prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis}={}){
             if(tile?._header?.extras?.fpvStructureMeshCorrection!==true)return null;
             const key=meshKey(resource.url),job=meshJobs.get(key);
             if(!job||!meshEnabled||kind!=='b3dm')throw Error('Unqualified structure mesh content');
             if(job.state==='failed')throw Error('Previously rejected structure mesh: '+job.reason);
+            const bytes=buffer.byteLength-offset;
+            if(bytes<28||bytes>16*1024*1024){const error=stageError('mesh-budget','source byte budget');finishMesh(resource,null,error);throw error;}
+            if(queuedJobs>=16||queuedBytes+bytes>64*1024*1024){stats.meshQueueRejected++;throw stageError('mesh-queue-budget','deferred source queue full; coverage incomplete');}
+            queuedBytes+=bytes;queuedJobs++;
             const run=async()=>{
                 signal?.throwIfAborted();if(job.state==='failed')throw Error('Previously rejected structure mesh: '+job.reason);stats.meshAttempts++;
+                job.gltfUpAxis=upAxis;
                 try{
                     if(!M.equalsEpsilon(tile.computedTransform,M.unpack(job.sourceToEcef),1e-6))throw Error('Source matrix changed during mesh loading');
-                    return await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis});
-                }catch(error){if(!signal?.aborted)finishMesh(resource,null,error);throw error;}
+                    const hash=await sourceHash(buffer,offset);signal?.throwIfAborted();
+                    const cacheKey=hash?key+'|'+upAxis+'|'+hash:null,cached=meshCache.get(cacheKey);
+                    if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return {...cached,buffer:cached.buffer.slice(0)};}
+                    const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
+                        if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);}
+                    }});
+                    if(!job.transformed){job.transformed=true;stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
+                    cacheResult(cacheKey,result);return result;
+                }catch(error){if(!signal?.aborted)finishMesh(resource,null,error.stage?error:stageError('mesh-transform',error));throw error;}
             };
-            const task=meshQueue.then(run);meshQueue=task.catch(()=>{});return task;
+            const task=meshQueue.then(run).finally(()=>{queuedBytes-=bytes;queuedJobs--;});meshQueue=task.catch(()=>{});return task;
         }
         function finishMesh(resource,result,error){
-            const job=meshJobs.get(meshKey(resource.url));if(!job)return;
+            if(!meshEnabled||!resource?.url)return;const job=meshJobs.get(meshKey(resource.url));if(!job)return;
             if(error){
                 if(job.state==='accepted'){stats.meshAccepted--;stats.quarantined++;}
-                if(job.state!=='failed'){stats.meshFailed++;job.state='failed';job.reason=String(error.message??error).slice(0,200);if(stats.meshErrors.length<64)stats.meshErrors.push({uri:job.key,reason:job.reason});}
+                if(job.state!=='failed'){stats.meshFailed++;job.state='failed';job.reason=String(error.message??error).slice(0,240);const stage=error.stage??'cesium-import';stats.meshStageFailures[stage]=(stats.meshStageFailures[stage]??0)+1;
+                    if(stats.meshErrors.length<64)stats.meshErrors.push({uri:job.key,manifest:job.manifest,region:job.region,sourceToEcef:job.sourceToEcef,gltfUpAxis:job.gltfUpAxis??null,stage,reason:job.reason,decoded:!!job.decoded,transformed:!!job.transformed});}
                 return;
             }
             if(job.state==='pending'){job.state='accepted';stats.meshAccepted++;stats.quarantined--;stats.meshVertices+=result.vertices;stats.meshMaxBoundM=Math.max(stats.meshMaxBoundM,result.maxBoundM);}
         }
-        return {stats,rewrite,rootResource,coverageAt,prepareMesh,finishMesh};
+        // Factory acceptance is not render readiness. Track actual Cesium
+        // tileLoad/tileUnload events separately from unique accepted jobs.
+        function meshResidency(tile,loaded){
+            if(!meshEnabled||tile?._header?.extras?.fpvStructureMeshCorrection!==true)return;
+            if(!loaded){if(residentTiles.has(tile)){residentTiles.delete(tile);stats.meshResident=Math.max(0,stats.meshResident-1);}return;}
+            const resource=tile._contentResource;if(!resource?.url)return;const job=meshJobs.get(meshKey(resource.url));
+            if(job?.state!=='accepted'||residentTiles.has(tile))return;
+            residentTiles.set(tile,job);stats.meshResident++;if(!job.ready){job.ready=true;stats.meshReady++;}
+        }
+        function meshContentFailed(event){if(meshEnabled&&event?.url)finishMesh({url:event.url},null,stageError('cesium-content',event.message??'tile loading failed'));}
+        return {stats,rewrite,rootResource,coverageAt,prepareMesh,finishMesh,meshResidency,meshContentFailed};
     }
     const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);
     const createStructuresExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'structures',options);
     function describe(id){return providers[id]??providers.custom;}
-    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,bridgeProfileControls,compareStreamedControls,correctStructureB3dm});
+    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,bridgeProfileControls,compareStreamedControls,correctStructureB3dm,decodeStructureDraco});
 });

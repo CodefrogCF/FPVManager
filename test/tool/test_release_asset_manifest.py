@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 
 from tool.quality.check_release_artifacts import (
-    renderer_files, validate_glb_meshes, check_optional_local_scenery,
+    renderer_files, draco_renderer_files, validate_glb_meshes, check_optional_local_scenery, check_payload,
 )
 
 
@@ -28,6 +28,16 @@ class ReleaseAssetTest(unittest.TestCase):
         self.assertIn('./vendor/h5wasm/hdf5_hl.js', radar)
         self.assertNotIn('cdn.jsdelivr.net', radar)
 
+
+    def test_draco_dependency_graph_must_be_packaged_byte_exactly(self):
+        files = draco_renderer_files(ROOT)
+        self.assertIn('web/cesium/Workers/decodeDraco.js', files)
+        self.assertIn('web/cesium/ThirdParty/draco_decoder.wasm', files)
+        self.assertIn('web/cesium/ThirdParty.json', files)
+        self.assertGreater(len(files), 10)
+        check_payload(lambda name: (ROOT / name).read_bytes(), '', files)
+        with self.assertRaisesRegex(ValueError, 'Packaged file differs'):
+            check_payload(lambda name: b'bad' if name.endswith('draco_decoder.wasm') else (ROOT / name).read_bytes(), '', files)
 
     def test_empty_glb_mesh_rejected_before_release(self):
         def make_glb(meshes, nodes):
