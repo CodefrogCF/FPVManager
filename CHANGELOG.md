@@ -2,6 +2,20 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native Draco browser regression and provider diagnostics (+144)
+
+- Fix the single-content browser fixture's zero global geometric error: the pinned Cesium traversal skips such roots before requesting content. Use real captured 20260520 header regions and the production scene loader over local fixture HTTP, with a positive tileset error, zero leaf error, native worker, lifecycle events, UUIDs and ray-pick checks. The browser test remains mandatory; GPU acceptance requires a successful CI/local run.
+- Preserve the original 570-entry inventory and first 20 CPU replay results (17 accepted, three rejected by batch-ID validation). Test actual captured headers for the three available native meshes; allow only a bounded Draco source height-envelope overrun up to 0.9 m (observed cableway overrun 0.803 m), verify the corrected encoded vertices remain inside the existing expanded envelope, and retain the 10 cm chord and 2 cm encoding limits. Record source height overrun separately.
+- Keep the 0.01 batch-ID normalization tolerance; report the actual invalid decoded values and deviation statistics instead of guessing feature identity. The three newly rejected source meshes still require review.
+- Distinguish upstream HTTP failures, timeouts, unavailable network/queue, invalid responses and cache misses in the web offline transport. Preserve bounded retry behavior for transient terrain failures; do not immediately retry known missing/unsupported resources. No changes to the previously qualified geometry, bridge/tunnel indexes, or production flags.
+
+### Infrastructure qualification inventory preview (+143)
+
+- Expose the complete bounded deferred swissTLM3D mesh inventory (captured source URI, header path, region, accumulated matrix, declared/runtime up axis, observed SHA-256 and per-job lifecycle state) without requesting content. Distinguish never-requested jobs, pending jobs, failed jobs, factory acceptance, historical readiness and actual residency.
+- Refuse local collision depth-cache reuse in overlapping deferred mesh regions until native content is resident; invalidate reuse again on unload or unknown coverage. Do not equate this conservative check with complete RF/collision qualification. Reject changed source bytes for an already observed URI in the pinned edition.
+- Add an explicit sequential batch CPU replay CLI for captured mesh inventories, with bounded ranges, optional downloads, source/output hashes, per-tile reports and no evidence overwrites. CPU success does not approve provider datum or native renderer/collision behavior.
+- Build 142 live report: two attempted provider meshes decoded, transformed, accepted and reported resident; 92,214 vertices, 9,384 subdivision vertices, maximum reported bound 0.06403818117709059 m, no mesh failures. Remaining 568 candidates were not attempted in that snapshot. Production flags and previously generated indexes remain unchanged.
+
 ### Native Draco mesh compatibility preview (+142)
 
 - Reuse the local Cesium 1.145.0 Draco 1.5.7 worker/WASM for static swissTLM3D b3dm content; materialize decoded attributes and indices, restore unambiguous near-integer batch IDs, and preserve embedded texture bytes, UVs and feature tables.

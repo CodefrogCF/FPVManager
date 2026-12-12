@@ -169,3 +169,24 @@ test('cached provider URLs retain Cesium query flags and custom providers keep t
  assert.equal(other.imagery('topographic').url,custom.url);
  assert.ok(adapters.imagery('satellite',true) instanceof fake.GridImageryProvider);
 });
+
+test('offline map transport preserves upstream status classes and distinguishes unavailable or invalid bytes from a missing tile',async()=>{
+ const root='https://app.test/offline/maps/',cache={async match(){return undefined;},async keys(){return [];}};
+ const key='terrain/20250101/17/136931/99247.terrain';
+ for(const [fetcher,status,category] of [
+  [async()=>new Response('provider missing',{status:404}),404,'notFound'],
+  [async()=>new Response('provider limited',{status:429}),429,'rateLimited'],
+  [async()=>new Response('provider unavailable',{status:503}),503,'upstreamUnavailable'],
+  [async()=>new Response('provider timeout',{status:504}),504,'upstreamTimeout'],
+  [async()=>new Response('bad upstream',{status:500}),502,'upstreamError'],
+  [async()=>new Response('invalid mesh'),502,'invalidResponse'],
+  [async()=>{throw Error('private upstream request details');},503,'networkUnavailable']
+ ]){
+  const t=M.createTransport({root,caches:{open:async()=>cache},fetch:fetcher});
+  const reply=await t.load(key).catch(M.errorResponse);
+  assert.equal(reply.status,status);assert.equal(reply.headers.get('x-fpv-map-error'),category);assert.equal(reply.headers.get('cache-control'),'no-store');
+  assert.equal(await reply.text(),'Offline resource unavailable: '+category);
+ }
+ const missing=M.createTransport({root,caches:{open:async()=>cache},fetch:()=>assert.fail('cache-only cannot fetch')});
+ const reply=await missing.load(key,true).catch(M.errorResponse);assert.equal(reply.status,404);assert.equal(reply.headers.get('x-fpv-map-error'),'cacheMiss');
+});

@@ -1251,6 +1251,7 @@ function postToFlutter(message) {
             return globalThis.FPVVerticalReference.observeSurfaceBatch((control,probeOptions)=>sceneEnvironment.observeVerticalSurface('structures',control,probeOptions),controls,{mostDetailed:options.mostDetailed??true,canContinue:()=>rendererReady&&!navigationActive()});
         },
         bridgeProviderObservation: () => ({terrainReference:terrainManager?.provider?.fpvVerticalReference??null,terrainExperiment:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,structures:sceneEnvironment?.structuresObservation?.()??null,supports:bridgeSupports?.status?.()??null,native:bridgeSource?.status?.()??null,nativeDiagnostics:bridgeSource?.diagnostics?.()??(bridgeSource?{metricsEnabled:false,...bridgeSource.status?.()}:null)}),
+        structureMeshInventory: () => sceneEnvironment?.structureMeshInventory?.()??null,
         streamedVerticalObservation: provider => provider==="bkgBuildings"?regional3D?.verticalObservation():sceneEnvironment?.verticalObservation(provider),
         probeStreamedVerticalSurface: (provider,control) => {
             if(!rendererReady||navigationActive())throw Error("Vertical probe requires an idle ready scene");

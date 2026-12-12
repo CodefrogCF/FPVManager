@@ -591,12 +591,59 @@ omitted on the command line and conflicts are rejected. Source URL is
 restricted to the known official edition; the grid, source and output hashes
 are recorded. These files are diagnostic candidates, not release assets.
 
+From build 143, the console-only `FPVManager.structureMeshInventory()` returns
+all registered deferred mesh jobs (bounded by the existing 8,192-job cap),
+not just the first 64 failure or skip samples. It does not force any content
+loads. The exported `files` array records exact captured source bounds and
+matrices, up-axis evidence, URI, header path, current lifecycle status and
+source SHA-256 when actually read. `notRequested` is not a failure; `readyNotResident`
+is historical native readiness, not a loaded collision surface. A differing
+hash for the same observed pinned URI invalidates that job instead of silently
+reusing its qualification. Collision depth-cache reuse remains unavailable in
+intersecting deferred regions with unresolved or non-resident geometry; this
+conservative gate is not proof of complete coverage or a full RF fix.
+
+Save the inventory as `qualification/structure-inventory.json`. A bounded
+sequential CPU replay can then use actual captured headers rather than derived
+fixture bounds. Downloads require explicit opt-in; alternatively use
+`--input-dir qualification/mesh-samples` with filenames such as `5-15-5.b3dm`.
+
+```powershell
+node tool/data/qualify_structure_mesh_batch.cjs --inventory qualification/structure-inventory.json --download --output-dir qualification/batch-0 --offset 0 --limit 10
+```
+
+Each batch processes at most 64 entries, refuses to overwrite output evidence,
+reports success or failure for each requested entry, and writes
+`batch-report.json` alongside per-tile outputs and SHA-256 reports. A nonzero
+exit code indicates at least one failure. Use a new directory and increment
+`--offset` by the number of entries processed for subsequent batches. No
+output is automatically added to the runtime cache. CPU replay remains separate
+from real Cesium import, independently surveyed geometry and RF qualification.
+
 Three actual compressed provider files are retained in
 [test fixtures](../../test/fixtures/vertical_reference/meshes/README.md).
-Their original exact headers were not available in the capped skipped sample
-list; the offline regions are derived from decoded vertices using the observed
-identity/Y-up convention. These are not official bounding volumes or datum
-proof. To replay them without any network use:
+The build 142 fixture manifest retains its original derived bounds for historical
+regression. Build 143 inventory evidence now supplies the actual captured
+20260520 regions and accumulated matrices for all three files. Build 144 tests
+both sets of bounds, and the native browser test uses the captured regions
+in synthetic single-content tilesets with a positive global geometric error
+and zero leaf error (Cesium does not traverse a zero global SSE root). Only
+fixture requests are routed to the local HTTP server; decoding, the production
+scene loader, content factory, residency events and ray picking remain native.
+The decoded cableway mesh exceeds its declared source maximum height by
+0.803 m. The Draco-only source height-envelope tolerance is bounded at 0.9 m
+(previously 0.5 m); all encoded vertices must also fit within the already
+expanded header envelope with a reserve. This does not change the 0.10 m
+chord or 0.02 m encoding budgets. Report source height overrun separately.
+
+The original inventory and first two CPU batch reports are stored byte-for-byte
+under `test/fixtures/vertical_reference/providers/`. The captured 20 jobs
+contain 17 CPU accepts and three batch-ID failures. No production approval is
+implied. Batch-ID error diagnostics include the offending value, nearest
+integer, batch length, invalid count and observed deviation; the 0.01 ID
+tolerance remains unchanged until actual failed source bytes can be reviewed.
+
+To replay the fixtures without any network use:
 
 ```powershell
 node --test test/js/structure_draco.test.cjs
@@ -627,3 +674,17 @@ fixed XYZ compatibility checks. If compatible fixed JPEG routing is unavailable,
 a same-layer HTTPS REST tile template with supported advertised format, style,
 current time and Web Mercator matrix identifiers can be used; unknown URLs or
 unavailable formats retain the WMS fallback and coverage guard.
+
+
+### Offline map transport failure diagnostics (build 144)
+
+The web service worker now returns a bounded `X-FPV-Map-Error` category instead
+of returning 404 for every failure. A missing cached/prepared resource and an
+actual upstream 404 remain distinguishable; network/queue unavailability is
+503, upstream/request timeout is 504, rate limiting is 429, and invalid or
+other upstream responses are 502. Terrain warning diagnostics consume only
+known categories and numeric status codes. Confirmed missing/unsupported
+resources are not retried immediately by the terrain manager. Transient errors
+keep the existing bounded retries. Existing transport time limits are unchanged;
+this is not proof of improved latency or upstream availability. The updated
+service worker must be active before interpreting these diagnostics.

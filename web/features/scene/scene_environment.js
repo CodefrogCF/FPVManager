@@ -438,7 +438,7 @@
                     credits();
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
-                if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;}
+                if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;tileset.fpvStructureMeshInventory=experiment.meshInventory;}
                 l.residency={loads:0,unloads:0,visibleEvents:0};
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
@@ -524,7 +524,10 @@
                     if(l.tileset?.show!==true)continue;
                     const t=l.tileset;
                     // A quarantined infrastructure tile is not proof of free space.
-                    if(key==='structures'&&(t.fpvVerticalCoverageAt?.(point)==='quarantined'||t.fpvVerticalCoverageAt?.(point)==='unknown'&&t.fpvVerticalExperiment?.quarantined>0||t.fpvVerticalExperiment?.unsupported>0))return null;
+                    if(key==='structures'){
+                        const coverage=t.fpvVerticalCoverageAt?.(point);
+                        if(coverage==='quarantined'||coverage==='not-resident'||coverage==='unknown'||t.fpvVerticalExperiment?.unsupported>0)return null;
+                    }
                     const scope=collisionTileScope(C,t._selectedTiles,point,collisionId);
                     if(!scope)return null;
                     relevant+=scope.ids.length;
@@ -687,6 +690,7 @@
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
+            structureMeshInventory(){return layers.structures.tileset?.fpvStructureMeshInventory?.()??null;},
             verticalObservation(key){return Vertical?.tilesetObservation(C,layers[key]?.tileset)??null;},
             probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
             observeVerticalSurface(key,control,options){return Vertical.observeStreamedSurface(C,scene,layers[key]?.tileset,control,options);},

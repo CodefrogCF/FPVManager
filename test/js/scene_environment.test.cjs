@@ -527,7 +527,11 @@ test('quarantined structures invalidate local depth reuse without declaring empt
     t.fpvVerticalCoverageAt=point=>point.longitude<8.5?'quarantined':'not-quarantined';
     assert.equal(p.manager.collisionResidencySignature({longitude:8.4,latitude:47.4}),null);
     assert.ok(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}));
-    t.fpvVerticalCoverageAt=()=> 'unknown';assert.equal(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}),null);p.manager.dispose();
+    t.fpvVerticalExperiment.quarantined=0;
+    t.fpvVerticalCoverageAt=()=> 'unknown';assert.equal(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}),null);
+    t.fpvVerticalCoverageAt=()=> 'not-resident';assert.equal(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}),null);
+    t.fpvVerticalCoverageAt=()=> 'not-quarantined';assert.ok(p.manager.collisionResidencySignature({longitude:8.6,latitude:47.4}));
+    assert.equal(p.manager.structureMeshInventory(),null);t.fpvStructureMeshInventory=()=>({total:1});assert.deepEqual(p.manager.structureMeshInventory(),{total:1});p.manager.dispose();
 });
 
 test('stationary high-occupancy load/unload churn allows bounded desktop growth beyond nominal budget; quiet or moving scenes do not',async()=>{

@@ -1,9 +1,21 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {browser,runPage}=require('./support/scenery_browser.cjs'),repo=path.resolve(__dirname,'../..');
+const {manifest,root,fixtureDocument}=require('./support/structure_draco_fixture.cjs');
+const fixturePaths=new Map();
+for(const entry of manifest.files){
+    fixturePaths.set(root+'fixture-'+entry.file+'.json',{type:'application/json',bytes:Buffer.from(JSON.stringify(fixtureDocument(entry)))});
+    fixturePaths.set(root+entry.uri,{type:'application/octet-stream',bytes:fs.readFileSync(path.join(repo,'test/fixtures/vertical_reference/meshes',entry.file))});
+}
+
 test('real Cesium browser worker decodes, imports and ray-picks all three native corrected Draco meshes',{skip:browser?false:'Install Chromium or set FPV_CHROME',timeout:180000},async()=>{
     const server=http.createServer((req,res)=>{
         const name=new URL(req.url,'http://localhost').pathname;
+        if(name.startsWith('/native-draco/')){
+            const fixture=fixturePaths.get(name.slice('/native-draco'.length));
+            if(!fixture){res.writeHead(404).end();return;}
+            res.setHeader('Content-Type',fixture.type);res.setHeader('Cache-Control','no-store');res.end(fixture.bytes);return;
+        }
         const root=name.startsWith('/test/')||name.startsWith('/assets/')?repo:path.join(repo,'web');
         const file=path.resolve(root,'.'+decodeURIComponent(name));
         if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}

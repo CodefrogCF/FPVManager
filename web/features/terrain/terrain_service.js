@@ -222,7 +222,18 @@
                     const key = [error.x,error.y,error.level].every(Number.isInteger)
                         ? `${error.level}/${error.x}/${error.y}` : 'unknown';
                     const record = failure(key);
-                    error.retry = key !== 'unknown' && record.count < 2;
+                    // Cesium wraps RequestErrorEvent in TileProviderError.error.
+                    // Use the sanitized local transport classification where
+                    // present; never expose upstream response bodies or URLs.
+                    const cause=error.error??error;
+                    const headers=cause.responseHeaders;
+                    const mapCategory=headers&&typeof headers==='object'?Object.entries(headers).find(([name])=>name.toLowerCase()==='x-fpv-map-error')?.[1]:null;
+                    const categories=new Set(['cacheMiss','preparedMiss','unsupportedSource','notFound','gone','rateLimited','upstreamUnavailable','upstreamTimeout','upstreamError','invalidResponse','networkUnavailable','timeout','queueFull','transportError']);
+                    const status=Number(cause.statusCode);
+                    const category=categories.has(mapCategory)?mapCategory:({404:'notFound',410:'gone',429:'rateLimited',502:'upstreamError',503:'upstreamUnavailable',504:'upstreamTimeout'})[status];
+                    if(category)record.category=category;
+                    const permanent=['cacheMiss','preparedMiss','unsupportedSource','notFound','gone'].includes(category);
+                    error.retry = key !== 'unknown' && !permanent && record.count < 2;
                     if (error.retry) record.count++;
                     else { record.warned = true; record.category ??= "providerError"; }
                     updateWarning();

@@ -401,3 +401,17 @@ test('terrain diagnostics distinguish validated root cache hits and scheduler de
         assert.equal(stats.render.deferred,1);assert.equal(stats.render.count,0);
     }finally{manager.dispose();}
 });
+
+test('terrain warnings distinguish definitive missing tiles from transient provider failures and sanitized offline misses',async()=>{
+ const {manager}=peer();
+ try{
+  await manager.initialize();const e=manager.provider.errorEvent;
+  assert.equal(e.fail({x:1,y:2,level:3,error:{statusCode:404}}).retry,false);
+  assert.deepEqual(manager.warningDetails(),[{tile:'3/1/2',category:'notFound',attempts:1}]);
+  const offline={x:2,y:2,level:3,error:{statusCode:404,responseHeaders:{'X-Fpv-Map-Error':'cacheMiss'}}};
+  assert.equal(e.fail(offline).retry,false);assert.ok(manager.warningDetails().some(x=>x.category==='cacheMiss'));
+  const temporary={x:3,y:2,level:3,error:{statusCode:503,responseHeaders:{'x-fpv-map-error':'networkUnavailable'}}};
+  assert.equal(e.fail(temporary).retry,true);assert.equal(e.fail(temporary).retry,true);assert.equal(e.fail(temporary).retry,false);
+  assert.ok(manager.warningDetails().some(x=>x.category==='networkUnavailable'&&x.attempts===3));
+ }finally{manager.dispose();}
+});

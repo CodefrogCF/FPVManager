@@ -50,6 +50,15 @@
    jpeg&&(bytes.length<4||bytes[0]!==255||bytes[1]!==216)||!png&&!jpeg&&bytes.length<88)throw new Error('Invalid map resource');
   return {bytes,mime:png?'image/png':jpeg?'image/jpeg':'application/octet-stream'};
  }
+ // The local service worker is a transport, not the upstream provider.
+ // Do not turn timeouts, failed network requests or corrupt bytes into 404.
+ const failureStatuses=Object.freeze({cacheMiss:404,preparedMiss:404,unsupportedSource:400,notFound:404,gone:410,rateLimited:429,upstreamUnavailable:503,upstreamTimeout:504,upstreamError:502,invalidResponse:502,networkUnavailable:503,timeout:504,queueFull:503,transportError:503});
+ function mapError(category,message){const error=new Error(message);error.mapCategory=category;return error;}
+ function errorResponse(error,Reply=Response){
+  const category=Object.hasOwn(failureStatuses,error?.mapCategory)?error.mapCategory:'transportError';
+  return new Reply('Offline resource unavailable: '+category,{status:failureStatuses[category],headers:{'content-type':'text/plain','cache-control':'no-store','x-fpv-map-error':category}});
+ }
+ function upstreamCategory(status){return ({404:'notFound',410:'gone',429:'rateLimited',503:'upstreamUnavailable',504:'upstreamTimeout'})[status]??'upstreamError';}
  function createTransport({caches,fetch,root,Response:Reply=Response,now=()=>new Date()}){
   const pending=new Map(),downloadQueue=[];let activeDownloads=0,writes=Promise.resolve(),usageRevision=null,usedBytes=0;
   async function acquire(){if(activeDownloads<8){activeDownloads++;return;}await new Promise(resolve=>downloadQueue.push(resolve));}
@@ -64,9 +73,9 @@
    }
    if(/^prepared\/[0-9a-f]{64}\/(terrain\/layer\.json|terrain\/\d{1,2}\/\d{1,7}\/\d{1,7}\.terrain|imagery\/(topographic|satellite|relief)\/\d{1,2}\/\d{1,7}\/\d{1,7}\.png|sources\/\d{1,4}\.json)$/.test(key)){
     const cache=await caches.open(cacheName+':'+root),saved=await cache.match(root+key);
-    if(!saved)throw new Error('Prepared offline resource missing');return saved;
+    if(!saved)throw mapError('preparedMiss','Prepared offline resource missing');return saved;
    }
-   const remote=source(key);if(!remote)throw new Error('Unsupported map source');
+   const remote=source(key);if(!remote)throw mapError('unsupportedSource','Unsupported map source');
    const cache=await caches.open(cacheName+':'+root),url=root+key,old=await cache.match(url);
    if(old){
     if(cacheOnly&&key==='terrain/layer.json'){
@@ -76,15 +85,22 @@
     if(cacheOnly&&key.endsWith('.terrain'))return new Reply(withoutTerrainMetadata(new Uint8Array(await old.arrayBuffer())),{headers:old.headers});
     return old;
    }
-   if(cacheOnly)throw new Error('Offline map resource missing');
+   if(cacheOnly)throw mapError('cacheMiss','Offline map resource missing');
    const original=await config(cache);
    await acquire();
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
    let data,noStore;
-   try{const response=await fetch(remote,{credentials:'omit',redirect:'error',signal:controller.signal,
-    headers:key.startsWith('terrain/')&&!key.endsWith('.json')?{Accept:'application/vnd.quantized-mesh;extensions=metadata,application/octet-stream;q=0.9'}:{}});
-    noStore=/no-store|private/i.test(response.headers.get('cache-control')??'');data=sanitize(key,await boundedBytes(response));}
-   finally{clearTimeout(timer);release();}
+   try{
+    let response;
+    try{response=await fetch(remote,{credentials:'omit',redirect:'error',signal:controller.signal,
+     headers:key.startsWith('terrain/')&&!key.endsWith('.json')?{Accept:'application/vnd.quantized-mesh;extensions=metadata,application/octet-stream;q=0.9'}:{}});}
+    catch(error){throw mapError(controller.signal.aborted?'timeout':'networkUnavailable','Map network unavailable: '+String(error?.message??error));}
+    if(!response.ok&&response.type!=='opaque')throw mapError(upstreamCategory(response.status),'Upstream HTTP '+response.status);
+    noStore=/no-store|private/i.test(response.headers.get('cache-control')??'');
+    let bytes;
+    try{bytes=await boundedBytes(response);}catch(error){throw mapError(controller.signal.aborted?'timeout':'invalidResponse',String(error?.message??error));}
+    try{data=sanitize(key,bytes);}catch(error){throw mapError('invalidResponse',String(error?.message??error));}
+   }finally{clearTimeout(timer);release();}
    const reply=new Reply(data.bytes,{headers:{'content-type':data.mime,'cache-control':'no-store','x-fpv-size':String(data.bytes.length),'x-fpv-fetched-at':now().toISOString()}});
    if(!noStore&&original.regions.some(r=>includes(r,key))){
     const write=async()=>{
@@ -107,7 +123,7 @@
   }
   return {load(key,cacheOnly=false){
    const id=`${cacheOnly}:${key}`;if(pending.has(id))return pending.get(id).then(r=>r.clone());
-   if(pending.size>=256)return Promise.reject(new Error('Map request queue is full'));
+   if(pending.size>=256)return Promise.reject(mapError('queueFull','Map request queue is full'));
    const promise=load(key,cacheOnly).finally(()=>pending.delete(id));pending.set(id,promise);return promise.then(r=>r.clone());
   }};
  }
@@ -144,5 +160,5 @@
   const result=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let out=0;
   for(const part of parts){result.set(part,out);out+=part.length;}return result;
  }
- return {source,includes,boundedBytes,sanitize,cachedTerrainMetadata,withoutTerrainMetadata,createTransport,cacheName,budget};
+ return {source,includes,boundedBytes,sanitize,cachedTerrainMetadata,withoutTerrainMetadata,createTransport,errorResponse,cacheName,budget};
 });

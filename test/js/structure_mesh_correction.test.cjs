@@ -70,7 +70,9 @@ test('real build 140 skipped header evidence is admitted only to deferred vertex
     assert.equal(out.root.extras.fpvStructureMeshCorrection,true);assert.equal(out.root.content.uri,uri);assert.equal(exp.stats.meshCandidates,1);assert.equal(exp.stats.quarantined,1);
     const at={longitude:(r[0]+r[2])/2*180/Math.PI,latitude:(r[1]+r[3])/2*180/Math.PI};assert.equal(exp.coverageAt(at),'quarantined');
     const resource=new C.Resource(new URL(uri,url).href);exp.finishMesh(resource,{vertices:3,maxBoundM:.03},null);
-    assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.quarantined,0);assert.equal(exp.coverageAt(at),'not-quarantined');
+    assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.quarantined,0);assert.equal(exp.coverageAt(at),'not-resident');
+    const tile={_header:out.root,_contentResource:resource};exp.meshResidency(tile,true);assert.equal(exp.coverageAt(at),'not-quarantined');
+    exp.meshResidency(tile,false);assert.equal(exp.coverageAt(at),'not-resident');
     exp.finishMesh(resource,null,Error('invalid content'));assert.equal(exp.stats.meshAccepted,0);assert.equal(exp.stats.meshFailed,1);assert.equal(exp.coverageAt(at),'quarantined');
     // Unknown/new provider version cannot silently activate mesh fallback.
     const future=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});const rejected=future.rewrite({asset:{version:'1.0'},root},C.Matrix4.IDENTITY,url.replace('20260520','20270520'));assert.equal(rejected.root.content,undefined);

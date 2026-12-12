@@ -39,7 +39,7 @@ for(const entry of manifest.files)test('actual provider Draco decode, subdivisio
 test('Draco attribute validation fails closed for ambiguous feature IDs and malformed index counts',async()=>{
     const entry=manifest.files[0],source=fs.readFileSync(path.join(dir,entry.file));
     const decoder=async(_C,params)=>{const a=new Float32Array(30720);a[0]=.49;return {indexArray:{typedArray:new Uint16Array(30720)},attributeData:{NORMAL:{array:new Float32Array(30720*3),data:{componentsPerAttribute:3}},POSITION:{array:new Float32Array(30720*3),data:{componentsPerAttribute:3}},_BATCHID:{array:a,data:{componentsPerAttribute:1}}}};};
-    await assert.rejects(V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,entry,{dracoDecoder:decoder,yieldTask}),/invalid decoded batch ID/);
+    await assert.rejects(V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,entry,{dracoDecoder:decoder,yieldTask}),error=>{assert.match(error.message,/invalid decoded batch ID/);assert.match(error.message,/"batchLength":1/);assert.match(error.message,/"invalid":1/);assert.match(error.message,/"maxDeviation":0\.49/);return true;});
     await assert.rejects(V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,entry,{dracoDecoder:async()=>({indexArray:{typedArray:new Uint16Array(3)},attributeData:{}}),yieldTask}),/decoded triangle indices/);
 });
 test('Ganter deck evidence and seven station identities remain intact',()=>{
@@ -55,18 +55,26 @@ test('deferred native Draco content is decoded once, cached by source bytes, the
     const header=exp.rewrite({asset:{version:'1.0'},root:{boundingVolume:{region:e.region},geometricError:0,content:{uri:e.uri}}},M.IDENTITY,e.manifest).root;
     const resource=new C.Resource(new URL(e.uri,e.manifest).href),tile={_header:header,computedTransform:M.IDENTITY,_contentResource:resource};
     assert.equal(header.extras.fpvStructureMeshCorrection,true);assert.equal(exp.stats.quarantined,1);
+    const before=exp.meshInventory();assert.equal(before.total,1);assert.equal(before.counts.notRequested,1);assert.equal(before.files[0].uri,resource.url);assert.equal(before.files[0].axisEvidence,'manifest-declaration-or-default');assert.deepEqual(before.files[0].region,e.region);
+    before.files[0].region[0]=0;assert.deepEqual(exp.meshInventory().files[0].region,e.region,'Diagnostic snapshot cannot mutate source bounds');
+    const point={longitude:C.Math.toDegrees((e.region[0]+e.region[2])/2),latitude:C.Math.toDegrees((e.region[1]+e.region[3])/2)};
+    assert.equal(exp.coverageAt(point),'quarantined');
     const first=await exp.prepareMesh(tile,resource,raw.buffer,raw.byteOffset,{kind:'b3dm',upAxis:'Y'});
     assert.equal(exp.stats.meshDecoded,1);assert.equal(exp.stats.meshTransformed,1);assert.equal(exp.stats.meshAccepted,0);assert.equal(exp.stats.quarantined,1);
     assert.equal(exp.stats.meshCacheEntries,1);assert.ok(exp.stats.meshCacheBytes>0&&exp.stats.meshCacheBytes<=16*1024*1024);
     exp.finishMesh(resource,first,null);assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.meshReady,0);
+    assert.equal(exp.meshInventory().counts.acceptedNotReady,1);assert.equal(exp.coverageAt(point),'not-resident');assert.equal(exp.meshInventory().files[0].sha256,e.sha256);
     exp.meshResidency(tile,true);exp.meshResidency(tile,true);assert.equal(exp.stats.meshReady,1);assert.equal(exp.stats.meshResident,1);
+    assert.equal(exp.meshInventory().counts.resident,1);assert.equal(exp.coverageAt(point),'not-quarantined');
     exp.meshResidency(tile,false);assert.equal(exp.stats.meshResident,0);
+    assert.equal(exp.meshInventory().counts.readyNotResident,1);assert.equal(exp.coverageAt(point),'not-resident');
     const original=Buffer.from(first.buffer).toString('hex');new Uint8Array(first.buffer)[0]=0;
     const second=await exp.prepareMesh(tile,resource,raw.buffer,raw.byteOffset,{kind:'b3dm',upAxis:'Y'});
     assert.equal(Buffer.from(second.buffer).toString('hex'),original,'Cesium receives a separate copy of cached bytes');
     assert.equal(exp.stats.meshCacheHits,1);assert.equal(exp.stats.meshDecoded,1);assert.equal(exp.stats.meshTransformed,1);
     exp.finishMesh(resource,second,null);assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.meshAttempts,2);
     exp.meshContentFailed({url:resource.url,message:'native GPU upload failed'});assert.equal(exp.stats.meshAccepted,0);assert.equal(exp.stats.quarantined,1);assert.equal(exp.stats.meshStageFailures['cesium-content'],1);
+    assert.equal(exp.meshInventory().counts.failed,1);assert.equal(exp.coverageAt(point),'quarantined');
     const error=exp.stats.meshErrors[0];assert.equal(error.uri,resource.url);assert.deepEqual(error.region,e.region);assert.deepEqual(error.sourceToEcef,e.sourceToEcef);assert.equal(error.gltfUpAxis,'Y');assert.equal(error.decoded,true);assert.equal(error.transformed,true);
 });
 
@@ -84,4 +92,86 @@ test('offline Draco CLI locates source by exact URI and writes qualified-candida
         const p=JSON.parse(fs.readFileSync(report));assert.equal(p.sourceSha256,entry.sha256);assert.equal(p.outputSha256,digest(fs.readFileSync(output)));assert.equal(p.draco.primitives,entry.primitives);assert.equal(p.boundsMethod,entry.boundsMethod);assert.equal(p.productionApproved,false);assert.ok(p.subdivisionVertices>0);
         const bad=spawnSync(process.execPath,args.map(x=>x===entry.uri?'6/999/999.b3dm':x===output?path.join(work,'bad.b3dm'):x===report?path.join(work,'bad.json'):x),{encoding:'utf8'});assert.equal(bad.status,2);assert.match(bad.stderr,/no captured source header/);
     }finally{fs.rmSync(work,{recursive:true,force:true});}
+});
+
+
+test('changed bytes for a previously seen pinned mesh URI invalidate qualification instead of reusing stale evidence',{timeout:60000},async()=>{
+    const e=manifest.files[1],raw=fs.readFileSync(path.join(dir,e.file)),exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});
+    const header=exp.rewrite({asset:{version:'1.0'},root:{boundingVolume:{region:e.region},geometricError:0,content:{uri:e.uri}}},M.IDENTITY,e.manifest).root;
+    const resource=new C.Resource(new URL(e.uri,e.manifest).href),tile={_header:header,computedTransform:M.IDENTITY,_contentResource:resource};
+    const result=await exp.prepareMesh(tile,resource,raw.buffer,raw.byteOffset,{kind:'b3dm',upAxis:'Y'});exp.finishMesh(resource,result,null);
+    const changed=Buffer.from(raw);changed[changed.length-1]^=1;
+    await assert.rejects(exp.prepareMesh(tile,resource,changed.buffer,changed.byteOffset,{kind:'b3dm',upAxis:'Y'}),/source-revision-mismatch/);
+    assert.equal(exp.stats.meshAccepted,0);assert.equal(exp.stats.quarantined,1);assert.equal(exp.stats.meshStageFailures['source-revision-mismatch'],1);
+    assert.equal(exp.meshInventory().files[0].sha256,e.sha256,'Keep original observed identity for diagnosis');
+});
+
+test('bounded batch CPU replay accepts exact source evidence and reports all failures without overwriting',{timeout:60000},()=>{
+    const os=require('node:os'),{spawnSync}=require('node:child_process'),work=fs.mkdtempSync(path.join(os.tmpdir(),'fpv-draco-batch-'));
+    const {plan}=require('../../tool/data/qualify_structure_mesh_batch.cjs');
+    try{
+        assert.equal(plan(manifest,0,2).length,2);
+        assert.throws(()=>plan({...manifest,files:[manifest.files[0],manifest.files[0]]},0,2),/duplicate/);
+        assert.throws(()=>plan(manifest,3,1),/offset/);
+        const input=path.join(work,'input'),out=path.join(work,'out');fs.mkdirSync(input);
+        // Two real fixtures and one deliberately missing input exercise both paths.
+        for(const entry of manifest.files.slice(0,2))fs.copyFileSync(path.join(dir,entry.file),path.join(input,entry.file));
+        const args=['tool/data/qualify_structure_mesh_batch.cjs','--inventory',path.join(dir,'manifest.json'),'--input-dir',input,'--output-dir',out,'--limit','3'];
+        const run=spawnSync(process.execPath,args,{encoding:'utf8'});assert.equal(run.status,2,run.stderr);
+        const summary=JSON.parse(fs.readFileSync(path.join(out,'batch-report.json')));assert.equal(summary.productionApproved,false);assert.equal(summary.accepted,2);assert.equal(summary.failed,1);assert.equal(summary.rows[0].sourceSha256,manifest.files[0].sha256);assert.ok(summary.rows[2].reason);assert.equal(summary.rows[0].boundsMethod,manifest.files[0].boundsMethod);
+        assert.match(spawnSync(process.execPath,args,{encoding:'utf8'}).stderr,/Refusing to overwrite/);
+    }finally{fs.rmSync(work,{recursive:true,force:true});}
+});
+
+test('captured build 143 provider headers, reports and inventory remain traceable without production approval',()=>{
+    const {inventory}=require('./support/structure_draco_fixture.cjs');
+    const providers=path.join(root,'providers'),hashes={
+        'swiss-structures-inventory-build143.json':'15ed48099be12ca5fdd5c0d4622fc5720e481cf1d941d1c25d1c1c295827a44a',
+        'swiss-structures-batch0-build143.json':'f927b9c98511d409ac76594182b204d444c07bcc16fe9b158bad27235908668a',
+        'swiss-structures-batch10-build143.json':'90e3c0b69085dbb7da49316da8a824423ee47cff0b505c1618d8ea6fd103ac85'
+    };
+    for(const [name,sha] of Object.entries(hashes))assert.equal(digest(fs.readFileSync(path.join(providers,name))),sha);
+    assert.equal(inventory.productionApproved,false);assert.equal(inventory.total,570);assert.equal(inventory.files.length,570);
+    assert.equal(new Set(inventory.files.map(f=>f.uri)).size,570);assert.equal(inventory.counts.notRequested,570);
+    let good=0,bad=0;
+    for(const offset of [0,10]){
+        const report=JSON.parse(fs.readFileSync(path.join(providers,'swiss-structures-batch'+offset+'-build143.json')));
+        assert.equal(report.inventorySha256,hashes['swiss-structures-inventory-build143.json']);assert.equal(report.productionApproved,false);assert.equal(report.qualification,'cpu-replay-only');assert.equal(report.offset,offset);
+        assert.deepEqual(report.rows.map(r=>r.uri),inventory.files.slice(offset,offset+10).map(f=>f.uri));
+        for(const row of report.rows){if(row.accepted){good++;assert.ok(row.maxChordBoundM<=.10&&row.maxPositionEncodingErrorM<=.02);assert.match(row.sourceSha256,/^[a-f0-9]{64}$/);}else{bad++;assert.match(row.reason,/invalid decoded batch ID/);}}
+    }
+    assert.equal(good,17);assert.equal(bad,3);
+});
+
+test('native browser fixture has positive traversal SSE and uses exact captured header regions',async()=>{
+    const {fixtureDocument}=require('./support/structure_draco_fixture.cjs');
+    const entry=manifest.files[0],source=fixtureDocument(entry),exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});
+    const fetchJson=C.Resource.prototype.fetchJson;let tile;
+    try{
+        C.Resource.prototype.fetchJson=function(){return Promise.resolve(source);};
+        tile=await C.Cesium3DTileset.fromUrl(exp.rootResource(entry.manifest),{maximumScreenSpaceError:4,dynamicScreenSpaceError:false});
+        assert.equal(exp.stats.meshCandidates,1);assert.equal(tile.root._header.extras.fpvStructureMeshCorrection,true);
+        assert.equal(tile.root.geometricError,0);assert.equal(tile._geometricError,10000);
+        // Call the actual pinned Cesium SSE method used at traversal entry.
+        tile.root._distanceToCamera=10000;
+        const state={camera:{frustum:new C.PerspectiveFrustum({fov:Math.PI/3,aspectRatio:4/3})},context:{drawingBufferWidth:640,drawingBufferHeight:480},mode:C.SceneMode.SCENE3D,pixelRatio:1};
+        assert.ok(tile.root.getScreenSpaceError(state,true)>tile.memoryAdjustedScreenSpaceError);
+        tile._scaledGeometricError=0;
+        assert.equal(tile.root.getScreenSpaceError(state,true),0,'old zero-error smoke fixture cannot traverse');
+    }finally{tile?.destroy();C.Resource.prototype.fetchJson=fetchJson;}
+});
+
+test('all three original Draco meshes replay with their actual captured header, including the bounded cableway source-envelope discrepancy',{timeout:60000},async()=>{
+    const {inventory}=require('./support/structure_draco_fixture.cjs');
+    for(const entry of manifest.files){
+        const header=inventory.files.find(x=>x.uri===new URL(entry.uri,entry.manifest).href),source=fs.readFileSync(path.join(dir,entry.file));
+        assert.equal(header.boundsMethod,'captured-header');assert.notDeepEqual(header.region,entry.region);
+        const result=await V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,header,{yieldTask});
+        assert.equal(result.vertices,entry.correctedVertices);assert.equal(result.triangles,entry.correctedTriangles);assert.ok(result.maxBoundM<=.10&&result.maxEncodingM<=.02);
+        if(entry.file==='3-3-2.b3dm'){
+            assert.ok(result.maxSourceHeightOverrunM>.8&&result.maxSourceHeightOverrunM<.81);
+            const wrong={...header,region:header.region.slice()};wrong.region[5]-=1;
+            await assert.rejects(V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,wrong,{yieldTask}),/Vertex outside declared source region/);
+        }else assert.ok(result.maxSourceHeightOverrunM<.1);
+    }
 });

@@ -71,7 +71,7 @@ self.addEventListener('fetch',event=>{
   const key=url.pathname.substring(new URL(root).pathname.length);
   if(key==='regions.json')return;
   event.respondWith(transport.load(key,url.searchParams.get('cacheOnly')==='1')
-   .catch(()=>new Response('Offline resource unavailable',{status:404,headers:{'content-type':'text/plain','cache-control':'no-store'}})));
+   .catch(error=>FPVOfflineMaps.errorResponse(error)));
   return;
  }
  if(!version||url.pathname===new URL('offline_asset_manifest.json',scope).pathname)return;

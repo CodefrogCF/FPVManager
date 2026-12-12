@@ -2,37 +2,58 @@
 <script>window.CESIUM_BASE_URL='/cesium/';</script>
 <script src="/cesium/Cesium.js"></script>
 <script src="/core/vertical_reference.js"></script>
+<script src="/features/scene/scene_tile_loading.js"></script>
 <style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
 <script>
 (async()=>{
 const C=Cesium,V=FPVVerticalReference,P=C.Cartesian3,M=C.Matrix4,checks=[],metrics=[];
 const check=(v,label)=>{if(!v)throw Error(label);checks.push(label);};
 const finish=(status,error)=>{document.body.dataset.status=status;document.getElementById('result').textContent=JSON.stringify({status,checks,metrics,error});};
-let viewer;
-const urls=[];
-const blob=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));urls.push(u);return u;};
+let viewer,loader;
+const originalXhr=C.Resource._Implementations.loadWithXhr,requests=[];
+// Redirect only the pinned fixture HTTP requests. Cesium still sees their
+// real provider identities; all decoding, tile factory and GPU work is native.
+const providerBase='https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/';
+C.Resource._Implementations.loadWithXhr=function(url,...args){
+    if(typeof url==='string'&&url.startsWith(providerBase)){
+        const source=new URL(url);requests.push(source.pathname);
+        url=location.origin+'/native-draco'+source.pathname+source.search;
+    }
+    return originalXhr.call(this,url,...args);
+};
 const parse=buffer=>{const d=new DataView(buffer),start=28+[12,16,20,24].reduce((s,i)=>s+d.getUint32(i,true),0),j=d.getUint32(start+12,true),text=(o,n)=>JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,o,n)));return {doc:text(start+20,j),ft:text(28,d.getUint32(12,true)),bt:text(28+d.getUint32(12,true)+d.getUint32(16,true),d.getUint32(20,true)),binStart:start+28+j};};
 const matrix=(ft,node)=>M.multiply(M.multiply(M.fromTranslation(new P(...ft.RTC_CENTER)),C.Axis.Y_UP_TO_Z_UP,new M()),M.fromTranslationQuaternionRotationScale(new P(...(node.translation??[0,0,0])),new C.Quaternion(...(node.rotation??[0,0,0,1])),new P(...(node.scale??[1,1,1]))),new M());
-const wait=async(predicate,label)=>{const end=performance.now()+30000;while(performance.now()<end){if(predicate())return;viewer.scene.requestRender();await new Promise(r=>setTimeout(r,50));}throw Error(label);};
+const wait=async(predicate,label,diagnostics)=>{const end=performance.now()+30000;while(performance.now()<end){if(predicate())return;viewer.scene.requestRender();await new Promise(r=>setTimeout(r,50));}throw Error(label+' '+JSON.stringify(diagnostics?.()??{}));};
 try{
  const dir='/test/fixtures/vertical_reference/meshes/',manifest=await(await fetch(dir+'manifest.json')).json();
  const grid=V.swissHeightGrid(await(await fetch('/assets/geo/chgeo2004_ln02.bin')).arrayBuffer());
- viewer=new C.Viewer('scene',{baseLayer:false,terrainProvider:new C.EllipsoidTerrainProvider(),animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,requestRenderMode:true,scene3DOnly:true});
+ viewer=new C.Viewer('scene',{baseLayer:false,terrainProvider:new C.EllipsoidTerrainProvider(),animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,requestRenderMode:false,scene3DOnly:true});
  viewer.scene.globe.show=false;
+ loader=FPVSceneTileLoading.create(C);check(loader.status().meshCorrectionSupported,'native scene loader supports b3dm correction');
+ let renderError=null;viewer.scene.renderError.addEventListener((_,error)=>{renderError=String(error?.stack??error);});
  for(const entry of manifest.files){
-  document.body.dataset.progress=entry.file+': decoder';
-  const raw=await(await fetch(dir+entry.file)).arrayBuffer(),original=parse(raw);let start=performance.now();
-  // Use the real Cesium browser TaskProcessor/WASM (not an injected test decoder).
-  const result=await V.correctStructureB3dm(C,grid,raw,0,entry,{upAxis:entry.gltfUpAxis,yieldTask:()=>Promise.resolve()});
-  check(result.dracoPrimitives===entry.primitives&&result.vertices===entry.correctedVertices&&result.maxBoundM<=.10,entry.file+' real browser Draco/warp');
-  const corrected=parse(result.buffer),r=entry.region.slice();r[4]-=1;r[5]+=61;
-  const url=blob(result.buffer,'application/octet-stream'),tilesetUrl=blob(JSON.stringify({asset:{version:'1.0',gltfUpAxis:'Y'},geometricError:0,root:{boundingVolume:{region:r},geometricError:0,refine:'REPLACE',content:{uri:url}}}),'application/json');
-  document.body.dataset.progress=entry.file+': Cesium import';
-  const tileset=await C.Cesium3DTileset.fromUrl(tilesetUrl,{maximumScreenSpaceError:4});let loaded,failed;
-  tileset.tileLoad.addEventListener(tile=>{loaded=tile;});tileset.tileFailed.addEventListener(e=>{failed=e.message;});
+  document.body.dataset.progress=entry.file+': decoder/import';
+  const raw=await(await fetch(dir+entry.file)).arrayBuffer(),original=parse(raw);let start=performance.now(),result;
+  const exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});
+  const tilesetUrl=providerBase+'fixture-'+entry.file+'.json';
+  const tileset=await loader.load(exp.rootResource(tilesetUrl),{maximumScreenSpaceError:4,dynamicScreenSpaceError:false,cullRequestsWhileMoving:false,foveatedScreenSpaceError:false},null,exp.rewrite,{
+      prepareMesh:async(...args)=>{const corrected=await exp.prepareMesh(...args);result={...corrected,buffer:corrected.buffer.slice(0)};return corrected;},
+      finishMesh:exp.finishMesh
+  });
+  check(exp.stats.meshCandidates===1&&tileset.root._header.extras?.fpvStructureMeshCorrection===true,entry.file+' captured header requires mesh path');
+  check(tileset._geometricError>0&&tileset.root.geometricError===0,entry.file+' nonzero tileset traversal error / zero leaf error');
+  let loaded,failed;renderError=null;
+  tileset.tileLoad.addEventListener(tile=>{exp.meshResidency(tile,true);loaded=tile;});
+  tileset.tileUnload.addEventListener(tile=>exp.meshResidency(tile,false));
+  tileset.tileFailed.addEventListener(e=>{failed=e.message;exp.meshContentFailed(e);});
   viewer.scene.primitives.add(tileset);viewer.camera.viewBoundingSphere(tileset.boundingSphere,new C.HeadingPitchRange(0,-.8,Math.max(1500,tileset.boundingSphere.radius*2.5)));viewer.camera.lookAtTransform(M.IDENTITY);
-  await wait(()=>!!loaded||!!failed,entry.file+' native content ready timeout');
-  check(!failed&&loaded?.contentReady,entry.file+' native content ready '+(failed??''));
+  const diagnostics=()=>({renderError,failed,requests:requests.slice(-8),rootState:tileset.root._contentState,visible:tileset.root.isVisible,selected:tileset.statistics?.selected,stats:exp.stats});
+  await wait(()=>!!loaded||!!failed||!!renderError,entry.file+' native content ready timeout',diagnostics);
+  if(failed||renderError||!loaded?.contentReady)throw Error(entry.file+' native content failure '+JSON.stringify(diagnostics()));
+  check(loaded.contentReady,entry.file+' native content ready');
+  check(result?.dracoPrimitives===entry.primitives&&result.vertices===entry.correctedVertices&&result.maxBoundM<=.10,entry.file+' real browser Draco/warp');
+  check(exp.stats.meshDecoded===1&&exp.stats.meshTransformed===1&&exp.stats.meshAccepted===1&&exp.stats.meshReady===1&&exp.stats.meshResident===1,entry.file+' native correction lifecycle');
+  const corrected=parse(result.buffer);
   check(loaded.content.featuresLength===entry.batchLength,entry.file+' batch count');
   for(let i=0;i<entry.batchLength;i++)check(loaded.content.getFeature(i).getProperty('UUID')===original.bt.UUID[i],entry.file+' feature UUID '+i);
   // Probe the interior of a large corrected triangle using the native scene
@@ -50,6 +71,6 @@ try{
   viewer.scene.primitives.remove(tileset);
  }
  finish('pass');
-}catch(error){finish('fail',String(error?.stack??error));}finally{viewer?.destroy();for(const url of urls)URL.revokeObjectURL(url);}
+}catch(error){finish('fail',String(error?.stack??error));}finally{viewer?.destroy();loader?.dispose();C.Resource._Implementations.loadWithXhr=originalXhr;}
 })();
 </script></body></html>

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "provider": "ch.swisstopo.swisstlm3d.3d",
+  "sourceVersion": "20260520",
+  "productionApproved": false,
+  "qualification": "cpu-replay-only",
+  "inventorySha256": "15ed48099be12ca5fdd5c0d4622fc5720e481cf1d941d1c25d1c1c295827a44a",
+  "inventoryTotal": 570,
+  "offset": 10,
+  "requested": 10,
+  "accepted": 7,
+  "failed": 3,
+  "rows": [
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/7/0.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "27064772a66be0985708f13bb4e32049e1c0dac9878ddac4a397edd0750e5c9a",
+      "outputSha256": "d5f3aa28c51d9ba2ae85d0938be8a79601c0340d15b8e8680b7354ba9fb5b167",
+      "vertices": 1344,
+      "triangles": 2268,
+      "maxChordBoundM": 0.06273802056028126,
+      "maxPositionEncodingErrorM": 0.0006247531621101131,
+      "boundsMethod": "captured-header",
+      "report": "5-7-0.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/6/14/0.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "fe790012741e39e8dea76814099c9f79d927738f04de327b7752d50acb9e6dfe",
+      "outputSha256": "d07049757634795ce29f4a5daf469f749407b7f758f9a75ca16c86f7b4b06621",
+      "vertices": 2100,
+      "triangles": 3924,
+      "maxChordBoundM": 0.01565647063033996,
+      "maxPositionEncodingErrorM": 0.0002451814838089669,
+      "boundsMethod": "captured-header",
+      "report": "6-14-0.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/7/1.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "e8c382138fd79cae19550d55606686a952a097a05469f563564d67404e9a487b",
+      "outputSha256": "d9f68609ad713f6b1fdc5a739b2190bfdb4d287f220ab2fe5dfdd069adfd3355",
+      "vertices": 70216,
+      "triangles": 37472,
+      "maxChordBoundM": 0.05925868446837214,
+      "maxPositionEncodingErrorM": 0.0002114570815602173,
+      "boundsMethod": "captured-header",
+      "report": "5-7-1.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/6/15/2.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "afb4329bea81d00b18d1c4a04b264ebdac9afbcbd10be3f85acc0999aeab8a0e",
+      "outputSha256": "5e3b484ecfe9d25181c571f70edf4aa390da52837784e76bc0e52cea080fce1e",
+      "vertices": 43292,
+      "triangles": 54160,
+      "maxChordBoundM": 0.06722030310477105,
+      "maxPositionEncodingErrorM": 0.0012640882852610967,
+      "boundsMethod": "captured-header",
+      "report": "6-15-2.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/7/31/4.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "0fcf8e0f9465dab51bf716c34450497ec7777bfae808f5f83def2f9fa56e1f43",
+      "outputSha256": "1d12a196f21f518c5cfaf10034be932095c787432c0fe2e338aa1490f2b3f4ac",
+      "vertices": 28556,
+      "triangles": 12160,
+      "maxChordBoundM": 0.06602731731779829,
+      "maxPositionEncodingErrorM": 0.00012237899386170515,
+      "boundsMethod": "captured-header",
+      "report": "7-31-4.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/6/1.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": false,
+      "reason": "Mesh correction rejected: draco-layout: invalid decoded batch ID"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/6/13/2.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "c6bc16112b1c154a25da396a4d99cbfd685cd81cbebbd2dc2a7f0d11ed1eb61c",
+      "outputSha256": "c4deb20d2e8b1e8efe6037851dbdfbb9d66e1c391d6ee78d49e26c5829322715",
+      "vertices": 28838,
+      "triangles": 12720,
+      "maxChordBoundM": 0.05048672722776382,
+      "maxPositionEncodingErrorM": 0.0002753887313127991,
+      "boundsMethod": "captured-header",
+      "report": "6-13-2.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/6/2.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": false,
+      "reason": "Mesh correction rejected: draco-layout: invalid decoded batch ID"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/7/3.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": false,
+      "reason": "Mesh correction rejected: draco-layout: invalid decoded batch ID"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/6/14/6.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "sourceSha256": "99fdbe92d5f66985cb4e5ba604b22e9445f5fee4bdfc1d1b74ce4ad9cc7bc87b",
+      "outputSha256": "3a1eaefa6af824d9ac18599067459d23ee89c6a0848b741d45dd10d9f5adc756",
+      "vertices": 1886,
+      "triangles": 3500,
+      "maxChordBoundM": 0.061506386880643325,
+      "maxPositionEncodingErrorM": 0.00009441094620830015,
+      "boundsMethod": "captured-header",
+      "report": "6-14-6.json"
+    }
+  ]
+}

@@ -52,3 +52,9 @@ test('evicted app assets recover online only when they match the active version'
  p.network=true;assert.equal(await(await p.request('main.dart.js')).text(),'application');
  p.network=false;assert.equal(await(await p.request('main.dart.js')).text(),'application');
 });
+
+test('offline service worker reports network failure as unavailable rather than a false missing tile',async()=>{
+ const p=harness();p.network=false;
+ const response=await p.request('offline/maps/terrain/20250101/17/136931/99247.terrain?cacheOnly=0');
+ assert.equal(response.status,503);assert.equal(response.headers.get('x-fpv-map-error'),'networkUnavailable');assert.equal(response.headers.get('cache-control'),'no-store');
+});

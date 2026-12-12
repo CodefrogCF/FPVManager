@@ -140,8 +140,19 @@
                 if(k==='_BATCHID'){
                     // Draco quantizes this provider's float IDs. Restore the
                     // unambiguous integer ID; never interpolate feature IDs.
-                    require(a.type==='SCALAR'&&!a.normalized&&ArrayBuffer.isView(values)&&values.every(i=>Number.isFinite(i)&&Math.abs(i-Math.round(i))<=.01&&Math.round(i)>=0&&Math.round(i)<batchLength),'invalid decoded batch ID');
-                    for(const id of values)maxBatchIdError=Math.max(maxBatchIdError,Math.abs(id-Math.round(id)));values=values.map(Math.round);
+                    require(a.type==='SCALAR'&&!a.normalized&&ArrayBuffer.isView(values),'invalid decoded batch ID accessor');
+                    // Preserve the established tolerance. Report actual decoder
+                    // evidence before rejecting; never guess categorical IDs.
+                    let invalid=0,first=null,minimum=Infinity,maximum=-Infinity,maxDeviation=0;
+                    for(let i=0;i<values.length;i++){
+                        const value=values[i],nearest=Math.round(value),deviation=Math.abs(value-nearest);
+                        if(Number.isFinite(value)){minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);maxDeviation=Math.max(maxDeviation,deviation);}
+                        if(!Number.isFinite(value)||deviation>.01||nearest<0||nearest>=batchLength){
+                            invalid++;if(first===null)first={index:i,value:String(value),nearest:String(nearest),deviation:String(deviation)};
+                        }
+                    }
+                    require(!invalid,'invalid decoded batch ID '+JSON.stringify({accessor:attrs[k],batchLength,invalid,first,count:values.length,minimum:Number.isFinite(minimum)?minimum:null,maximum:Number.isFinite(maximum)?maximum:null,maxDeviation}));
+                    maxBatchIdError=Math.max(maxBatchIdError,maxDeviation);values=values.map(Math.round);
                 }
                 append(attrs[k],values,accessorTypes[a.type],34962);
             }
@@ -251,7 +262,7 @@
         require(grid.covers([region[0]*deg-margin,region[1]*deg-margin,region[2]*deg+margin,region[3]*deg+margin]),'Mesh grid margin not covered');
         const base=M.multiply(M.multiply(raw,M.fromTranslation(new P(...rtc)),new M()),upAxis==='Y'?C.Axis.Y_UP_TO_Z_UP:M.IDENTITY,new M());
         const binView=new DataView(bin.buffer,bin.byteOffset,bin.byteLength),parts=[],seenNodes=new Set(),seenMeshes=new Set(),used=new Set();
-        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0;
+        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0,maxSourceHeightOverrunM=0;
         const tick=async()=>{signal?.throwIfAborted();if(++work%256===0){await yieldTask();signal?.throwIfAborted();}};
         const finiteArray=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
         function nodeMatrix(node){
@@ -304,9 +315,20 @@
                     const basis=M.getMatrix3(world,new Q()),invBasis=M.getMatrix3(inverse,new Q());
                     for(let i=0;i<n;i++){
                         const p=apply(world,new P(pos.read(i,0),pos.read(i,1),pos.read(i,2))),g=geo(p),tol=.5e-6;
-                        require(g.longitude>=region[0]-tol&&g.longitude<=region[2]+tol&&g.latitude>=region[1]-tol&&g.latitude<=region[3]+tol&&g.height>=region[4]-.5&&g.height<=region[5]+.5,'Vertex outside declared source region: verify RTC and transforms');
+                        // The captured 20260520 Draco cableway header is up to
+                        // 0.803 m smaller vertically than its decoded geometry.
+                        // Permit only a bounded source-envelope discrepancy, not
+                        // a relaxation of the transformation error budget. The
+                        // existing deferred header envelope (-1/+61 m, 1e-6 rad)
+                        // must also contain every corrected encoded vertex.
+                        const sourceHeightOverrun=Math.max(0,region[4]-g.height,g.height-region[5]);
+                        const heightTolerance=draco?.decodedPrimitives.has(primitive) ? .9 : .5;
+                        require(g.longitude>=region[0]-tol&&g.longitude<=region[2]+tol&&g.latitude>=region[1]-tol&&g.latitude<=region[3]+tol&&sourceHeightOverrun<=heightTolerance,'Vertex outside declared source region: verify RTC and transforms (height overrun '+sourceHeightOverrun+' m)');
+                        maxSourceHeightOverrunM=Math.max(maxSourceHeightOverrunM,sourceHeightOverrun);
                         const corrected=warp(p),local=apply(inverse,corrected);fixed.set([local.x,local.y,local.z],i*3);
                         const encoded=apply(world,vec(fixed,i)),err=P.distance(encoded,corrected);require(Number.isFinite(err)&&err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound)<=.02,'Float32 error exceeds 2 cm; rebase required');maxEncoding=Math.max(maxEncoding,err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound));
+                        const encodedGeo=geo(encoded),angularReserve=.1e-6;
+                        require(encodedGeo.longitude>=region[0]-1e-6+angularReserve&&encodedGeo.longitude<=region[2]+1e-6-angularReserve&&encodedGeo.latitude>=region[1]-1e-6+angularReserve&&encodedGeo.latitude<=region[3]+1e-6-angularReserve&&encodedGeo.height>=region[4]-1+.05&&encodedGeo.height<=region[5]+61-.05,'Corrected vertex outside reserved deferred header envelope');
                         sourceWorld.set([p.x,p.y,p.z],i*3);encodedWorld.set([encoded.x,encoded.y,encoded.z],i*3);
                         if(normal||tangent){
                             const cols=[];for(let k=0;k<3;k++){const v=Q.getColumn(basis,k,new P()),step=.25/P.magnitude(v),d=P.multiplyByScalar(v,step,new P());
@@ -352,7 +374,7 @@
         out.fill(32,start+20,start+20+padded);out.set(text,start+20);
         const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(bin,header+8);
         let offset=header+8+binLength;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
-        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError};
+        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
     }
 
     const providers=Object.freeze(Object.fromEntries(Object.entries({
@@ -532,7 +554,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -703,7 +725,7 @@
                 if(quarantine){
                     quarantined++;
                     if(meshEnabled&&rejection==='affine-budget'&&version==='20260520'&&/\.b3dm(?:[?#]|$)/i.test(uri)&&newMeshJobs.size+meshJobs.size<8192){
-                        const key=meshKey(uri,sourceUrl),job={key,manifest:sourceUrl,uri,region:contentRegion.slice(0,6),sourceToEcef:M.pack(raw,[]),state:'pending'};
+                        const key=meshKey(uri,sourceUrl),job={key,manifest:shortUrl,path,region:contentRegion.slice(0,6),sourceToEcef:M.pack(raw,[]),declaredUpAxis:json.asset?.gltfUpAxis??'Y',state:'pending',attempts:0,resident:0};
                         if(!meshJobs.has(key)&&!newMeshJobs.has(key)){
                             newMeshJobs.set(key,job);deferredMesh=true;out.extras={...node.extras,fpvStructureMeshCorrection:true};
                         }
@@ -751,7 +773,29 @@
             if(!point||![point.longitude,point.latitude].every(Number.isFinite)||coverageUnknown)return 'unknown';
             const x=point.longitude*rad,y=point.latitude*rad,pad=10/6378137;
             const inside=r=>x>=r[0]-pad&&x<=r[2]+pad&&y>=r[1]-pad&&y<=r[3]+pad;
-            if(quarantineRegions.some(inside))return 'quarantined';for(const j of meshJobs.values())if(j.state!=='accepted'&&inside(j.region))return 'quarantined';return 'not-quarantined';
+            if(quarantineRegions.some(inside))return 'quarantined';
+            let missingResident=false;
+            for(const j of meshJobs.values())if(inside(j.region)){
+                if(j.state!=='accepted')return 'quarantined';
+                if(!j.resident)missingResident=true;
+            }
+            // Factory success is not a resident collision surface. Conservative
+            // local depth-cache reuse must wait for actual tileLoad and stop on unload.
+            return missingResident?'not-resident':'not-quarantined';
+        }
+        function meshInventory(){
+            if(!meshEnabled)return null;
+            const counts={notRequested:0,pending:0,failed:0,acceptedNotReady:0,readyNotResident:0,resident:0};
+            const files=Array.from(meshJobs.values(),job=>{
+                const status=job.state==='failed'?'failed':job.state==='accepted'?(job.resident?'resident':job.ready?'readyNotResident':'acceptedNotReady'):job.attempts?'pending':'notRequested';
+                counts[status]++;
+                return {uri:job.key,manifest:job.manifest,path:job.path,region:job.region.slice(),sourceToEcef:job.sourceToEcef.slice(),
+                    gltfUpAxis:job.gltfUpAxis??job.declaredUpAxis,axisEvidence:job.gltfUpAxis?'cesium-runtime':'manifest-declaration-or-default',
+                    ...(job.sha256?{sha256:job.sha256}:{}),...(job.transformed?{maxSourceHeightOverrunM:job.maxSourceHeightOverrunM}:{}),status,attempts:job.attempts,decoded:!!job.decoded,transformed:!!job.transformed,ready:!!job.ready,resident:job.resident,
+                    ...(job.reason?{reason:job.reason,stage:job.stage}:{}),boundsMethod:'captured-header'};
+            });
+            return {schemaVersion:1,provider:'ch.swisstopo.swisstlm3d.3d',sourceVersions:stats.sourceVersions.slice(),productionApproved:false,
+                coverageUnknown,counts,total:files.length,quarantined:stats.quarantined,files};
         }
         let meshQueue=Promise.resolve(),queuedBytes=0,queuedJobs=0;
         const meshCache=new Map(),residentTiles=new WeakMap(),cacheLimit=16*1024*1024;
@@ -779,17 +823,19 @@
             if(queuedJobs>=16||queuedBytes+bytes>64*1024*1024){stats.meshQueueRejected++;throw stageError('mesh-queue-budget','deferred source queue full; coverage incomplete');}
             queuedBytes+=bytes;queuedJobs++;
             const run=async()=>{
-                signal?.throwIfAborted();if(job.state==='failed')throw Error('Previously rejected structure mesh: '+job.reason);stats.meshAttempts++;
+                signal?.throwIfAborted();if(job.state==='failed')throw Error('Previously rejected structure mesh: '+job.reason);stats.meshAttempts++;job.attempts++;
                 job.gltfUpAxis=upAxis;
                 try{
                     if(!M.equalsEpsilon(tile.computedTransform,M.unpack(job.sourceToEcef),1e-6))throw Error('Source matrix changed during mesh loading');
                     const hash=await sourceHash(buffer,offset);signal?.throwIfAborted();
+                    if(hash&&job.sha256&&hash!==job.sha256)throw stageError('source-revision-mismatch','Different source bytes for the same pinned mesh URI');
+                    if(hash)job.sha256=hash;
                     const cacheKey=hash?key+'|'+upAxis+'|'+hash:null,cached=meshCache.get(cacheKey);
                     if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return {...cached,buffer:cached.buffer.slice(0)};}
                     const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
                         if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);}
                     }});
-                    if(!job.transformed){job.transformed=true;stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
+                    if(!job.transformed){job.transformed=true;job.maxSourceHeightOverrunM=result.maxSourceHeightOverrunM;stats.meshMaxSourceHeightOverrunM=Math.max(stats.meshMaxSourceHeightOverrunM,result.maxSourceHeightOverrunM);stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
                     cacheResult(cacheKey,result);return result;
                 }catch(error){if(!signal?.aborted)finishMesh(resource,null,error.stage?error:stageError('mesh-transform',error));throw error;}
             };
@@ -799,8 +845,8 @@
             if(!meshEnabled||!resource?.url)return;const job=meshJobs.get(meshKey(resource.url));if(!job)return;
             if(error){
                 if(job.state==='accepted'){stats.meshAccepted--;stats.quarantined++;}
-                if(job.state!=='failed'){stats.meshFailed++;job.state='failed';job.reason=String(error.message??error).slice(0,240);const stage=error.stage??'cesium-import';stats.meshStageFailures[stage]=(stats.meshStageFailures[stage]??0)+1;
-                    if(stats.meshErrors.length<64)stats.meshErrors.push({uri:job.key,manifest:job.manifest,region:job.region,sourceToEcef:job.sourceToEcef,gltfUpAxis:job.gltfUpAxis??null,stage,reason:job.reason,decoded:!!job.decoded,transformed:!!job.transformed});}
+                if(job.state!=='failed'){stats.meshFailed++;job.state='failed';job.reason=String(error.message??error).slice(0,600);const stage=error.stage??'cesium-import';job.stage=stage;stats.meshStageFailures[stage]=(stats.meshStageFailures[stage]??0)+1;
+                    if(stats.meshErrors.length<64)stats.meshErrors.push({uri:job.key,manifest:job.manifest,region:job.region,sourceToEcef:job.sourceToEcef,gltfUpAxis:job.gltfUpAxis??null,stage,reason:job.reason,...(job.sha256?{sourceSha256:job.sha256}:{}),decoded:!!job.decoded,transformed:!!job.transformed});}
                 return;
             }
             if(job.state==='pending'){job.state='accepted';stats.meshAccepted++;stats.quarantined--;stats.meshVertices+=result.vertices;stats.meshMaxBoundM=Math.max(stats.meshMaxBoundM,result.maxBoundM);}
@@ -809,13 +855,13 @@
         // tileLoad/tileUnload events separately from unique accepted jobs.
         function meshResidency(tile,loaded){
             if(!meshEnabled||tile?._header?.extras?.fpvStructureMeshCorrection!==true)return;
-            if(!loaded){if(residentTiles.has(tile)){residentTiles.delete(tile);stats.meshResident=Math.max(0,stats.meshResident-1);}return;}
+            if(!loaded){const previous=residentTiles.get(tile);if(previous){residentTiles.delete(tile);previous.resident=Math.max(0,previous.resident-1);stats.meshResident=Math.max(0,stats.meshResident-1);}return;}
             const resource=tile._contentResource;if(!resource?.url)return;const job=meshJobs.get(meshKey(resource.url));
             if(job?.state!=='accepted'||residentTiles.has(tile))return;
-            residentTiles.set(tile,job);stats.meshResident++;if(!job.ready){job.ready=true;stats.meshReady++;}
+            residentTiles.set(tile,job);job.resident++;stats.meshResident++;if(!job.ready){job.ready=true;stats.meshReady++;}
         }
         function meshContentFailed(event){if(meshEnabled&&event?.url)finishMesh({url:event.url},null,stageError('cesium-content',event.message??'tile loading failed'));}
-        return {stats,rewrite,rootResource,coverageAt,prepareMesh,finishMesh,meshResidency,meshContentFailed};
+        return {stats,rewrite,rootResource,coverageAt,meshInventory,prepareMesh,finishMesh,meshResidency,meshContentFailed};
     }
     const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);

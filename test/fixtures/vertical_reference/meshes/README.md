@@ -13,14 +13,17 @@ metadata; one also contains a PNG palette and UVs. The decoder uses the
 unchanged Cesium 1.145.0 / Draco 1.5.7 worker and WASM already in `web/cesium/`
 under the corresponding third-party notices. Do not fetch a CDN decoder.
 
-**Important:** The diagnostic logs cap skipped header samples at 64; none
-of these three exact failed URIs was in that header list. For these offline
-regressions the geographic regions were derived from the decoded vertices,
-with the edition's observed identity ECEF tile transform and Y-up assumption;
-a small margin is included. This is a geometric test fixture, NOT the
-original official content region or independent geodetic evidence. Actual
-runtime admission still requires the manifest's original matrix, axes and
-region. The source datum remains unqualified for production.
+**Important:** The build 142 manifest retains the derived vertex bounds and
+identity/Y-up assumption used before the exact headers were available. Build
+143's full captured inventory (`../providers/swiss-structures-inventory-build143.json`)
+now includes all three exact URIs, regions, accumulated matrices and up-axis
+evidence. Build 144 replays both historical and captured bounds; its browser
+fixture uses the actual captured content header, a synthetic single-content
+root and the real native correction path. The cableway source region has a
+0.803 m decoded height overrun, separately reported and admitted only within
+the bounded existing expanded header envelope. The mathematical correction
+budgets remain unchanged. Neither the captured headers nor the CPU replay
+constitute independent geodetic or production approval.
 
 `../providers/ganter-deck-profile-build141.json` is the developer's original
 29-point UUID-matched rendered deck profile. It is not a surveyed profile.

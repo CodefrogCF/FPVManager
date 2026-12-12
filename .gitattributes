@@ -17,3 +17,5 @@ test/fixtures/vertical_reference/providers/swiss-structures-build140-20261211.js
 test/fixtures/vertical_reference/meshes/*.b3dm -text
 test/fixtures/vertical_reference/providers/ganter-deck-profile-build141.json whitespace=cr-at-eol
 test/fixtures/vertical_reference/providers/swiss-structures-build141.json whitespace=cr-at-eol
+
+test/fixtures/vertical_reference/providers/swiss-structures-inventory-build143.json whitespace=cr-at-eol
