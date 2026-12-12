@@ -62,7 +62,7 @@ function main(args=process.argv.slice(2)){
         let row={uri:job.uri,originalStatus:job.header.status??null,accepted:false};
         if(run.status===0&&fs.existsSync(report)&&fs.existsSync(target)){
             const evidence=JSON.parse(fs.readFileSync(report,'utf8'));
-            row={...row,accepted:true,method:evidence.method,draco:evidence.draco,sourceSha256:evidence.sourceSha256,outputSha256:evidence.outputSha256,vertices:evidence.vertices,triangles:evidence.triangles,maxChordBoundM:evidence.maxChordBoundM,maxPositionEncodingErrorM:evidence.maxPositionEncodingErrorM,maxSourceHeightOverrunM:evidence.maxSourceHeightOverrunM,boundsMethod:evidence.boundsMethod,report:job.name+'.json'};
+            row={...row,accepted:true,method:evidence.method,draco:evidence.draco,sourceSha256:evidence.sourceSha256,outputSha256:evidence.outputSha256,vertices:evidence.vertices,triangles:evidence.triangles,vertexLimit:evidence.vertexLimit,outputBytes:evidence.outputBytes,maxChordBoundM:evidence.maxChordBoundM,maxPositionEncodingErrorM:evidence.maxPositionEncodingErrorM,maxSourceHeightOverrunM:evidence.maxSourceHeightOverrunM,boundsMethod:evidence.boundsMethod,report:job.name+'.json'};
         }else row.reason=String(run.error?.message??(run.stderr||run.stdout||'Child process failed')).trim().slice(0,1000);
         rows.push(row);console.log(`${row.accepted?'PASS':'FAIL'} ${job.name}${row.reason?' '+row.reason:''}`);
     }

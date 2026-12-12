@@ -538,7 +538,8 @@ unmodified attributes remain intact; new float32 position/normal/tangent
 accessors are appended. Node transforms are retained. A conservative bound
 uses the maximum grid sample gradients, lower Swiss geographic metric factors,
 triangle diameter and position encoding error. Limits: 16 MiB tile, 100k
-vertices, 200k triangles, 100 m maximum edge, 2 cm encoding and 10 cm combined
+vertices (200k for the fully Draco-encoded static tier from build 146), 200k
+triangles, 100 m maximum edge, 2 cm encoding and 10 cm combined
 chord bound. A margin around the declared content region must be covered by the
 grid. Work is serialized per experiment with cooperative yields; no eager
 nationwide mesh download. From build 142, `KHR_draco_mesh_compression` is decoded by the existing local
@@ -552,9 +553,14 @@ below one ID, and a unique valid integer preimage in the code bin. Verify the
 dequantized value and triangle-wise feature consistency. Non-quantized IDs must
 be exact integers. Unsupported/ambiguous evidence remains rejected.
 Overlong decoded triangles are subdivided using shared binary edge midpoints,
-continuous supported attributes and unchanged categorical IDs. The original
-resource and accuracy limits still apply, including the final vertex/index
-budget and cumulative subdivision encoding error. Unsupported encodings
+continuous supported attributes and unchanged categorical IDs. The accuracy
+limits and byte/triangle budgets remain unchanged. From build 146 the larger
+fully Draco-encoded static tier allows at most 200k decoded and final vertices;
+other layouts retain 100k. The complete declared count and decoded byte budget
+is preflighted before any worker decode. This is a bounded experimental tier,
+not a measured mobile-memory guarantee or spatial tile partitioner. Conversion
+remains serialized and cooperatively yields. The final vertex/index budget and
+cumulative subdivision encoding error are still enforced. Unsupported encodings
 (including meshopt, unsupported quantized attributes, instancing and external
 textures), changed transforms, budget failures or missing content remain
 incomplete; no raw fallback. This is not
@@ -571,7 +577,11 @@ first 64 failures with stage, original bounds, matrix and up axis for exact
 replay. `meshStageFailures` groups failures. `meshMaxBatchIdError` records the
 observed decoded ID deviation, `meshMaxBatchIdStep` the maximum verified ID
 quantization step, and `meshBatchIdRecovered` the number of decoded primitives
-with deviations exceeding the old 0.01 threshold. These are ID units, not meters. The per-experiment memory cache
+with deviations exceeding the old 0.01 threshold. These are ID units, not meters.
+`meshLargeTiles` counts transformed jobs exceeding 100k vertices;
+`meshMaxVertices` and `meshMaxOutputBytes` are per-tile high-water marks,
+not process/GPU memory. Each transformed inventory row records its vertex limit,
+corrected vertex count and output bytes. The per-experiment memory cache
 holds at most 16 MiB / 8 entries, keyed by source URL, exact source SHA-256 and
 up axis, with the grid/algorithm fixed for its lifetime. Cache hits return
 separate byte copies; no persistent cache or new network dependency. The source
@@ -638,7 +648,7 @@ node tool/data/qualify_structure_mesh_batch.cjs --inventory qualification/struct
 output is automatically added to the runtime cache. CPU replay remains separate
 from real Cesium import, independently surveyed geometry and RF qualification.
 
-Six actual compressed provider files are retained in
+Eight actual compressed provider files are retained in
 [test fixtures](../../test/fixtures/vertical_reference/meshes/README.md).
 The build 142 fixture manifest retains its original derived bounds for historical
 regression. Build 143 inventory evidence now supplies the actual captured
@@ -715,3 +725,33 @@ resources are not retried immediately by the terrain manager. Transient errors
 keep the existing bounded retries. Existing transport time limits are unchanged;
 this is not proof of improved latency or upstream availability. The updated
 service worker must be active before interpreting these diagnostics.
+
+
+### Consolidate infrastructure CPU qualification evidence (build 146)
+
+The complete captured 570-candidate inventory is now covered by original
+contiguous CPU reports. A summary can merge the original reports, subsequent
+failure-only retries, and individual successful captured-header replays:
+
+```powershell
+$reportArgs = @()
+Get-ChildItem qualification -Recurse -Filter batch-report.json | ForEach-Object {
+    $reportArgs += @('--report', $_.FullName)
+}
+node tool/data/summarize_structure_mesh_qualification.cjs --inventory qualification/structure-inventory.json @reportArgs --replay test/fixtures/vertical_reference/meshes/batch-id-recovery-manifest.json --replay test/fixtures/vertical_reference/meshes/large-draco-manifest.json --output qualification/cpu-summary-build146.json
+```
+
+Supply only reports for this exact inventory. Duplicate byte-identical reports
+are ignored, overlapping distinct original ranges and mismatched retry parent
+hashes/URI order are rejected. Retry inputs are applied in argument order;
+conflicting later failures after a recorded success require manual review.
+Individual replays must match the captured region, matrix, axis, grid and
+Cesium version. A successful record must contain valid hashes, counts and
+accuracy bounds. The summary distinguishes missing, rejected and passed CPU
+records, never automatically approves the provider or fills a runtime cache.
+It preserves a hash link to the evidence for each selected result. It cannot
+recompute a transformation without the original content bytes. Exit 2 means
+incomplete evidence or a validation error. Do not overwrite earlier reports.
+The build 146 snapshot has 564 passing historical CPU records and six earlier
+resource-budget failures awaiting replay; none are untested. The original
+browser integration test and platform-specific acceptance remain separate.

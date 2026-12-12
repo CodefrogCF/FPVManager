@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Bounded large Draco meshes and complete CPU evidence inventory (+146)
+
+- Permit up to 200k vertices only for fully Draco-compressed static tiles (including subdivided output); retain the legacy 100k vertex limit for uncompressed/mixed layouts, the 200k triangle and 16 MiB byte limits, serialized conversion, 16 MiB cache, 100 m maximum edge and 10 cm / 2 cm accuracy limits. Preflight cumulative declared decode counts and byte allocation before worker invocation; remove an unused ECEF scratch array. This is an experimental resource tier, not a mobile performance approval.
+- Replay both newly provided large original 20260520 tiles with captured headers and verify all original vertex positions, feature IDs, face identity, material/node metadata and output hashes. Report the active vertex limit, large tile count, peak per-tile vertex count and output byte count separately from process memory.
+- Preserve the remaining seven nationwide batch reports and two retry reports byte-for-byte; merge exact inventory-linked CPU evidence without counting retries twice. Across historical reports and five local regression replays, 564 of 570 candidates have a passing CPU record, six remain rejected by previous resource limits, none untested. This is not a fresh run of all 570 tiles or proof of renderer/collision/datum approval. Add an evidence summary CLI with verified retry parent hashes and exact captured-header replay checks. No change to production flags, offline indexes or accepted bridge geometry.
+
 ### Draco categorical feature identity recovery (+145)
 
 - Recover float `_BATCHID` using the pinned Draco worker's original GENERIC quantization codes, integer origin/range and unique integer preimages (step strictly below one ID). Verify dequantized values, matching triangle topology and single-feature faces; reject ambiguous, invalid or unsupported encodings instead of widening a fixed tolerance. Preserve all geometry/resource budgets.

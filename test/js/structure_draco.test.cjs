@@ -251,3 +251,47 @@ test('retry plans select only failed rows of the exact captured inventory, never
     assert.throws(()=>retryPlan(inventory,{...report,rows:report.rows.slice().reverse()},recovery.inventorySha256),/URI\/order mismatch/);
     assert.throws(()=>retryPlan(inventory,{...report,failed:1},recovery.inventorySha256),/invalid counts/);
 });
+
+const large=require('../fixtures/vertical_reference/meshes/large-draco-manifest.json');
+for(const entry of large.files)test('bounded large Draco replay preserves all original vertices and face identities: '+entry.file,{timeout:60000},async()=>{
+    const source=fs.readFileSync(path.join(dir,entry.file)),original=parse(source),decoded=parse(source);
+    const {inventory}=require('./support/structure_draco_fixture.cjs'),header=inventory.files.find(x=>x.uri===entry.sourceUrl);
+    assert.equal(digest(source),entry.sourceSha256);assert.deepEqual(header.region,entry.sourceRegion);assert.deepEqual(header.sourceToEcef,entry.sourceToEcef);
+    const result=await V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,header,{yieldTask});
+    assert.equal(result.vertexLimit,200000);assert.equal(result.vertices,entry.vertices);assert.equal(result.triangles,entry.triangles);assert.ok(result.vertices>100000&&result.vertices<=200000);
+    assert.equal(result.buffer.byteLength,entry.outputBytes);assert.ok(result.buffer.byteLength<=16*1024*1024);assert.equal(digest(Buffer.from(result.buffer)),entry.outputSha256);
+    assert.ok(result.maxBoundM<=.10&&result.maxEncodingM<=.02);
+    const raw=await V.decodeStructureDraco(C,decoded.doc,new Uint8Array(decoded.binary),original.ft.BATCH_LENGTH,{vertexLimit:200000});
+    assert.equal(raw.vertices,entry.draco.vertices);assert.equal(raw.triangles,entry.draco.triangles);assert.equal(result.subdivisionVertices,result.vertices-raw.vertices);
+    const fixed=parse(result.buffer);assert.deepEqual(fixed.prefix.subarray(12),original.prefix.subarray(12));
+    for(const k of ['nodes','scenes','materials','images','textures','samplers'])assert.deepEqual(fixed.doc[k],original.doc[k],k);
+    for(const node of fixed.doc.nodes){const world=worldMatrix(original.ft,node);for(const p of fixed.doc.meshes[node.mesh].primitives){
+        const a=p.attributes,ids=accessor(fixed.doc,fixed.binary,a._BATCHID),oldIds=accessor(decoded.doc,raw.bin,a._BATCHID),indices=accessor(fixed.doc,fixed.binary,p.indices),old=accessor(decoded.doc,raw.bin,a.POSITION),next=accessor(fixed.doc,fixed.binary,a.POSITION);
+        assert.deepEqual(ids.subarray(0,oldIds.length),oldIds);assert.deepEqual(new Set(ids),new Set(oldIds));
+        for(let i=0;i<old.length/3;i++){const src=M.multiplyByPoint(world,point(old,i),new P()),g=C.Cartographic.fromCartesian(src),expected=P.fromRadians(g.longitude,g.latitude,g.height+grid.offset(g.longitude*180/Math.PI,g.latitude*180/Math.PI)),actual=M.multiplyByPoint(world,point(next,i),new P());assert.ok(P.distance(actual,expected)<=.02);}
+        if(a.NORMAL!==undefined){const normals=accessor(fixed.doc,fixed.binary,a.NORMAL);assert.equal(normals.length,next.length);for(let i=0;i<normals.length/3;i++)assert.ok(Math.abs(P.magnitude(point(normals,i))-1)<1e-5);}
+        for(let i=0;i<indices.length;i+=3){assert.ok(indices[i]<ids.length&&indices[i+1]<ids.length&&indices[i+2]<ids.length);assert.equal(ids[indices[i]],ids[indices[i+1]]);assert.equal(ids[indices[i]],ids[indices[i+2]]);}
+    }}
+});
+test('oversized Draco declarations reject before allocating decoder work, including cumulative counts and bytes',async()=>{
+    const source=fs.readFileSync(path.join(dir,'5-9-5.b3dm')),decoder=async()=>{assert.fail('preflight must not invoke worker');};
+    let p=parse(source);await assert.rejects(V.decodeStructureDraco(C,p.doc,new Uint8Array(p.binary),p.ft.BATCH_LENGTH,{decoder}),/declared vertex\/triangle budget/);
+    p=parse(source);const prim=p.doc.meshes.at(-1).primitives[0];p.doc.accessors[prim.attributes.POSITION].count=200000;
+    await assert.rejects(V.decodeStructureDraco(C,p.doc,new Uint8Array(p.binary),p.ft.BATCH_LENGTH,{vertexLimit:200000,decoder}),/declared vertex\/triangle budget/);
+    p=parse(source);await assert.rejects(V.decodeStructureDraco(C,p.doc,new Uint8Array(p.binary),p.ft.BATCH_LENGTH,{vertexLimit:200000,limit:p.binary.length+1,decoder}),/declared decoded byte budget/);
+    p=parse(source);await assert.rejects(V.decodeStructureDraco(C,p.doc,new Uint8Array(p.binary),p.ft.BATCH_LENGTH,{vertexLimit:200001,decoder}),/invalid Draco resource limits/);
+});
+test('complete nationwide CPU evidence merges exact historical batches and retries without double-counting',()=>{
+    const {summarize,read}=require('../../tool/data/summarize_structure_mesh_qualification.cjs'),p=path.join(root,'providers');
+    const inventory=read(path.join(p,'swiss-structures-inventory-build143.json'));
+    const originals=['swiss-structures-batch0-build143.json','swiss-structures-batch10-build143.json','swiss-structures-batch20-build144.json','swiss-structures-batch84-build144.json'];
+    const reports=[...originals,...Object.keys(large.reports)].map(name=>read(path.join(p,name)));
+    for(const [name,sha] of Object.entries(large.reports))assert.equal(digest(fs.readFileSync(path.join(p,name))),sha);
+    const replays=[read(path.join(dir,'batch-id-recovery-manifest.json')),read(path.join(dir,'large-draco-manifest.json'))];
+    const summary=summarize(inventory,reports,replays);assert.equal(summary.productionApproved,false);assert.equal(summary.total,570);assert.equal(summary.passed,564);assert.equal(summary.failed,6);assert.equal(summary.notTested,0);assert.deepEqual(summary.remaining.map(x=>x.inventoryIndex),[157,161,210,226,351,491]);
+    assert.equal(summary.vertices,16614068);assert.equal(summary.triangles,11300694);assert.ok(summary.maxChordBoundM<=.1&&summary.maxPositionEncodingErrorM<=.02);
+    assert.equal(summarize(inventory,[...reports,reports[0]],replays).passed,564);
+    const bad=structuredClone(reports[0]);bad.hash='1'.repeat(64);bad.data.rows[0].uri=bad.data.rows[1].uri;assert.throws(()=>summarize(inventory,[bad]),/URI mismatch/);
+    const retry=structuredClone(reports.find(r=>r.data.offset===null));retry.hash='2'.repeat(64);retry.data.inventoryIndices.reverse();assert.throws(()=>summarize(inventory,[...reports,retry]),/Retry selection mismatch/);
+    const mismatch=structuredClone(replays[1]);mismatch.data.files[0].sourceRegion[0]+=1;assert.throws(()=>summarize(inventory,reports,[mismatch]),/does not match captured header/);
+});

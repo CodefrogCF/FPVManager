@@ -42,3 +42,19 @@ unique integer preimage for every ID, preserved feature tables and face IDs,
 and the same 10 cm / 2 cm geometry budgets. The two build 144 batch reports
 (offsets 20 and 84) are retained byte-for-byte, including their failures.
 The original build 142 fixtures and browser smoke test are unchanged.
+
+
+## Build 146: large static Draco content
+
+`5-8-5.b3dm` and `5-9-5.b3dm` are two further unmodified developer-supplied
+source samples from the same revision and attribution. They exceed the previous
+100k vertex budget even before edge subdivision. `large-draco-manifest.json`
+records the exact captured headers, source/output hashes and replay results.
+The fully Draco-encoded static tier is now bounded to 200k vertices per tile;
+16 MiB output, 200k triangles and accuracy requirements remain unchanged.
+The tests independently check all original positions and categorical faces.
+Seven further contiguous batch reports and two retry reports are retained in
+`../providers/` with their byte-exact SHA-256 values in the manifest. The
+combined historical CPU evidence covers 570 candidates, of which 564 have a
+passing replay record. This does not constitute a complete latest-build run,
+independent datum qualification, GPU acceptance or a mobile memory benchmark.

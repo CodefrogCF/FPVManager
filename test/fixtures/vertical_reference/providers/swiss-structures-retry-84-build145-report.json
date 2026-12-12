@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "provider": "ch.swisstopo.swisstlm3d.3d",
+  "sourceVersion": "20260520",
+  "productionApproved": false,
+  "qualification": "cpu-replay-only",
+  "inventorySha256": "15ed48099be12ca5fdd5c0d4622fc5720e481cf1d941d1c25d1c1c295827a44a",
+  "inventoryTotal": 570,
+  "offset": null,
+  "selection": "failed-from-report",
+  "sourceReportSha256": "65ce9899c9124611c535c5a38f09cd5b35a96a108971b0f792a35a65d6eedf1c",
+  "sourceReportOffset": 84,
+  "inventoryIndices": [
+    92,
+    94,
+    109,
+    118,
+    119,
+    122,
+    147
+  ],
+  "requested": 7,
+  "accepted": 5,
+  "failed": 2,
+  "rows": [
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/13/4.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v3-draco-id-proof",
+      "draco": {
+        "primitives": 1,
+        "vertices": 4412,
+        "triangles": 7940,
+        "maxBatchIdError": 0.0183258056640625,
+        "maxBatchIdStep": 0.03663003663003663,
+        "batchIdRecovered": 1
+      },
+      "sourceSha256": "d879859f406f8b967877b2b547695dc6c80a366bb4649ae803e070804d34ba08",
+      "outputSha256": "d66b7d5432fb115ffe4e4b647f3cb1405dbaf506effa6e8c5bc277c612f6971f",
+      "vertices": 4412,
+      "triangles": 7940,
+      "maxChordBoundM": 0.03291890914293223,
+      "maxPositionEncodingErrorM": 0.0002488418629056416,
+      "maxSourceHeightOverrunM": 0.0000664323562205027,
+      "boundsMethod": "captured-header",
+      "report": "5-13-4.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/13/5.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v3-draco-id-proof",
+      "draco": {
+        "primitives": 1,
+        "vertices": 4400,
+        "triangles": 7912,
+        "maxBatchIdError": 0.01856231689453125,
+        "maxBatchIdStep": 0.03711843711843712,
+        "batchIdRecovered": 1
+      },
+      "sourceSha256": "7e94e4f6ee694f5c42964817a3aff34dc728b162b67638ab52ba3463f40f2ffb",
+      "outputSha256": "a55090aefe6debc55562f275f9006f17ea899897ceb21415afcd5697035a59fb",
+      "vertices": 4432,
+      "triangles": 7976,
+      "maxChordBoundM": 0.05918544854996339,
+      "maxPositionEncodingErrorM": 0.0007569713491806702,
+      "maxSourceHeightOverrunM": 0.0004019202547169698,
+      "boundsMethod": "captured-header",
+      "report": "5-13-5.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/6/31/15.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v3-draco-id-proof",
+      "draco": {
+        "primitives": 2,
+        "vertices": 33468,
+        "triangles": 15192,
+        "maxBatchIdError": 0.010501861572265625,
+        "maxBatchIdStep": 0.021001221001221003,
+        "batchIdRecovered": 1
+      },
+      "sourceSha256": "c6396544cd722830df465c63a2d21ee7ae80ee32b9820b3cf9638d47ccc2f048",
+      "outputSha256": "b57bb2c50fd7a3ff5ed3907ac6a3092ae7235cc22ee776c64f763da74c1ea35c",
+      "vertices": 33900,
+      "triangles": 16056,
+      "maxChordBoundM": 0.06431656113797128,
+      "maxPositionEncodingErrorM": 0.00022400369195867972,
+      "maxSourceHeightOverrunM": 0.00014557958684235928,
+      "boundsMethod": "captured-header",
+      "report": "6-31-15.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/9/5.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": false,
+      "reason": "Mesh correction rejected: draco-layout: declared vertex/triangle budget {\"vertices\":100656,\"triangles\":41064,\"vertexLimit\":100000,\"triangleLimit\":200000,\"primitiveVertices\":3744,\"primitiveTriangles\":7384}"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/8/5.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": false,
+      "reason": "Mesh correction rejected: draco-layout: declared vertex/triangle budget {\"vertices\":134400,\"triangles\":44800,\"vertexLimit\":100000,\"triangleLimit\":200000,\"primitiveVertices\":134400,\"primitiveTriangles\":44800}"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/11/5.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v3-draco-id-proof",
+      "draco": {
+        "primitives": 1,
+        "vertices": 5616,
+        "triangles": 10064,
+        "maxBatchIdError": 0.02393341064453125,
+        "maxBatchIdStep": 0.04810744810744811,
+        "batchIdRecovered": 1
+      },
+      "sourceSha256": "a1fabc101001516c28df9af13fbaf00f823d1a08cee3c6b2266326b6648fd303",
+      "outputSha256": "f3296806eca17597a8bf0e940cee0f9bc35b0130e4d84ba15236aec529e1e32e",
+      "vertices": 5632,
+      "triangles": 10096,
+      "maxChordBoundM": 0.0651818847502118,
+      "maxPositionEncodingErrorM": 0.00033229045631489706,
+      "maxSourceHeightOverrunM": 0.0004688764925049327,
+      "boundsMethod": "captured-header",
+      "report": "5-11-5.json"
+    },
+    {
+      "uri": "https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/5/8/10.b3dm",
+      "originalStatus": "notRequested",
+      "accepted": true,
+      "method": "experimental-vertex-surface-grid-v3-draco-id-proof",
+      "draco": {
+        "primitives": 2,
+        "vertices": 6972,
+        "triangles": 6808,
+        "maxBatchIdError": 0.015140533447265625,
+        "maxBatchIdStep": 0.03028083028083028,
+        "batchIdRecovered": 1
+      },
+      "sourceSha256": "74e6a0d554a32139f3678717f6b511818ad97987e2fe1cd13dcd104209377fdf",
+      "outputSha256": "86dcfc852fa0df4d38796235157d32a9ffb5f03fe9dcbc5a593baefa8966dec8",
+      "vertices": 8844,
+      "triangles": 10552,
+      "maxChordBoundM": 0.04584115129657389,
+      "maxPositionEncodingErrorM": 0.0010404596268118987,
+      "maxSourceHeightOverrunM": 0.004794164899749376,
+      "boundsMethod": "captured-header",
+      "report": "5-8-10.json"
+    }
+  ]
+}

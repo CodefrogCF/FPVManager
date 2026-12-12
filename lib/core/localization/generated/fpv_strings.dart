@@ -62,8 +62,7 @@ import 'fpv_strings_en.dart';
 /// be consistent with the languages listed in the FpvStrings.supportedLocales
 /// property.
 abstract class FpvStrings {
-  FpvStrings(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  FpvStrings(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class FpvStrings {
     return Localizations.of<FpvStrings>(context, FpvStrings)!;
   }
 
-  static const LocalizationsDelegate<FpvStrings> delegate =
-      _FpvStringsDelegate();
+  static const LocalizationsDelegate<FpvStrings> delegate = _FpvStringsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class FpvStrings {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('de'),
-    Locale('en'),
+    Locale('en')
   ];
 
   /// Legacy key: Absence of a match does not establish unrestricted airspace. Source coverage is not independently verified.
@@ -834,12 +831,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'At {arg0} m: ground {arg1}, altitude {arg2}, AGL {arg3}.'**
-  String commonAtMGroundAltitude06f0de9e(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String commonAtMGroundAltitude06f0de9e(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Aus
   ///
@@ -1556,13 +1548,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} horizontal · {arg1} 3D\nAirspeed {arg2} m/s · {arg3} · clearance {arg4}'**
-  String commonHorizontalDAirspeedM069070e6(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-  );
+  String commonHorizontalDAirspeedM069070e6(String arg0, String arg1, String arg2, String arg3, String arg4);
 
   /// Legacy key: Horizontal WGS84 geometry only, including boundary contact. Route segments are straight between waypoints. Height limits, activation times and legal applicability are not evaluated. This check is not flight authorization.
   ///
@@ -2211,11 +2197,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Potential obstruction: {arg0}, {arg1} · surface {arg2} m WGS84 ellipsoid'**
-  String commonPotentialObstructionSurfaceMf0e561ae(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String commonPotentialObstructionSurfaceMf0e561ae(String arg0, String arg1, String arg2);
 
   /// Legacy key: Power & performance
   ///
@@ -2719,12 +2701,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Station {arg0}{arg1} · {arg2}, {arg3}'**
-  String commonStation5a5e3cd7(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String commonStation5a5e3cd7(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Stau / stockender Verkehr
   ///
@@ -3462,10 +3439,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Automatically displayed schematic tunnels: {arg0} of maximum {arg1} (graphic profile).'**
-  String globeAutomatischDargestellteSchematischeTunnel4dea34ff(
-    String arg0,
-    String arg1,
-  );
+  String globeAutomatischDargestellteSchematischeTunnel4dea34ff(String arg0, String arg1);
 
   /// Legacy key: Beschriftungen erneut laden
   ///
@@ -3819,10 +3793,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Unmodelled tunnel sections: {arg0} of {arg1} detected axes.'**
-  String globeNichtModellierbareTunnelabschnitteVon25d903e4(
-    String arg0,
-    String arg1,
-  );
+  String globeNichtModellierbareTunnelabschnitteVon25d903e4(String arg0, String arg1);
 
   /// Legacy key: Noch keine Tunnel gefunden.
   ///
@@ -4285,11 +4256,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Surface: {arg0} · Access: {arg1} Altitude: {arg2}'**
-  String groundroutesOberflaecheZugangHoehen28c32a79(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String groundroutesOberflaecheZugangHoehen28c32a79(String arg0, String arg1, String arg2);
 
   /// Legacy key: ÖV-Anreise zum Bodenrouten-Start planen
   ///
@@ -4861,11 +4828,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'ASTRA · Table level: {arg0} Locally sourced: {arg1}{arg2}'**
-  String mobilityAstraTabellenstandLokalBezogenfdd31ddb(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityAstraTabellenstandLokalBezogenfdd31ddb(String arg0, String arg1, String arg2);
 
   /// Legacy key: ASTRA-Verkehrsmeldungen laden
   ///
@@ -5107,11 +5070,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Detector: {arg0} · Road lanes: {arg1} · Roadway type: {arg2}'**
-  String mobilityDetektorFahrstreifenFahrbahntype8312098(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityDetektorFahrstreifenFahrbahntype8312098(String arg0, String arg1, String arg2);
 
   /// Legacy key: Die Quelle nennt wiederkehrende Zeitfenster. Einzelne Zeitfenster vor Fahrtantritt prüfen.
   ///
@@ -5159,12 +5118,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} records · Status {arg1} · {arg2}{arg3}'**
-  String mobilityEintraegeStandf4269e5b(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String mobilityEintraegeStandf4269e5b(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Ereignis / Einsatz: {0}
   ///
@@ -5176,11 +5130,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} Events · {arg1} without map item · {arg2} not evaluable'**
-  String mobilityEreignisseOhneKartenpositionNichta9154e17(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityEreignisseOhneKartenpositionNichta9154e17(String arg0, String arg1, String arg2);
 
   /// Legacy key: Erforderlich: eigener OJP-2.0-API-Schlüssel mit freigeschaltetem Produkt. Zugangsdaten bleiben in lokalem Secure Storage (Web: nur Arbeitsspeicher dieser Sitzung).
   ///
@@ -5535,11 +5485,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} Loading sites · Retrieving {arg1}{arg2}'**
-  String mobilityLadestandorteAbrufe451a0c3(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityLadestandorteAbrufe451a0c3(String arg0, String arg1, String arg2);
 
   /// Legacy key: Ladestationen in der Schweiz · BFE / geo.admin.ch. Freie Plätze sind nur eine datierte Meldung und keine Reservierung. Ergebnisse können unvollständig sein.
   ///
@@ -5623,11 +5569,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'License metadata: {arg0} · {arg1} Asset links; of which {arg2} classified as JSON/CSV.'**
-  String mobilityLizenzMetadatenAssetVerweisedcf92706(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityLizenzMetadatenAssetVerweisedcf92706(String arg0, String arg1, String arg2);
 
   /// Legacy key: Location access is requested only when pressed; coordinates are sent to the routing provider only when you calculate.
   ///
@@ -5700,15 +5642,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} · {arg1}: {arg2} {arg3} Measuring time: {arg4} · Interval: {arg5} s{arg6}'**
-  String mobilityMesszeitIntervallSd22c606f(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-    String arg5,
-    String arg6,
-  );
+  String mobilityMesszeitIntervallSd22c606f(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5, String arg6);
 
   /// Legacy key: Metadaten älter als 24 h / Uhrzeit unplausibel.
   ///
@@ -5726,12 +5660,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} min · {arg1} · Arrival {arg2}:{arg3}'**
-  String mobilityMinAnkunft0b629c3a(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String mobilityMinAnkunft0b629c3a(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Mobility & OSINT
   ///
@@ -5917,11 +5846,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} OSM places · retrieved {arg1}{arg2}'**
-  String mobilityOsmPlacesRetrieved45a236fa(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityOsmPlacesRetrieved45a236fa(String arg0, String arg1, String arg2);
 
   /// Legacy key: OSRM liefert nicht immer Alternativen. Fehlende Meldungen oder Messungen bestätigen keinen freien Verkehrsfluss.
   ///
@@ -5970,12 +5895,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0}\n{arg1} positioned records · {arg2} without usable positions · {arg3} omitted.'**
-  String mobilityPositionedRecordsWithoutUsable456e69a4(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String mobilityPositionedRecordsWithoutUsable456e69a4(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Produkt: {0} · {1}
   ///
@@ -6111,12 +6031,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0}\n{arg1}\nRetrieved/imported: {arg2}\nSource publication: {arg3}\nDataset validity: not declared; individual records may provide dates.'**
-  String mobilityRetrievedImportedSourcePublicationadd5e4e8(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String mobilityRetrievedImportedSourcePublicationadd5e4e8(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Retry tiles
   ///
@@ -6392,10 +6307,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} Partial messages dissolved · {arg1} still open'**
-  String mobilityTeilmeldungenAufgeloestNochOffenaa8196c8(
-    String arg0,
-    String arg1,
-  );
+  String mobilityTeilmeldungenAufgeloestNochOffenaa8196c8(String arg0, String arg1);
 
   /// Legacy key: TMC {0} · {1} Orte
   ///
@@ -6419,11 +6331,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'TMC version {arg0} · Places {arg1} · Direction code {arg2}'**
-  String mobilityTmcVersionOrteRichtungscodecfd846ff(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String mobilityTmcVersionOrteRichtungscodecfd846ff(String arg0, String arg1, String arg2);
 
   /// Legacy key: TMC-ZIP importieren
   ///
@@ -6687,19 +6595,13 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} associated detectors · {arg1} without matching metadata'**
-  String mobilityZugeordneteDetektorenOhnePassende637e378d(
-    String arg0,
-    String arg1,
-  );
+  String mobilityZugeordneteDetektorenOhnePassende637e378d(String arg0, String arg1);
 
   /// Legacy key: {0} zugeordnete Sperrmeldungen · {1} zugeordnete Quellenhinweise
   ///
   /// In en, this message translates to:
   /// **'Release messages associated with {arg0} · {arg1}'**
-  String mobilityZugeordneteSperrmeldungenZugeordneteQuellenhinweiseee632e99(
-    String arg0,
-    String arg1,
-  );
+  String mobilityZugeordneteSperrmeldungenZugeordneteQuellenhinweiseee632e99(String arg0, String arg1);
 
   /// Legacy key: Zuordnung und Quellen
   ///
@@ -6802,12 +6704,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} · {arg1} available values{arg2}{arg3}'**
-  String observationsVerfuegbareWerte3495e1b4(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String observationsVerfuegbareWerte3495e1b4(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Amtlicher Datensatz · nach Import offline verfügbar.
   ///
@@ -6891,10 +6788,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} imported objects · {arg1} unsupported records'**
-  String obstaclesImportedObjectsUnsupportedRecords947e6f13(
-    String arg0,
-    String arg1,
-  );
+  String obstaclesImportedObjectsUnsupportedRecords947e6f13(String arg0, String arg1);
 
   /// Legacy key: Legend unavailable. Open the official link below.
   ///
@@ -7040,12 +6934,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0}: {arg1} vertices · altitude mode: {arg2} · {arg3}'**
-  String obstaclesVerticesAltitudeModeddeefe8a(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String obstaclesVerticesAltitudeModeddeefe8a(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Add offline region
   ///
@@ -7117,10 +7006,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Estimated local memory: {arg0} MiB · {arg1} Tile. Original data and map content influence download quantity and duration. Existing region remains active until successful completion.'**
-  String offlineGeschaetzterLokalerSpeicherMibae938fa8(
-    String arg0,
-    String arg1,
-  );
+  String offlineGeschaetzterLokalerSpeicherMibae938fa8(String arg0, String arg1);
 
   /// Legacy key: Gespeicherte Kartendaten: {0} MiB. Der zusätzliche Puffer für beim Betrachten geladene Kacheln ist auf 256 MiB begrenzt.
   ///
@@ -7248,14 +7134,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} / {arg1} tiles · {arg2} MiB\n{arg3} · {arg4}\n{arg5}'**
-  String offlineTilesMib2f032565(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-    String arg5,
-  );
+  String offlineTilesMib2f032565(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5);
 
   /// Legacy key: Topographic
   ///
@@ -7880,11 +7759,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'BAZL / FOCA · {arg0} · published {arg1} · retrieved {arg2}'**
-  String routesBazlFocaPublishedRetrievedede87b71(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String routesBazlFocaPublishedRetrievedede87b71(String arg0, String arg1, String arg2);
 
   /// Legacy key: Buffer {0} m · selected categories: {1}
   ///
@@ -8126,16 +8001,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} horizontal · {arg1} 3D\nAirspeed {arg2} m/s ({arg3}) · {arg4} ({arg5}) · clearance {arg6}\nGroundspeed: {arg7} m/s (simulated)'**
-  String routesHorizontalDAirspeedMeb450600(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-    String arg5,
-    String arg6,
-    String arg7,
-  );
+  String routesHorizontalDAirspeedMeb450600(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5, String arg6, String arg7);
 
   /// Legacy key: Horizontal obstacle proximity
   ///
@@ -8315,11 +8181,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Optimistic ×{arg0} · conservative ×{arg1} · reserve {arg2}% of nominal capacity.'**
-  String routesOptimisticConservativeReserveOf8919c819(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String routesOptimisticConservativeReserveOf8919c819(String arg0, String arg1, String arg2);
 
   /// Legacy key: Outgoing airspeed (m/s)
   ///
@@ -8513,13 +8375,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Segment {arg0} · {arg1} m horizontal\n{arg2}\nSource ID: {arg3}{arg4}'**
-  String routesSegmentMHorizontalSource0f6d6b0d(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-  );
+  String routesSegmentMHorizontalSource0f6d6b0d(String arg0, String arg1, String arg2, String arg3, String arg4);
 
   /// Legacy key: Segment {0} · simulated separation {1} m
   /// {2} · {3} · {4} / {5}
@@ -8527,14 +8383,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Segment {arg0} · simulated separation {arg1} m\n{arg2} · {arg3} · {arg4} / {arg5}\nModel geometry only; not real-world flight clearance.'**
-  String routesSegmentSimulatedSeparationM10cc26fd(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-    String arg4,
-    String arg5,
-  );
+  String routesSegmentSimulatedSeparationM10cc26fd(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5);
 
   /// Legacy key: {0}
   /// Segments {1}
@@ -9352,12 +9201,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0} m in 3D · {arg1} s · {arg2} samples → {arg3} waypoints'**
-  String simulationMInDSeefbaac5(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String simulationMInDSeefbaac5(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Manuelle Werte
   ///
@@ -9405,11 +9249,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Recorded ground speed: {arg0} · Terrain samples: {arg1}/{arg2}'**
-  String simulationRecordedGroundSpeedTerrainb2579dd6(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String simulationRecordedGroundSpeedTerrainb2579dd6(String arg0, String arg1, String arg2);
 
   /// Legacy key: Review simulated flight
   ///
@@ -10256,10 +10096,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Latest station observation: {arg0} · {arg1} · hourly average'**
-  String weatherLatestStationObservationHourly1d766dcb(
-    String arg0,
-    String arg1,
-  );
+  String weatherLatestStationObservationHourly1d766dcb(String arg0, String arg1);
 
   /// Legacy key: Letzte Aktualisierung fehlgeschlagen. Die vorherigen Daten bleiben bis zum Ablauf verfügbar.
   ///
@@ -10307,11 +10144,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Nearby relief {arg0} m from {arg1} terrain samples. {arg2}'**
-  String weatherNearbyReliefMFrom3afbc3bf(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String weatherNearbyReliefMFrom3afbc3bf(String arg0, String arg1, String arg2);
 
   /// Legacy key: Nearest monitoring station
   ///
@@ -10414,11 +10247,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'Forecast: {arg0} Retrieved: {arg1} · {arg2} missing samples'**
-  String weatherPrognoseAbgerufenFehlendeStichproben23fbbb89(
-    String arg0,
-    String arg1,
-    String arg2,
-  );
+  String weatherPrognoseAbgerufenFehlendeStichproben23fbbb89(String arg0, String arg1, String arg2);
 
   /// Legacy key: Provider terms / data source
   ///
@@ -10547,12 +10376,7 @@ abstract class FpvStrings {
   ///
   /// In en, this message translates to:
   /// **'{arg0}\n{arg1}\n{arg2}\n{arg3} · Terrain and legal airspace not assessed.'**
-  String weatherTerrainAndLegalAirspacedb03e335(
-    String arg0,
-    String arg1,
-    String arg2,
-    String arg3,
-  );
+  String weatherTerrainAndLegalAirspacedb03e335(String arg0, String arg1, String arg2, String arg3);
 
   /// Legacy key: Unsupported source parameters not classified: {0}
   ///
@@ -10900,26 +10724,25 @@ class _FpvStringsDelegate extends LocalizationsDelegate<FpvStrings> {
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['de', 'en'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['de', 'en'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_FpvStringsDelegate old) => false;
 }
 
 FpvStrings lookupFpvStrings(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'de':
-      return FpvStringsDe();
-    case 'en':
-      return FpvStringsEn();
+    case 'de': return FpvStringsDe();
+    case 'en': return FpvStringsEn();
   }
 
   throw FlutterError(
     'FpvStrings.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

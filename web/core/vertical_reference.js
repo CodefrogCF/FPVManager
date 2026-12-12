@@ -142,6 +142,22 @@
         const parts=[bin];let bytes=bin.byteLength,vertices=0,triangles=0,primitives=0,maxBatchIdError=0,maxBatchIdStep=0,batchIdRecovered=0;const decodedPrimitives=new Set();
         const refs=new Map();for(const mesh of doc.meshes)for(const p of mesh.primitives??[])for(const i of [...Object.values(p.attributes??{}),...(p.indices===undefined?[]:[p.indices])])refs.set(i,(refs.get(i)??0)+1);
         const spec=(i,type)=>{const a=doc.accessors[i];require(a&&accessorArrays[a.componentType]&&accessorTypes[a.type]&&(!type||a.type===type)&&!a.sparse&&Number.isSafeInteger(a.count)&&a.count>0,'invalid decoded accessor '+i);return a;};
+        // Validate the full declared decode budget before starting any worker
+        // task. Earlier versions discovered cumulative overflow only after
+        // materializing all preceding primitives.
+        require(Number.isSafeInteger(vertexLimit)&&vertexLimit>0&&vertexLimit<=200000&&Number.isSafeInteger(triangleLimit)&&triangleLimit>0&&triangleLimit<=200000&&Number.isSafeInteger(limit)&&limit>0&&limit<=16*1024*1024,'invalid Draco resource limits');
+        let declaredVertices=0,declaredTriangles=0,declaredBytes=bin.byteLength;
+        for(const mesh of doc.meshes)for(const p of mesh.primitives??[]){
+            if(!p.extensions?.[dracoExtension])continue;
+            const pos=spec(p.attributes?.POSITION,'VEC3'),idx=spec(p.indices,'SCALAR');
+            require(idx.count%3===0,'invalid triangle declaration');
+            declaredVertices+=pos.count;declaredTriangles+=idx.count/3;
+            require(declaredVertices<=vertexLimit&&declaredTriangles<=triangleLimit,'declared vertex/triangle budget '+JSON.stringify({vertices:declaredVertices,triangles:declaredTriangles,vertexLimit,triangleLimit,primitiveVertices:pos.count,primitiveTriangles:idx.count/3}));
+            for(const i of [p.indices,...Object.values(p.attributes??{})]){
+                const a=spec(i);declaredBytes=(declaredBytes+3)-(declaredBytes+3)%4+a.count*accessorTypes[a.type]*accessorArrays[a.componentType].BYTES_PER_ELEMENT;
+                require(Number.isSafeInteger(declaredBytes)&&declaredBytes<=limit,'declared decoded byte budget');
+            }
+        }
         function append(i,data,components,target){
             const a=spec(i);require(refs.get(i)===1&&components===accessorTypes[a.type]&&ArrayBuffer.isView(data)&&data.length===a.count*components,'decoded accessor count/type mismatch '+i);
             const Typed=accessorArrays[a.componentType],length=data.length*Typed.BYTES_PER_ELEMENT;
@@ -262,7 +278,8 @@
         const fail=message=>{throw Error(message);},require=(value,message)=>{if(!value)fail(message);};
         require(C.VERSION==='1.145.0'&&grid?.reference==='ln02'&&Number.isFinite(grid.meshSlopeBound),'Unsupported vertex correction environment');
         require(['Y','Z'].includes(upAxis),'Unsupported glTF up axis');
-        const limit=16*1024*1024,vertexLimit=100000,triangleLimit=200000;
+        const limit=16*1024*1024,triangleLimit=200000;
+        let vertexLimit=100000;
         const view=new DataView(buffer,byteOffset),magic=(v,o)=>String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset+o,4));
         require(view.byteLength>=28&&magic(view,0)==='b3dm'&&view.getUint32(4,true)===1,'Unsupported b3dm header');
         const length=view.getUint32(8,true),fj=view.getUint32(12,true),fb=view.getUint32(16,true),bj=view.getUint32(20,true),bb=view.getUint32(24,true),start=28+fj+fb+bj+bb;
@@ -285,6 +302,11 @@
         for(const ext of doc.extensionsUsed??[])require(allowedExtensions.has(ext),'Unsupported glTF extension: '+ext);
         let bin=new Uint8Array(buffer,byteOffset+binStart,binLength),draco=null;
         if((doc.extensionsUsed??[]).includes(dracoExtension)||(doc.extensionsRequired??[]).includes(dracoExtension)){
+            // Only fully Draco-encoded static meshes may use the bounded larger
+            // tier. Keep the 16 MiB decoded/output and 200k triangle limits.
+            // A larger tier is necessary for real flat-shaded meshes whose
+            // distinct attribute tuples cannot be merged without changing them.
+            if(doc.meshes?.length&&doc.meshes.every(m=>m.primitives?.length&&m.primitives.every(p=>p.extensions?.[dracoExtension])))vertexLimit=200000;
             draco=await decodeStructureDraco(C,doc,bin,ft.BATCH_LENGTH,{signal,decoder:dracoDecoder,limit,vertexLimit,triangleLimit});bin=draco.bin;binLength=bin.byteLength;onDecoded?.({primitives:draco.primitives,vertices:draco.vertices,triangles:draco.triangles,maxBatchIdError:draco.maxBatchIdError,maxBatchIdStep:draco.maxBatchIdStep,batchIdRecovered:draco.batchIdRecovered});
         }
         require(Array.isArray(doc.accessors)&&Array.isArray(doc.bufferViews)&&Array.isArray(doc.meshes)&&Array.isArray(doc.nodes),'Missing glTF mesh tables');
@@ -340,7 +362,7 @@
                     if(subdiv){subdivisionVertices+=subdiv.addedVertices;subdivisionTriangles+=subdiv.addedTriangles;maxSubdivisionError=Math.max(maxSubdivisionError,subdiv.sourceError);}
                     const sourceAttr=(semantic,type,k)=>subdiv?{a:{count:subdiv.vertices},read:(i,j=0)=>subdiv.attrs[semantic][i*k+j]}:readAccessor(attrs[semantic],type,k,true);
                     const pos=sourceAttr('POSITION','VEC3',3),n=pos.a.count;vertices+=n;require(vertices<=vertexLimit,'Vertex budget');
-                    const fixed=new Float32Array(n*3),sourceWorld=new Float64Array(n*3),encodedWorld=new Float64Array(n*3);
+                    const fixed=new Float32Array(n*3),sourceWorld=new Float64Array(n*3);
                     const normal=attrs.NORMAL===undefined?null:sourceAttr('NORMAL','VEC3',3),tangent=attrs.TANGENT===undefined?null:sourceAttr('TANGENT','VEC4',4);
                     require((!normal||normal.a.count===n)&&(!tangent||tangent.a.count===n),'Normal or tangent count mismatch');
                     const normals=normal?new Float32Array(n*3):null,tangents=tangent?new Float32Array(n*4):null;
@@ -361,7 +383,7 @@
                         const encoded=apply(world,vec(fixed,i)),err=P.distance(encoded,corrected);require(Number.isFinite(err)&&err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound)<=.02,'Float32 error exceeds 2 cm; rebase required');maxEncoding=Math.max(maxEncoding,err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound));
                         const encodedGeo=geo(encoded),angularReserve=.1e-6;
                         require(encodedGeo.longitude>=region[0]-1e-6+angularReserve&&encodedGeo.longitude<=region[2]+1e-6-angularReserve&&encodedGeo.latitude>=region[1]-1e-6+angularReserve&&encodedGeo.latitude<=region[3]+1e-6-angularReserve&&encodedGeo.height>=region[4]-1+.05&&encodedGeo.height<=region[5]+61-.05,'Corrected vertex outside reserved deferred header envelope');
-                        sourceWorld.set([p.x,p.y,p.z],i*3);encodedWorld.set([encoded.x,encoded.y,encoded.z],i*3);
+                        sourceWorld.set([p.x,p.y,p.z],i*3);
                         if(normal||tangent){
                             const cols=[];for(let k=0;k<3;k++){const v=Q.getColumn(basis,k,new P()),step=.25/P.magnitude(v),d=P.multiplyByScalar(v,step,new P());
                                 const a=warp(P.add(p,d,new P())),b=warp(P.subtract(p,d,new P())),diff=P.divideByScalar(P.subtract(a,b,new P()),2*step,new P());
@@ -406,7 +428,7 @@
         out.fill(32,start+20,start+20+padded);out.set(text,start+20);
         const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(bin,header+8);
         let offset=header+8+binLength;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
-        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,maxBatchIdStep:draco?.maxBatchIdStep??0,batchIdRecovered:draco?.batchIdRecovered??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
+        return {buffer:out.buffer,vertices,triangles,vertexLimit,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,maxBatchIdStep:draco?.maxBatchIdStep??0,batchIdRecovered:draco?.batchIdRecovered??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
     }
 
     const providers=Object.freeze(Object.fromEntries(Object.entries({
@@ -586,7 +608,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -823,7 +845,7 @@
                 counts[status]++;
                 return {uri:job.key,manifest:job.manifest,path:job.path,region:job.region.slice(),sourceToEcef:job.sourceToEcef.slice(),
                     gltfUpAxis:job.gltfUpAxis??job.declaredUpAxis,axisEvidence:job.gltfUpAxis?'cesium-runtime':'manifest-declaration-or-default',
-                    ...(job.sha256?{sha256:job.sha256}:{}),...(job.transformed?{maxSourceHeightOverrunM:job.maxSourceHeightOverrunM}:{}),status,attempts:job.attempts,decoded:!!job.decoded,transformed:!!job.transformed,ready:!!job.ready,resident:job.resident,
+                    ...(job.sha256?{sha256:job.sha256}:{}),...(job.transformed?{maxSourceHeightOverrunM:job.maxSourceHeightOverrunM,correctedVertices:job.correctedVertices,vertexLimit:job.vertexLimit,outputBytes:job.outputBytes}:{}),status,attempts:job.attempts,decoded:!!job.decoded,transformed:!!job.transformed,ready:!!job.ready,resident:job.resident,
                     ...(job.reason?{reason:job.reason,stage:job.stage}:{}),boundsMethod:'captured-header'};
             });
             return {schemaVersion:1,provider:'ch.swisstopo.swisstlm3d.3d',sourceVersions:stats.sourceVersions.slice(),productionApproved:false,
@@ -867,7 +889,7 @@
                     const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
                         if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);stats.meshMaxBatchIdStep=Math.max(stats.meshMaxBatchIdStep,info.maxBatchIdStep);stats.meshBatchIdRecovered+=info.batchIdRecovered;}
                     }});
-                    if(!job.transformed){job.transformed=true;job.maxSourceHeightOverrunM=result.maxSourceHeightOverrunM;stats.meshMaxSourceHeightOverrunM=Math.max(stats.meshMaxSourceHeightOverrunM,result.maxSourceHeightOverrunM);stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
+                    if(!job.transformed){job.transformed=true;job.correctedVertices=result.vertices;job.vertexLimit=result.vertexLimit;job.outputBytes=result.buffer.byteLength;if(result.vertices>100000)stats.meshLargeTiles++;stats.meshMaxVertices=Math.max(stats.meshMaxVertices,result.vertices);stats.meshMaxOutputBytes=Math.max(stats.meshMaxOutputBytes,result.buffer.byteLength);job.maxSourceHeightOverrunM=result.maxSourceHeightOverrunM;stats.meshMaxSourceHeightOverrunM=Math.max(stats.meshMaxSourceHeightOverrunM,result.maxSourceHeightOverrunM);stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
                     cacheResult(cacheKey,result);return result;
                 }catch(error){if(!signal?.aborted)finishMesh(resource,null,error.stage?error:stageError('mesh-transform',error));throw error;}
             };
