@@ -30,3 +30,15 @@ constitute independent geodetic or production approval.
 The visual acceptance of the bridge and seven simulated supports is recorded
 separately in the development notes. The original measurements and source
 file hashes are preserved in the manifest.
+
+## Build 145: quantized categorical IDs
+
+Three additional original source files (`5-6-1.b3dm`, `5-6-2.b3dm`,
+`5-7-3.b3dm`) reproduce the build 143 batch-ID failures. Their exact
+source/output hashes, captured header evidence and replay metrics are recorded
+in `batch-id-recovery-manifest.json`. They use 12-bit GENERIC attribute
+quantization. The new tests independently retrieve raw codes and verify a
+unique integer preimage for every ID, preserved feature tables and face IDs,
+and the same 10 cm / 2 cm geometry budgets. The two build 144 batch reports
+(offsets 20 and 84) are retained byte-for-byte, including their failures.
+The original build 142 fixtures and browser smoke test are unchanged.

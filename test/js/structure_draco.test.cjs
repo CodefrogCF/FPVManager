@@ -175,3 +175,79 @@ test('all three original Draco meshes replay with their actual captured header, 
         }else assert.ok(result.maxSourceHeightOverrunM<.1);
     }
 });
+
+const recovery=require('../fixtures/vertical_reference/meshes/batch-id-recovery-manifest.json');
+for(const entry of recovery.files)test('actual quantized feature ID recovery: '+entry.file,{timeout:60000},async()=>{
+    const source=fs.readFileSync(path.join(dir,entry.file)),original=parse(source);
+    assert.equal(digest(source),entry.sourceSha256);
+    const {inventory}=require('./support/structure_draco_fixture.cjs');
+    const header=inventory.files.find(x=>x.uri===entry.sourceUrl);
+    assert.ok(header);assert.deepEqual(header.region,entry.sourceRegion);assert.deepEqual(header.sourceToEcef,entry.sourceToEcef);
+    const decoded=parse(source),raw=await V.decodeStructureDraco(C,decoded.doc,new Uint8Array(decoded.binary),original.ft.BATCH_LENGTH);
+    assert.equal(raw.vertices,entry.draco.vertices);assert.equal(raw.triangles,entry.draco.triangles);
+    assert.equal(raw.batchIdRecovered,1);assert.ok(raw.maxBatchIdError>.01);assert.ok(raw.maxBatchIdStep<1);
+    // Independently decode the original quantized codes with the bundled
+    // worker and check their unique integer preimages against our output.
+    const decoder=require('../../tool/data/structure_draco_node.cjs').createDecoder();
+    try{
+        await decoder.ready;
+        for(let m=0;m<original.doc.meshes.length;m++)for(let pi=0;pi<original.doc.meshes[m].primitives.length;pi++){
+            const p=original.doc.meshes[m].primitives[pi],ext=p.extensions.KHR_draco_mesh_compression,v=original.doc.bufferViews[ext.bufferView],offset=v.byteOffset??0;
+            const result=await decoder.decode({array:Uint8Array.from(original.binary.subarray(offset,offset+v.byteLength)),bufferView:{byteLength:v.byteLength},compressedAttributes:{_BATCHID:ext.attributes._BATCHID},dequantizeInShader:true,attributesToSkipTransform:['GENERIC']});
+            const a=result.attributeData._BATCHID,q=a.data.quantization,levels=2**q.quantizationBits-1;
+            assert.equal(q.quantizationBits,12);assert.ok(q.range<levels);
+            const restored=accessor(decoded.doc,raw.bin,p.attributes._BATCHID);
+            for(let i=0;i<restored.length;i++){
+                const code=a.array[i],id=restored[i];assert.ok(Number.isInteger(id)&&id>=0&&id<original.ft.BATCH_LENGTH);
+                assert.ok(Math.abs((id-q.minValues[0])*levels/q.range-code)<=.5+1e-9);
+                assert.ok(Math.abs((id-1-q.minValues[0])*levels/q.range-code)>.5);
+                assert.ok(Math.abs((id+1-q.minValues[0])*levels/q.range-code)>.5);
+            }
+        }
+    }finally{decoder.destroy();}
+    const corrected=await V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,header,{yieldTask});
+    assert.equal(corrected.vertices,entry.vertices);assert.equal(corrected.triangles,entry.triangles);
+    assert.equal(digest(Buffer.from(corrected.buffer)),entry.outputSha256);
+    assert.ok(corrected.maxBoundM<=.10&&corrected.maxEncodingM<=.02);
+    const fixed=parse(corrected.buffer);assert.deepEqual(fixed.prefix.subarray(12),original.prefix.subarray(12));
+    for(const k of ['nodes','scenes','materials','images','textures','samplers'])assert.deepEqual(fixed.doc[k],original.doc[k],k);
+    for(const image of original.doc.images??[]){const v=original.doc.bufferViews[image.bufferView],offset=v.byteOffset??0;assert.deepEqual(fixed.binary.subarray(offset,offset+v.byteLength),original.binary.subarray(offset,offset+v.byteLength));}
+    for(const mesh of fixed.doc.meshes)for(const p of mesh.primitives){
+        const ids=accessor(fixed.doc,fixed.binary,p.attributes._BATCHID),old=accessor(decoded.doc,raw.bin,p.attributes._BATCHID),indices=accessor(fixed.doc,fixed.binary,p.indices);
+        assert.deepEqual(ids.subarray(0,old.length),old);assert.deepEqual(new Set(ids),new Set(old));
+        for(let i=0;i<indices.length;i+=3){assert.equal(ids[indices[i]],ids[indices[i+1]]);assert.equal(ids[indices[i]],ids[indices[i+2]]);}
+    }
+});
+test('categorical Draco recovery requires a unique integer quantization preimage, consistent decoded value and face identity',()=>{
+    const R=V.restoreDracoBatchIds,face=new Uint16Array([0,1,2]),raw=(codes,range=191,bits=12,min=0)=>({array:Uint16Array.from(codes),data:{componentsPerAttribute:1,quantization:{quantizationBits:bits,minValues:[min],range,octEncoded:false}}});
+    const good=raw([4074,4074,4074]),value=Float32Array.from([4074,4074,4074],n=>n*191/4095);
+    assert.deepEqual(Array.from(R(value,good,192,face,2).values),[190,190,190]);
+    // An exact bin tie is still an unambiguous integer when step < 1.
+    const tie=raw([3868,3868,3868],108);assert.deepEqual(Array.from(R(Float32Array.from([3868,3868,3868],n=>n*108/4095),tie,109,face,2).values),[102,102,102]);
+    assert.throws(()=>R(value,raw([4074,4074,4074],8190),9000,face,2),/invalid decoded batch ID/);
+    assert.throws(()=>R(value,raw([4073,4074,4074]),192,face,2),/invalid decoded batch ID/);
+    assert.throws(()=>R(value,good,190,face,2),/invalid decoded batch ID/);
+    assert.throws(()=>R(value,{array:value,data:{componentsPerAttribute:1}},192,face,2),/invalid decoded batch ID/);
+    const different=raw([4074,4095,4074]);assert.throws(()=>R(Float32Array.from(different.array,n=>n*191/4095),different,192,face,2),/triangle crosses categorical/);
+    assert.throws(()=>R(new Float32Array([10.01,10.01,10.01]),raw([0,0,0],191),192,face,2),/invalid decoded batch ID/);
+});
+test('build 144 batch evidence covers exactly the next 128 captured URIs and preserves failures',()=>{
+    const {inventory}=require('./support/structure_draco_fixture.cjs');let good=0,bad=0,budget=0;
+    for(const [name,sha] of Object.entries(recovery.reports)){
+        const data=fs.readFileSync(path.join(root,'providers',name));assert.equal(digest(data),sha);const report=JSON.parse(data);
+        assert.equal(report.inventorySha256,recovery.inventorySha256);assert.equal(report.productionApproved,false);assert.equal(report.qualification,'cpu-replay-only');assert.equal(report.requested,64);
+        assert.deepEqual(report.rows.map(r=>r.uri),inventory.files.slice(report.offset,report.offset+64).map(f=>f.uri));
+        for(const row of report.rows){if(row.accepted){good++;assert.ok(row.maxChordBoundM<=.10&&row.maxPositionEncodingErrorM<=.02);assert.match(row.sourceSha256,/^[a-f0-9]{64}$/);}else{bad++;if(row.reason.includes('vertex/triangle budget'))budget++;else assert.match(row.reason,/invalid decoded batch ID/);}}
+    }
+    assert.equal(good,114);assert.equal(bad,14);assert.equal(budget,2);
+});
+
+test('retry plans select only failed rows of the exact captured inventory, never positional guesses',()=>{
+    const {retryPlan}=require('../../tool/data/qualify_structure_mesh_batch.cjs'),{inventory}=require('./support/structure_draco_fixture.cjs');
+    const report=require('../fixtures/vertical_reference/providers/swiss-structures-batch20-build144.json');
+    const jobs=retryPlan(inventory,report,recovery.inventorySha256);assert.equal(jobs.length,7);assert.deepEqual(jobs.map(j=>j.uri),report.rows.filter(r=>!r.accepted).map(r=>r.uri));
+    assert.deepEqual(jobs.map(j=>inventory.files[j.inventoryIndex].uri),jobs.map(j=>j.uri));
+    assert.throws(()=>retryPlan(inventory,report,'different'),/does not match/);
+    assert.throws(()=>retryPlan(inventory,{...report,rows:report.rows.slice().reverse()},recovery.inventorySha256),/URI\/order mismatch/);
+    assert.throws(()=>retryPlan(inventory,{...report,failed:1},recovery.inventorySha256),/invalid counts/);
+});

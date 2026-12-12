@@ -543,8 +543,14 @@ chord bound. A margin around the declared content region must be covered by the
 grid. Work is serialized per experiment with cooperative yields; no eager
 nationwide mesh download. From build 142, `KHR_draco_mesh_compression` is decoded by the existing local
 Cesium 1.145.0 / Draco 1.5.7 worker. Materialized accessors retain source
-materials, texture bytes and batch metadata. Float batch IDs are rounded only
-within 0.01 of an integer in the valid batch range; ambiguous IDs are rejected.
+materials, texture bytes and batch metadata. From build 145, float batch IDs
+are recovered using the original Draco GENERIC quantization codes and transform
+metadata, not a fixed rounding tolerance. The same pinned worker supplies a
+second decode with the GENERIC transform skipped. Require matching triangle
+indices, scalar integer codes, integer origin/range, a quantization step strictly
+below one ID, and a unique valid integer preimage in the code bin. Verify the
+dequantized value and triangle-wise feature consistency. Non-quantized IDs must
+be exact integers. Unsupported/ambiguous evidence remains rejected.
 Overlong decoded triangles are subdivided using shared binary edge midpoints,
 continuous supported attributes and unchanged categorical IDs. The original
 resource and accuracy limits still apply, including the final vertex/index
@@ -562,7 +568,10 @@ correction; `meshAccepted` counts unique successful native factory calls;
 counts currently resident marked tiles. `meshFailed` counts rejected jobs,
 `meshAttempts` counts attempts (including reloads), and `meshErrors` lists the
 first 64 failures with stage, original bounds, matrix and up axis for exact
-replay. `meshStageFailures` groups failures. The per-experiment memory cache
+replay. `meshStageFailures` groups failures. `meshMaxBatchIdError` records the
+observed decoded ID deviation, `meshMaxBatchIdStep` the maximum verified ID
+quantization step, and `meshBatchIdRecovered` the number of decoded primitives
+with deviations exceeding the old 0.01 threshold. These are ID units, not meters. The per-experiment memory cache
 holds at most 16 MiB / 8 entries, keyed by source URL, exact source SHA-256 and
 up axis, with the grid/algorithm fixed for its lifetime. Cache hits return
 separate byte copies; no persistent cache or new network dependency. The source
@@ -616,16 +625,25 @@ Each batch processes at most 64 entries, refuses to overwrite output evidence,
 reports success or failure for each requested entry, and writes
 `batch-report.json` alongside per-tile outputs and SHA-256 reports. A nonzero
 exit code indicates at least one failure. Use a new directory and increment
-`--offset` by the number of entries processed for subsequent batches. No
+`--offset` by the number of entries processed for subsequent batches. To replay
+only failed jobs of an original contiguous batch, use `--retry-report` instead
+of `--offset` and `--limit`. The retry verifies the inventory SHA-256, exact URI
+order and counts, and records the source report SHA-256 and inventory indices.
+It does not overwrite the original evidence.
+
+```powershell
+node tool/data/qualify_structure_mesh_batch.cjs --inventory qualification/structure-inventory.json --retry-report qualification/batch-20/batch-report.json --download --output-dir qualification/retry-20-build145
+```
+ No
 output is automatically added to the runtime cache. CPU replay remains separate
 from real Cesium import, independently surveyed geometry and RF qualification.
 
-Three actual compressed provider files are retained in
+Six actual compressed provider files are retained in
 [test fixtures](../../test/fixtures/vertical_reference/meshes/README.md).
 The build 142 fixture manifest retains its original derived bounds for historical
 regression. Build 143 inventory evidence now supplies the actual captured
 20260520 regions and accumulated matrices for all three files. Build 144 tests
-both sets of bounds, and the native browser test uses the captured regions
+both sets of bounds for the original three, and the native browser test uses the captured regions
 in synthetic single-content tilesets with a positive global geometric error
 and zero leaf error (Cesium does not traverse a zero global SSE root). Only
 fixture requests are routed to the local HTTP server; decoding, the production
@@ -640,8 +658,17 @@ The original inventory and first two CPU batch reports are stored byte-for-byte
 under `test/fixtures/vertical_reference/providers/`. The captured 20 jobs
 contain 17 CPU accepts and three batch-ID failures. No production approval is
 implied. Batch-ID error diagnostics include the offending value, nearest
-integer, batch length, invalid count and observed deviation; the 0.01 ID
-tolerance remains unchanged until actual failed source bytes can be reviewed.
+integer, batch length, invalid count, observed deviation and available
+quantization metadata. Build 145 adds three previously rejected native source
+files with 109, 192 and 142 batch features and independently verifies each
+integer preimage against the original 12-bit codes. All three pass CPU replay
+with captured headers and unchanged geometry budgets. The next 128 historical
+batch rows contain 114 accepts, twelve ID rejects and two declared geometry
+budget rejects. Together, 148 of 570 candidates have historical CPU results
+(131 accepted, 17 rejected); three of those rejects have since passed build 145
+replay. Remaining failures require new replay, and the 422 untested candidates
+are not qualified. The original reports and new source hashes are retained in
+`test/fixtures/vertical_reference/meshes/batch-id-recovery-manifest.json`.
 
 To replay the fixtures without any network use:
 

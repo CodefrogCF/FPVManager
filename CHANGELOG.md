@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Draco categorical feature identity recovery (+145)
+
+- Recover float `_BATCHID` using the pinned Draco worker's original GENERIC quantization codes, integer origin/range and unique integer preimages (step strictly below one ID). Verify dequantized values, matching triangle topology and single-feature faces; reject ambiguous, invalid or unsupported encodings instead of widening a fixed tolerance. Preserve all geometry/resource budgets.
+- Add three previously failing original 20260520 b3dm fixtures with captured header regions, source/output hashes and independent quantization-code regressions. All three now pass CPU replay; browser and independent datum approval remain separate.
+- Retain the next 128 user-supplied CPU replay rows (114 accepted, twelve ID failures, two geometry-budget failures) without rewriting their history. Add ID quantization step/recovery counters and record the transform method and decoder metrics in new batch reports. Add exact-inventory, failure-only batch retries with original report hashes and explicit indices; report declared vertex/triangle counts on budget rejection. No changes to production flags, offline indexes or the accepted Ganter bridge geometry.
+
 ### Native Draco browser regression and provider diagnostics (+144)
 
 - Fix the single-content browser fixture's zero global geometric error: the pinned Cesium traversal skips such roots before requesting content. Use real captured 20260520 header regions and the production scene loader over local fixture HTTP, with a positive tileset error, zero leaf error, native worker, lifecycle events, UUIDs and ray-pick checks. The browser test remains mandatory; GPU acceptance requires a successful CI/local run.

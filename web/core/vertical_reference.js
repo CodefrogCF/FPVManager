@@ -100,12 +100,46 @@
     const dracoExtension='KHR_draco_mesh_compression';
     const accessorTypes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
     const accessorArrays={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+    // A categorical ID must be the unique integer preimage of its Draco
+    // quantization code, not just close to an integer after dequantization.
+    // The pinned worker exposes the original GENERIC attribute transform when
+    // SkipAttributeTransform(GENERIC) is requested. Use that evidence for float
+    // IDs; do not increase the old fixed rounding tolerance indiscriminately.
+    function restoreDracoBatchIds(values,raw,batchLength,indices,accessor){
+        const q=raw?.data?.quantization, codes=raw?.array;
+        let invalid=0,first=null,minimum=Infinity,maximum=-Infinity,maxDeviation=0;
+        const min=q?.minValues?.[0],range=q?.range,bits=q?.quantizationBits;
+        const levels=Number.isInteger(bits)&&bits>=1&&bits<=16?2**bits-1:0;
+        const validQuant=!!q&&q.octEncoded===false&&q.minValues?.length===1&&Number.isSafeInteger(min)&&min>=0&&min<batchLength&&Number.isSafeInteger(range)&&range>0&&range<levels&&min+range<=2**24;
+        const validRaw=ArrayBuffer.isView(codes)&&codes.length===values.length&&raw.data?.componentsPerAttribute===1&&!raw.data?.normalized;
+        const output=new Float32Array(values.length);
+        for(let i=0;i<values.length;i++){
+            const value=values[i],nearest=Math.round(value),deviation=Math.abs(value-nearest);
+            if(Number.isFinite(value)){minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);maxDeviation=Math.max(maxDeviation,deviation);}
+            let ok=Number.isFinite(value)&&Number.isSafeInteger(nearest)&&nearest>=0&&nearest<batchLength&&Math.fround(nearest)===nearest;
+            if(q){
+                // range < levels guarantees disjoint integer preimages. Verify
+                // both directions; either tie direction is valid at an exact bin edge.
+                const code=validRaw?codes[i]:NaN,center=validQuant?min+code*range/levels:NaN;
+                const encoded=validQuant?(nearest-min)*levels/range:NaN;
+                const floatSlack=4*2**-23*Math.max(1,Math.abs(center));
+                ok=ok&&validRaw&&validQuant&&(codes instanceof Uint8Array||codes instanceof Uint16Array)&&Number.isInteger(code)&&code>=0&&code<=levels&&nearest>=min&&nearest<=min+range&&Math.abs(encoded-code)<=.5+1e-9&&Math.abs(value-center)<=floatSlack&&nearest===Math.round(center);
+            }else ok=ok&&validRaw&&Number.isInteger(value)&&codes[i]===value;
+            if(!ok){invalid++;if(first===null)first={index:i,value:String(value),nearest:String(nearest),deviation:String(deviation)};}
+            output[i]=nearest;
+        }
+        if(invalid)throw stageError('draco-layout','invalid decoded batch ID '+JSON.stringify({accessor,batchLength,invalid,first,count:values.length,minimum:Number.isFinite(minimum)?minimum:null,maximum:Number.isFinite(maximum)?maximum:null,maxDeviation,quantization:q??null}));
+        // Static swissTLM3D triangles cannot span two feature IDs. Preserve
+        // that invariant even when no subdivision happens to be necessary.
+        for(let i=0;i<indices.length;i+=3)if(output[indices[i]]!==output[indices[i+1]]||output[indices[i]]!==output[indices[i+2]])throw stageError('draco-layout','triangle crosses categorical batch ID');
+        return {values:output,maxDeviation,quantization:q?{bits,min,range,step:range/levels}:null};
+    }
     // Materialize Draco data into fresh tightly packed accessors. Keep all
     // original buffer views (including images) and b3dm tables unchanged.
     async function decodeStructureDraco(C,doc,bin,batchLength,{signal,decoder=decodeDracoPrimitive,limit=16*1024*1024,vertexLimit=100000,triangleLimit=200000}={}){
         const require=(ok,message)=>{if(!ok)throw stageError('draco-layout',message);};
         require(Array.isArray(doc.accessors)&&Array.isArray(doc.bufferViews)&&Array.isArray(doc.meshes),'missing mesh tables');
-        const parts=[bin];let bytes=bin.byteLength,vertices=0,triangles=0,primitives=0,maxBatchIdError=0;const decodedPrimitives=new Set();
+        const parts=[bin];let bytes=bin.byteLength,vertices=0,triangles=0,primitives=0,maxBatchIdError=0,maxBatchIdStep=0,batchIdRecovered=0;const decodedPrimitives=new Set();
         const refs=new Map();for(const mesh of doc.meshes)for(const p of mesh.primitives??[])for(const i of [...Object.values(p.attributes??{}),...(p.indices===undefined?[]:[p.indices])])refs.set(i,(refs.get(i)??0)+1);
         const spec=(i,type)=>{const a=doc.accessors[i];require(a&&accessorArrays[a.componentType]&&accessorTypes[a.type]&&(!type||a.type===type)&&!a.sparse&&Number.isSafeInteger(a.count)&&a.count>0,'invalid decoded accessor '+i);return a;};
         function append(i,data,components,target){
@@ -125,7 +159,7 @@
             require(keys.includes('POSITION')&&keys.includes('_BATCHID')&&keys.length===Object.keys(map).length&&keys.every(k=>Object.hasOwn(map,k)&&Number.isSafeInteger(map[k])&&map[k]>=0)&&new Set(Object.values(map)).size===keys.length,'invalid Draco attribute mapping');
             const pos=spec(attrs.POSITION,'VEC3'),idx=spec(p.indices,'SCALAR');
             require(pos.componentType===5126&&!pos.normalized&&[5121,5123,5125].includes(idx.componentType)&&!idx.normalized&&idx.count%3===0,'invalid position/index declaration');
-            vertices+=pos.count;triangles+=idx.count/3;require(vertices<=vertexLimit&&triangles<=triangleLimit,'declared vertex/triangle budget');
+            vertices+=pos.count;triangles+=idx.count/3;require(vertices<=vertexLimit&&triangles<=triangleLimit,'declared vertex/triangle budget '+JSON.stringify({vertices,triangles,vertexLimit,triangleLimit,primitiveVertices:pos.count,primitiveTriangles:idx.count/3}));
             let estimated=idx.count*accessorArrays[idx.componentType].BYTES_PER_ELEMENT;
             for(const k of keys){const a=spec(attrs[k]);require(a.count===pos.count,'attribute count mismatch '+k);estimated+=a.count*accessorTypes[a.type]*accessorArrays[a.componentType].BYTES_PER_ELEMENT;}
             require(bytes+estimated+4*(keys.length+1)<=limit,'declared decoded byte budget');
@@ -138,21 +172,19 @@
                 require(decoded&&!decoded.data?.quantization&&decoded.data?.componentsPerAttribute===accessorTypes[a.type],'missing or quantized decoded attribute '+k);
                 let values=decoded.array;
                 if(k==='_BATCHID'){
-                    // Draco quantizes this provider's float IDs. Restore the
-                    // unambiguous integer ID; never interpolate feature IDs.
-                    require(a.type==='SCALAR'&&!a.normalized&&ArrayBuffer.isView(values),'invalid decoded batch ID accessor');
-                    // Preserve the established tolerance. Report actual decoder
-                    // evidence before rejecting; never guess categorical IDs.
-                    let invalid=0,first=null,minimum=Infinity,maximum=-Infinity,maxDeviation=0;
-                    for(let i=0;i<values.length;i++){
-                        const value=values[i],nearest=Math.round(value),deviation=Math.abs(value-nearest);
-                        if(Number.isFinite(value)){minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);maxDeviation=Math.max(maxDeviation,deviation);}
-                        if(!Number.isFinite(value)||deviation>.01||nearest<0||nearest>=batchLength){
-                            invalid++;if(first===null)first={index:i,value:String(value),nearest:String(nearest),deviation:String(deviation)};
-                        }
+                    require(a.type==='SCALAR'&&!a.normalized&&ArrayBuffer.isView(values)&&values.length===a.count,'invalid decoded batch ID accessor');
+                    let raw=decoded;
+                    if(a.componentType===5126){
+                        const evidence=await decoder(C,{array:bin.slice(offset,offset+v.byteLength),bufferView:{byteLength:v.byteLength},compressedAttributes:{_BATCHID:map._BATCHID},dequantizeInShader:true,attributesToSkipTransform:['GENERIC']},signal);
+                        const evidenceIndices=evidence.indexArray?.typedArray;
+                        require(evidenceIndices?.length===ids.length&&ids.every((id,i)=>id===evidenceIndices[i]),'batch ID quantization evidence topology mismatch');
+                        raw=evidence.attributeData?._BATCHID;
                     }
-                    require(!invalid,'invalid decoded batch ID '+JSON.stringify({accessor:attrs[k],batchLength,invalid,first,count:values.length,minimum:Number.isFinite(minimum)?minimum:null,maximum:Number.isFinite(maximum)?maximum:null,maxDeviation}));
-                    maxBatchIdError=Math.max(maxBatchIdError,maxDeviation);values=values.map(Math.round);
+                    const restored=restoreDracoBatchIds(values,raw,batchLength,ids,attrs[k]);
+                    maxBatchIdError=Math.max(maxBatchIdError,restored.maxDeviation);
+                    maxBatchIdStep=Math.max(maxBatchIdStep,restored.quantization?.step??0);
+                    if(restored.maxDeviation>.01)batchIdRecovered++;
+                    values=restored.values;
                 }
                 append(attrs[k],values,accessorTypes[a.type],34962);
             }
@@ -163,7 +195,7 @@
         const padding=(4-bytes%4)%4;if(padding){parts.push(new Uint8Array(padding));bytes+=padding;}
         require(bytes<=limit,'decoded tile byte budget');const out=new Uint8Array(bytes);let offset=0;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
         doc.buffers[0].byteLength=bytes;
-        return {bin:out,primitives,vertices,triangles,maxBatchIdError,decodedPrimitives};
+        return {bin:out,primitives,vertices,triangles,maxBatchIdError,maxBatchIdStep,batchIdRecovered,decodedPrimitives};
     }
     // Split every overlong edge using the same binary midpoint rule in all
     // incident triangles. This avoids T-junctions at shared edges (including
@@ -253,7 +285,7 @@
         for(const ext of doc.extensionsUsed??[])require(allowedExtensions.has(ext),'Unsupported glTF extension: '+ext);
         let bin=new Uint8Array(buffer,byteOffset+binStart,binLength),draco=null;
         if((doc.extensionsUsed??[]).includes(dracoExtension)||(doc.extensionsRequired??[]).includes(dracoExtension)){
-            draco=await decodeStructureDraco(C,doc,bin,ft.BATCH_LENGTH,{signal,decoder:dracoDecoder,limit,vertexLimit,triangleLimit});bin=draco.bin;binLength=bin.byteLength;onDecoded?.({primitives:draco.primitives,vertices:draco.vertices,triangles:draco.triangles,maxBatchIdError:draco.maxBatchIdError});
+            draco=await decodeStructureDraco(C,doc,bin,ft.BATCH_LENGTH,{signal,decoder:dracoDecoder,limit,vertexLimit,triangleLimit});bin=draco.bin;binLength=bin.byteLength;onDecoded?.({primitives:draco.primitives,vertices:draco.vertices,triangles:draco.triangles,maxBatchIdError:draco.maxBatchIdError,maxBatchIdStep:draco.maxBatchIdStep,batchIdRecovered:draco.batchIdRecovered});
         }
         require(Array.isArray(doc.accessors)&&Array.isArray(doc.bufferViews)&&Array.isArray(doc.meshes)&&Array.isArray(doc.nodes),'Missing glTF mesh tables');
         const P=C.Cartesian3,M=C.Matrix4,Q=C.Matrix3,cart=C.Cartographic,raw=M.unpack(job.sourceToEcef),region=job.region;
@@ -374,7 +406,7 @@
         out.fill(32,start+20,start+20+padded);out.set(text,start+20);
         const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(bin,header+8);
         let offset=header+8+binLength;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
-        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
+        return {buffer:out.buffer,vertices,triangles,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,maxBatchIdStep:draco?.maxBatchIdStep??0,batchIdRecovered:draco?.batchIdRecovered??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
     }
 
     const providers=Object.freeze(Object.fromEntries(Object.entries({
@@ -554,7 +586,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -833,7 +865,7 @@
                     const cacheKey=hash?key+'|'+upAxis+'|'+hash:null,cached=meshCache.get(cacheKey);
                     if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return {...cached,buffer:cached.buffer.slice(0)};}
                     const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
-                        if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);}
+                        if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);stats.meshMaxBatchIdStep=Math.max(stats.meshMaxBatchIdStep,info.maxBatchIdStep);stats.meshBatchIdRecovered+=info.batchIdRecovered;}
                     }});
                     if(!job.transformed){job.transformed=true;job.maxSourceHeightOverrunM=result.maxSourceHeightOverrunM;stats.meshMaxSourceHeightOverrunM=Math.max(stats.meshMaxSourceHeightOverrunM,result.maxSourceHeightOverrunM);stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
                     cacheResult(cacheKey,result);return result;
@@ -867,5 +899,5 @@
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);
     const createStructuresExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'structures',options);
     function describe(id){return providers[id]??providers.custom;}
-    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,bridgeProfileControls,compareStreamedControls,correctStructureB3dm,decodeStructureDraco});
+    return Object.freeze({canonical,transform,fromAGL,swissHeightGrid,providers,describe,normalizeUuid,matchesFeature,createBuildingExperiment,createVegetationExperiment,createStructuresExperiment,tilesetObservation,probeStreamedSurface,observeStreamedSurface,observeSurfaceBatch,bridgeProfileControls,compareStreamedControls,correctStructureB3dm,decodeStructureDraco,restoreDracoBatchIds});
 });
