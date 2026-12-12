@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'fpv_strings.dart';
 
 // ignore_for_file: type=lint
@@ -9,7 +10,8 @@ class FpvStringsEn extends FpvStrings {
   FpvStringsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get airspaceAbsenceOfAMatch3e743a0d => 'Absence of a match does not establish unrestricted airspace. Source coverage is not independently verified.';
+  String get airspaceAbsenceOfAMatch3e743a0d =>
+      'Absence of a match does not establish unrestricted airspace. Source coverage is not independently verified.';
 
   @override
   String get airspaceAirspaceFlightSafetyfe71cada => 'Airspace & flight safety';
@@ -23,19 +25,23 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceApiAccessFreeServicesa6e68dbd => 'API access (free services only)';
+  String get airspaceApiAccessFreeServicesa6e68dbd =>
+      'API access (free services only)';
 
   @override
   String get airspaceApiKeycf678cab => 'API key';
 
   @override
-  String get airspaceAutomaticDabsNotamAvailability2968fe7b => 'Automatic DABS/NOTAM availability: not connected. No assertion is made that temporary restrictions have been retrieved or checked.';
+  String get airspaceAutomaticDabsNotamAvailability2968fe7b =>
+      'Automatic DABS/NOTAM availability: not connected. No assertion is made that temporary restrictions have been retrieved or checked.';
 
   @override
-  String get airspaceBazlUasGeographicalZones729ad95f => 'BAZL UAS geographical zones';
+  String get airspaceBazlUasGeographicalZones729ad95f =>
+      'BAZL UAS geographical zones';
 
   @override
-  String get airspaceCheckTheLatestDabsf5c81052 => 'Check the latest DABS and original NOTAM immediately before flying. DABS is a periodic snapshot.';
+  String get airspaceCheckTheLatestDabsf5c81052 =>
+      'Check the latest DABS and original NOTAM immediately before flying. DABS is a periodic snapshot.';
 
   @override
   String get airspaceCloseAirspaceCheckeac0670c => 'Close airspace check';
@@ -50,13 +56,15 @@ class FpvStringsEn extends FpvStrings {
   String get airspaceCloseZoneInspection127a12af => 'Close zone inspection';
 
   @override
-  String get airspaceColorsDescribeSourceRestrictionsc0980bc9 => 'Colors describe source restrictions. Blue is not flight clearance; check every overlapping zone and its conditions.';
+  String get airspaceColorsDescribeSourceRestrictionsc0980bc9 =>
+      'Colors describe source restrictions. Blue is not flight clearance; check every overlapping zone and its conditions.';
 
   @override
   String get airspaceCopyOfficialLink14342de0 => 'Copy official link';
 
   @override
-  String get airspaceCouldNotOpenBrowserfceaf72a => 'Could not open browser. Copy the URL instead.';
+  String get airspaceCouldNotOpenBrowserfceaf72a =>
+      'Could not open browser. Copy the URL instead.';
 
   @override
   String airspaceDataLimitation1a823833(String arg0) {
@@ -64,10 +72,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceDatasetCacheIsStale23d0712d => 'Dataset cache is stale or its clock is inconsistent.';
+  String get airspaceDatasetCacheIsStale23d0712d =>
+      'Dataset cache is stale or its clock is inconsistent.';
 
   @override
-  String get airspaceEachLimitRetainsIts3b9913eb => 'Each limit retains its own source unit and vertical reference.';
+  String get airspaceEachLimitRetainsIts3b9913eb =>
+      'Each limit retains its own source unit and vertical reference.';
 
   @override
   String airspaceFeatures98bdf3c0(String arg0, String arg1) {
@@ -75,7 +85,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceFlightSafetyCurrentOfficiala1a04e11 => 'Flight safety & current official publications';
+  String get airspaceFlightSafetyCurrentOfficiala1a04e11 =>
+      'Flight safety & current official publications';
 
   @override
   String get airspaceGetFreeApiKeyb5c8a05f => 'Get free API key';
@@ -92,7 +103,8 @@ class FpvStringsEn extends FpvStrings {
   String get airspaceKeyConfigured61737de7 => 'Key configured';
 
   @override
-  String get airspaceKeysAreKeptFor409824c9 => 'Keys are kept for this browser session only and disappear after reload.';
+  String get airspaceKeysAreKeptFor409824c9 =>
+      'Keys are kept for this browser session only and disappear after reload.';
 
   @override
   String airspaceLastRefreshFailed7971e026(String arg0) {
@@ -100,10 +112,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceLeaveExistingKeyUnchanged814b9fe9 => 'Leave existing key unchanged by keeping this empty';
+  String get airspaceLeaveExistingKeyUnchanged814b9fe9 =>
+      'Leave existing key unchanged by keeping this empty';
 
   @override
-  String get airspaceLoadingUasDataAndddfb5ec6 => 'Loading UAS data and checking geometry…';
+  String get airspaceLoadingUasDataAndddfb5ec6 =>
+      'Loading UAS data and checking geometry…';
 
   @override
   String airspaceLower082a2966(String arg0) {
@@ -111,19 +125,22 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceManualPreflightChecklistb4d4bf28 => 'Manual preflight checklist';
+  String get airspaceManualPreflightChecklistb4d4bf28 =>
+      'Manual preflight checklist';
 
   @override
   String get airspaceNextZone6c44893a => 'Next zone';
 
   @override
-  String get airspaceNoHorizontalIntersectionsFound318ee27f => 'No horizontal intersections found in the checked data.';
+  String get airspaceNoHorizontalIntersectionsFound318ee27f =>
+      'No horizontal intersections found in the checked data.';
 
   @override
   String get airspaceNoKeyConfigured697416d1 => 'No key configured';
 
   @override
-  String get airspaceNoSupportedAirspaceProviderdcf17faa => 'No supported airspace provider currently needs a freely obtainable API key. BAZL works without one; Skyguide NOTAM access is not verified as free.';
+  String get airspaceNoSupportedAirspaceProviderdcf17faa =>
+      'No supported airspace provider currently needs a freely obtainable API key. BAZL works without one; Skyguide NOTAM access is not verified as free.';
 
   @override
   String get airspaceOpenOfficialSource47aa309c => 'Open official source';
@@ -134,28 +151,34 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspacePreflightInformationOnlyFpvmanager3ddafa1c => 'Preflight information only. FPVManager cannot issue a flight authorisation or guarantee that a flight is legal or safe.';
+  String get airspacePreflightInformationOnlyFpvmanager3ddafa1c =>
+      'Preflight information only. FPVManager cannot issue a flight authorisation or guarantee that a flight is legal or safe.';
 
   @override
   String get airspacePreviousZoneb179c069 => 'Previous zone';
 
   @override
-  String get airspaceReadTheLatestDabs49e90175 => '2. Read the latest DABS and original NOTAM for the entire flight period and route.';
+  String get airspaceReadTheLatestDabs49e90175 =>
+      '2. Read the latest DABS and original NOTAM for the entire flight period and route.';
 
   @override
-  String get airspaceRecheckImmediatelyBeforeTake68acccbc => '4. Recheck immediately before take-off; a recent download or an empty intersection result is not proof of permission.';
+  String get airspaceRecheckImmediatelyBeforeTake68acccbc =>
+      '4. Recheck immediately before take-off; a recent download or an empty intersection result is not proof of permission.';
 
   @override
   String get airspaceRefreshSourceDatae31028f4 => 'Refresh source data';
 
   @override
-  String get airspaceRestrictionLegendCesiumMap50513b33 => 'Restriction legend (Cesium map)';
+  String get airspaceRestrictionLegendCesiumMap50513b33 =>
+      'Restriction legend (Cesium map)';
 
   @override
-  String get airspaceRestrictionNotProvided55e0f3ad => 'Restriction not provided';
+  String get airspaceRestrictionNotProvided55e0f3ad =>
+      'Restriction not provided';
 
   @override
-  String get airspaceRestrictionNotProvidedBy569286af => 'Restriction not provided by source';
+  String get airspaceRestrictionNotProvidedBy569286af =>
+      'Restriction not provided by source';
 
   @override
   String get airspaceRetryWithFreshData71969c16 => 'Retry with fresh data';
@@ -166,10 +189,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get airspaceTemporaryTimeDependentInformation90a7f86a => 'Temporary / time-dependent information';
+  String get airspaceTemporaryTimeDependentInformation90a7f86a =>
+      'Temporary / time-dependent information';
 
   @override
-  String get airspaceTimesAndOffsetsAred587335b => 'Times and offsets are shown as supplied; applicability is not calculated.';
+  String get airspaceTimesAndOffsetsAred587335b =>
+      'Times and offsets are shown as supplied; applicability is not calculated.';
 
   @override
   String get airspaceUasDataQuality1458ab06 => 'UAS data quality';
@@ -190,7 +215,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get avalancheDarstellungDerPubliziertenTagesabschnitte07920ee4 => 'Presentation of the published daily sections';
+  String get avalancheDarstellungDerPubliziertenTagesabschnitte07920ee4 =>
+      'Presentation of the published daily sections';
 
   @override
   String avalancheErneutAktualisierenInSed2b6e00(String arg0) {
@@ -201,10 +227,12 @@ class FpvStringsEn extends FpvStrings {
   String get avalancheFruehererTagesabschnittbbaf5db6 => 'Previous day';
 
   @override
-  String get avalancheGefahrenstufenRegionaleUbersicht44dc4622 => 'Levels of danger · regional overview';
+  String get avalancheGefahrenstufenRegionaleUbersicht44dc4622 =>
+      'Levels of danger · regional overview';
 
   @override
-  String get avalancheGrauUnbekanntOderVeralteter1feb3e46 => 'Grey: unknown or outdated / unconfirmed status. Expired areas are hidden. A missing bulletin is not a warning.';
+  String get avalancheGrauUnbekanntOderVeralteter1feb3e46 =>
+      'Grey: unknown or outdated / unconfirmed status. Expired areas are hidden. A missing bulletin is not a warning.';
 
   @override
   String avalancheGueltigkeita66abbe1(String arg0, String arg1) {
@@ -241,7 +269,8 @@ class FpvStringsEn extends FpvStrings {
   String get batteriesAddType937e2dfc => 'Add type';
 
   @override
-  String get batteriesAssociatedFlightPlans1c957aa1 => 'Associated flight plans';
+  String get batteriesAssociatedFlightPlans1c957aa1 =>
+      'Associated flight plans';
 
   @override
   String get batteriesAvailability681b5b5a => 'Availability';
@@ -253,7 +282,8 @@ class FpvStringsEn extends FpvStrings {
   String get batteriesBatteryInventory01b473c6 => 'Battery inventory';
 
   @override
-  String get batteriesBatteryTypeReusableTemplate7a43b0a1 => 'Battery type · reusable template';
+  String get batteriesBatteryTypeReusableTemplate7a43b0a1 =>
+      'Battery type · reusable template';
 
   @override
   String batteriesBatterycc97f71f(String arg0, String arg1) {
@@ -266,10 +296,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get batteriesConditionAvailability033503de => 'Condition & availability';
+  String get batteriesConditionAvailability033503de =>
+      'Condition & availability';
 
   @override
-  String get batteriesCopyTypeSpecifications02a95788 => 'Copy type specifications';
+  String get batteriesCopyTypeSpecifications02a95788 =>
+      'Copy type specifications';
 
   @override
   String batteriesDeleteBattery7407e336(String arg0) {
@@ -283,16 +315,19 @@ class FpvStringsEn extends FpvStrings {
   String get batteriesIndividualBattery211df7bd => 'Individual battery';
 
   @override
-  String get batteriesNoBatteryTypesYetc908d855 => 'No battery types yet. Add a reusable specification template.';
+  String get batteriesNoBatteryTypesYetc908d855 =>
+      'No battery types yet. Add a reusable specification template.';
 
   @override
   String get batteriesNoDroneProfilesYet036373ca => 'No drone profiles yet.';
 
   @override
-  String get batteriesNoIndividualBatteriesYet2f6f284a => 'No individual batteries yet. Add a pack to your inventory.';
+  String get batteriesNoIndividualBatteriesYet2f6f284a =>
+      'No individual batteries yet. Add a pack to your inventory.';
 
   @override
-  String get batteriesNoSavedFlightPlans0eb9aef8 => 'No saved flight plans yet.';
+  String get batteriesNoSavedFlightPlans0eb9aef8 =>
+      'No saved flight plans yet.';
 
   @override
   String get batteriesNoTypeTemplate58240414 => 'No type template';
@@ -301,7 +336,8 @@ class FpvStringsEn extends FpvStrings {
   String get batteriesOptional0c6c4102 => 'Optional';
 
   @override
-  String get batteriesPacksKeepIndependentSpecificationa8fd26d6 => 'Packs keep independent specification copies. Later type edits do not change them.';
+  String get batteriesPacksKeepIndependentSpecificationa8fd26d6 =>
+      'Packs keep independent specification copies. Later type edits do not change them.';
 
   @override
   String get batteriesRemovedType24f2204a => 'Removed type';
@@ -310,106 +346,135 @@ class FpvStringsEn extends FpvStrings {
   String get batteriesRetryLoadingOptions99cf637e => 'Retry loading options';
 
   @override
-  String get batteriesTheAssignedTypeWas57b002ba => 'The assigned type was removed. Select a type or no template.';
+  String get batteriesTheAssignedTypeWas57b002ba =>
+      'The assigned type was removed. Select a type or no template.';
 
   @override
-  String get batteriesThisBatteryNoLongere1b6ecdf => 'This battery no longer exists.';
+  String get batteriesThisBatteryNoLongere1b6ecdf =>
+      'This battery no longer exists.';
 
   @override
-  String get batteriesTypeTemplateOptionalbafc4970 => 'Type template (optional)';
+  String get batteriesTypeTemplateOptionalbafc4970 =>
+      'Type template (optional)';
 
   @override
-  String get batteriesUnableToLoadBattery8a3276bc => 'Unable to load battery inventory.';
+  String get batteriesUnableToLoadBattery8a3276bc =>
+      'Unable to load battery inventory.';
 
   @override
-  String get batteriesUnableToLoadThis46eed388 => 'Unable to load this battery.';
+  String get batteriesUnableToLoadThis46eed388 =>
+      'Unable to load this battery.';
 
   @override
-  String get batteriesUnableToLoadTypesc7010120 => 'Unable to load types and assignments.';
+  String get batteriesUnableToLoadTypesc7010120 =>
+      'Unable to load types and assignments.';
 
   @override
-  String get commonAPlanningRadiusIse6a1033a => 'A planning radius is not a VLOS limit. Visibility, aircraft orientation, observers, people, pilot qualifications, local restrictions and approvals require manual verification.';
+  String get commonAPlanningRadiusIse6a1033a =>
+      'A planning radius is not a VLOS limit. Visibility, aircraft orientation, observers, people, pilot qualifications, local restrictions and approvals require manual verification.';
 
   @override
   String get commonAbbrechen07af7cb3 => 'Cancel';
 
   @override
-  String get commonAbrufzeitIstNichtVeroeffentlichungszeit8d993e52 => 'Retrieving time is not publication time. Valid from/until describes the specified period; a fresh download does not prove that the entire content is up-to-date. Missing time information is not added.';
+  String get commonAbrufzeitIstNichtVeroeffentlichungszeit8d993e52 =>
+      'Retrieving time is not publication time. Valid from/until describes the specified period; a fresh download does not prove that the entire content is up-to-date. Missing time information is not added.';
 
   @override
-  String get commonAbsoluteSourceHeightsLn1571b147 => 'Absolute source heights: LN02. Elevated display: CHGeo2004 + HTRANS to the ETRS89 ellipsoid, used as a WGS84 approximation. Unknown line/area elevations are shown only as a ground marker at their first source vertex. Isolated point obstacles with an official AGL height are displayed at that exact height above the currently rendered terrain; their visualized absolute top may differ from the surveyed LN02 top. Extra KML label points on lines/polygons are not drawn as obstacles. Cable vertices matching published masts follow the same terrain-adjusted mast tops, with interpolated display corrections between supports. Other geometry retains source absolute elevations. Cable sag is not reconstructed; route checks use original source geometry.';
+  String get commonAbsoluteSourceHeightsLn1571b147 =>
+      'Absolute source heights: LN02. Elevated display: CHGeo2004 + HTRANS to the ETRS89 ellipsoid, used as a WGS84 approximation. Unknown line/area elevations are shown only as a ground marker at their first source vertex. Isolated point obstacles with an official AGL height are displayed at that exact height above the currently rendered terrain; their visualized absolute top may differ from the surveyed LN02 top. Extra KML label points on lines/polygons are not drawn as obstacles. Cable vertices matching published masts follow the same terrain-adjusted mast tops, with interpolated display corrections between supports. Other geometry retains source absolute elevations. Cable sag is not reconstructed; route checks use original source geometry.';
 
   @override
   String get commonAdd61cc55aa => 'Add';
 
   @override
-  String get commonAglIsADistance519675fb => 'AGL is a distance above this ground point, not a sea-level height.';
+  String get commonAglIsADistance519675fb =>
+      'AGL is a distance above this ground point, not a sea-level height.';
 
   @override
   String get commonAirframe2149a671 => 'Airframe';
 
   @override
-  String get commonAirspaceStatusNotCheckedfcc694aa => 'Airspace status: NOT CHECKED by this weather assessment. Consult current UAS zones, DABS and NOTAM separately.';
+  String get commonAirspaceStatusNotCheckedfcc694aa =>
+      'Airspace status: NOT CHECKED by this weather assessment. Consult current UAS zones, DABS and NOTAM separately.';
 
   @override
   String get commonAirspaceb3cb9fb5 => 'Airspace';
 
   @override
-  String get commonAktivitaetsprofileUndArbeitsbereiched4c2fe93 => 'Activity profiles and work areas';
+  String get commonAktivitaetsprofileUndArbeitsbereiched4c2fe93 =>
+      'Activity profiles and work areas';
 
   @override
   String get commonAktivitaetsprofilee88c0015 => 'Activity profiles';
 
   @override
-  String get commonAktualisierungFehlgeschlagenGespeicherteDatene03c0f00 => 'Update failed: saved data, current status unknown.';
+  String get commonAktualisierungFehlgeschlagenGespeicherteDatene03c0f00 =>
+      'Update failed: saved data, current status unknown.';
 
   @override
-  String get commonAktuelleBazlKarteDabs491537fb => 'Check current BAZL card, DABS and original NOTAM for flight time and route as well as local rules. DABS is a periodic bulletin; NOTAM can change between issues. Automatic DABS/NOTAM callup is currently not connected. Also check weather, obstacles and altitude cover and re-verify immediately before departure.';
+  String get commonAktuelleBazlKarteDabs491537fb =>
+      'Check current BAZL card, DABS and original NOTAM for flight time and route as well as local rules. DABS is a periodic bulletin; NOTAM can change between issues. Automatic DABS/NOTAM callup is currently not connected. Also check weather, obstacles and altitude cover and re-verify immediately before departure.';
 
   @override
   String get commonAlle4c7a986f => 'All';
 
   @override
-  String get commonAlleSekundenSolangeDie8b77bd0f => 'Every 60 seconds, as long as the navigation is active. In the background, the retrieval pauses.';
+  String get commonAlleSekundenSolangeDie8b77bd0f =>
+      'Every 60 seconds, as long as the navigation is active. In the background, the retrieval pauses.';
 
   @override
   String get commonAlleZonenPruefen026c7d8e => 'Check all zones';
 
   @override
-  String get commonAnbieterbedingungenUndBerechtigungenGeltenff0efbff => 'Provider conditions and permissions apply per source. Use ASTRA token of the appropriate product, not token hash or OJP token. Android uses the existing secure key storage; keys do not belong in simple settings or in backups. Web access remains within the previously supported limits. No public proxys pass on private keys.';
+  String get commonAnbieterbedingungenUndBerechtigungenGeltenff0efbff =>
+      'Provider conditions and permissions apply per source. Use ASTRA token of the appropriate product, not token hash or OJP token. Android uses the existing secure key storage; keys do not belong in simple settings or in backups. Web access remains within the previously supported limits. No public proxys pass on private keys.';
 
   @override
-  String get commonAngleAcroEQ41fdac85 => 'Angle/Acro: E/Q Gas, A/D Yaw, W/S Pitch, left/right arrows Roll; IJKL also controls the location. GPS/Ego: WASD/arrows move, drag or IJKL look around; GPS uses E/Q for height. Escape ends the view. For controllers after focus loss or real separation take the appropriate resting position. Gas zero point and channel assignment remain their own controller settings.';
+  String get commonAngleAcroEQ41fdac85 =>
+      'Angle/Acro: E/Q Gas, A/D Yaw, W/S Pitch, left/right arrows Roll; IJKL also controls the location. GPS/Ego: WASD/arrows move, drag or IJKL look around; GPS uses E/Q for height. Escape ends the view. For controllers after focus loss or real separation take the appropriate resting position. Gas zero point and channel assignment remain their own controller settings.';
 
   @override
-  String get commonAngleAcroLinksGas98d5063f => 'Angle/Acro: left gas and Yaw, right pitch and roll. GPS: left movement, right direction of view, separate buttons for climbing/sinking. Both touch sticks are stuck. They can hide the quick settings; keyboard and external controllers remain usable.';
+  String get commonAngleAcroLinksGas98d5063f =>
+      'Angle/Acro: left gas and Yaw, right pitch and roll. GPS: left movement, right direction of view, separate buttons for climbing/sinking. Both touch sticks are stuck. They can hide the quick settings; keyboard and external controllers remain usable.';
 
   @override
-  String get commonAngleAcroNullUntena9ccc141 => 'Angle/Acro uses the full stick range when zero throttle is at the bottom. With zero at the centre it uses the upper half. Set zero throttle and centre the other sticks before connecting or resuming.';
+  String get commonAngleAcroNullUntena9ccc141 =>
+      'Angle/Acro uses the full stick range when zero throttle is at the bottom. With zero at the centre it uses the upper half. Set zero throttle and centre the other sticks before connecting or resuming.';
 
   @override
-  String get commonAngleStabilisiertDieLage6d00e2df => 'Angle stabilizes the position, Acro gives rotation rates, GPS brakes and keeps the height. \"Flight settings\" bundles camera/display, graphics/light, controller, wind and radio preview. Long pauses are not made as a big flight step. Physics, terrain and model contacts remain approximations; buildings, trees and cables do not form a complete collision world. Settings outside of a flight prepare the next simulation.';
+  String get commonAngleStabilisiertDieLage6d00e2df =>
+      'Angle stabilizes the position, Acro gives rotation rates, GPS brakes and keeps the height. \"Flight settings\" bundles camera/display, graphics/light, controller, wind and radio preview. Long pauses are not made as a big flight step. Physics, terrain and model contacts remain approximations; buildings, trees and cables do not form a complete collision world. Settings outside of a flight prepare the next simulation.';
 
   @override
   String get commonAnwendenb18093c4 => 'Apply';
 
   @override
-  String get commonApproximateGreatCircleDistances7eb1a34f => 'Approximate great-circle distances and constant airspeed per segment. No acceleration, hovering, manoeuvre time or gusts are included. The aircraft must be able to achieve the planned speed and climb rate.';
+  String get commonApproximateGreatCircleDistances7eb1a34f =>
+      'Approximate great-circle distances and constant airspeed per segment. No acceleration, hovering, manoeuvre time or gusts are included. The aircraft must be able to achieve the planned speed and climb rate.';
 
   @override
-  String get commonApproximateMetricDistancesUse2ad8d0c4 => 'Approximate metric distances use the Swiss LV95 projection. 3D values use original source elevations converted to the terrain ellipsoid reference, not adjusted display geometry. The 30 m AGL preview is never a checked altitude.';
+  String get commonApproximateMetricDistancesUse2ad8d0c4 =>
+      'Approximate metric distances use the Swiss LV95 projection. 3D values use original source elevations converted to the terrain ellipsoid reference, not adjusted display geometry. The 30 m AGL preview is never a checked altitude.';
 
   @override
-  String get commonAssessModeledBridgesSupports6afd1bbd => 'Assess modeled bridges, supports and tunnel walls';
+  String get commonAssessModeledBridgesSupports6afd1bbd =>
+      'Assess modeled bridges, supports and tunnel walls';
 
   @override
   String get commonAssociatedDrones0b96fd82 => 'Associated drones';
 
   @override
-  String get commonAstraVdpBestEffort6d0423b7 => 'ASTRA / VDP · Best-Effort measurement data, no confirmed traffic forecast.';
+  String get commonAstraVdpBestEffort6d0423b7 =>
+      'ASTRA / VDP · Best-Effort measurement data, no confirmed traffic forecast.';
 
   @override
-  String commonAtMGroundAltitude06f0de9e(String arg0, String arg1, String arg2, String arg3) {
+  String commonAtMGroundAltitude06f0de9e(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return 'At $arg0 m: ground $arg1, altitude $arg2, AGL $arg3.';
   }
 
@@ -417,7 +482,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonAus6997e3eb => 'Off';
 
   @override
-  String get commonAusgewaehlteAufnahmenSindHistorische73e77349 => 'Selected recordings are historical or delayed published image data. No live observation. Only small STAC metadata are stored, no raw image files. Clouds, shadows and missing image coverage are not empty areas.';
+  String get commonAusgewaehlteAufnahmenSindHistorische73e77349 =>
+      'Selected recordings are historical or delayed published image data. No live observation. Only small STAC metadata are stored, no raw image files. Clouds, shadows and missing image coverage are not empty areas.';
 
   @override
   String get commonAvailable7c62a142 => 'Available';
@@ -438,28 +504,34 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonBackupsSchuetzenSpotsBilder26ad5793 => 'Backups protect spots, images, equipment and planning regardless of the card cache. Optional password protects the export; unprotected backups are readable. API keys and public card/OSINT caches do not belong to the personal backup. Browsers can delete local memory; additional backups of important data.';
+  String get commonBackupsSchuetzenSpotsBilder26ad5793 =>
+      'Backups protect spots, images, equipment and planning regardless of the card cache. Optional password protects the export; unprotected backups are readable. API keys and public card/OSINT caches do not belong to the personal backup. Browsers can delete local memory; additional backups of important data.';
 
   @override
-  String get commonBafuLiveWerteSind2d1baf8b => 'FOEN live values are uncorrected. 10 minutes means contain the unit provided and the available release status; unknown references remain unknown. Fresh local snapshots and age of a single measurement are separate data. Observations do not evaluate an activity as safe or replace official warnings. Retrieves are done consciously, at limited intervals; local measurement snapshots can be opened even without a net.';
+  String get commonBafuLiveWerteSind2d1baf8b =>
+      'FOEN live values are uncorrected. 10 minutes means contain the unit provided and the available release status; unknown references remain unknown. Fresh local snapshots and age of a single measurement are separate data. Observations do not evaluate an activity as safe or replace official warnings. Retrieves are done consciously, at limited intervals; local measurement snapshots can be opened even without a net.';
 
   @override
   String get commonBaustellee9cf26e7 => 'Construction site';
 
   @override
-  String get commonBazlAuthorisationSubtypesSame4c054fce => 'BAZL authorisation subtypes (same category, different applicable conditions):';
+  String get commonBazlAuthorisationSubtypesSame4c054fce =>
+      'BAZL authorisation subtypes (same category, different applicable conditions):';
 
   @override
-  String get commonBazlWmsZeigtKombiniertee1af0170 => 'BAZL-WMS shows combined raster images; categories and heights are not individually selectable. Vector data provide details as far as the source contains them. Unknown heights remain unknown. Especially cable connections and simple mast/crane models are approximations, no exact building image.';
+  String get commonBazlWmsZeigtKombiniertee1af0170 =>
+      'BAZL-WMS shows combined raster images; categories and heights are not individually selectable. Vector data provide details as far as the source contains them. Unknown heights remain unknown. Especially cable connections and simple mast/crane models are approximations, no exact building image.';
 
   @override
-  String get commonBeimAbrufWerdenDiecd3b9e12 => 'The selected map coordinates are sent to Open-Meteo during retrieval. \"Currently, model values are not live measurements on site. Data and selection are valid for this session.';
+  String get commonBeimAbrufWerdenDiecd3b9e12 =>
+      'The selected map coordinates are sent to Open-Meteo during retrieval. \"Currently, model values are not live measurements on site. Data and selection are valid for this session.';
 
   @override
   String get commonBeobachtungen9156ea0e => 'Observations';
 
   @override
-  String get commonBereichBisKmRadiusfecda995 => 'Prepare up to 25 km radius directly on this device: topography, SWISSIMAGE satellite images, neutral relief and 3D sites from official download sources. In the web version, the whole of Switzerland can also be selected.';
+  String get commonBereichBisKmRadiusfecda995 =>
+      'Prepare up to 25 km radius directly on this device: topography, SWISSIMAGE satellite images, neutral relief and 3D sites from official download sources. In the web version, the whole of Switzerland can also be selected.';
 
   @override
   String get commonBereicheVorbereiten1c921757 => 'Prepare areas';
@@ -468,16 +540,19 @@ class FpvStringsEn extends FpvStrings {
   String get commonBeschleunigungMS1457d0c3 => 'Acceleration (m/s²)';
 
   @override
-  String get commonBevorzugteEbenenSindSchnellzugriffe2eb52776 => 'Preferred levels are quick access to existing layer controllers. A profile does not enable data source, location sharing, API connection, or automatic update. Source settings and permissions remain independent. Profiles do not store access data or personal locations.';
+  String get commonBevorzugteEbenenSindSchnellzugriffe2eb52776 =>
+      'Preferred levels are quick access to existing layer controllers. A profile does not enable data source, location sharing, API connection, or automatic update. Source settings and permissions remain independent. Profiles do not store access data or personal locations.';
 
   @override
   String get commonBewoelkung3dac517c => 'Clouds';
 
   @override
-  String get commonBewoelkungModellbedeckungKeineGemessenencfb37c6a => 'Cloud: 0–100% model cover, no measured 3D clouds. Temperature: °C at 2 m height. All visible grids use the same forecast time.';
+  String get commonBewoelkungModellbedeckungKeineGemessenencfb37c6a =>
+      'Cloud: 0–100% model cover, no measured 3D clouds. Temperature: °C at 2 m height. All visible grids use the same forecast time.';
 
   @override
-  String get commonBewoelkungNiederschlagRegenNeuschnee33c03591 => 'Clouds, precipitation, rain, new snow, snow height and temperature are separate model forecasts with common time. Sums are valid for one hour; snow height is independent of this. This sample grid is no weather radar and no measured 3D cloud. The weather area offers separately published MeteoSwiss radar images: Select time, load or play. Radar is an observation; missing images or pixels do not mean dry weather.';
+  String get commonBewoelkungNiederschlagRegenNeuschnee33c03591 =>
+      'Clouds, precipitation, rain, new snow, snow height and temperature are separate model forecasts with common time. Sums are valid for one hour; snow height is independent of this. This sample grid is no weather radar and no measured 3D cloud. The weather area offers separately published MeteoSwiss radar images: Select time, load or play. Radar is an observation; missing images or pixels do not mean dry weather.';
 
   @override
   String commonBezugb64247b0(String arg0, String arg1, String arg2) {
@@ -494,7 +569,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonBremswirkungMSaca7620a => 'Braking (m/s²)';
 
   @override
-  String get commonCalibrationOutsideIsNot45f5bb20 => 'Calibration outside 0.25–4× is not applied. Check units, sensors and flight conditions.';
+  String get commonCalibrationOutsideIsNot45f5bb20 =>
+      'Calibration outside 0.25–4× is not applied. Check units, sensors and flight conditions.';
 
   @override
   String get commonCampsites7c38c052 => 'Campsites';
@@ -503,22 +579,27 @@ class FpvStringsEn extends FpvStrings {
   String get commonCancel77dfd213 => 'Cancel';
 
   @override
-  String get commonChSwisstopoSpezialbefliegungen7d9cb953 => 'Specialised flying operations';
+  String get commonChSwisstopoSpezialbefliegungen7d9cb953 =>
+      'Specialised flying operations';
 
   @override
-  String get commonChSwisstopoSwisseoS9f4a6c16 => 'ch.swisstopo.swisseo_s2-sr_v200';
+  String get commonChSwisstopoSwisseoS9f4a6c16 =>
+      'ch.swisstopo.swisseo_s2-sr_v200';
 
   @override
   String get commonChannelBandwidth0c1b6ee1 => 'Channel bandwidth';
 
   @override
-  String get commonChargeCyclesAndCondition2b6f03c0 => 'Charge, cycles and condition are recorded manually.';
+  String get commonChargeCyclesAndCondition2b6f03c0 =>
+      'Charge, cycles and condition are recorded manually.';
 
   @override
-  String get commonCheckAltitudeReferencesLocal541cb086 => '3. Check altitude references, local/cantonal rules, aerodrome procedures, weather and obstacles.';
+  String get commonCheckAltitudeReferencesLocal541cb086 =>
+      '3. Check altitude references, local/cantonal rules, aerodrome procedures, weather and obstacles.';
 
   @override
-  String get commonCheckCurrentOfficialZonesb6eb2aee => 'Check current official zones, DABS/NOTAM, zone validity and height references, aircraft class and mass, pilot qualifications, people and property, permissions and local rules. These checks cannot be completed from the route alone.';
+  String get commonCheckCurrentOfficialZonesb6eb2aee =>
+      'Check current official zones, DABS/NOTAM, zone validity and height references, aircraft class and mass, pilot qualifications, people and property, permissions and local rules. These checks cannot be completed from the route alone.';
 
   @override
   String get commonClearOverlay89f8488e => 'Clear overlay';
@@ -530,19 +611,24 @@ class FpvStringsEn extends FpvStrings {
   String get commonClosebbfa773e => 'Close';
 
   @override
-  String get commonCodefrogRibbitCodefrogCh4326d9c5 => 'Codefrog · ribbit@codefrog.ch. The full privacy policy is linked under Offline & personal data.';
+  String get commonCodefrogRibbitCodefrogCh4326d9c5 =>
+      'Codefrog · ribbit@codefrog.ch. The full privacy policy is linked under Offline & personal data.';
 
   @override
-  String get commonCombinedRasterSymbolsNo01f2553a => 'Combined raster symbols: no category filters, object selection or precise 3D heights.';
+  String get commonCombinedRasterSymbolsNo01f2553a =>
+      'Combined raster symbols: no category filters, object selection or precise 3D heights.';
 
   @override
-  String get commonCommaSeparatedUpTo0410e8b5 => 'Comma separated · up to 10 tags, 32 characters each';
+  String get commonCommaSeparatedUpTo0410e8b5 =>
+      'Comma separated · up to 10 tags, 32 characters each';
 
   @override
-  String get commonCommunicationProfileUnavailableSelect22f9df96 => 'Communication profile unavailable. Select the path again to retry.';
+  String get commonCommunicationProfileUnavailableSelect22f9df96 =>
+      'Communication profile unavailable. Select the path again to retry.';
 
   @override
-  String get commonConnectingToDTerrain33c3d51a => 'Connecting to 3D terrain. Flat map shown.';
+  String get commonConnectingToDTerrain33c3d51a =>
+      'Connecting to 3D terrain. Flat map shown.';
 
   @override
   String get commonContinue2e026239 => 'Continue';
@@ -560,10 +646,12 @@ class FpvStringsEn extends FpvStrings {
   String get commonDGebaeudee0eaa628 => '3D buildings';
 
   @override
-  String get commonDLichtEnthaeltGebaeude1ba3ed81 => '\"3D & Light\" contains buildings, vegetation, buildings, automatic 3D tunnels and lighting. Tunnels and bridge pillars are schematic. Tunnel walls, floor and ceiling have geometric contact checks; the optional testing of foreign 3D models is only an approximation of charged surfaces. Missing objects are not added. Streaming 3D and labels are not complete offline levels. \"Sources\" opens the full active information.';
+  String get commonDLichtEnthaeltGebaeude1ba3ed81 =>
+      '\"3D & Light\" contains buildings, vegetation, buildings, automatic 3D tunnels and lighting. Tunnels and bridge pillars are schematic. Tunnel walls, floor and ceiling have geometric contact checks; the optional testing of foreign 3D models is only an approximation of charged surfaces. Missing objects are not added. Streaming 3D and labels are not complete offline levels. \"Sources\" opens the full active information.';
 
   @override
-  String get commonDTerrainUnavailableFlatc09ad4e3 => '3D terrain unavailable. Flat map shown; terrain heights are disabled.';
+  String get commonDTerrainUnavailableFlatc09ad4e3 =>
+      '3D terrain unavailable. Flat map shown; terrain heights are disabled.';
 
   @override
   String get commonDUndQuellen2d9ae897 => '3D and Sources';
@@ -572,7 +660,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonDVegetation7f361b72 => '3D vegetation';
 
   @override
-  String get commonDatenquelleBundesamtFuerEnergieb3a50654 => 'Data source: Federal Office of Energy (SFOE), charging points Electromobility, geo.admin.ch · O-By-Ask. Use with source; commercial use only with prior permission of the data owner.';
+  String get commonDatenquelleBundesamtFuerEnergieb3a50654 =>
+      'Data source: Federal Office of Energy (SFOE), charging points Electromobility, geo.admin.ch · O-By-Ask. Use with source; commercial use only with prior permission of the data owner.';
 
   @override
   String get commonDatenquellen3253fdfe => 'Data sources';
@@ -583,31 +672,38 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonDatenschutzUndApiZugaenge303f9be7 => 'Data protection and API access';
+  String get commonDatenschutzUndApiZugaenge303f9be7 =>
+      'Data protection and API access';
 
   @override
   String get commonDatenschutzkontakteec0b69d => 'Privacy contact';
 
   @override
-  String get commonDatenstandUndVerfuegbarkeit0ff67f1d => 'Data level and availability';
+  String get commonDatenstandUndVerfuegbarkeit0ff67f1d =>
+      'Data level and availability';
 
   @override
-  String get commonDefaultsMAntennaMhz63828140 => 'Defaults: 2 m antenna, 5800 MHz and 60% first-zone radius. Set the actual control or video frequency for each analysis.';
+  String get commonDefaultsMAntennaMhz63828140 =>
+      'Defaults: 2 m antenna, 5800 MHz and 60% first-zone radius. Set the actual control or video frequency for each analysis.';
 
   @override
   String get commonDeletef6fdbe48 => 'Delete';
 
   @override
-  String get commonDerGewaehlteAusschnittWird46b1cc5d => 'The selected section is sent to geo.admin.ch. Spatial extract, no complete accessibility check.';
+  String get commonDerGewaehlteAusschnittWird46b1cc5d =>
+      'The selected section is sent to geo.admin.ch. Spatial extract, no complete accessibility check.';
 
   @override
-  String get commonDerKompassRichtetDie15ee98a3 => 'The compass directs the map to the north. \"My location is only looking for taps. Long press opens accuracy and tracking; map movements end the pursuit. The search accepts coordinates, places and roads.';
+  String get commonDerKompassRichtetDie15ee98a3 =>
+      'The compass directs the map to the north. \"My location is only looking for taps. Long press opens accuracy and tracking; map movements end the pursuit. The search accepts coordinates, places and roads.';
 
   @override
-  String get commonDieKantoneErlassenDiea929ec2f => 'The cantons adopt the binding rules. A hazard level alone does not justify a fire ban. Lack of, outdated or incomplete data does not mean no warning.';
+  String get commonDieKantoneErlassenDiea929ec2f =>
+      'The cantons adopt the binding rules. A hazard level alone does not justify a fire ban. Lack of, outdated or incomplete data does not mean no warning.';
 
   @override
-  String get commonDieTagesuebersichtZeigtDie3e26c236 => 'The daily overview shows the highest published regional level. Altitudes, exposures and avalanche problems are described in the description when tapping. The colour does not apply to every slope.';
+  String get commonDieTagesuebersichtZeigtDie3e26c236 =>
+      'The daily overview shows the highest published regional level. Altitudes, exposures and avalanche problems are described in the description when tapping. The colour does not apply to every slope.';
 
   @override
   String get commonDisabledf4f4473d => 'Disabled';
@@ -622,13 +718,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonDrinkingWaterc9176049 => 'Drinking water';
 
   @override
-  String get commonDrivingRouteToAn298a4f2a => 'Driving route to an address, coordinates or saved spot. Times are OSRM baseline estimates. Available traffic can help compare alternatives. Verify parking, private roads and the final approach locally.';
+  String get commonDrivingRouteToAn298a4f2a =>
+      'Driving route to an address, coordinates or saved spot. Times are OSRM baseline estimates. Available traffic can help compare alternatives. Verify parking, private roads and the final approach locally.';
 
   @override
-  String get commonDrohnenprofileNichtVerfuegbarManuelle5ff33edb => 'Drone profiles are unavailable. Manual settings are still available.';
+  String get commonDrohnenprofileNichtVerfuegbarManuelle5ff33edb =>
+      'Drone profiles are unavailable. Manual settings are still available.';
 
   @override
-  String get commonDurchflugNichtVerfuegbarAngaben4931f578 => 'Fly-through unavailable. Check the entry, elevation profile or terrain cutouts.';
+  String get commonDurchflugNichtVerfuegbarAngaben4931f578 =>
+      'Fly-through unavailable. Check the entry, elevation profile or terrain cutouts.';
 
   @override
   String get commonEbenenUndDatenschutze913d2a4 => 'Levels and data protection';
@@ -637,22 +736,27 @@ class FpvStringsEn extends FpvStrings {
   String get commonEbenenc8f2bacd => 'Levels';
 
   @override
-  String get commonEigeneSpotsFotosAusruestunga83357cb => 'Private spots, photos, equipment, routes and checklists are already local. Downloaded UAS zones, vector barriers and SLF bulletins remain available as dated snapshots. Update these levels in the map side if necessary. WMS images, streamed buildings/trees, traffic, flight movements and ongoing weather data are not promised as complete offline data sets.';
+  String get commonEigeneSpotsFotosAusruestunga83357cb =>
+      'Private spots, photos, equipment, routes and checklists are already local. Downloaded UAS zones, vector barriers and SLF bulletins remain available as dated snapshots. Update these levels in the map side if necessary. WMS images, streamed buildings/trees, traffic, flight movements and ongoing weather data are not promised as complete offline data sets.';
 
   @override
   String get commonEin3b564e70 => 'On';
 
   @override
-  String get commonEinLaptopIstFuer32903d0e => 'A laptop is not required for processing. Already created .fpvregion packages up to 64 MiB can still be imported. Source gaps, national borders and the selected level of detail limit the coverage.';
+  String get commonEinLaptopIstFuer32903d0e =>
+      'A laptop is not required for processing. Already created .fpvregion packages up to 64 MiB can still be imported. Source gaps, national borders and the selected level of detail limit the coverage.';
 
   @override
-  String get commonEineModellprognoseIstKeineae457c8d => 'A model forecast is not a local wind measurement at the flight point. The 3D arrows follow the air flow, not the meteorological direction of origin. Colors: green <3, yellow 3–7, orange 7–12, red from 12 m/s. Missing or expired values do not remain available.';
+  String get commonEineModellprognoseIstKeineae457c8d =>
+      'A model forecast is not a local wind measurement at the flight point. The 3D arrows follow the air flow, not the meteorological direction of origin. Colors: green <3, yellow 3–7, orange 7–12, red from 12 m/s. Missing or expired values do not remain available.';
 
   @override
-  String get commonEineUasZoneIst43501474 => 'Restrictions vary by UAS zone. Check every overlapping restriction, the authority responsible, times, heights and authorisation requirements. Colours reflect supported source attributes. Blue does not grant flight clearance. Spatial checks cover geometry and cannot replace a legal assessment.';
+  String get commonEineUasZoneIst43501474 =>
+      'Restrictions vary by UAS zone. Check every overlapping restriction, the authority responsible, times, heights and authorisation requirements. Colours reflect supported source attributes. Blue does not grant flight clearance. Spatial checks cover geometry and cannot replace a legal assessment.';
 
   @override
-  String get commonEingabeInDerZeitzone41488cc9 => 'Enter the date and time in the device\'s time zone. The app stores them in UTC. This previews lighting only. Weather and flight authorisation are unchecked.';
+  String get commonEingabeInDerZeitzone41488cc9 =>
+      'Enter the date and time in the device\'s time zone. The app stores them in UTC. This previews lighting only. Weather and flight authorisation are unchecked.';
 
   @override
   String get commonEingabed3a77fb1 => 'Input';
@@ -664,7 +768,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonEnableddf174a3f => 'Enabled';
 
   @override
-  String get commonEndgeschwindigkeitImFreienFall86d01f28 => 'Free-fall terminal velocity (m/s)';
+  String get commonEndgeschwindigkeitImFreienFall86d01f28 =>
+      'Free-fall terminal velocity (m/s)';
 
   @override
   String get commonErneutVersuchen3234b7ec => 'Try again';
@@ -673,19 +778,23 @@ class FpvStringsEn extends FpvStrings {
   String get commonEstimatedae64c7cf => 'Estimated';
 
   @override
-  String get commonEstimatesAreNotGuarantees31122c9b => 'Estimates are not guarantees. Scenarios scale consumption; they are not statistical confidence intervals. Validate the model against measured flights. Battery condition, temperature and voltage sag can reduce usable energy.';
+  String get commonEstimatesAreNotGuarantees31122c9b =>
+      'Estimates are not guarantees. Scenarios scale consumption; they are not statistical confidence intervals. Validate the model against measured flights. Battery condition, temperature and voltage sag can reduce usable energy.';
 
   @override
-  String get commonExperimentellGeladeneModelloberflaechenKeine5d6ce860 => 'Experimental · approximate contact with loaded model surfaces.';
+  String get commonExperimentellGeladeneModelloberflaechenKeine5d6ce860 =>
+      'Experimental · approximate contact with loaded model surfaces.';
 
   @override
   String get commonExpoLinearWeich280777be => 'Expo (0 linear, 1 soft)';
 
   @override
-  String get commonFahrplanIstNichtGarantiertc1ec8079 => 'Timetable is not guaranteed. Forecasts only if available from the data supplier. Stored data is never live.';
+  String get commonFahrplanIstNichtGarantiertc1ec8079 =>
+      'Timetable is not guaranteed. Forecasts only if available from the data supplier. Stored data is never live.';
 
   @override
-  String get commonFehlenImAkkuDie64009d59 => 'If starting charge is unknown, 100% is used as an editable assumption. Estimating voltage requires the drone profile to specify hover power, cruise power and cruise speed.';
+  String get commonFehlenImAkkuDie64009d59 =>
+      'If starting charge is unknown, 100% is used as an editable assumption. Estimating voltage requires the drone profile to specify hover power, cruise power and cruise speed.';
 
   @override
   String commonFirstCoordinateWgsbca0344d(String arg0, String arg1) {
@@ -708,22 +817,27 @@ class FpvStringsEn extends FpvStrings {
   String get commonFlugrouten39801473 => 'Flight routes';
 
   @override
-  String get commonFpvPlannedVerifyObservera86fbfbe => 'FPV planned: verify observer requirements, direct visual contact and communication.';
+  String get commonFpvPlannedVerifyObservera86fbfbe =>
+      'FPV planned: verify observer requirements, direct visual contact and communication.';
 
   @override
-  String get commonFpvmanagerCsvVTime07c740c7 => 'FPVManager CSV v1: time_s,airspeed_m_s,voltage_v,current_a (groundspeed_m_s is also accepted).\nEdgeTX: Date, Time, GSpd(kmh/km/h/m/s/kts), Curr(A), VFAS(V) or Bat(V).\nUse a single voltage and speed column. UTF-8, decimal dot, 2–20000 rows, up to 4 MiB, gaps ≤30 s. Missing measurements are rejected. See docs/preflight.md for an example.';
+  String get commonFpvmanagerCsvVTime07c740c7 =>
+      'FPVManager CSV v1: time_s,airspeed_m_s,voltage_v,current_a (groundspeed_m_s is also accepted).\nEdgeTX: Date, Time, GSpd(kmh/km/h/m/s/kts), Curr(A), VFAS(V) or Bat(V).\nUse a single voltage and speed column. UTF-8, decimal dot, 2–20000 rows, up to 4 MiB, gaps ≤30 s. Missing measurements are rejected. See docs/preflight.md for an example.';
 
   @override
-  String get commonFpvmanagerSpeichertPersoenlicheEintraegea3c540bd => 'FPVManager stores personal records on the device. iOS can include them in device backups. Online tiles can reveal your location area when you center or follow. FOSSGIS logs route requests. Open-Meteo says it deletes logs after 90 days.';
+  String get commonFpvmanagerSpeichertPersoenlicheEintraegea3c540bd =>
+      'FPVManager stores personal records on the device. iOS can include them in device backups. Online tiles can reveal your location area when you center or follow. FOSSGIS logs route requests. Open-Meteo says it deletes logs after 90 days.';
 
   @override
   String get commonFrequency89836a87 => 'Frequency';
 
   @override
-  String get commonFreshInnerhalbDerAbrufrichtlinie329c6fa9 => 'Fresh: within the Retrieval Policy. Stale/expired: outdated or expired. Unavailable: no usable data level. Refresh failed: the update failed; a previous status can still be displayed. Source status and warnings remain with the respective tool. No display guarantees a safe or allowed flight.';
+  String get commonFreshInnerhalbDerAbrufrichtlinie329c6fa9 =>
+      'Fresh: within the Retrieval Policy. Stale/expired: outdated or expired. Unavailable: no usable data level. Refresh failed: the update failed; a previous status can still be displayed. Source status and warnings remain with the respective tool. No display guarantees a safe or allowed flight.';
 
   @override
-  String get commonFuerDiesesEinsatzproduktIst01b0accb => 'No georeferenced, limited readable RGB geoTIFF with confirmed projection is stored for this application product. No map image invented.';
+  String get commonFuerDiesesEinsatzproduktIst01b0accb =>
+      'No georeferenced, limited readable RGB geoTIFF with confirmed projection is stored for this application product. No map image invented.';
 
   @override
   String commonGebietKmMaximalDetektoren3b49fe28(String arg0, String arg1) {
@@ -743,7 +857,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonGemesseneWerte1e2beb80 => 'Values measured';
 
   @override
-  String get commonGeometricVisibilityAndFresnelcc5d61f4 => 'Geometric visibility and Fresnel clearance are approximations, not measured signal quality or a guaranteed communication range.';
+  String get commonGeometricVisibilityAndFresnelcc5d61f4 =>
+      'Geometric visibility and Fresnel clearance are approximations, not measured signal quality or a guaranteed communication range.';
 
   @override
   String get commonGewaesserUndAktualitaet3be29a45 => 'Waters and timeliness';
@@ -763,7 +878,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonHeightConversionChgeoHtranscc1a7473 => 'Height conversion: CHGeo2004 + HTRANS → ETRS89 ellipsoid (WGS84 approximation). For single Point obstacles with valid AGL, the rendered marker and height stem use local Cesium terrain + source AGL; the source top AMSL remains listed above and may differ. Cable vertices that match a unique published mast (within 2 m horizontally and 5 m in source top elevation) follow its displayed top; offsets between matched supports are interpolated. This is an approximate display correction, not surveyed cable geometry. Unmatched sections retain source heights. Route checks use original source elevations.';
+  String get commonHeightConversionChgeoHtranscc1a7473 =>
+      'Height conversion: CHGeo2004 + HTRANS → ETRS89 ellipsoid (WGS84 approximation). For single Point obstacles with valid AGL, the rendered marker and height stem use local Cesium terrain + source AGL; the source top AMSL remains listed above and may differ. Cable vertices that match a unique published mast (within 2 m horizontally and 5 m in source top elevation) follow its displayed top; offsets between matched supports are interpolated. This is an approximate display correction, not surveyed cable geometry. Unmatched sections retain source heights. Route checks use original source elevations.';
 
   @override
   String get commonHilfeHinweise1f11bc49 => 'Help & information';
@@ -772,7 +888,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonHilfeZurKarte2a98c570 => 'Map help';
 
   @override
-  String get commonHindernisseUndFunkabschattunga9ce1773 => 'Obstacles and wireless shading';
+  String get commonHindernisseUndFunkabschattunga9ce1773 =>
+      'Obstacles and wireless shading';
 
   @override
   String get commonHinzufuegenf0d37b9d => 'Add';
@@ -784,21 +901,30 @@ class FpvStringsEn extends FpvStrings {
   String get commonHoehenbezug920e5815 => 'Height reference';
 
   @override
-  String commonHorizontalDAirspeedM069070e6(String arg0, String arg1, String arg2, String arg3, String arg4) {
+  String commonHorizontalDAirspeedM069070e6(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+  ) {
     return '$arg0 horizontal · $arg1 3D\nAirspeed $arg2 m/s · $arg3 · clearance $arg4';
   }
 
   @override
-  String get commonHorizontalWgsGeometryOnly45382b9e => 'Horizontal WGS84 geometry only, including boundary contact. Route segments are straight between waypoints. Height limits, activation times and legal applicability are not evaluated. This check is not flight authorization.';
+  String get commonHorizontalWgsGeometryOnly45382b9e =>
+      'Horizontal WGS84 geometry only, including boundary contact. Route segments are straight between waypoints. Height limits, activation times and legal applicability are not evaluated. This check is not flight authorization.';
 
   @override
-  String get commonHorizontalesSichtfeldae3aaf25 => 'Horizontal field of view (°)';
+  String get commonHorizontalesSichtfeldae3aaf25 =>
+      'Horizontal field of view (°)';
 
   @override
   String get commonHoverPowerbaf23552 => 'Hover power';
 
   @override
-  String get commonImBereichBodenroutenWaehlstf1272516 => 'In the area of ground routes, you explicitly select \"On foot\" or \"Velo\". After your consent, start and destination are sent to the corresponding FOSSGIS/OSRM profiles. Calculated and imported routes remain available as own local datasets even without a network and are backed up with the personal backup. GPX receives the activity mode and existing source heights without generating AGL heights. Unknown GPX types require the selected import mode; additional or unsupported information is reported. A stored line history does not confirm any current opening. The area provides planning and exchange; the previous autonavigation is independent.';
+  String get commonImBereichBodenroutenWaehlstf1272516 =>
+      'In the area of ground routes, you explicitly select \"On foot\" or \"Velo\". After your consent, start and destination are sent to the corresponding FOSSGIS/OSRM profiles. Calculated and imported routes remain available as own local datasets even without a network and are backed up with the personal backup. GPX receives the activity mode and existing source heights without generating AGL heights. Unknown GPX types require the selected import mode; additional or unsupported information is reported. A stored line history does not confirm any current opening. The area provides planning and exchange; the previous autonavigation is independent.';
 
   @override
   String get commonImportLocallycfc01f3f => 'Import locally';
@@ -807,13 +933,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonImportieren7d4a3f2a => 'Import';
 
   @override
-  String get commonIncompleteCheckGeometryCandidate8ab13e83 => 'Incomplete check: geometry, candidate or calculation limits were reached. Some obstacles were not evaluated.';
+  String get commonIncompleteCheckGeometryCandidate8ab13e83 =>
+      'Incomplete check: geometry, candidate or calculation limits were reached. Some obstacles were not evaluated.';
 
   @override
-  String get commonJpegPngOrWebpe13c3bbf => 'JPEG, PNG or WebP · up to 12 MiB and 16 MP each. Photos are resized and stored locally.';
+  String get commonJpegPngOrWebpe13c3bbf =>
+      'JPEG, PNG or WebP · up to 12 MiB and 16 MP each. Photos are resized and stored locally.';
 
   @override
-  String get commonJsonMitEpsgQuellef95a2fe5 => 'JSON with EPSG:4979, source and separate collision mesh. GLB/IFC are not supported directly.';
+  String get commonJsonMitEpsgQuellef95a2fe5 =>
+      'JSON with EPSG:4979, source and separate collision mesh. GLB/IFC are not supported directly.';
 
   @override
   String get commonKacory5617237a => 'kacory';
@@ -831,7 +960,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonKameraneigungNachOben943b5e57 => 'Upward camera tilt (°)';
 
   @override
-  String get commonKarteAnsichtBuendeltKarte719d6808 => '\"Map & View\" bundles map, airspace, obstacles and OSINT. Satellite, topo and relief are background maps; streets, labels and saved spots can be switched independently. Labels show a limited selection of Swiss local and street names. Rare tools and metadata can be opened if necessary; current errors and data gaps remain visible.';
+  String get commonKarteAnsichtBuendeltKarte719d6808 =>
+      '\"Map & View\" bundles map, airspace, obstacles and OSINT. Satellite, topo and relief are background maps; streets, labels and saved spots can be switched independently. Labels show a limited selection of Swiss local and street names. Rare tools and metadata can be opened if necessary; current errors and data gaps remain visible.';
 
   @override
   String get commonKarteAnsichtb4cd1571 => 'Map & view';
@@ -840,61 +970,75 @@ class FpvStringsEn extends FpvStrings {
   String get commonKarteUndBeschriftungen20474dfe => 'Map and labels';
 
   @override
-  String get commonKarteUndLaufendeAktivitaeten4df7dcc2 => 'Map and current activities';
+  String get commonKarteUndLaufendeAktivitaeten4df7dcc2 =>
+      'Map and current activities';
 
   @override
   String get commonKarteZuruecksetzend562ce9b => 'Reset map';
 
   @override
-  String get commonKartenbewegungBeendetDieVerfolgung79535231 => 'Moving the map stops location following.';
+  String get commonKartenbewegungBeendetDieVerfolgung79535231 =>
+      'Moving the map stops location following.';
 
   @override
   String get commonKartenebenen83ea2698 => 'Sides';
 
   @override
-  String get commonKartenpunktOrtOderRoute53c79c56 => 'Select map point, location or route';
+  String get commonKartenpunktOrtOderRoute53c79c56 =>
+      'Select map point, location or route';
 
   @override
-  String get commonKartenstartwerteGeltenBeimApp3fbf4f32 => 'Card start values are valid for the app start, activate or save the active profile. Later changes on the map remain until the next activation or restart. During ground view, simulation, navigation or paused renderer, start values are reset and applied only afterwards. Camera, selection, running control, forms and personal records are not reset when switching. Without profile, the current map is retained.';
+  String get commonKartenstartwerteGeltenBeimApp3fbf4f32 =>
+      'Card start values are valid for the app start, activate or save the active profile. Later changes on the map remain until the next activation or restart. During ground view, simulation, navigation or paused renderer, start values are reset and applied only afterwards. Camera, selection, running control, forms and personal records are not reset when switching. Without profile, the current map is retained.';
 
   @override
-  String get commonKeinOnlineNachladenFuer3b0d241a => 'Base map and terrain stay cache-only after restart. Live data can still use the network.';
+  String get commonKeinOnlineNachladenFuer3b0d241a =>
+      'Base map and terrain stay cache-only after restart. Live data can still use the network.';
 
   @override
   String get commonKeine3ce60e74 => 'None';
 
   @override
-  String get commonKeineTrefferBedeutenNicht4cb792ac => 'No hits don\'t mean there are no charging stations.';
+  String get commonKeineTrefferBedeutenNicht4cb792ac =>
+      'No hits don\'t mean there are no charging stations.';
 
   @override
-  String get commonKeineTrefferBedeutenNichtdf8f1b9e => 'No hits do not mean that there is no attachment.';
+  String get commonKeineTrefferBedeutenNichtdf8f1b9e =>
+      'No hits do not mean that there is no attachment.';
 
   @override
-  String get commonKeysAreStoredLocally5e3f356a => 'Keys are stored locally using encrypted OS-backed storage, not app preferences.';
+  String get commonKeysAreStoredLocally5e3f356a =>
+      'Keys are stored locally using encrypted OS-backed storage, not app preferences.';
 
   @override
-  String get commonKoordinatenOrtOderStrasseed101593 => 'Coordinates, place or street';
+  String get commonKoordinatenOrtOderStrasseed101593 =>
+      'Coordinates, place or street';
 
   @override
   String get commonKoordinatenUndHoehene15ceca0 => 'Coordinates and heights';
 
   @override
-  String get commonKritischeZellspannungVc0450582 => 'Critical voltage (V/cell)';
+  String get commonKritischeZellspannungVc0450582 =>
+      'Critical voltage (V/cell)';
 
   @override
-  String get commonLatitudeLongitudeHeightM29549b09 => 'latitude,longitude,height_m_agl,radius_m,kind,source\nKinds: building, vegetation, other. Up to 100 observations. Heights 0–1000 m AGL, radius 1–1000 m.';
+  String get commonLatitudeLongitudeHeightM29549b09 =>
+      'latitude,longitude,height_m_agl,radius_m,kind,source\nKinds: building, vegetation, other. Up to 100 observations. Heights 0–1000 m AGL, radius 1–1000 m.';
 
   @override
   String get commonLawineninformationen505b7525 => 'Lawineninformationen';
 
   @override
-  String get commonLeaveUnknownValuesEmptyc1fa72a7 => 'Leave unknown values empty. Identify each entered value as measured, estimated or source not specified. Editing a number resets its previous source.';
+  String get commonLeaveUnknownValuesEmptyc1fa72a7 =>
+      'Leave unknown values empty. Identify each entered value as measured, estimated or source not specified. Editing a number resets its previous source.';
 
   @override
-  String get commonLinksBewegungRechtsBlickf668a7b3 => 'Left: movement · Right: look · E/Q: altitude';
+  String get commonLinksBewegungRechtsBlickf668a7b3 =>
+      'Left: movement · Right: look · E/Q: altitude';
 
   @override
-  String get commonLinksGasYawRechtsd7f829e1 => 'Left: throttle / yaw · Right: pitch / roll';
+  String get commonLinksGasYawRechtsd7f829e1 =>
+      'Left: throttle / yaw · Right: pitch / roll';
 
   @override
   String get commonLoading33ce4174 => 'Loading…';
@@ -909,10 +1053,12 @@ class FpvStringsEn extends FpvStrings {
   String get commonLuftfahrthindernissef4bb6756 => 'Air traffic barriers';
 
   @override
-  String get commonLuftraumUndFlugvorbereitung28d1eda6 => 'Airspace and flight preparation';
+  String get commonLuftraumUndFlugvorbereitung28d1eda6 =>
+      'Airspace and flight preparation';
 
   @override
-  String get commonManualAssumptionNotAn31019e80 => 'Manual assumption, not an automatically verified forecast.';
+  String get commonManualAssumptionNotAn31019e80 =>
+      'Manual assumption, not an automatically verified forecast.';
 
   @override
   String get commonMapLayerse2967959 => 'Map Layers';
@@ -921,13 +1067,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonMapLayersfdee4317 => 'Map layers';
 
   @override
-  String get commonMapOrangePotentialObstructionbe96635a => 'Map: orange = potential obstruction, purple = Fresnel intrusion, cyan = no sampled obstruction, gray = unknown. The selected path shows the configured Fresnel envelope.';
+  String get commonMapOrangePotentialObstructionbe96635a =>
+      'Map: orange = potential obstruction, purple = Fresnel intrusion, cyan = no sampled obstruction, gray = unknown. The selected path shows the configured Fresnel envelope.';
 
   @override
-  String get commonMarkiertePufferUmVeroeffentlichte170a2673 => 'Marked buffers around published points/lines are planning aids. They do not define legal distance nor vertical free-access. Funk-LOS/Fresnel checks supported terrain data and assumptions; buildings, vegetation and undetected objects can continue to shade. Missing obstacles or free geometry are not a security evidence.';
+  String get commonMarkiertePufferUmVeroeffentlichte170a2673 =>
+      'Marked buffers around published points/lines are planning aids. They do not define legal distance nor vertical free-access. Funk-LOS/Fresnel checks supported terrain data and assumptions; buildings, vegetation and undetected objects can continue to shade. Missing obstacles or free geometry are not a security evidence.';
 
   @override
-  String get commonMaximalerSchubGewichtbf903e1b => 'Maximum thrust-to-weight ratio';
+  String get commonMaximalerSchubGewichtbf903e1b =>
+      'Maximum thrust-to-weight ratio';
 
   @override
   String get commonMaximumClimbRate97079473 => 'Maximum climb rate';
@@ -939,13 +1088,15 @@ class FpvStringsEn extends FpvStrings {
   String get commonMaximumSpeedb02bf3de => 'Maximum speed';
 
   @override
-  String get commonMaximumTransmitterPower654a8d01 => 'Maximum transmitter power';
+  String get commonMaximumTransmitterPower654a8d01 =>
+      'Maximum transmitter power';
 
   @override
   String get commonMeasured9550373e => 'Measured';
 
   @override
-  String get commonMeasuredHourlyStationAverages6b75bd38 => 'Measured hourly station averages (No/m³, pollen grains per cubic metre); not a forecast or an exposure estimate at the selected spot.';
+  String get commonMeasuredHourlyStationAverages6b75bd38 =>
+      'Measured hourly station averages (No/m³, pollen grains per cubic metre); not a forecast or an exposure estimate at the selected spot.';
 
   @override
   String get commonMeinStandort98425c52 => 'My location';
@@ -954,22 +1105,26 @@ class FpvStringsEn extends FpvStrings {
   String get commonMessstationenf5f4587a => 'Measuring stations';
 
   @override
-  String get commonMeteoswissStationswerteSindMessungen2c9d236f => 'MeteoSwiss station values are measurements at a single location; wind and gusts are in the source format km/h, precipitation as a sum of ten minutes. The measuring times are UTC and are additionally displayed locally. They do not describe a complete wind field and do not change the simulator wind. Missing quality flags remain unknown.';
+  String get commonMeteoswissStationswerteSindMessungen2c9d236f =>
+      'MeteoSwiss station values are measurements at a single location; wind and gusts are in the source format km/h, precipitation as a sum of ten minutes. The measuring times are UTC and are additionally displayed locally. They do not describe a complete wind field and do not change the simulator wind. Missing quality flags remain unknown.';
 
   @override
   String get commonMethodSourcesLimits2cadbcdb => 'Method, sources & limits';
 
   @override
-  String get commonMissingTilesRemainUnavailable2b39e068 => 'Missing tiles remain unavailable. Live data layers and API actions are separate and may still use the network.';
+  String get commonMissingTilesRemainUnavailable2b39e068 =>
+      'Missing tiles remain unavailable. Live data layers and API actions are separate and may still use the network.';
 
   @override
-  String get commonMittelpunktAufDemGlobec923e1bf => 'Select the center on the globe or enter coordinates, select radius up to 25 km and desired details/assets. Web also offers the entire of Switzerland. Download and preparation require time, free memory and an open app. Source gaps and selected details limit the coverage.';
+  String get commonMittelpunktAufDemGlobec923e1bf =>
+      'Select the center on the globe or enter coordinates, select radius up to 25 km and desired details/assets. Web also offers the entire of Switzerland. Download and preparation require time, free memory and an open app. Source gaps and selected details limit the coverage.';
 
   @override
   String get commonMobilitaetOsint610c90a7 => 'Mobility & OSINT';
 
   @override
-  String get commonModelWindAtM9f419984 => 'Model wind at 10 m and 80 m is not a prediction of local rotor turbulence. Valleys, ridges, obstacles and thermals may cause major deviations.';
+  String get commonModelWindAtM9f419984 =>
+      'Model wind at 10 m and 80 m is not a prediction of local rotor turbulence. Valleys, ridges, obstacles and thermals may cause major deviations.';
 
   @override
   String get commonModellUndMessung5e4ffe89 => 'Model and measurement';
@@ -981,10 +1136,12 @@ class FpvStringsEn extends FpvStrings {
   String get commonMotorCount7eb9729b => 'Motor count';
 
   @override
-  String get commonMoveTheMapTob0c48a5b => 'Move the map to a place, then tap the map to set your first waypoint.';
+  String get commonMoveTheMapTob0c48a5b =>
+      'Move the map to a place, then tap the map to set your first waypoint.';
 
   @override
-  String get commonNameDescriptionCategoryOr5d2460f9 => 'Name, description, category or tags';
+  String get commonNameDescriptionCategoryOr5d2460f9 =>
+      'Name, description, category or tags';
 
   @override
   String get commonNaturUndSperrungen058761a3 => 'Nature and closures';
@@ -1002,7 +1159,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonNextbc981983 => 'Next';
 
   @override
-  String get commonNiederschlagUndGrossraeumigerRegen09d9c44f => 'Precipitation and large-scale rain are sums of the previous hour (mm), new snow in cm, snow height in m. A rain rate or type of precipitation is not derived from it.';
+  String get commonNiederschlagUndGrossraeumigerRegen09d9c44f =>
+      'Precipitation and large-scale rain are sums of the previous hour (mm), new snow in cm, snow height in m. A rain rate or type of precipitation is not derived from it.';
 
   @override
   String get commonNiederschlagssummeHb61d9c9a => 'Precipitation sum (1 h)';
@@ -1011,10 +1169,12 @@ class FpvStringsEn extends FpvStrings {
   String get commonNo816c52fd => 'No';
 
   @override
-  String get commonNoBuildingOrCanopy5fb91054 => 'No building or canopy service is connected. Import known local footprints as circular AGL height observations. These are approximate site observations, not a complete surface model.';
+  String get commonNoBuildingOrCanopy5fb91054 =>
+      'No building or canopy service is connected. Import known local footprints as circular AGL height observations. These are approximate site observations, not a complete surface model.';
 
   @override
-  String get commonNoEquipmentProfilesYet41f7bf08 => 'No equipment profiles yet. Add separate configurations for radio control, video or telemetry.';
+  String get commonNoEquipmentProfilesYet41f7bf08 =>
+      'No equipment profiles yet. Add separate configurations for radio control, video or telemetry.';
 
   @override
   String get commonNone6eef6648 => 'None';
@@ -1026,19 +1186,24 @@ class FpvStringsEn extends FpvStrings {
   String get commonNotes70440046 => 'Notes';
 
   @override
-  String get commonNurNachManuellemStartca69930e => 'Only after manual start · limited query, no national downloads';
+  String get commonNurNachManuellemStartca69930e =>
+      'Only after manual start · limited query, no national downloads';
 
   @override
-  String get commonObservationNotForecastMissingb7760aa1 => 'Observation, not forecast. Missing pixels and missing dates must not be interpreted as dry weather.';
+  String get commonObservationNotForecastMissingb7760aa1 =>
+      'Observation, not forecast. Missing pixels and missing dates must not be interpreted as dry weather.';
 
   @override
-  String get commonOffizielleBakomStandorteStationstyp81519366 => 'Official BAKOM locations. Station type, performance class and technology are displayed only according to source. The coordinates indicate the first mast of a station. They are not obstacle geometry and do not measure FPV coverage.';
+  String get commonOffizielleBakomStandorteStationstyp81519366 =>
+      'Official BAKOM locations. Station type, performance class and technology are displayed only according to source. The coordinates indicate the first mast of a station. They are not obstacle geometry and do not measure FPV coverage.';
 
   @override
-  String get commonOfflineFlatMapShownaa2963ed => 'Offline: flat map shown. Terrain heights are unavailable.';
+  String get commonOfflineFlatMapShownaa2963ed =>
+      'Offline: flat map shown. Terrain heights are unavailable.';
 
   @override
-  String get commonOfflineKartenUndBackups5cb5d797 => 'Offline maps and backups';
+  String get commonOfflineKartenUndBackups5cb5d797 =>
+      'Offline maps and backups';
 
   @override
   String commonOfflinePaketGrobMibeae634d2(String arg0, String arg1) {
@@ -1046,55 +1211,68 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonOfflineUndPersoenlicheDaten7b8d1b0c => 'Offline and personal data';
+  String get commonOfflineUndPersoenlicheDaten7b8d1b0c =>
+      'Offline and personal data';
 
   @override
-  String get commonOnePairPerLine94168101 => 'One pair per line. Level flight only, without climb power. No extrapolation outside the curve.';
+  String get commonOnePairPerLine94168101 =>
+      'One pair per line. Level flight only, without climb power. No extrapolation outside the curve.';
 
   @override
-  String get commonOpenCurrentBazlMap31b230a4 => '1. Open current BAZL map, check every applicable overlapping zone and contact the competent authority when necessary.';
+  String get commonOpenCurrentBazlMap31b230a4 =>
+      '1. Open current BAZL map, check every applicable overlapping zone and contact the competent authority when necessary.';
 
   @override
-  String get commonOpenMeteoCcBy8eb16c41 => 'Open-Meteo · CC BY 4.0; free access for non-commercial use. Current model wind is updated every 15 minutes when active display or in flight. Forecasts use the next available hourly value. Sun time and wind time are independent. Wind vectors are interpolated between grid points and model heights (10, 80, 120, 180 m AGL). Outside known heights, the next layer is constantly continued. Outside of the loaded section or missing data, there is no wind influence. No additional artificial gusts and no calculation of building turbulences, thermals or small-scale terrain flow.';
+  String get commonOpenMeteoCcBy8eb16c41 =>
+      'Open-Meteo · CC BY 4.0; free access for non-commercial use. Current model wind is updated every 15 minutes when active display or in flight. Forecasts use the next available hourly value. Sun time and wind time are independent. Wind vectors are interpolated between grid points and model heights (10, 80, 120, 180 m AGL). Outside known heights, the next layer is constantly continued. Outside of the loaded section or missing data, there is no wind influence. No additional artificial gusts and no calculation of building turbulences, thermals or small-scale terrain flow.';
 
   @override
   String get commonOpenSettingsfd7108f8 => 'Open settings';
 
   @override
-  String get commonOptionalAdsbLolCommunity571b79fc => 'Optional adsb.lol community reception snapshot within 25 nautical miles (≈46 km). No automatic polling, history or extrapolation. No data is downloaded until requested. OpenSky is not used because application integration requires a written licence.';
+  String get commonOptionalAdsbLolCommunity571b79fc =>
+      'Optional adsb.lol community reception snapshot within 25 nautical miles (≈46 km). No automatic polling, history or extrapolation. No data is downloaded until requested. OpenSky is not used because application integration requires a written licence.';
 
   @override
-  String get commonOptionalCircularAglObservations3ad9fcc1 => 'Optional circular AGL observations, as in preflight analysis. Visible 3D buildings, forests, masts and cables are not automatically included.';
+  String get commonOptionalCircularAglObservations3ad9fcc1 =>
+      'Optional circular AGL observations, as in preflight analysis. Visible 3D buildings, forests, masts and cables are not automatically included.';
 
   @override
-  String get commonOptionalNearbyPointsFrom6d1c26fc => 'Optional nearby points from OpenStreetMap via Overpass. Each request is initiated manually, limited to 2 km and six categories. Missing results do not prove that a facility does not exist. Never use these results as an authoritative source of drinking-water safety or access.';
+  String get commonOptionalNearbyPointsFrom6d1c26fc =>
+      'Optional nearby points from OpenStreetMap via Overpass. Each request is initiated manually, limited to 2 km and six categories. Missing results do not prove that a facility does not exist. Never use these results as an authoritative source of drinking-water safety or access.';
 
   @override
-  String get commonOptionalStationspunkteKeineMasthoehen32868013 => 'Optional · Station points, no mast heights or signal cover';
+  String get commonOptionalStationspunkteKeineMasthoehen32868013 =>
+      'Optional · Station points, no mast heights or signal cover';
 
   @override
-  String get commonOptionalerInnenwiderstandJeZelle8ca0db6d => 'Optional internal resistance per cell (Ω; 0 = off)';
+  String get commonOptionalerInnenwiderstandJeZelle8ca0db6d =>
+      'Optional internal resistance per cell (Ω; 0 = off)';
 
   @override
   String get commonOrientierung74a0fc2b => 'Orientation';
 
   @override
-  String get commonOrtOderKoordinatenSuchen6904cb89 => 'Search for a place or coordinates';
+  String get commonOrtOderKoordinatenSuchen6904cb89 =>
+      'Search for a place or coordinates';
 
   @override
   String get commonOrtSuchen06144b10 => 'Search for a place';
 
   @override
-  String get commonOutdoorKartenUndMessstationen76975577 => 'Outdoor maps and measuring stations';
+  String get commonOutdoorKartenUndMessstationen76975577 =>
+      'Outdoor maps and measuring stations';
 
   @override
   String get commonPersoenlicheDatenf0cbba56 => 'Personal data';
 
   @override
-  String get commonPersoenlicheEintraegeBleibenLokal72d5b20b => 'Personal entries remain local. Map providers see requested map sections; activated labels also send only the required area. A confirmed route sends start/target to the routing service. Location/address searches are only transferred when sent. Location display is voluntary and works only in the foreground; no location history is created.';
+  String get commonPersoenlicheEintraegeBleibenLokal72d5b20b =>
+      'Personal entries remain local. Map providers see requested map sections; activated labels also send only the required area. A confirmed route sends start/target to the routing service. Location/address searches are only transferred when sent. Location display is voluntary and works only in the foreground; no location history is created.';
 
   @override
-  String get commonPfeileUndEinflussAuf9b831fb0 => 'Arrows and influence on flight physics can be switched independently. A fixed sun/moon time does not change the wind data. For another wind forecast explicitly choose the data source/time. Local gusts and terrain effects may differ from the model approach.';
+  String get commonPfeileUndEinflussAuf9b831fb0 =>
+      'Arrows and influence on flight physics can be switched independently. A fixed sun/moon time does not change the wind data. For another wind forecast explicitly choose the data source/time. Local gusts and terrain effects may differ from the model approach.';
 
   @override
   String get commonPhotosc8b2e864 => 'Photos';
@@ -1103,7 +1281,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonPitchMaximalScbf3d02c => 'Maximum pitch rate (°/s)';
 
   @override
-  String get commonPlanningChecksOnlyNo5a915c9e => 'Planning checks only. No flight authorisation or guarantee of terrain, obstacle or airspace clearance.';
+  String get commonPlanningChecksOnlyNo5a915c9e =>
+      'Planning checks only. No flight authorisation or guarantee of terrain, obstacle or airspace clearance.';
 
   @override
   String get commonPlanungshilfen4c6529d9 => 'Planning aids';
@@ -1112,7 +1291,11 @@ class FpvStringsEn extends FpvStrings {
   String get commonPlaygrounds2472110c => 'Playgrounds';
 
   @override
-  String commonPotentialObstructionSurfaceMf0e561ae(String arg0, String arg1, String arg2) {
+  String commonPotentialObstructionSurfaceMf0e561ae(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Potential obstruction: $arg0, $arg1 · surface $arg2 m WGS84 ellipsoid';
   }
 
@@ -1123,7 +1306,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonPreparationa8bc3820 => 'Preparation';
 
   @override
-  String get commonProfileUndAuswahlSindd905de42 => 'Profiles and selection are part of personal backups. Individual profiles can be exported as versioned .fpvprofile file. The import shows a preview and adds an inactive profile without overwriting existing profiles. Up to 32 profiles and files up to 128 KiB are supported.';
+  String get commonProfileUndAuswahlSindd905de42 =>
+      'Profiles and selection are part of personal backups. Individual profiles can be exported as versioned .fpvprofile file. The import shows a preview and adds an inactive profile without overwriting existing profiles. Up to 32 profiles and files up to 128 KiB are supported.';
 
   @override
   String get commonPropellerCount0e5ac786 => 'Propeller count';
@@ -1143,7 +1327,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonQuelleBundesamtFuerEnergiea8a665a6 => 'Source: Federal Office of Energy (SFOE), sharedmobility.ch – locations and availability of shared mobility offers. Data may be delayed or incomplete. No booking or reservation.';
+  String get commonQuelleBundesamtFuerEnergiea8a665a6 =>
+      'Source: Federal Office of Energy (SFOE), sharedmobility.ch – locations and availability of shared mobility offers. Data may be delayed or incomplete. No booking or reservation.';
 
   @override
   String get commonRadiob11bf19e => 'Radio';
@@ -1155,13 +1340,15 @@ class FpvStringsEn extends FpvStrings {
   String get commonReceiverAntenna09c32a42 => 'Receiver & antenna';
 
   @override
-  String get commonReceiverAntennaCharacteristics8fa01aa6 => 'Receiver antenna characteristics';
+  String get commonReceiverAntennaCharacteristics8fa01aa6 =>
+      'Receiver antenna characteristics';
 
   @override
   String get commonReceiverAntennaGain1e5045a8 => 'Receiver antenna gain';
 
   @override
-  String get commonReceiverCableConnectorLossa4943703 => 'Receiver cable / connector loss';
+  String get commonReceiverCableConnectorLossa4943703 =>
+      'Receiver cable / connector loss';
 
   @override
   String get commonReceiverModel33350928 => 'Receiver model';
@@ -1173,7 +1360,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonReceiverSensitivity1118dfab => 'Receiver sensitivity';
 
   @override
-  String get commonReceiverSpecificationsOperatingMode752249f6 => 'Receiver specifications / operating mode';
+  String get commonReceiverSpecificationsOperatingMode752249f6 =>
+      'Receiver specifications / operating mode';
 
   @override
   String commonRecordedTrajectoryNorthUp84f04fe5(String arg0) {
@@ -1181,7 +1369,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonRedMapSegmentsIndicate9cf68571 => 'Red map segments indicate sampled terrain clearance, battery reserve, or findings from the current route checks. Open Checks for the reason; a horizontal zone match does not establish legal applicability.';
+  String get commonRedMapSegmentsIndicate9cf68571 =>
+      'Red map segments indicate sampled terrain clearance, battery reserve, or findings from the current route checks. Open Checks for the reason; a horizontal zone match does not establish legal applicability.';
 
   @override
   String get commonReferenceVoltage24d76e09 => 'Reference voltage';
@@ -1193,7 +1382,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonRegenGrossraeumigH0f1e72be => 'Rain · Large (1 h)';
 
   @override
-  String get commonRegionaleIndikatorenUndSatellitengestuetzte10059e46 => 'Regional indicators and satellite-based models, no measurement of local soil moisture. Neither fire bans nor water withdrawal restrictions are derived from these maps. Lack of tiles are no warning.';
+  String get commonRegionaleIndikatorenUndSatellitengestuetzte10059e46 =>
+      'Regional indicators and satellite-based models, no measurement of local soil moisture. Neither fire bans nor water withdrawal restrictions are derived from these maps. Lack of tiles are no warning.';
 
   @override
   String get commonReliefbe53bb74 => 'Relief';
@@ -1208,19 +1398,22 @@ class FpvStringsEn extends FpvStrings {
   String get commonRemovee963907d => 'Remove';
 
   @override
-  String get commonRequestsAppearInProviderc028be67 => 'Requests appear in provider logs. No spot names, notes or account data are sent.';
+  String get commonRequestsAppearInProviderc028be67 =>
+      'Requests appear in provider logs. No spot names, notes or account data are sent.';
 
   @override
   String get commonReset44c57abd => 'Reset';
 
   @override
-  String get commonResultsExpireAfterSecondsfc4e5dd8 => 'Results expire after 5 seconds. Flight movement, pauses, respawns and unavailable terrain can make a result unknown. Terrain publication time is not supplied by this sampling interface. Radio propagation, interference, antenna patterns and material attenuation are not modelled.';
+  String get commonResultsExpireAfterSecondsfc4e5dd8 =>
+      'Results expire after 5 seconds. Flight movement, pauses, respawns and unavailable terrain can make a result unknown. Terrain publication time is not supplied by this sampling interface. Radio propagation, interference, antenna patterns and material attenuation are not modelled.';
 
   @override
   String get commonRetired37d1213e => 'Retired';
 
   @override
-  String get commonRetraceThePlannedPathec9e751c => 'Retrace the planned path, with reverse-direction wind. No return leg is added at takeoff.';
+  String get commonRetraceThePlannedPathec9e751c =>
+      'Retrace the planned path, with reverse-direction wind. No return leg is added at takeoff.';
 
   @override
   String commonRetrievedc0a8bd29(String arg0) {
@@ -1231,34 +1424,41 @@ class FpvStringsEn extends FpvStrings {
   String get commonRetry9f5cd8a2 => 'Retry';
 
   @override
-  String get commonReturnToTakeoffIs90ab579c => 'Return to takeoff is included by retracing the planned path, with wind recalculated in reverse.';
+  String get commonReturnToTakeoffIs90ab579c =>
+      'Return to takeoff is included by retracing the planned path, with wind recalculated in reverse.';
 
   @override
-  String get commonReviewTheSavedRoute73d944db => 'Review the saved route before real flight. Sampled motion, terrain and timing are simulated; drone and battery assignments can be added in the route editor.';
+  String get commonReviewTheSavedRoute73d944db =>
+      'Review the saved route before real flight. Sampled motion, terrain and timing are simulated; drone and battery assignments can be added in the route editor.';
 
   @override
   String get commonRollMaximalS70a32bd1 => 'Maximum roll rate (°/s)';
 
   @override
-  String get commonRollPitchGasUndf22bbf00 => 'Roll, pitch, gas and yaw require four different USB channels. Assignment and direction depend on remote control and operating system. Switches do not trigger reset or exit.';
+  String get commonRollPitchGasUndf22bbf00 =>
+      'Roll, pitch, gas and yaw require four different USB channels. Assignment and direction depend on remote control and operating system. Switches do not trigger reset or exit.';
 
   @override
   String get commonRouteName4421bcfb => 'Route name';
 
   @override
-  String get commonRoutenUndAnsagenSind26c916e8 => 'Routes and announcements are orientation aids. Road rules and the real situation proceed. The compass first aligns to the north; again tapping returns to the oblique tracking view. Inaccurate GPS signals limit direction and recalculation.';
+  String get commonRoutenUndAnsagenSind26c916e8 =>
+      'Routes and announcements are orientation aids. Road rules and the real situation proceed. The compass first aligns to the north; again tapping returns to the oblique tracking view. Inaccurate GPS signals limit direction and recalculation.';
 
   @override
-  String get commonRoutesTrafficAircraft309ea855 => 'Routes, traffic & aircraft';
+  String get commonRoutesTrafficAircraft309ea855 =>
+      'Routes, traffic & aircraft';
 
   @override
-  String get commonSampledModelPointsArounda07ce918 => '49 sampled model points around the selected spot. Display spacing does NOT indicate actual meteorological model accuracy; no spatial interpolation. This is NOT a MeteoSwiss layer, even if MeteoSwiss is selected above.';
+  String get commonSampledModelPointsArounda07ce918 =>
+      '49 sampled model points around the selected spot. Display spacing does NOT indicate actual meteorological model accuracy; no spatial interpolation. This is NOT a MeteoSwiss layer, even if MeteoSwiss is selected above.';
 
   @override
   String get commonSaveKeyf5216b3a => 'Save key';
 
   @override
-  String get commonSaveSpotsImagesEquipmentdd4221ef => 'Save spots, images, equipment, routes, checklists, telemetry and planning preferences in one local file (up to 64 MiB). Public map/OSINT caches and API keys are excluded.';
+  String get commonSaveSpotsImagesEquipmentdd4221ef =>
+      'Save spots, images, equipment, routes, checklists, telemetry and planning preferences in one local file (up to 64 MiB). Public map/OSINT caches and API keys are excluded.';
 
   @override
   String get commonSavedPlaces364519ea => 'Saved places';
@@ -1290,7 +1490,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonSchneeschuhrouten232e5840 => 'Snowshoe routes';
 
   @override
-  String get commonSchubkurveLinearQuadratischa35ca8b8 => 'Thrust curve (0 linear, 1 quadratic)';
+  String get commonSchubkurveLinearQuadratischa35ca8b8 =>
+      'Thrust curve (0 linear, 1 quadratic)';
 
   @override
   String commonSelectedGlobeLocation8a849707(String arg0, String arg1) {
@@ -1298,13 +1499,15 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonSendSelectedCenterRadiusdd0ed3a0 => 'Send selected center, radius and categories to the public Overpass API.';
+  String get commonSendSelectedCenterRadiusdd0ed3a0 =>
+      'Send selected center, radius and categories to the public Overpass API.';
 
   @override
   String get commonSettingsc7f73bb5 => 'Settings';
 
   @override
-  String get commonSharedMobilityBfeSharedmobility7d5c9e61 => 'Shared Mobility (SFOE / sharedmobility.ch). Pointed REST query, without automatic location monitoring or reservation.';
+  String get commonSharedMobilityBfeSharedmobility7d5c9e61 =>
+      'Shared Mobility (SFOE / sharedmobility.ch). Pointed REST query, without automatic location monitoring or reservation.';
 
   @override
   String get commonSichernUndTeilen9769e149 => 'Secure and share';
@@ -1313,34 +1516,41 @@ class FpvStringsEn extends FpvStrings {
   String get commonSichtfeldd835ebc7 => 'Field of view';
 
   @override
-  String get commonSimModellwertKeineEchte2ec26181 => 'SIM: model estimate, not real battery telemetry.';
+  String get commonSimModellwertKeineEchte2ec26181 =>
+      'SIM: model estimate, not real battery telemetry.';
 
   @override
   String get commonSimulierterAkkuHud043eb4df => 'Simulated battery (HUD)';
 
   @override
-  String get commonSituationsmeldungenUndMessstellenSinde2636ae0 => 'Situation messages and measuring points are different sources with their own tokens. TMC codes require the appropriate official location table. Unlocated, expired or incomplete messages must not be considered as a free distance. Measuring speeds are punctual observations, not a comprehensive live-stow map.';
+  String get commonSituationsmeldungenUndMessstellenSinde2636ae0 =>
+      'Situation messages and measuring points are different sources with their own tokens. TMC codes require the appropriate official location table. Unlocated, expired or incomplete messages must not be considered as a free distance. Measuring speeds are punctual observations, not a comprehensive live-stow map.';
 
   @override
-  String get commonSomeTerrainTilesAre771ea391 => 'Some terrain tiles are unavailable. Loaded 3D terrain remains visible; heights may be missing in affected areas.';
+  String get commonSomeTerrainTilesAre771ea391 =>
+      'Some terrain tiles are unavailable. Loaded 3D terrain remains visible; heights may be missing in affected areas.';
 
   @override
   String get commonSource6da13add => 'Source';
 
   @override
-  String get commonSourceMeteoswissFsdiStac0fd2fd76 => 'Source: MeteoSwiss · FSDI STAC · Swiss pollen monitoring network. Coverage is limited to published stations. Data are observations, not medical advice.';
+  String get commonSourceMeteoswissFsdiStac0fd2fd76 =>
+      'Source: MeteoSwiss · FSDI STAC · Swiss pollen monitoring network. Coverage is limited to published stations. Data are observations, not medical advice.';
 
   @override
   String get commonSourceNotSpecifieda922455d => 'Source not specified';
 
   @override
-  String get commonSourceSnapshotIsDelayed341226cb => 'Source snapshot is delayed, its publication time is unknown, or the source/device clocks disagree. Retrieval/import time does not make old positions current.';
+  String get commonSourceSnapshotIsDelayed341226cb =>
+      'Source snapshot is delayed, its publication time is unknown, or the source/device clocks disagree. Retrieval/import time does not make old positions current.';
 
   @override
-  String get commonSourceSwisstopoTerrainValues0aaf6e16 => 'Source: swisstopo terrain. Values use a digital terrain model, not measured aircraft height or verified obstacle clearance.';
+  String get commonSourceSwisstopoTerrainValues0aaf6e16 =>
+      'Source: swisstopo terrain. Values use a digital terrain model, not measured aircraft height or verified obstacle clearance.';
 
   @override
-  String get commonSpecificationSourceMeasurementContextf57759cc => 'Specification source / measurement context';
+  String get commonSpecificationSourceMeasurementContextf57759cc =>
+      'Specification source / measurement context';
 
   @override
   String get commonSpeichern70b73bbc => 'Save';
@@ -1349,13 +1559,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonSperrung6e842243 => 'Blocking';
 
   @override
-  String get commonSperrungenUndUmleitungenMountainbike12e5ddcf => 'Blocks and redirections · Mountain bike';
+  String get commonSperrungenUndUmleitungenMountainbike12e5ddcf =>
+      'Blocks and redirections · Mountain bike';
 
   @override
-  String get commonSperrungenUndUmleitungenVelo88b39c0a => 'Locks and redirections · Velo';
+  String get commonSperrungenUndUmleitungenVelo88b39c0a =>
+      'Locks and redirections · Velo';
 
   @override
-  String get commonSperrungenUndUmleitungenWanderne50fe2ab => 'Blocks and redirections · Hiking';
+  String get commonSperrungenUndUmleitungenWanderne50fe2ab =>
+      'Blocks and redirections · Hiking';
 
   @override
   String commonSpotPositiond64f0e9b(String arg0, String arg1) {
@@ -1368,27 +1581,37 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonStartZielUndReisezeit1a5914f9 => 'Send start, destination and travel time for query to opentransportdata.swiss.';
+  String get commonStartZielUndReisezeit1a5914f9 =>
+      'Send start, destination and travel time for query to opentransportdata.swiss.';
 
   @override
   String get commonStartenUndAnpassen92258e7a => 'Start and Customize';
 
   @override
-  String get commonStarthoeheUeberGrundMc947203e => 'Starting height above ground (m)';
+  String get commonStarthoeheUeberGrundMc947203e =>
+      'Starting height above ground (m)';
 
   @override
-  String get commonStartladungSchaetzung865c309f => 'Starting charge (%) · Estimate';
+  String get commonStartladungSchaetzung865c309f =>
+      'Starting charge (%) · Estimate';
 
   @override
-  String commonStation5a5e3cd7(String arg0, String arg1, String arg2, String arg3) {
+  String commonStation5a5e3cd7(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return 'Station $arg0$arg1 · $arg2, $arg3';
   }
 
   @override
-  String get commonStauStockenderVerkehr5b47c80a => 'Traffic jams / stagnant traffic';
+  String get commonStauStockenderVerkehr5b47c80a =>
+      'Traffic jams / stagnant traffic';
 
   @override
-  String get commonSteigenSinkenMaximalM011fe6b0 => 'Maximum climb / descent rate (m/s)';
+  String get commonSteigenSinkenMaximalM011fe6b0 =>
+      'Maximum climb / descent rate (m/s)';
 
   @override
   String get commonSteuerungUndSimulation3a676b6f => 'Control and simulation';
@@ -1400,16 +1623,19 @@ class FpvStringsEn extends FpvStrings {
   String get commonStopRecordingee0d9dc8 => 'Stop recording';
 
   @override
-  String get commonStrasseOrtOderMeldung26ebddfb => 'Find a street, place or message';
+  String get commonStrasseOrtOderMeldung26ebddfb =>
+      'Find a street, place or message';
 
   @override
   String get commonStrassenUndWegea615580e => 'Roads and paths';
 
   @override
-  String get commonSwisstopoTerrainViaCesium6cb5e495 => 'swisstopo terrain via Cesium, WGS84 ellipsoidal heights. The straight ECEF line accounts for Earth curvature. Targets are at most 100 m apart and each radio path is sampled at intervals of at most 25 m. Imported surface observations add their specified height within their radius. Targets beyond 50 km or with unknown altitude are marked unknown. The map shows the group of up to 128 paths around the selected result. Recalculate after route, pilot or terrain changes.';
+  String get commonSwisstopoTerrainViaCesium6cb5e495 =>
+      'swisstopo terrain via Cesium, WGS84 ellipsoidal heights. The straight ECEF line accounts for Earth curvature. Targets are at most 100 m apart and each radio path is sampled at intervals of at most 25 m. Imported surface observations add their specified height within their radius. Targets beyond 50 km or with unknown altitude are marked unknown. The map shows the group of up to 128 paths around the selected result. Recalculate after route, pilot or terrain changes.';
 
   @override
-  String get commonSynthetischesModellPortaleUnd61794358 => 'Synthetic model · Portals and dimensions estimated. Simulation only, no real clearance.';
+  String get commonSynthetischesModellPortaleUnd61794358 =>
+      'Synthetic model · Portals and dimensions estimated. Simulation only, no real clearance.';
 
   @override
   String get commonTakeoffWeightc5470a62 => 'Takeoff weight';
@@ -1418,7 +1644,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonTastaturUndFunke92dc0407 => 'Keyboard and radio';
 
   @override
-  String get commonTerrainChecksSampleAt803435c1 => 'Terrain checks sample at intervals up to 50 m. Terrain between samples, nearest-surface legal height, zone height limits, activation times and exemptions are not automatically verified.';
+  String get commonTerrainChecksSampleAt803435c1 =>
+      'Terrain checks sample at intervals up to 50 m. Terrain between samples, nearest-surface legal height, zone height limits, activation times and exemptions are not automatically verified.';
 
   @override
   String get commonTerrainInformation6e2466e7 => 'Terrain information';
@@ -1437,52 +1664,65 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get commonTerrainSamplesDoNote2bd895f => 'Terrain samples do not prove continuous clearance. Small features between samples, elevation-model errors, cables, trees and other unknown obstacles can be missed. Verify the route on site and with current official information.';
+  String get commonTerrainSamplesDoNote2bd895f =>
+      'Terrain samples do not prove continuous clearance. Small features between samples, elevation-model errors, cables, trees and other unknown obstacles can be missed. Verify the route on site and with current official information.';
 
   @override
-  String get commonTerrainUsesWgsEllipsoid7e8c1f46 => 'Terrain uses WGS84 ellipsoid heights. Other absolute references are preserved, but cannot yet be converted for the 3D view or clearance calculation. A * marker shows a 30 m AGL preview only.';
+  String get commonTerrainUsesWgsEllipsoid7e8c1f46 =>
+      'Terrain uses WGS84 ellipsoid heights. Other absolute references are preserved, but cannot yet be converted for the 3D view or clearance calculation. A * marker shows a 30 m AGL preview only.';
 
   @override
-  String get commonTheAstraApiRejectsdfbcd277 => 'The ASTRA API rejects direct browser requests (CORS), before a token can be sent. Use Android for direct refresh, or import a DATEX XML snapshot downloaded with your own registered access. No public proxy is used.';
+  String get commonTheAstraApiRejectsdfbcd277 =>
+      'The ASTRA API rejects direct browser requests (CORS), before a token can be sent. Use Android for direct refresh, or import a DATEX XML snapshot downloaded with your own registered access. No public proxy is used.';
 
   @override
-  String get commonTheDefaultMAgld0e44124 => 'The default 120 m AGL ceiling is a Swiss open-category planning reference. A configured value does not establish the applicable law, an exemption or authorisation. Vertical AGL samples do not evaluate distance to the nearest terrain surface on steep slopes.';
+  String get commonTheDefaultMAgld0e44124 =>
+      'The default 120 m AGL ceiling is a Swiss open-category planning reference. A configured value does not establish the applicable law, an exemption or authorisation. Vertical AGL samples do not evaluate distance to the nearest terrain surface on steep slopes.';
 
   @override
-  String get commonTheseArePersonalLimits77b30a8a => 'These are personal limits, not manufacturer-approved wind tolerances.';
+  String get commonTheseArePersonalLimits77b30a8a =>
+      'These are personal limits, not manufacturer-approved wind tolerances.';
 
   @override
-  String get commonTheseValuesDescribeAa43d2a95 => 'These values describe a simplified planning model. They do not account for gusts, manoeuvres, battery sag, temperature, battery ageing or unknown obstacles.';
+  String get commonTheseValuesDescribeAa43d2a95 =>
+      'These values describe a simplified planning model. They do not account for gusts, manoeuvres, battery sag, temperature, battery ageing or unknown obstacles.';
 
   @override
-  String get commonThisReplacesYourCurrentf961d89e => 'This replaces your current spots, equipment, routes, images, checklists, telemetry and backed-up preferences. Restored map preferences can reconnect enabled layers. API keys and downloaded maps/data remain on this device. Create a backup of your current data first.';
+  String get commonThisReplacesYourCurrentf961d89e =>
+      'This replaces your current spots, equipment, routes, images, checklists, telemetry and backed-up preferences. Restored map preferences can reconnect enabled layers. API keys and downloaded maps/data remain on this device. Create a backup of your current data first.';
 
   @override
-  String get commonTmcBeschreibtVorAllem56166f9f => 'TMC describes main roads above all. Unknown codes, version conflicts and non-clear sections remain without influence on the route recommendation.';
+  String get commonTmcBeschreibtVorAllem56166f9f =>
+      'TMC describes main roads above all. Unknown codes, version conflicts and non-clear sections remain without influence on the route recommendation.';
 
   @override
   String get commonToilets610d13f5 => 'Toilets';
 
   @override
-  String get commonTokenVerwendenNichtToken28179d00 => 'Use tokens, not token hash.';
+  String get commonTokenVerwendenNichtToken28179d00 =>
+      'Use tokens, not token hash.';
 
   @override
   String get commonTouchSteuerungAusblenden26a72091 => 'Hide touch controls';
 
   @override
-  String get commonTransmitterAntennaCharacteristics19b4fc52 => 'Transmitter antenna characteristics';
+  String get commonTransmitterAntennaCharacteristics19b4fc52 =>
+      'Transmitter antenna characteristics';
 
   @override
   String get commonTransmitterAntennaGain38da48c0 => 'Transmitter antenna gain';
 
   @override
-  String get commonTransmitterCableConnectorLoss9df9b0dd => 'Transmitter cable / connector loss';
+  String get commonTransmitterCableConnectorLoss9df9b0dd =>
+      'Transmitter cable / connector loss';
 
   @override
-  String get commonTransmitterPolarization34dcaed8 => 'Transmitter polarization';
+  String get commonTransmitterPolarization34dcaed8 =>
+      'Transmitter polarization';
 
   @override
-  String get commonTunnelStammenAusDema4a6630f => 'Tunnels come from the prepared Swiss offline index. If this is missing, the online replacement search sends the map section to the data source. Cross-section, portals and heights are not measured. Only simulation, no real flight clearance.';
+  String get commonTunnelStammenAusDema4a6630f =>
+      'Tunnels come from the prepared Swiss offline index. If this is missing, the online replacement search sends the map section to the data source. Cross-section, portals and heights are not measured. Only simulation, no real flight clearance.';
 
   @override
   String get commonType3deb7456 => 'Type';
@@ -1491,10 +1731,12 @@ class FpvStringsEn extends FpvStrings {
   String get commonUasZonen81937e88 => 'UAS zones';
 
   @override
-  String get commonUberProfilWaehlenOdera22070c5 => 'Use \"Select profile\" or \"Settings → Activity profiles\" to select a template, create an empty profile or skip the selection. Templates can be edited, duplicated and deleted. Preferred tools are in the menu first; map actions follow your quick actions. \"All tools\" opens the full functionality at any time. Flight routes and equipment retain their meaning. You select foot or bike mode in the ground routes area; an activity profile does not automatically change routing mode.';
+  String get commonUberProfilWaehlenOdera22070c5 =>
+      'Use \"Select profile\" or \"Settings → Activity profiles\" to select a template, create an empty profile or skip the selection. Templates can be edited, duplicated and deleted. Preferred tools are in the menu first; map actions follow your quick actions. \"All tools\" opens the full functionality at any time. Flight routes and equipment retain their meaning. You select foot or bike mode in the ground routes area; an activity profile does not automatically change routing mode.';
 
   @override
-  String get commonUnableToLoadDronecc1e0297 => 'Unable to load drone profiles.';
+  String get commonUnableToLoadDronecc1e0297 =>
+      'Unable to load drone profiles.';
 
   @override
   String get commonUnavailable2c9c1f79 => 'Unavailable';
@@ -1509,13 +1751,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonUnknownbc7819b3 => 'Unknown';
 
   @override
-  String get commonUnprotectedBackupsContainReadableec1db6d0 => 'Unprotected backups contain readable personal data, including coordinates, notes and images.';
+  String get commonUnprotectedBackupsContainReadableec1db6d0 =>
+      'Unprotected backups contain readable personal data, including coordinates, notes and images.';
 
   @override
-  String get commonUnterEinstellungenNavigationOder48dcba83 => 'Under Settings → Navigation or Map Display → 3D Environment, buildings and vegetation can be set to Like Map, Off or On. The normal map and aviation obstacles retain their own settings. Missing streaming data does not interrupt the navigation. The smoothed display stops at the last GPS point; speed and route guidance use the original measured values.';
+  String get commonUnterEinstellungenNavigationOder48dcba83 =>
+      'Under Settings → Navigation or Map Display → 3D Environment, buildings and vegetation can be set to Like Map, Off or On. The normal map and aviation obstacles retain their own settings. Missing streaming data does not interrupt the navigation. The smoothed display stops at the last GPS point; speed and route guidance use the original measured values.';
 
   @override
-  String get commonUseTheTokenFor892c903f => 'Use the Token for Road traffic - traffic situations, not Token Hash or OJP.';
+  String get commonUseTheTokenFor892c903f =>
+      'Use the Token for Road traffic - traffic situations, not Token Hash or OJP.';
 
   @override
   String get commonVeloba303bca => 'Bicycle';
@@ -1530,7 +1775,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonVeroeffentlichteHindernissedcee0df6 => 'Obstacles published';
 
   @override
-  String get commonVeroeffentlichungszeitTtlNichtBelegtd74df01f => 'Release time/TTL not used. Reported states are displayed, current availability remains unknown.';
+  String get commonVeroeffentlichungszeitTtlNichtBelegtd74df01f =>
+      'Release time/TTL not used. Reported states are displayed, current availability remains unknown.';
 
   @override
   String get commonVerwerfen24cc57bc => 'Discard';
@@ -1542,13 +1788,16 @@ class FpvStringsEn extends FpvStrings {
   String get commonVorDemStartce7119a6 => 'Before start';
 
   @override
-  String get commonVorbereiteteKartenUndGelaende4e8adf4f => 'Prepared maps and terrain do not replace live information. UAS, obstacle and SLF snapshots retain their source data and validity. WMS, location/road labels, streaming 3D and live traffic/weather are not included as complete offline levels. Missing labels do not lead to a secret online call in Cache mode.';
+  String get commonVorbereiteteKartenUndGelaende4e8adf4f =>
+      'Prepared maps and terrain do not replace live information. UAS, obstacle and SLF snapshots retain their source data and validity. WMS, location/road labels, streaming 3D and live traffic/weather are not included as complete offline levels. Missing labels do not lead to a secret online call in Cache mode.';
 
   @override
-  String get commonWaehrendDieNavigationGeoeffnet32560395 => 'While the navigation is open, your location is used continuously. In case of route deviations, location and destination are sent to FOSSGIS for recalculation. In the background, the navigation pauses.';
+  String get commonWaehrendDieNavigationGeoeffnet32560395 =>
+      'While the navigation is open, your location is used continuously. In case of route deviations, location and destination are sent to FOSSGIS for recalculation. In the background, the navigation pauses.';
 
   @override
-  String get commonWanderVeloMountainbikeUnd0dc3c854 => 'Hiking, cycling, mountain biking and winter routes are published networks. Legends explain the respective categories; without corresponding source data no difficulty is calculated. These online map areas are separated from your stored ground and flight routes. Map status, opening and current conditions must be independently checked.';
+  String get commonWanderVeloMountainbikeUnd0dc3c854 =>
+      'Hiking, cycling, mountain biking and winter routes are published networks. Legends explain the respective categories; without corresponding source data no difficulty is calculated. These online map areas are separated from your stored ground and flight routes. Map status, opening and current conditions must be independently checked.';
 
   @override
   String get commonWanderwege93acd7ea => 'Hiking trails';
@@ -1557,16 +1806,19 @@ class FpvStringsEn extends FpvStrings {
   String get commonWarnings1430f976 => 'Warnings';
 
   @override
-  String get commonWarnungZellspannungV6655c81c => 'Low voltage warning (V/cell)';
+  String get commonWarnungZellspannungV6655c81c =>
+      'Low voltage warning (V/cell)';
 
   @override
   String get commonWasFehltb7799bca => 'Was fehlt';
 
   @override
-  String get commonWeatherForecastsArePlanning5820a8ab => 'Weather forecasts are planning aids, not real-time flight safety or legal authorisation.';
+  String get commonWeatherForecastsArePlanning5820a8ab =>
+      'Weather forecasts are planning aids, not real-time flight safety or legal authorisation.';
 
   @override
-  String get commonWegenetzeNaturUndSperrungen0e7d404e => 'Road networks, nature and barriers';
+  String get commonWegenetzeNaturUndSperrungen0e7d404e =>
+      'Road networks, nature and barriers';
 
   @override
   String get commonWeiterBearbeitencc234070 => 'Continue to Edit';
@@ -1578,31 +1830,37 @@ class FpvStringsEn extends FpvStrings {
   String get commonWetterUndDWindd3dd8c5c => 'Weather and 3D wind';
 
   @override
-  String get commonWetterUndGewaessermessstationendac59859 => 'Weather and water measuring stations';
+  String get commonWetterUndGewaessermessstationendac59859 =>
+      'Weather and water measuring stations';
 
   @override
   String get commonWetterrasterb939701a => 'Weather raster';
 
   @override
-  String get commonWgsBreiteLaengeIna66287c0 => 'WGS84: Width, length in decimal degrees, e.g. 46.7, 8.4. LV95: East / North, e.g. 2600000 / 1200000. The local LV95 conversion is an approximation for orientation, not a measurement. A location or address search requires a connection.';
+  String get commonWgsBreiteLaengeIna66287c0 =>
+      'WGS84: Width, length in decimal degrees, e.g. 46.7, 8.4. LV95: East / North, e.g. 2600000 / 1200000. The local LV95 conversion is an approximation for orientation, not a measurement. A location or address search requires a connection.';
 
   @override
-  String get commonWgsEllipsoidSchweizerLnc6e2dc07 => 'WGS84-Ellipsoid, Swiss LN02 and altitude over terrain (AGL) are different references. AGL refers to the terrain at the respective point, the starting height to the starting point. Unknown sources remain unknown. A flat replacement globe does not provide a measured terrain height.';
+  String get commonWgsEllipsoidSchweizerLnc6e2dc07 =>
+      'WGS84-Ellipsoid, Swiss LN02 and altitude over terrain (AGL) are different references. AGL refers to the terrain at the respective point, the starting height to the starting point. Unknown sources remain unknown. A flat replacement globe does not provide a measured terrain height.';
 
   @override
-  String get commonWiderstandBeiHoechsttempoM510bfda4 => 'Drag at maximum speed (m/s²)';
+  String get commonWiderstandBeiHoechsttempoM510bfda4 =>
+      'Drag at maximum speed (m/s²)';
 
   @override
   String get commonWildruhezonen6d338347 => 'Wild resting areas';
 
   @override
-  String get commonWildruhezonenKoennenRechtsverbindlichOder5ba8618e => 'Wild resting zones can be legally binding or recommended. Protection periods, local regulations and permissible paths are listed in the official details. The spatial detail call is a limited extract; missing cantonal information or missing results do not confirm accessibility. Blocks and redirections have their own validity information. A protected area is not a standard air law classification.';
+  String get commonWildruhezonenKoennenRechtsverbindlichOder5ba8618e =>
+      'Wild resting zones can be legally binding or recommended. Protection periods, local regulations and permissible paths are listed in the official details. The spatial detail call is a limited extract; missing cantonal information or missing results do not confirm accessibility. Blocks and redirections have their own validity information. A protected area is not a standard air law classification.';
 
   @override
   String get commonWindFunk4ce9bd21 => 'Wind & radio';
 
   @override
-  String get commonWindLegendMS1b571bdc => 'Wind legend (m/s): green <3, yellow 3–7, orange 7–12, red ≥12.';
+  String get commonWindLegendMS1b571bdc =>
+      'Wind legend (m/s): green <3, yellow 3–7, orange 7–12, red ≥12.';
 
   @override
   String get commonWinterwanderwege815871de => 'Winter hiking trails';
@@ -1638,7 +1896,8 @@ class FpvStringsEn extends FpvStrings {
   String get commonZustaende1b49baf7 => 'Conditions';
 
   @override
-  String get datamanagementAForgottenPasswordCannot76d00a6a => 'A forgotten password cannot be recovered.';
+  String get datamanagementAForgottenPasswordCannot76d00a6a =>
+      'A forgotten password cannot be recovered.';
 
   @override
   String datamanagementBackupFrome163c3fa(String arg0) {
@@ -1652,19 +1911,22 @@ class FpvStringsEn extends FpvStrings {
   String get datamanagementCreateBackup60e77f3b => 'Create backup';
 
   @override
-  String get datamanagementOfflinePersonalDatae0f55e89 => 'Offline & personal data';
+  String get datamanagementOfflinePersonalDatae0f55e89 =>
+      'Offline & personal data';
 
   @override
   String get datamanagementPassword8be3c943 => 'Password';
 
   @override
-  String get datamanagementPasswordAtLeastCharacters518d1ae0 => 'Password (at least 12 characters)';
+  String get datamanagementPasswordAtLeastCharacters518d1ae0 =>
+      'Password (at least 12 characters)';
 
   @override
   String get datamanagementPortableBackups13832bb9 => 'Portable backups';
 
   @override
-  String get datamanagementProtectBackupWithAf8add733 => 'Protect backup with a password';
+  String get datamanagementProtectBackupWithAf8add733 =>
+      'Protect backup with a password';
 
   @override
   String get datamanagementRepeatPassword366c2415 => 'Repeat password';
@@ -1673,13 +1935,15 @@ class FpvStringsEn extends FpvStrings {
   String get datamanagementReplaceAndRestoreee68c046 => 'Replace and restore';
 
   @override
-  String get datamanagementReplacePersonalData946d9c54 => 'Replace personal data?';
+  String get datamanagementReplacePersonalData946d9c54 =>
+      'Replace personal data?';
 
   @override
   String get datamanagementRestoreBackupa65eaa88 => 'Restore backup';
 
   @override
-  String get datamanagementTheMapCachePreference010bed10 => 'The map cache preference could not be saved.';
+  String get datamanagementTheMapCachePreference010bed10 =>
+      'The map cache preference could not be saved.';
 
   @override
   String get dronesAddDroneProfile9af5c042 => 'Add drone profile';
@@ -1706,10 +1970,12 @@ class FpvStringsEn extends FpvStrings {
   String get dronesEditProfile15141eab => 'Edit profile';
 
   @override
-  String get dronesNoDroneProfilesSavedca393a7c => 'No drone profiles saved yet. Add a profile to record your equipment.';
+  String get dronesNoDroneProfilesSavedca393a7c =>
+      'No drone profiles saved yet. Add a profile to record your equipment.';
 
   @override
-  String get dronesNoNumericParametersRecorded530d76ed => 'No numeric parameters recorded.';
+  String get dronesNoNumericParametersRecorded530d76ed =>
+      'No numeric parameters recorded.';
 
   @override
   String dronesPermanentlyDeleteFlightPlansc2a19a5b(String arg0) {
@@ -1722,10 +1988,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get dronesThisDroneProfileNob7ffc857 => 'This drone profile no longer exists.';
+  String get dronesThisDroneProfileNob7ffc857 =>
+      'This drone profile no longer exists.';
 
   @override
-  String get dronesUnableToLoadThis20f0daab => 'Unable to load this drone profile.';
+  String get dronesUnableToLoadThis20f0daab =>
+      'Unable to load this drone profile.';
 
   @override
   String globeAbfrageFehlgeschlagene25d055d(String arg0) {
@@ -1739,31 +2007,39 @@ class FpvStringsEn extends FpvStrings {
   String get globeAllgemeineEinstellungen6f965a12 => 'General Settings';
 
   @override
-  String get globeAmslIsHeightAbove8e48a714 => 'AMSL is height above mean sea level. Swiss national map heights use LN02; LHN95 is a separate height datum.';
+  String get globeAmslIsHeightAbove8e48a714 =>
+      'AMSL is height above mean sea level. Swiss national map heights use LN02; LHN95 is a separate height datum.';
 
   @override
   String get globeAmslSwissLnNot9423d99b => 'AMSL (Swiss LN02): not converted';
 
   @override
-  String get globeAmtlicheQuellenSicherheit68a6f080 => 'Official sources & safety';
+  String get globeAmtlicheQuellenSicherheit68a6f080 =>
+      'Official sources & safety';
 
   @override
-  String get globeApproximateConversionSwisstopoFormulase7bb7ac3 => 'Approximate conversion (swisstopo formulas)';
+  String get globeApproximateConversionSwisstopoFormulase7bb7ac3 =>
+      'Approximate conversion (swisstopo formulas)';
 
   @override
   String get globeAufStandortZentrierene8973c1b => 'Centre on location';
 
   @override
-  String get globeAusAchseDGewoelbe0d1ef125 => 'Build a simulated 3D tunnel from its centreline';
+  String get globeAusAchseDGewoelbe0d1ef125 =>
+      'Build a simulated 3D tunnel from its centreline';
 
   @override
-  String get globeAusBeleuchtungDerKarte53fe9a28 => 'Off: Use illumination of the card.';
+  String get globeAusBeleuchtungDerKarte53fe9a28 =>
+      'Off: Use illumination of the card.';
 
   @override
   String get globeAusgewaehltesBauwerke74d05ef => 'Selected structure';
 
   @override
-  String globeAutomatischDargestellteSchematischeTunnel4dea34ff(String arg0, String arg1) {
+  String globeAutomatischDargestellteSchematischeTunnel4dea34ff(
+    String arg0,
+    String arg1,
+  ) {
     return 'Automatically displayed schematic tunnels: $arg0 of maximum $arg1 (graphic profile).';
   }
 
@@ -1771,10 +2047,12 @@ class FpvStringsEn extends FpvStrings {
   String get globeBeschriftungenErneutLaden53e7b713 => 'Reload labels';
 
   @override
-  String get globeBeschriftungenOfflineNichtVerfuegbar79eca86d => 'Labels not available offline.';
+  String get globeBeschriftungenOfflineNichtVerfuegbar79eca86d =>
+      'Labels not available offline.';
 
   @override
-  String get globeBeschriftungenTeilweiseVerfuegbar5ada98f5 => 'Labels partly available.';
+  String get globeBeschriftungenTeilweiseVerfuegbar5ada98f5 =>
+      'Labels partly available.';
 
   @override
   String get globeBeschriftungenWerdenGeladenb8c71bdb => 'Loading labels..';
@@ -1791,10 +2069,12 @@ class FpvStringsEn extends FpvStrings {
   String get globeClearUasDatasetCacheaad7bb57 => 'Clear UAS dataset cache';
 
   @override
-  String get globeConvertToSwissHeight5c83b28a => 'Convert to Swiss height (LN02)';
+  String get globeConvertToSwissHeight5c83b28a =>
+      'Convert to Swiss height (LN02)';
 
   @override
-  String get globeConvertedWithSwisstopoReframe07d146f4 => 'Converted with swisstopo REFRAME';
+  String get globeConvertedWithSwisstopoReframe07d146f4 =>
+      'Converted with swisstopo REFRAME';
 
   @override
   String get globeConverting3985de51 => 'Converting…';
@@ -1805,22 +2085,27 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeDDatenDerzeitNichtec1d811a => '3D data currently not available.';
+  String get globeDDatenDerzeitNichtec1d811a =>
+      '3D data currently not available.';
 
   @override
-  String get globeDDatenOfflineNicht0512f9fe => '3D data offline not fully available.';
+  String get globeDDatenOfflineNicht0512f9fe =>
+      '3D data offline not fully available.';
 
   @override
-  String get globeDGewoelbetunnelErzeugenSynthetischcf487df5 => 'Create 3D vault tunnels (synthetic)';
+  String get globeDGewoelbetunnelErzeugenSynthetischcf487df5 =>
+      'Create 3D vault tunnels (synthetic)';
 
   @override
   String get globeDLicht8b58e045 => '3D & lighting';
 
   @override
-  String get globeDModellkollisionenExperimentell6ac94586 => '3D model collisions (experimental)';
+  String get globeDModellkollisionenExperimentell6ac94586 =>
+      '3D model collisions (experimental)';
 
   @override
-  String get globeDTunnelAutomatischLadena71b41bc => 'Load 3D tunnels automatically';
+  String get globeDTunnelAutomatischLadena71b41bc =>
+      'Load 3D tunnels automatically';
 
   @override
   String get globeDTunnelEntfernenc327e7fe => 'Remove 3D tunnel';
@@ -1856,7 +2141,8 @@ class FpvStringsEn extends FpvStrings {
   String get globeEigeneSonnenUndMondzeit785565c8 => 'Custom lighting time';
 
   @override
-  String get globeEinigeDKachelnFehlenbf4b88d2 => 'Some 3D tiles are missing. Loaded models remain visible.';
+  String get globeEinigeDKachelnFehlenbf4b88d2 =>
+      'Some 3D tiles are missing. Loaded models remain visible.';
 
   @override
   String get globeErneutLaden9c56689e => 'Reload';
@@ -1870,7 +2156,8 @@ class FpvStringsEn extends FpvStrings {
   String get globeFailedToLoadDd6e93076 => 'Failed to load 3D globe';
 
   @override
-  String get globeFuerBeschriftungenNaeherHeranzoomen6f64dcb5 => 'Zoom in closer for labels.';
+  String get globeFuerBeschriftungenNaeherHeranzoomen6f64dcb5 =>
+      'Zoom in closer for labels.';
 
   @override
   String globeGenauigkeitM4e998940(String arg0) {
@@ -1889,7 +2176,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeHeightAboveLocalGround8c1c0da0 => 'Height above local ground (AGL)';
+  String get globeHeightAboveLocalGround8c1c0da0 =>
+      'Height above local ground (AGL)';
 
   @override
   String get globeHeightAboveTerrainAglcbf70384 => 'Height above terrain (AGL)';
@@ -1901,10 +2189,12 @@ class FpvStringsEn extends FpvStrings {
   String get globeHindernissed58845a0 => 'Obstacles';
 
   @override
-  String get globeImportiertesMeshHerkunftUnd538c26a9 => 'Imported mesh. Source and vertical reference have not been independently verified. A terrain cutout is required.';
+  String get globeImportiertesMeshHerkunftUnd538c26a9 =>
+      'Imported mesh. Source and vertical reference have not been independently verified. A terrain cutout is required.';
 
   @override
-  String get globeImportiertesModellHerkunftUnd950bcbe2 => 'Imported model · Origin and light space unchecked. No real clearance.';
+  String get globeImportiertesModellHerkunftUnd950bcbe2 =>
+      'Imported model · Origin and light space unchecked. No real clearance.';
 
   @override
   String get globeJetzt6b627c53 => 'Now';
@@ -1913,22 +2203,28 @@ class FpvStringsEn extends FpvStrings {
   String get globeKarteb1636a3d => 'Map';
 
   @override
-  String get globeKarteinstellungenZuruecksetzen3bd1cc02 => 'Reset Map Settings';
+  String get globeKarteinstellungenZuruecksetzen3bd1cc02 =>
+      'Reset Map Settings';
 
   @override
-  String get globeKartenbewegungBeendetDieVerfolgung00211415 => 'Moving the map stops following. Online tiles can reveal the area when you center or follow.';
+  String get globeKartenbewegungBeendetDieVerfolgung00211415 =>
+      'Moving the map stops following. Online tiles can reveal the area when you center or follow.';
 
   @override
-  String get globeKarteneinstellungenWerdenGeladen349c7e7f => 'Loading map settings..';
+  String get globeKarteneinstellungenWerdenGeladen349c7e7f =>
+      'Loading map settings..';
 
   @override
-  String get globeKeineImLokalenIndex7a2d66ae => 'No tunnels recorded in the local index in the map section. Data coverage may be incomplete.';
+  String get globeKeineImLokalenIndex7a2d66ae =>
+      'No tunnels recorded in the local index in the map section. Data coverage may be incomplete.';
 
   @override
-  String get globeLetzterBekannterStandortVeraltet04a9e861 => 'Last known location · outdated';
+  String get globeLetzterBekannterStandortVeraltet04a9e861 =>
+      'Last known location · outdated';
 
   @override
-  String get globeLetzterStandortErneutOrten9afe561d => 'Last location · locate again';
+  String get globeLetzterStandortErneutOrten9afe561d =>
+      'Last location · locate again';
 
   @override
   String get globeLoadingZoneDatacd4362a5 => 'Loading zone data...';
@@ -1940,7 +2236,8 @@ class FpvStringsEn extends FpvStrings {
   String get globeLuftraum0992aecb => 'Airspace';
 
   @override
-  String get globeLvConversionUnavailableOutsidedecfa6d5 => 'LV95 conversion unavailable outside the supported Swiss region.';
+  String get globeLvConversionUnavailableOutsidedecfa6d5 =>
+      'LV95 conversion unavailable outside the supported Swiss region.';
 
   @override
   String globeMapLayerError65930212(String arg0) {
@@ -1948,7 +2245,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeMeinStandortLangeDrueckend4c6bff6 => 'My location · long press for options';
+  String get globeMeinStandortLangeDrueckend4c6bff6 =>
+      'My location · long press for options';
 
   @override
   String globeModellquelle05ae7da1(String arg0) {
@@ -1956,13 +2254,18 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeNativeDGlobeIsf8235971 => 'Native 3D globe is currently supported on Android and iOS.';
+  String get globeNativeDGlobeIsf8235971 =>
+      'Native 3D globe is currently supported on Android and iOS.';
 
   @override
-  String get globeNeueBeschriftungenKonntenNicht08732593 => 'New labels could not be loaded.';
+  String get globeNeueBeschriftungenKonntenNicht08732593 =>
+      'New labels could not be loaded.';
 
   @override
-  String globeNichtModellierbareTunnelabschnitteVon25d903e4(String arg0, String arg1) {
+  String globeNichtModellierbareTunnelabschnitteVon25d903e4(
+    String arg0,
+    String arg1,
+  ) {
     return 'Unmodelled tunnel sections: $arg0 of $arg1 detected axes.';
   }
 
@@ -1975,13 +2278,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeNurSchweizUndLiechtenstein1516f8d3 => 'Only Switzerland and Liechtenstein.';
+  String get globeNurSchweizUndLiechtenstein1516f8d3 =>
+      'Only Switzerland and Liechtenstein.';
 
   @override
-  String get globeOnlineConversionSendsThis9f4e31f3 => 'Online conversion sends this position and ground elevation to swisstopo.';
+  String get globeOnlineConversionSendsThis9f4e31f3 =>
+      'Online conversion sends this position and ground elevation to swisstopo.';
 
   @override
-  String get globeOriginaldatenKeineDurchflugfreigabeb2bc03bb => 'Source data · no clearance for flight.';
+  String get globeOriginaldatenKeineDurchflugfreigabeb2bc03bb =>
+      'Source data · no clearance for flight.';
 
   @override
   String get globeOrtsUndStrassennamenbe90f8a3 => 'Place and street names';
@@ -2020,7 +2326,10 @@ class FpvStringsEn extends FpvStrings {
   String get globeSavedSpotsf65c2504 => 'Saved spots';
 
   @override
-  String globeSichtdreieckeKollisionsdreiecke2eeb74c5(String arg0, String arg1) {
+  String globeSichtdreieckeKollisionsdreiecke2eeb74c5(
+    String arg0,
+    String arg1,
+  ) {
     return 'Visual triangle: $arg0 · Collision triangle: $arg1';
   }
 
@@ -2030,7 +2339,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeSimulationOnlineErsatzsucheSendet67c4c630 => 'Simulation · Online replacement search sends map section.';
+  String get globeSimulationOnlineErsatzsucheSendet67c4c630 =>
+      'Simulation · Online replacement search sends map section.';
 
   @override
   String get globeSonnenUndMondlichtc6291e64 => 'Sunlight and moonlight';
@@ -2054,10 +2364,12 @@ class FpvStringsEn extends FpvStrings {
   String get globeSwissCoordinatesLvb62ba2b6 => 'Swiss coordinates (LV95)';
 
   @override
-  String get globeSwissHeightConversionIsae058df0 => 'Swiss height conversion is unavailable at this position or for this reference.';
+  String get globeSwissHeightConversionIsae058df0 =>
+      'Swiss height conversion is unavailable at this position or for this reference.';
 
   @override
-  String get globeTagUndNachtNach5c260567 => 'Day and night follow the device time.';
+  String get globeTagUndNachtNach5c260567 =>
+      'Day and night follow the device time.';
 
   @override
   String globeTerrainAussparungenWeitereSichtbaree67506d9(String arg0) {
@@ -2084,10 +2396,12 @@ class FpvStringsEn extends FpvStrings {
   String get globeTunnelInDerNaehe75bf7c66 => 'Find nearby tunnels';
 
   @override
-  String get globeTunnelabdeckungUnvollstaendigcfa66c0f => 'Tunnel coverage is incomplete.';
+  String get globeTunnelabdeckungUnvollstaendigcfa66c0f =>
+      'Tunnel coverage is incomplete.';
 
   @override
-  String get globeTunnelachsenDerzeitOfflineNicht2a3ab99c => 'Tunnel axes are currently not available offline.';
+  String get globeTunnelachsenDerzeitOfflineNicht2a3ab99c =>
+      'Tunnel axes are currently not available offline.';
 
   @override
   String globeTunnelachsenGefundenAbdeckungUnvollstaendigdabfec20(String arg0) {
@@ -2100,19 +2414,23 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get globeTunnelachsenNurBeiBodennaherab983e29 => 'Automatically load tunnel axes only with Swiss map view close to the ground.';
+  String get globeTunnelachsenNurBeiBodennaherab983e29 =>
+      'Automatically load tunnel axes only with Swiss map view close to the ground.';
 
   @override
-  String get globeTunnelachsenWerdenAutomatischFuer8bbff5f7 => 'Tunnel axes are automatically searched for the near visible map section.';
+  String get globeTunnelachsenWerdenAutomatischFuer8bbff5f7 =>
+      'Tunnel axes are automatically searched for the near visible map section.';
 
   @override
   String get globeTunnelaktionenc0d41bdb => 'Tunnel actions';
 
   @override
-  String get globeTunnelindexKonnteNichtGeladen03a91e8e => 'Unable to load tunnel index. Check source and build data.';
+  String get globeTunnelindexKonnteNichtGeladen03a91e8e =>
+      'Unable to load tunnel index. Check source and build data.';
 
   @override
-  String get globeTunnelmodellImportierenJson8ffcf7c7 => 'Import Tunnel Model (JSON)';
+  String get globeTunnelmodellImportierenJson8ffcf7c7 =>
+      'Import Tunnel Model (JSON)';
 
   @override
   String get globeTunnelstatusDatend6e42b7d => 'Tunnel status & data';
@@ -2121,22 +2439,27 @@ class FpvStringsEn extends FpvStrings {
   String get globeTunnelwerkzeuge9873b3ba => 'Tunnel tools';
 
   @override
-  String get globeUnableToReconnectTo7f563fb8 => 'Unable to reconnect to terrain. Please retry.';
+  String get globeUnableToReconnectTo7f563fb8 =>
+      'Unable to reconnect to terrain. Please retry.';
 
   @override
-  String get globeUnableToUpdateMap7af0a9ee => 'Unable to update map preferences. Please retry.';
+  String get globeUnableToUpdateMap7af0a9ee =>
+      'Unable to update map preferences. Please retry.';
 
   @override
-  String get globeUnableToUpdateMapefb1235c => 'Unable to update map display. Please retry.';
+  String get globeUnableToUpdateMapefb1235c =>
+      'Unable to update map display. Please retry.';
 
   @override
   String get globeVorneNachHinten4d9d3fd7 => 'Front to back';
 
   @override
-  String get globeWeitereDatenebenenUnterMobilitaetd36898b1 => 'Load more data levels under Mobility & OSINT.';
+  String get globeWeitereDatenebenenUnterMobilitaetd36898b1 =>
+      'Load more data levels under Mobility & OSINT.';
 
   @override
-  String get globeWeitereEinschraenkungenMoeglichVor9c93ae78 => 'Further restrictions possible. Check official sources before flight.';
+  String get globeWeitereEinschraenkungenMoeglichVor9c93ae78 =>
+      'Further restrictions possible. Check official sources before flight.';
 
   @override
   String globeWgsLatituded60b5fd1(String arg0) {
@@ -2180,31 +2503,39 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get groundroutesDieAngezeigteRouteGehoert7159dcb8 => 'The route shown is one of the previous entries. Recalculate for the new entries.';
+  String get groundroutesDieAngezeigteRouteGehoert7159dcb8 =>
+      'The route shown is one of the previous entries. Recalculate for the new entries.';
 
   @override
-  String get groundroutesGespeicherteBodenroutenKonntenNicht88267d75 => 'Stored ground routes could not be loaded.';
+  String get groundroutesGespeicherteBodenroutenKonntenNicht88267d75 =>
+      'Stored ground routes could not be loaded.';
 
   @override
-  String get groundroutesGespeicherteBodenroutenSuchenf43e3c82 => 'Search for stored ground routes';
+  String get groundroutesGespeicherteBodenroutenSuchenf43e3c82 =>
+      'Search for stored ground routes';
 
   @override
-  String get groundroutesGespeichertenOrtAuswaehlenf23d82e2 => 'Select Saved Location';
+  String get groundroutesGespeichertenOrtAuswaehlenf23d82e2 =>
+      'Select Saved Location';
 
   @override
-  String get groundroutesGewaehltenKartenpunktUebernehmen1c0caa9a => 'Take selected card point';
+  String get groundroutesGewaehltenKartenpunktUebernehmen1c0caa9a =>
+      'Take selected card point';
 
   @override
-  String get groundroutesGpxBodenroutenImportierenbc579b06 => 'Import GPX ground routes?';
+  String get groundroutesGpxBodenroutenImportierenbc579b06 =>
+      'Import GPX ground routes?';
 
   @override
   String get groundroutesGpxImportieren08a786c6 => 'Import GPX';
 
   @override
-  String get groundroutesKartenvorschauAusblenden048fe407 => 'Hide Card Preview';
+  String get groundroutesKartenvorschauAusblenden048fe407 =>
+      'Hide Card Preview';
 
   @override
-  String get groundroutesKeineGespeichertenBodenroutenGefunden7adb49f7 => 'No stored ground routes found';
+  String get groundroutesKeineGespeichertenBodenroutenGefunden7adb49f7 =>
+      'No stored ground routes found';
 
   @override
   String groundroutesLoeschen42c1810b(String arg0) {
@@ -2217,27 +2548,36 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get groundroutesLokalGespeicherteBodenrouten5824582d => 'Locally stored soil routes';
+  String get groundroutesLokalGespeicherteBodenrouten5824582d =>
+      'Locally stored soil routes';
 
   @override
-  String get groundroutesMessstationenEntlangDerRouted9e511cf => 'Measurement stations along the route';
+  String get groundroutesMessstationenEntlangDerRouted9e511cf =>
+      'Measurement stations along the route';
 
   @override
-  String get groundroutesNameDerBodenroute997555dc => 'Name of the ground route';
+  String get groundroutesNameDerBodenroute997555dc =>
+      'Name of the ground route';
 
   @override
   String get groundroutesNeueRoutec6a2c583 => 'New route';
 
   @override
-  String groundroutesOberflaecheZugangHoehen28c32a79(String arg0, String arg1, String arg2) {
+  String groundroutesOberflaecheZugangHoehen28c32a79(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Surface: $arg0 · Access: $arg1 Altitude: $arg2';
   }
 
   @override
-  String get groundroutesOvAnreiseZumBodenrouten39acd10e => 'Plan a public transport trip to the ground route start';
+  String get groundroutesOvAnreiseZumBodenrouten39acd10e =>
+      'Plan a public transport trip to the ground route start';
 
   @override
-  String get groundroutesPassendesFussOderVeloprofilc351a9b0 => 'Suitable foot or bike profile · OpenStreetMap basis';
+  String get groundroutesPassendesFussOderVeloprofilc351a9b0 =>
+      'Suitable foot or bike profile · OpenStreetMap basis';
 
   @override
   String groundroutesPunkte525d4984(String arg0, String arg1, String arg2) {
@@ -2255,25 +2595,31 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get groundroutesRoutenmodusAusdruecklichWaehlen420b0d52 => 'Explicitly select route mode';
+  String get groundroutesRoutenmodusAusdruecklichWaehlen420b0d52 =>
+      'Explicitly select route mode';
 
   @override
-  String get groundroutesSperrungenImRoutenumfeld41a77f10 => 'Blocks in the route environment';
+  String get groundroutesSperrungenImRoutenumfeld41a77f10 =>
+      'Blocks in the route environment';
 
   @override
-  String get groundroutesStartUndZielZur5a6b9fef => 'Send start and destination for calculation to FOSSGIS / OSRM';
+  String get groundroutesStartUndZielZur5a6b9fef =>
+      'Send start and destination for calculation to FOSSGIS / OSRM';
 
   @override
   String get groundroutesStartWaehlendb986579 => 'Select Start';
 
   @override
-  String get groundroutesTrefferAngezeigtBitteDiefb7ecafc => '500 hits shown. Please narrow down the search.';
+  String get groundroutesTrefferAngezeigtBitteDiefb7ecafc =>
+      '500 hits shown. Please narrow down the search.';
 
   @override
-  String get groundroutesUngespeichertenEntwurfVerlassenff7b8bc6 => 'Leave unsaved design?';
+  String get groundroutesUngespeichertenEntwurfVerlassenff7b8bc6 =>
+      'Leave unsaved design?';
 
   @override
-  String get groundroutesWeitereBodenroutenAnzeigen6060cffc => 'Show more soil routes';
+  String get groundroutesWeitereBodenroutenAnzeigen6060cffc =>
+      'Show more soil routes';
 
   @override
   String get groundroutesZielWaehlenaaa64252 => 'Select destination';
@@ -2301,7 +2647,8 @@ class FpvStringsEn extends FpvStrings {
   String get homeAlleWerkzeuge80af8bd2 => 'All tools';
 
   @override
-  String get homeArbeitsbereichGewechseltKartenstartwerteFolgen74793f38 => 'Workspace changed. Card start values follow after the current view.';
+  String get homeArbeitsbereichGewechseltKartenstartwerteFolgen74793f38 =>
+      'Workspace changed. Card start values follow after the current view.';
 
   @override
   String get homeArbeitsbereichb5371daf => 'Workspace';
@@ -2313,7 +2660,8 @@ class FpvStringsEn extends FpvStrings {
   String get homeBevorzugteEbenen39447c21 => 'Favourite layers';
 
   @override
-  String get homeCancelRouteReplayPreparationb6a2fd00 => 'Cancel route replay preparation';
+  String get homeCancelRouteReplayPreparationb6a2fd00 =>
+      'Cancel route replay preparation';
 
   @override
   String get homeCheckAirspace81aa4af7 => 'Check airspace';
@@ -2337,7 +2685,8 @@ class FpvStringsEn extends FpvStrings {
   String get homeEinstellungen3e5af3d1 => 'Settings';
 
   @override
-  String get homeFlatMapTerrainHeightsd993a5d7 => 'Flat map — terrain heights unavailable';
+  String get homeFlatMapTerrainHeightsd993a5d7 =>
+      'Flat map — terrain heights unavailable';
 
   @override
   String get homeFlugvorbereitungfc3259ae => 'Preflight';
@@ -2358,7 +2707,8 @@ class FpvStringsEn extends FpvStrings {
   String get homeKartenaktionen61a84371 => 'Map actions';
 
   @override
-  String get homeKartenstartwerteKonntenNichtUebernommen8dd81e2c => 'Card start values could not be taken over.';
+  String get homeKartenstartwerteKonntenNichtUebernommen8dd81e2c =>
+      'Card start values could not be taken over.';
 
   @override
   String get homeLoadingGlobe79eb5f94 => 'Loading globe...';
@@ -2414,7 +2764,8 @@ class FpvStringsEn extends FpvStrings {
   String get homeWetter72a9fa32 => 'Weather';
 
   @override
-  String get mobilityAbdeckungUndZusaetzlicheVerkehrsdatenca67bb5b => 'Coverage and additional traffic data';
+  String get mobilityAbdeckungUndZusaetzlicheVerkehrsdatenca67bb5b =>
+      'Coverage and additional traffic data';
 
   @override
   String mobilityAbdeckungWgsc9cd562f(String arg0) {
@@ -2425,7 +2776,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityAbfahrt3cca3329 => 'Departure';
 
   @override
-  String get mobilityAbfrageBegrenztWeitereOder5efa5f1a => 'Query limited. More or overlapping rules possible.';
+  String get mobilityAbfrageBegrenztWeitereOder5efa5f1a =>
+      'Query limited. More or overlapping rules possible.';
 
   @override
   String mobilityAbgerufenAma792bdd8(String arg0, String arg1, String arg2) {
@@ -2443,40 +2795,51 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityAbrufVeraltetErneutAktualisieren5ed4d00d => 'Retrieve outdated · re-update';
+  String get mobilityAbrufVeraltetErneutAktualisieren5ed4d00d =>
+      'Retrieve outdated · re-update';
 
   @override
-  String get mobilityAbrufVeraltetOderFehlgeschlagen4afc83f7 => 'Retrieve outdated or failed · Check the measurement time of each value.';
+  String get mobilityAbrufVeraltetOderFehlgeschlagen4afc83f7 =>
+      'Retrieve outdated or failed · Check the measurement time of each value.';
 
   @override
-  String get mobilityAdresseOderOrtInfa9d68ac => 'Address or place in Switzerland';
+  String get mobilityAdresseOderOrtInfa9d68ac =>
+      'Address or place in Switzerland';
 
   @override
-  String get mobilityAktiverOjpApiPlan5dce0b6f => 'Active OJP API plan (session)';
+  String get mobilityAktiverOjpApiPlan5dce0b6f =>
+      'Active OJP API plan (session)';
 
   @override
   String get mobilityAktualisieren87c65f26 => 'Update';
 
   @override
-  String get mobilityAktualisierungFehlgeschlagenAlteStandortdatenb2f09fc6 => 'Update failed: old location data; availability unknown.';
+  String get mobilityAktualisierungFehlgeschlagenAlteStandortdatenb2f09fc6 =>
+      'Update failed: old location data; availability unknown.';
 
   @override
-  String get mobilityAktualisierungFehlgeschlagenLetzterDatenstand97d6ca24 => 'Update failed · last data level remains visible';
+  String get mobilityAktualisierungFehlgeschlagenLetzterDatenstand97d6ca24 =>
+      'Update failed · last data level remains visible';
 
   @override
-  String get mobilityAktualisierungFehlgeschlagenVorhandenerStand6dbee97c => 'Updating failed: existing status is maintained.';
+  String get mobilityAktualisierungFehlgeschlagenVorhandenerStand6dbee97c =>
+      'Updating failed: existing status is maintained.';
 
   @override
-  String get mobilityAktualisierungFehlgeschlagenVorherigerStand6cb8348b => 'Updating failed; prior status is maintained.';
+  String get mobilityAktualisierungFehlgeschlagenVorherigerStand6cb8348b =>
+      'Updating failed; prior status is maintained.';
 
   @override
-  String get mobilityAktualitaetNichtBestaetigtAngaben58f3aa99 => 'Actuality not confirmed – information may be outdated. Check local arrangements.';
+  String get mobilityAktualitaetNichtBestaetigtAngaben58f3aa99 =>
+      'Actuality not confirmed – information may be outdated. Check local arrangements.';
 
   @override
-  String get mobilityAktuelleAmtlicheMassnahmen1078b943 => 'Current official measures';
+  String get mobilityAktuelleAmtlicheMassnahmen1078b943 =>
+      'Current official measures';
 
   @override
-  String get mobilityAktuelleMeldungenAufKarte65e8ab99 => 'Show latest news on map';
+  String get mobilityAktuelleMeldungenAufKarte65e8ab99 =>
+      'Show latest news on map';
 
   @override
   String get mobilityAlleAnbieter9c59c226 => 'All providers';
@@ -2491,25 +2854,31 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityAlleFahrzeugtypenc3d9470c => 'All vehicle types';
 
   @override
-  String get mobilityAlleSekundenWaehrendDer0476b439 => 'Every 60 seconds during active navigation';
+  String get mobilityAlleSekundenWaehrendDer0476b439 =>
+      'Every 60 seconds during active navigation';
 
   @override
-  String get mobilityAllowSendingStartAnde6a35229 => 'Allow sending start and destination to FOSSGIS / OpenStreetMap routing.';
+  String get mobilityAllowSendingStartAnde6a35229 =>
+      'Allow sending start and destination to FOSSGIS / OpenStreetMap routing.';
 
   @override
-  String get mobilityAllowSendingThisAread1710796 => 'Allow sending this area centre to adsb.lol.';
+  String get mobilityAllowSendingThisAread1710796 =>
+      'Allow sending this area centre to adsb.lol.';
 
   @override
-  String get mobilityAlsFahrzielWaehlen89ab104c => 'Choose as driving destination';
+  String get mobilityAlsFahrzielWaehlen89ab104c =>
+      'Choose as driving destination';
 
   @override
   String get mobilityAmtlicheCollectiond0ebbd40 => 'Amtliche Collection';
 
   @override
-  String get mobilityAmtlicheLegendeProduktinformation73ec6293 => 'Official Legend / Product Information';
+  String get mobilityAmtlicheLegendeProduktinformation73ec6293 =>
+      'Official Legend / Product Information';
 
   @override
-  String get mobilityAmtlicheMassnahmenAbfragen08c2e83d => 'Ask for official measures';
+  String get mobilityAmtlicheMassnahmenAbfragen08c2e83d =>
+      'Ask for official measures';
 
   @override
   String get mobilityAmtlicheQuelleAnsicht283a8bdd => 'Official source / view';
@@ -2520,13 +2889,15 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityAnbieterOeffnenKeineReservierung97c86374 => 'Open provider (no reservation)';
+  String get mobilityAnbieterOeffnenKeineReservierung97c86374 =>
+      'Open provider (no reservation)';
 
   @override
   String get mobilityAnbieterd062d4fe => 'Providers';
 
   @override
-  String get mobilityAnfragebudgetGiltNurFuer8bf6ad74 => 'Request budget applies only to this app session. The official quotas apply jointly to all devices with the same key; HTTP 429 is respected.';
+  String get mobilityAnfragebudgetGiltNurFuer8bf6ad74 =>
+      'Request budget applies only to this app session. The official quotas apply jointly to all devices with the same key; HTTP 429 is respected.';
 
   @override
   String get mobilityAngebotsart3d303646 => 'Type of supply';
@@ -2535,21 +2906,28 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityAnkunft0b4333da => 'Arrival';
 
   @override
-  String get mobilityAnschluesseNichtVeroeffentlicht1584b8b8 => 'Connections: not published';
+  String get mobilityAnschluesseNichtVeroeffentlicht1584b8b8 =>
+      'Connections: not published';
 
   @override
-  String get mobilityAnzeigereferenzGenaueAusdehnungUnbekannt92e1ba4c => 'Display reference · exact extension unknown';
+  String get mobilityAnzeigereferenzGenaueAusdehnungUnbekannt92e1ba4c =>
+      'Display reference · exact extension unknown';
 
   @override
   String get mobilityAstraMesswerteLadencc594459 => 'Load ASTRA readings';
 
   @override
-  String mobilityAstraTabellenstandLokalBezogenfdd31ddb(String arg0, String arg1, String arg2) {
+  String mobilityAstraTabellenstandLokalBezogenfdd31ddb(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'ASTRA · Table level: $arg0 Locally sourced: $arg1$arg2';
   }
 
   @override
-  String get mobilityAstraVerkehrsmeldungenLadenf278469c => 'Load ASTRA traffic messages';
+  String get mobilityAstraVerkehrsmeldungenLadenf278469c =>
+      'Load ASTRA traffic messages';
 
   @override
   String mobilityAstraVmzChEreignis5068b250(String arg0, String arg1) {
@@ -2557,10 +2935,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityAstraVmzChTraffic19a07166 => 'ASTRA / VMZ-CH traffic situations · Swiss road network. Registered API access is required. TMC-only references require the matching official topology. Unlocated or uncertain messages remain information; sufficiently matched current data can be enabled for route comparison.';
+  String get mobilityAstraVmzChTraffic19a07166 =>
+      'ASTRA / VMZ-CH traffic situations · Swiss road network. Registered API access is required. TMC-only references require the matching official topology. Unlocated or uncertain messages remain information; sufficiently matched current data can be enabled for route comparison.';
 
   @override
-  String get mobilityAstraVmzChVeroeffentlicht4c4e6620 => 'ASTRA / VMZ-CH publishes event messages. Without a suitable official TMC location table, pure location codes cannot be located on the map. Such messages remain searchable here. Map points can only be an display reference; straight lines do not represent a precise road course. Continuous traffic density and traffic-dependent arrival times are therefore not available. ASTRA also offers speeds and vehicle volumes at counters via a separate API access.';
+  String get mobilityAstraVmzChVeroeffentlicht4c4e6620 =>
+      'ASTRA / VMZ-CH publishes event messages. Without a suitable official TMC location table, pure location codes cannot be located on the map. Such messages remain searchable here. Map points can only be an display reference; straight lines do not represent a precise road course. Continuous traffic density and traffic-dependent arrival times are therefore not available. ASTRA also offers speeds and vehicle volumes at counters via a separate API access.';
 
   @override
   String get mobilityAufDKarteAnzeigen2ad897d8 => 'Show on 3D map (max. 150)';
@@ -2574,10 +2954,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityAusgewaehltenKartenpunktUebernehmen849683eb => 'Apply selected map point';
+  String get mobilityAusgewaehltenKartenpunktUebernehmen849683eb =>
+      'Apply selected map point';
 
   @override
-  String get mobilityAusgewaehltenKartenpunktVerwenden90ebe0f5 => 'Use selected map point';
+  String get mobilityAusgewaehltenKartenpunktVerwenden90ebe0f5 =>
+      'Use selected map point';
 
   @override
   String get mobilityAutomatischAktualisierena2f998d7 => 'Automatically update';
@@ -2588,16 +2970,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityBakomErklaerungenUndAmtliche7dfa13ad => 'BAKOM declarations and official source';
+  String get mobilityBakomErklaerungenUndAmtliche7dfa13ad =>
+      'BAKOM declarations and official source';
 
   @override
-  String get mobilityBakomMobilfunkBasisstationenb5426d86 => 'BAKOM mobile phone base stations';
+  String get mobilityBakomMobilfunkBasisstationenb5426d86 =>
+      'BAKOM mobile phone base stations';
 
   @override
   String get mobilityBeendence9e650e => 'Quit';
 
   @override
-  String get mobilityBeiRoutenabweichungenSendetDie131b098f => 'FPVManager sends your location and destination to FOSSGIS when rerouting. FOSSGIS logs the request. Navigation pauses in the background.';
+  String get mobilityBeiRoutenabweichungenSendetDie131b098f =>
+      'FPVManager sends your location and destination to FOSSGIS when rerouting. FOSSGIS logs the request. Navigation pauses in the background.';
 
   @override
   String mobilityBeobachtungszeite60e71e7(String arg0) {
@@ -2610,13 +2995,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityBewertungUnvollstaendigKeineVerkehrsbasierte655a9750 => 'Assessment incomplete · no traffic-based recommendation';
+  String get mobilityBewertungUnvollstaendigKeineVerkehrsbasierte655a9750 =>
+      'Assessment incomplete · no traffic-based recommendation';
 
   @override
-  String get mobilityBfeDokumentationUndNutzungsbedingungen58dca300 => 'SFOE Documentation and Terms of Use';
+  String get mobilityBfeDokumentationUndNutzungsbedingungen58dca300 =>
+      'SFOE Documentation and Terms of Use';
 
   @override
-  String get mobilityBildebeneEntfernenBasiskarte8d450df2 => 'Remove Image Level / Base Map';
+  String get mobilityBildebeneEntfernenBasiskarte8d450df2 =>
+      'Remove Image Level / Base Map';
 
   @override
   String mobilityBildlayer7779aa56(String arg0, String arg1) {
@@ -2641,13 +3029,16 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityCategories6ccb6007 => 'Categories';
 
   @override
-  String get mobilityCdiZeitstandOffiziellerWms68eccda7 => 'CDI (official WMS parameter)';
+  String get mobilityCdiZeitstandOffiziellerWms68eccda7 =>
+      'CDI (official WMS parameter)';
 
   @override
-  String get mobilityDDatenFehlenOderdd9b0af0 => '3D data are missing or not available offline.';
+  String get mobilityDDatenFehlenOderdd9b0af0 =>
+      '3D data are missing or not available offline.';
 
   @override
-  String get mobilityDEinstellungKonnteNicht1dd69132 => '3D adjustment could not be taken over.';
+  String get mobilityDEinstellungKonnteNicht1dd69132 =>
+      '3D adjustment could not be taken over.';
 
   @override
   String get mobilityDUmgebungInDer7e362fb8 => '3D environment in navigation';
@@ -2661,10 +3052,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityDatenabrufAelterAlsStundenf8a928a3 => 'Data retrieval older than 24 hours.';
+  String get mobilityDatenabrufAelterAlsStundenf8a928a3 =>
+      'Data retrieval older than 24 hours.';
 
   @override
-  String get mobilityDatenstandUndBewertungsregeln47599d2e => 'Data status and evaluation rules';
+  String get mobilityDatenstandUndBewertungsregeln47599d2e =>
+      'Data status and evaluation rules';
 
   @override
   String mobilityDatenstatusd3d7b1d5(String arg0) {
@@ -2678,39 +3071,56 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityDatierteBilderSuchen2f4ff702 => 'Find Dated Images';
 
   @override
-  String get mobilityDatierteSatellitenRapidMappingf807e800 => 'Dated satellite & rapid mapping images';
+  String get mobilityDatierteSatellitenRapidMappingf807e800 =>
+      'Dated satellite & rapid mapping images';
 
   @override
   String get mobilityDestinationSpotdfb0a64e => 'Destination spot';
 
   @override
-  String mobilityDetektorFahrstreifenFahrbahntype8312098(String arg0, String arg1, String arg2) {
+  String mobilityDetektorFahrstreifenFahrbahntype8312098(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Detector: $arg0 · Road lanes: $arg1 · Roadway type: $arg2';
   }
 
   @override
-  String get mobilityDieQuelleNenntWiederkehrende01133c3c => 'The source is called recurring time windows. Check individual time windows before driving.';
+  String get mobilityDieQuelleNenntWiederkehrende01133c3c =>
+      'The source is called recurring time windows. Check individual time windows before driving.';
 
   @override
-  String get mobilityDirectBrowserRequestsAre8f6307e5 => 'Direct browser requests are blocked by the provider CORS policy. Import a readsb/adsb.lol JSON snapshot or use Android; no public proxy is involved.';
+  String get mobilityDirectBrowserRequestsAre8f6307e5 =>
+      'Direct browser requests are blocked by the provider CORS policy. Import a readsb/adsb.lol JSON snapshot or use Android; no public proxy is involved.';
 
   @override
-  String get mobilityDirekterAbrufAufAndroid7c4ac605 => 'Direct retrieval available on Android.';
+  String get mobilityDirekterAbrufAufAndroid7c4ac605 =>
+      'Direct retrieval available on Android.';
 
   @override
-  String get mobilityDreiUnabhaengigeAmtlicheKartenebenen6c0dfad0 => 'Three Independent Official Sides · Optional';
+  String get mobilityDreiUnabhaengigeAmtlicheKartenebenen6c0dfad0 =>
+      'Three Independent Official Sides · Optional';
 
   @override
-  String get mobilityEigenerTrafficCountersTokenff5ddb8b => 'Own Traffic Counters Token';
+  String get mobilityEigenerTrafficCountersTokenff5ddb8b =>
+      'Own Traffic Counters Token';
 
   @override
-  String get mobilityEigenerZugangFuerTraffic1a7bd79b => 'Own access for traffic counters. The key to traffic messages is not reused. Data remains in this session.';
+  String get mobilityEigenerZugangFuerTraffic1a7bd79b =>
+      'Own access for traffic counters. The key to traffic messages is not reused. Data remains in this session.';
 
   @override
-  String get mobilityEinigeDKachelnFehlen747d8e09 => 'Some 3D tiles are missing.';
+  String get mobilityEinigeDKachelnFehlen747d8e09 =>
+      'Some 3D tiles are missing.';
 
   @override
-  String mobilityEintraegeStandf4269e5b(String arg0, String arg1, String arg2, String arg3) {
+  String mobilityEintraegeStandf4269e5b(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0 records · Status $arg1 · $arg2$arg3';
   }
 
@@ -2720,15 +3130,21 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String mobilityEreignisseOhneKartenpositionNichta9154e17(String arg0, String arg1, String arg2) {
+  String mobilityEreignisseOhneKartenpositionNichta9154e17(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return '$arg0 Events · $arg1 without map item · $arg2 not evaluable';
   }
 
   @override
-  String get mobilityErforderlichEigenerOjpApi4a8d7c41 => 'Required: own OJP 2.0 API key with unlocked product. Access data remain in local Secure Storage (Web: only memory of this session).';
+  String get mobilityErforderlichEigenerOjpApi4a8d7c41 =>
+      'Required: own OJP 2.0 API key with unlocked product. Access data remain in local Secure Storage (Web: only memory of this session).';
 
   @override
-  String get mobilityErgebnisBegrenztKleinereSuchflaeche4bec8127 => 'Result limited; select smaller search area. No full coverage.';
+  String get mobilityErgebnisBegrenztKleinereSuchflaeche4bec8127 =>
+      'Result limited; select smaller search area. No full coverage.';
 
   @override
   String mobilityErneutLaden13159aac(String arg0) {
@@ -2749,19 +3165,23 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityFahrzeugtyp76a9b894 => 'Vehicle type';
 
   @override
-  String get mobilityFehlendeBenoetigteTabellenLaden3eb0f8e9 => 'Load missing needed tables';
+  String get mobilityFehlendeBenoetigteTabellenLaden3eb0f8e9 =>
+      'Load missing needed tables';
 
   @override
   String get mobilityFindNearbyPlacesd0091995 => 'Find nearby places';
 
   @override
-  String get mobilityFirstDetailsShownHere859f2457 => 'First 100 details shown here. Other positioned records remain selectable on the map.';
+  String get mobilityFirstDetailsShownHere859f2457 =>
+      'First 100 details shown here. Other positioned records remain selectable on the map.';
 
   @override
-  String get mobilityFortschrittPausiertGpsPruefen63c6fa50 => 'Progress paused · Check GPS';
+  String get mobilityFortschrittPausiertGpsPruefen63c6fa50 =>
+      'Progress paused · Check GPS';
 
   @override
-  String get mobilityFossgisLogsTheRoute7ac53fd4 => 'FOSSGIS logs the route request. Spot names and notes stay in the app.';
+  String get mobilityFossgisLogsTheRoute7ac53fd4 =>
+      'FOSSGIS logs the route request. Spot names and notes stay in the app.';
 
   @override
   String get mobilityFreeFloating38dd1268 => 'Free-Floating';
@@ -2770,13 +3190,16 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityFreiesZiele762f189 => 'Free destination';
 
   @override
-  String get mobilityFuerDieseAnfrageWurden9803db4c => 'No connections were found for this request.';
+  String get mobilityFuerDieseAnfrageWurden9803db4c =>
+      'No connections were found for this request.';
 
   @override
-  String get mobilityFuerDieseVersionIst88b3c175 => 'No LTE-ZIP is available for this version. Check the official catalogue; GeoPackage is not supported yet.';
+  String get mobilityFuerDieseVersionIst88b3c175 =>
+      'No LTE-ZIP is available for this version. Check the official catalogue; GeoPackage is not supported yet.';
 
   @override
-  String get mobilityGeradeVerbindungZwischenQuellenpositionen0a65d12c => 'Straight link between source positions; no precise road.';
+  String get mobilityGeradeVerbindungZwischenQuellenpositionen0a65d12c =>
+      'Straight link between source positions; no precise road.';
 
   @override
   String get mobilityGeraetestandorta680a346 => 'Device location';
@@ -2787,16 +3210,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityGeschwindigkeitenUndFahrzeugmengenAn522f5906 => 'Speeds and vehicle quantities at measuring points';
+  String get mobilityGeschwindigkeitenUndFahrzeugmengenAn522f5906 =>
+      'Speeds and vehicle quantities at measuring points';
 
   @override
-  String get mobilityGeschwindigkeitenUndFahrzeugratenAnba71d451 => 'Speeds and vehicle rates at up to 100 detectors in the selected 30 km area.';
+  String get mobilityGeschwindigkeitenUndFahrzeugratenAnba71d451 =>
+      'Speeds and vehicle rates at up to 100 detectors in the selected 30 km area.';
 
   @override
   String get mobilityGespeicherteAbfrageAnzeigen62c7018c => 'Show Saved Query';
 
   @override
-  String get mobilityGespeicherteDatenAktualitaetNichta41279f4 => 'Saved data · Actuality not checked live';
+  String get mobilityGespeicherteDatenAktualitaetNichta41279f4 =>
+      'Saved data · Actuality not checked live';
 
   @override
   String mobilityGespeicherteVerbindungen895ea994(String arg0) {
@@ -2804,22 +3230,27 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityGespeichertenSpotUebernehmenOptionald048ef49 => 'Apply saved spot (optional)';
+  String get mobilityGespeichertenSpotUebernehmenOptionald048ef49 =>
+      'Apply saved spot (optional)';
 
   @override
   String get mobilityGespeichertenStand0b0b171e => 'Stored status';
 
   @override
-  String get mobilityGespeicherterAbrufIstAelterc7e97b86 => 'Stored retrieval is older than 15 minutes.';
+  String get mobilityGespeicherterAbrufIstAelterc7e97b86 =>
+      'Stored retrieval is older than 15 minutes.';
 
   @override
-  String get mobilityGespeicherterMetadatenstandKeineAktuelle17c89c8f => 'Stored metadata stand – no current live confirmation.';
+  String get mobilityGespeicherterMetadatenstandKeineAktuelle17c89c8f =>
+      'Stored metadata stand – no current live confirmation.';
 
   @override
-  String get mobilityGespeicherterSpotOptional1c4bdc07 => 'Stored spot (optional)';
+  String get mobilityGespeicherterSpotOptional1c4bdc07 =>
+      'Stored spot (optional)';
 
   @override
-  String get mobilityGespeicherterStandOfflineNutzbarc7dc6f17 => 'Stored stand (offline usable)';
+  String get mobilityGespeicherterStandOfflineNutzbarc7dc6f17 =>
+      'Stored stand (offline usable)';
 
   @override
   String get mobilityGpsErneutVerbindend3c0a56a => 'Reconnect GPS';
@@ -2843,10 +3274,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityIHaveRegisteredAccessa282c504 => 'I have registered access and accepted the provider terms for my own use.';
+  String get mobilityIHaveRegisteredAccessa282c504 =>
+      'I have registered access and accepted the provider terms for my own use.';
 
   @override
-  String get mobilityImWebDasOriginal2ebbbc3c => 'Get the original ZIP on the web via the official download and import it locally. No additional API key required.';
+  String get mobilityImWebDasOriginal2ebbbc3c =>
+      'Get the original ZIP on the web via the official download and import it locally. No additional API key required.';
 
   @override
   String get mobilityImportAircraftJson444ad3f1 => 'Import aircraft JSON';
@@ -2855,7 +3288,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityImportDatexXml5eb44537 => 'Import DATEX XML';
 
   @override
-  String get mobilityImportierteDatenOnlineNicht8129ba14 => 'Imported data · not checked online';
+  String get mobilityImportierteDatenOnlineNicht8129ba14 =>
+      'Imported data · not checked online';
 
   @override
   String mobilityInKmImMf10f6e91(String arg0) {
@@ -2879,7 +3313,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityKantonaleFachstellen9b9d1abf => 'Cantonal centres';
 
   @override
-  String get mobilityKantonaleWaldbrandPraeventionsmassnahmena6d2b302 => 'Cantonal forest fire prevention measures';
+  String get mobilityKantonaleWaldbrandPraeventionsmassnahmena6d2b302 =>
+      'Cantonal forest fire prevention measures';
 
   @override
   String get mobilityKarteFreiBewegene1d97140 => 'Move Map Free';
@@ -2891,28 +3326,36 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityKartenpunkt8b21f720 => 'Map point';
 
   @override
-  String get mobilityKeinOeffentlicherBeschreibungstextVorhanden581108e5 => 'No public description available.';
+  String get mobilityKeinOeffentlicherBeschreibungstextVorhanden581108e5 =>
+      'No public description available.';
 
   @override
-  String get mobilityKeineAuswertbarenMesswerte4dc49063 => 'No evaluable measured values';
+  String get mobilityKeineAuswertbarenMesswerte4dc49063 =>
+      'No evaluable measured values';
 
   @override
-  String get mobilityKeineDatiertenMassnahmenFuer9c369d5c => 'No dated measures determined for this point. The coverage may be incomplete – NOT a warning.';
+  String get mobilityKeineDatiertenMassnahmenFuer9c369d5c =>
+      'No dated measures determined for this point. The coverage may be incomplete – NOT a warning.';
 
   @override
-  String get mobilityKeineKontaktEMail7ee17077 => 'No contact e-mail required: REST-v1 interface without login.';
+  String get mobilityKeineKontaktEMail7ee17077 =>
+      'No contact e-mail required: REST-v1 interface without login.';
 
   @override
-  String get mobilityKeinePassendenMeldungenDas1634f284 => 'No matching messages. This does not confirm a free ride or full source coverage.';
+  String get mobilityKeinePassendenMeldungenDas1634f284 =>
+      'No matching messages. This does not confirm a free ride or full source coverage.';
 
   @override
-  String get mobilityKeineUeberpruefteQualitaetsmaskeWolken490d3ea2 => 'No checked quality mask – clouds and image gaps can be present.';
+  String get mobilityKeineUeberpruefteQualitaetsmaskeWolken490d3ea2 =>
+      'No checked quality mask – clouds and image gaps can be present.';
 
   @override
-  String get mobilityKeineVerkehrsdatenGeladena56a2b8a => 'No traffic data loaded';
+  String get mobilityKeineVerkehrsdatenGeladena56a2b8a =>
+      'No traffic data loaded';
 
   @override
-  String get mobilityKeysUseDeviceSecuref60f66e8 => 'Keys use device secure storage and are sent only to the official ASTRA endpoint.';
+  String get mobilityKeysUseDeviceSecuref60f66e8 =>
+      'Keys use device secure storage and are sent only to the official ASTRA endpoint.';
 
   @override
   String mobilityKmMinEstimated439c5826(String arg0, String arg1) {
@@ -2920,15 +3363,21 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityKoordinatenFuerDieAbfrage631e8e79 => 'Send coordinates for the query to geo.admin.ch';
+  String get mobilityKoordinatenFuerDieAbfrage631e8e79 =>
+      'Send coordinates for the query to geo.admin.ch';
 
   @override
-  String mobilityLadestandorteAbrufe451a0c3(String arg0, String arg1, String arg2) {
+  String mobilityLadestandorteAbrufe451a0c3(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return '$arg0 Loading sites · Retrieving $arg1$arg2';
   }
 
   @override
-  String get mobilityLadestationenInDerSchweiza8bd739c => 'Charging stations in Switzerland · BFE / geo.admin.ch. Free spaces are only a dated message and no reservation. Results may be incomplete.';
+  String get mobilityLadestationenInDerSchweiza8bd739c =>
+      'Charging stations in Switzerland · BFE / geo.admin.ch. Free spaces are only a dated message and no reservation. Results may be incomplete.';
 
   @override
   String get mobilityLadestationenSuchen805f1685 => 'Find Charging Stations';
@@ -2943,13 +3392,16 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityLatitudeced3905e => 'Latitude';
 
   @override
-  String get mobilityLayerUpdateFailedPlease636e8a82 => 'Layer update failed. Please retry.';
+  String get mobilityLayerUpdateFailedPlease636e8a82 =>
+      'Layer update failed. Please retry.';
 
   @override
-  String get mobilityLetzteAktualisierungFehlgeschlagenLetzterf5121616 => 'Last update failed; last update is displayed.';
+  String get mobilityLetzteAktualisierungFehlgeschlagenLetzterf5121616 =>
+      'Last update failed; last update is displayed.';
 
   @override
-  String get mobilityLetztenKatalogstandOeffnene2aafc7e => 'Open Last Catalog Stand';
+  String get mobilityLetztenKatalogstandOeffnene2aafc7e =>
+      'Open Last Catalog Stand';
 
   @override
   String get mobilityLetzterAbrufAktuellfe37dd68 => 'Last call up';
@@ -2960,33 +3412,44 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityListeAufEintraegeBegrenzt46a09ccd => 'List limited to 60 entries. Adjust filter or radius.';
+  String get mobilityListeAufEintraegeBegrenzt46a09ccd =>
+      'List limited to 60 entries. Adjust filter or radius.';
 
   @override
-  String get mobilityListeAufEintraegeBegrenzt47537bf9 => 'List limited to 60 entries; reduce radius.';
+  String get mobilityListeAufEintraegeBegrenzt47537bf9 =>
+      'List limited to 60 entries; reduce radius.';
 
   @override
-  String get mobilityLiveMesswerteTrafficCountersaee8a401 => 'Live-Messwerte · Traffic Counters';
+  String get mobilityLiveMesswerteTrafficCountersaee8a401 =>
+      'Live-Messwerte · Traffic Counters';
 
   @override
-  String mobilityLizenzMetadatenAssetVerweisedcf92706(String arg0, String arg1, String arg2) {
+  String mobilityLizenzMetadatenAssetVerweisedcf92706(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'License metadata: $arg0 · $arg1 Asset links; of which $arg2 classified as JSON/CSV.';
   }
 
   @override
-  String get mobilityLocationAccessIsRequestedab7f6719 => 'Location access is requested only when pressed; coordinates are sent to the routing provider only when you calculate.';
+  String get mobilityLocationAccessIsRequestedab7f6719 =>
+      'Location access is requested only when pressed; coordinates are sent to the routing provider only when you calculate.';
 
   @override
-  String get mobilityLoestSchweizerOrtscodesUnd47816372 => 'Dissolves Swiss location codes and table directions. Reference data are stored locally; the timeliness of traffic messages remains independent of this.';
+  String get mobilityLoestSchweizerOrtscodesUnd47816372 =>
+      'Dissolves Swiss location codes and table directions. Reference data are stored locally; the timeliness of traffic messages remains independent of this.';
 
   @override
   String get mobilityLongitude6f9f011c => 'Longitude';
 
   @override
-  String get mobilityMaximaleTrefferzahlErreichtNichtcbd9a35f => 'Maximum number of hits reached: not all locations recorded. Reduce radius.';
+  String get mobilityMaximaleTrefferzahlErreichtNichtcbd9a35f =>
+      'Maximum number of hits reached: not all locations recorded. Reduce radius.';
 
   @override
-  String get mobilityMehrereAmtlicheGebieteUeberlagern220c23d0 => 'Several official territories overlap. Scope and priority please check with the cantons.';
+  String get mobilityMehrereAmtlicheGebieteUeberlagern220c23d0 =>
+      'Several official territories overlap. Scope and priority please check with the cantons.';
 
   @override
   String mobilityMeldungGeaenderta349466c(String arg0) {
@@ -2994,13 +3457,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityMeldungenImMUmfeld417f6077 => 'Notifications in the 300 m area; road and direction of travel are not confirmed. Arrival estimate does not include traffic jams.';
+  String get mobilityMeldungenImMUmfeld417f6077 =>
+      'Notifications in the 300 m area; road and direction of travel are not confirmed. Arrival estimate does not include traffic jams.';
 
   @override
-  String get mobilityMessstellenAufKarteZeigen191576b4 => 'Show measuring points on map';
+  String get mobilityMessstellenAufKarteZeigen191576b4 =>
+      'Show measuring points on map';
 
   @override
-  String get mobilityMessstellenImGewaehltenGebietfb7f4f74 => 'Measuring points in the selected area';
+  String get mobilityMessstellenImGewaehltenGebietfb7f4f74 =>
+      'Measuring points in the selected area';
 
   @override
   String get mobilityMesswerteAktualisierendbc899d0 => 'Update readings';
@@ -3009,12 +3475,21 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityMesswerteWerdenGeladence66c18a => 'Loading readings..';
 
   @override
-  String mobilityMesszeitIntervallSd22c606f(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5, String arg6) {
+  String mobilityMesszeitIntervallSd22c606f(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+    String arg5,
+    String arg6,
+  ) {
     return '$arg0 · $arg1: $arg2 $arg3 Measuring time: $arg4 · Interval: $arg5 s$arg6';
   }
 
   @override
-  String get mobilityMetadatenAelterAlsHfcd2d03c => 'Metadata older than 24 h / time implausible.';
+  String get mobilityMetadatenAelterAlsHfcd2d03c =>
+      'Metadata older than 24 h / time implausible.';
 
   @override
   String mobilityMetadatenHeruntergeladen4f8bd0e0(String arg0) {
@@ -3022,7 +3497,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String mobilityMinAnkunft0b629c3a(String arg0, String arg1, String arg2, String arg3) {
+  String mobilityMinAnkunft0b629c3a(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0 min · $arg1 · Arrival $arg2:$arg3';
   }
 
@@ -3036,10 +3516,12 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityNavigationcf03cf2e => 'Navigation';
 
   @override
-  String get mobilityNeuberechnungenSindFruehestensAllea6a83143 => 'Recalculations are possible at the earliest every 30 seconds. The arrival estimate remains without traffic surcharges.';
+  String get mobilityNeuberechnungenSindFruehestensAllea6a83143 =>
+      'Recalculations are possible at the earliest every 30 seconds. The arrival estimate remains without traffic surcharges.';
 
   @override
-  String get mobilityNichtAlleAnbieterLiefernb166930b => 'Not all providers provide data. Missing hits do not mean full coverage.';
+  String get mobilityNichtAlleAnbieterLiefernb166930b =>
+      'Not all providers provide data. Missing hits do not mean full coverage.';
 
   @override
   String mobilityNichtKlassifiziert32692a7b(String arg0) {
@@ -3047,96 +3529,126 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityNichtUnterstuetzteDateiAssetsaf920b33 => 'Unsupported file assets (e.g. GeoPackage) are not imported automatically.';
+  String get mobilityNichtUnterstuetzteDateiAssetsaf920b33 =>
+      'Unsupported file assets (e.g. GeoPackage) are not imported automatically.';
 
   @override
-  String get mobilityNoAutomaticPollingQueries62b013f8 => 'No automatic polling. Queries are limited locally to 12/hour and at least 15 seconds apart. The provider may apply stricter limits.';
+  String get mobilityNoAutomaticPollingQueries62b013f8 =>
+      'No automatic polling. Queries are limited locally to 12/hour and at least 15 seconds apart. The provider may apply stricter limits.';
 
   @override
-  String get mobilityNoInformationLoadedMissing2c3854cc => 'No information loaded. Missing data does not mean clear roads or empty airspace.';
+  String get mobilityNoInformationLoadedMissing2c3854cc =>
+      'No information loaded. Missing data does not mean clear roads or empty airspace.';
 
   @override
-  String get mobilityNoSavedSpotsChoose44cb95eb => 'No saved spots. Choose Freies Ziel to enter a destination.';
+  String get mobilityNoSavedSpotsChoose44cb95eb =>
+      'No saved spots. Choose Freies Ziel to enter a destination.';
 
   @override
-  String get mobilityNurAusreichendZugeordneteAktuellea3f9bd6d => 'Only sufficiently assigned current data. New messages alone do not trigger a route change.';
+  String get mobilityNurAusreichendZugeordneteAktuellea3f9bd6d =>
+      'Only sufficiently assigned current data. New messages alone do not trigger a route change.';
 
   @override
-  String get mobilityNurBegrenzteStacAuswahla9abd316 => 'Only limited STAC selection checked; completeness not confirmed.';
+  String get mobilityNurBegrenzteStacAuswahla9abd316 =>
+      'Only limited STAC selection checked; completeness not confirmed.';
 
   @override
-  String get mobilityNurDurchAusdruecklichesSuchen62af35c2 => 'Only by explicit search; no site monitoring.';
+  String get mobilityNurDurchAusdruecklichesSuchen62af35c2 =>
+      'Only by explicit search; no site monitoring.';
 
   @override
   String get mobilityNurMitKartenposition87e01213 => 'Only with map position';
 
   @override
-  String get mobilityNutztDeinenGespeichertenZugang06987d0c => 'Uses your saved access. Update in navigation if required; no congestion in the arrival estimate.';
+  String get mobilityNutztDeinenGespeichertenZugang06987d0c =>
+      'Uses your saved access. Update in navigation if required; no congestion in the arrival estimate.';
 
   @override
-  String get mobilityNutztVorhandeneDatenBeeinflusst7a5969ac => 'Uses existing data. Also influences later recalculations; the driving time remains an OSRM base estimate.';
+  String get mobilityNutztVorhandeneDatenBeeinflusst7a5969ac =>
+      'Uses existing data. Also influences later recalculations; the driving time remains an OSRM base estimate.';
 
   @override
   String get mobilityOfficialLegendSourcefc8aaddf => 'Official legend & source';
 
   @override
-  String get mobilityOffizielleEinzelabfrageUnabhaengigVon105d62b9 => 'Official individual inquiry · independent of the forest fire hazard level';
+  String get mobilityOffizielleEinzelabfrageUnabhaengigVon105d62b9 =>
+      'Official individual inquiry · independent of the forest fire hazard level';
 
   @override
-  String get mobilityOffizielleNutzungsbedingungen7ce05187 => 'Official Terms of Use';
+  String get mobilityOffizielleNutzungsbedingungen7ce05187 =>
+      'Official Terms of Use';
 
   @override
-  String get mobilityOffizielleStacCollectiond6ac1266 => 'Offizielle STAC-Collection';
+  String get mobilityOffizielleStacCollectiond6ac1266 =>
+      'Offizielle STAC-Collection';
 
   @override
-  String get mobilityOffiziellerDownloadUndQuellen43d0f2a7 => 'Official download and sources';
+  String get mobilityOffiziellerDownloadUndQuellen43d0f2a7 =>
+      'Official download and sources';
 
   @override
-  String get mobilityOffiziellerOpenJourneyPlanner328efb58 => 'Official Open Journey Planner 2.0 (Switzerland). Connection search to the actual selected point; parking and auto coordinates are not used.';
+  String get mobilityOffiziellerOpenJourneyPlanner328efb58 =>
+      'Official Open Journey Planner 2.0 (Switzerland). Connection search to the actual selected point; parking and auto coordinates are not used.';
 
   @override
-  String get mobilityOfflineCacheKatalogKeine803aa9f6 => 'Offline/cache catalog – no live confirmation.';
+  String get mobilityOfflineCacheKatalogKeine803aa9f6 =>
+      'Offline/cache catalog – no live confirmation.';
 
   @override
-  String get mobilityOfflineSprachausgabeEinschalten826f1a70 => 'Enable offline voice output';
+  String get mobilityOfflineSprachausgabeEinschalten826f1a70 =>
+      'Enable offline voice output';
 
   @override
-  String get mobilityOhneKartenpositionTmcOrtstabelle29d7c796 => 'Without map position · TMC location table required';
+  String get mobilityOhneKartenpositionTmcOrtstabelle29d7c796 =>
+      'Without map position · TMC location table required';
 
   @override
-  String get mobilityOhneNutzbareQuellenposition09a6b7b9 => 'Without usable source position';
+  String get mobilityOhneNutzbareQuellenposition09a6b7b9 =>
+      'Without usable source position';
 
   @override
   String get mobilityOjpAbfrageergebnis539abae1 => 'OJP query result';
 
   @override
-  String get mobilityOjpDokumentationUndQuelle808dc1c2 => 'OJP documentation and source';
+  String get mobilityOjpDokumentationUndQuelle808dc1c2 =>
+      'OJP documentation and source';
 
   @override
-  String get mobilityOpenstreetmapCoverageIsIncompletee9ae81d0 => 'OpenStreetMap coverage is incomplete and attributes may be absent or outdated.';
+  String get mobilityOpenstreetmapCoverageIsIncompletee9ae81d0 =>
+      'OpenStreetMap coverage is incomplete and attributes may be absent or outdated.';
 
   @override
-  String get mobilityOptionalParkingAccessPoints7538207e => 'Optional parking & access points';
+  String get mobilityOptionalParkingAccessPoints7538207e =>
+      'Optional parking & access points';
 
   @override
-  String mobilityOsmPlacesRetrieved45a236fa(String arg0, String arg1, String arg2) {
+  String mobilityOsmPlacesRetrieved45a236fa(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return '$arg0 OSM places · retrieved $arg1$arg2';
   }
 
   @override
-  String get mobilityOsrmLiefertNichtImmer92919ffd => 'OSRM does not always provide alternatives. Missing messages or measurements do not confirm free traffic flow.';
+  String get mobilityOsrmLiefertNichtImmer92919ffd =>
+      'OSRM does not always provide alternatives. Missing messages or measurements do not confirm free traffic flow.';
 
   @override
-  String get mobilityOutdatedThisOfflineSnapshot5eb25014 => 'OUTDATED: This offline snapshot may no longer reflect available facilities.';
+  String get mobilityOutdatedThisOfflineSnapshot5eb25014 =>
+      'OUTDATED: This offline snapshot may no longer reflect available facilities.';
 
   @override
-  String get mobilityOvVerbindungenOjp3ac37a87 => 'Public transport connections · OJP 2.0';
+  String get mobilityOvVerbindungenOjp3ac37a87 =>
+      'Public transport connections · OJP 2.0';
 
   @override
-  String get mobilityOvVerbindungenSuchen7014824a => 'Search for public transport connections';
+  String get mobilityOvVerbindungenSuchen7014824a =>
+      'Search for public transport connections';
 
   @override
-  String get mobilityOverpassApiDocumentationAnd4c33de59 => 'Overpass API documentation and fair-use policy';
+  String get mobilityOverpassApiDocumentationAnd4c33de59 =>
+      'Overpass API documentation and fair-use policy';
 
   @override
   String get mobilityOwnAstraApiKey38bbd3b9 => 'Own ASTRA API key';
@@ -3147,7 +3659,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String mobilityPositionedRecordsWithoutUsable456e69a4(String arg0, String arg1, String arg2, String arg3) {
+  String mobilityPositionedRecordsWithoutUsable456e69a4(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0\n$arg1 positioned records · $arg2 without usable positions · $arg3 omitted.';
   }
 
@@ -3157,10 +3674,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityPrognosezeitstandKeineDirekteBeobachtungbef744b1 => 'Forecast time: no direct observation.';
+  String get mobilityPrognosezeitstandKeineDirekteBeobachtungbef744b1 =>
+      'Forecast time: no direct observation.';
 
   @override
-  String get mobilityProviderUnavailableShowingA4e8d9841 => 'Provider unavailable; showing a dated cached snapshot instead.';
+  String get mobilityProviderUnavailableShowingA4e8d9841 =>
+      'Provider unavailable; showing a dated cached snapshot instead.';
 
   @override
   String mobilityPublikationsstandDerQuellec3da8498(String arg0) {
@@ -3168,19 +3687,24 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityPunktuelleGeschwindigkeitenWerdenOhne74f8b6a6 => 'Point speeds are not weighted without comparable measurements of all alternatives.';
+  String get mobilityPunktuelleGeschwindigkeitenWerdenOhne74f8b6a6 =>
+      'Point speeds are not weighted without comparable measurements of all alternatives.';
 
   @override
-  String get mobilityPunktuelleMessungenDerQuellee6b23c9f => 'Specific measurements of the source. Numbers of vehicles are rates in vehicles per hour. Values of different lanes and vehicle groups are not added. No continuous traffic card.';
+  String get mobilityPunktuelleMessungenDerQuellee6b23c9f =>
+      'Specific measurements of the source. Numbers of vehicles are rates in vehicles per hour. Values of different lanes and vehicle groups are not added. No continuous traffic card.';
 
   @override
-  String get mobilityQualitaetsWolkenmaskeAlsEigenes3ad85811 => 'Quality/cloud mask available as own dataasset; not automatically interpreted as cloud-free.';
+  String get mobilityQualitaetsWolkenmaskeAlsEigenes3ad85811 =>
+      'Quality/cloud mask available as own dataasset; not automatically interpreted as cloud-free.';
 
   @override
-  String get mobilityQuelleBafuKantoneGeo76ff0395 => 'Source: FOEN / Cantons · geo.admin.ch · waldbranddranger.ch';
+  String get mobilityQuelleBafuKantoneGeo76ff0395 =>
+      'Source: FOEN / Cantons · geo.admin.ch · waldbranddranger.ch';
 
   @override
-  String get mobilityQuelleUndNutzungsbedingungene5956cc4 => 'Source and Terms of Use';
+  String get mobilityQuelleUndNutzungsbedingungene5956cc4 =>
+      'Source and Terms of Use';
 
   @override
   String get mobilityQuellenGrenzen4bc8454f => 'Sources & Limits';
@@ -3201,7 +3725,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityRasterkartenSendenDenKartenausschnittf2f4eb37 => 'Raster map requests send the displayed area to geo.admin.ch. The app retrieves the national SLF bulletin without sending a location. Retrieval dates do not establish official validity. Consult the AIP for aerodromes and local orders for fire restrictions. Map layers grant neither flight nor access authorisation.';
+  String get mobilityRasterkartenSendenDenKartenausschnittf2f4eb37 =>
+      'Raster map requests send the displayed area to geo.admin.ch. The app retrieves the national SLF bulletin without sending a location. Retrieval dates do not establish official validity. Consult the AIP for aerodromes and local orders for fire restrictions. Map layers grant neither flight nor access authorisation.';
 
   @override
   String mobilityReferenz917463e5(String arg0) {
@@ -3226,10 +3751,16 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityReportAMapError8ddb12c3 => 'Report a map error';
 
   @override
-  String get mobilityResultsTruncatedToProtect98dcb26a => 'Results truncated to protect the device. Reduce your radius or category selection.';
+  String get mobilityResultsTruncatedToProtect98dcb26a =>
+      'Results truncated to protect the device. Reduce your radius or category selection.';
 
   @override
-  String mobilityRetrievedImportedSourcePublicationadd5e4e8(String arg0, String arg1, String arg2, String arg3) {
+  String mobilityRetrievedImportedSourcePublicationadd5e4e8(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0\n$arg1\nRetrieved/imported: $arg2\nSource publication: $arg3\nDataset validity: not declared; individual records may provide dates.';
   }
 
@@ -3240,13 +3771,15 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityRouteNeuBerechnen8225e5ba => 'Recalculate route';
 
   @override
-  String get mobilityRoutenalternativenNeuBerechnen5de70eb6 => 'Recalculate route alternatives';
+  String get mobilityRoutenalternativenNeuBerechnen5de70eb6 =>
+      'Recalculate route alternatives';
 
   @override
   String get mobilitySatellitenkarte6afd828c => 'Satellite map';
 
   @override
-  String get mobilitySaveAccessNotesLocallyf5e29d86 => 'Save access notes locally';
+  String get mobilitySaveAccessNotesLocallyf5e29d86 =>
+      'Save access notes locally';
 
   @override
   String get mobilitySaveAsPersonalSpotc26312fd => 'Save as personal spot';
@@ -3257,19 +3790,23 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilitySavedSpotsUnavailableb5814146 => 'Saved spots unavailable.';
+  String get mobilitySavedSpotsUnavailableb5814146 =>
+      'Saved spots unavailable.';
 
   @override
-  String get mobilitySearchAroundSavedSpot88def52e => 'Search around saved spot (optional)';
+  String get mobilitySearchAroundSavedSpot88def52e =>
+      'Search around saved spot (optional)';
 
   @override
   String get mobilitySearchRadiusMetres9f19e093 => 'Search radius (metres)';
 
   @override
-  String get mobilitySharingAngeboteAmOvcb5d14df => 'Search for sharing offers at the public transport destination';
+  String get mobilitySharingAngeboteAmOvcb5d14df =>
+      'Search for sharing offers at the public transport destination';
 
   @override
-  String get mobilitySharingAngeboteSuchen5659da3e => 'Search for sharing offers';
+  String get mobilitySharingAngeboteSuchen5659da3e =>
+      'Search for sharing offers';
 
   @override
   String get mobilityShowDrivingRouteOn3860ee86 => 'Show driving route on map';
@@ -3278,13 +3815,15 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityShowPoisOnD87e9f7a8 => 'Show POIs on 3D map';
 
   @override
-  String get mobilityShowSavedSearchOffline9f9ba558 => 'Show saved search offline';
+  String get mobilityShowSavedSearchOffline9f9ba558 =>
+      'Show saved search offline';
 
   @override
   String get mobilityShowSnapshotOnMap1ce6224b => 'Show snapshot on map';
 
   @override
-  String get mobilityShowingTheFirstPoie98a81e6 => 'Showing the first 60 POI detail cards; up to 300 points can be rendered on the map.';
+  String get mobilityShowingTheFirstPoie98a81e6 =>
+      'Showing the first 60 POI detail cards; up to 300 points can be rendered on the map.';
 
   @override
   String mobilitySnapshotVisiblec86e4891(String arg0) {
@@ -3292,10 +3831,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilitySnapshotsAreDelayedAnd4458e3d6 => 'Snapshots are delayed and incomplete. Amber markers are older than 30 seconds; positions older than 5 minutes are hidden. Markers sit on the terrain; reported aircraft altitudes are available in details. Never use this to replace visual airspace observation or official aviation information.';
+  String get mobilitySnapshotsAreDelayedAnd4458e3d6 =>
+      'Snapshots are delayed and incomplete. Amber markers are older than 30 seconds; positions older than 5 minutes are hidden. Markers sit on the terrain; reported aircraft altitudes are available in details. Never use this to replace visual airspace observation or official aviation information.';
 
   @override
-  String get mobilitySprachausgabeAusschalten212e3af6 => 'Switch off voice output';
+  String get mobilitySprachausgabeAusschalten212e3af6 =>
+      'Switch off voice output';
 
   @override
   String mobilityStacAbgefragtTrefferIn004b3edc(String arg0, String arg1) {
@@ -3309,7 +3850,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityStacDatenstandPruefen445b5f79 => 'Check STAC data level';
 
   @override
-  String get mobilityStacMetadatenFuerSwisseofe06af42 => 'STAC metadata for swissEO VHI are requested only on request. The call-up time and the observation period are stored separately. WMS/WMTS tiles are not archived as an offline data record.';
+  String get mobilityStacMetadatenFuerSwisseofe06af42 =>
+      'STAC metadata for swissEO VHI are requested only on request. The call-up time and the observation period are stored separately. WMS/WMTS tiles are not archived as an offline data record.';
 
   @override
   String mobilityStacStand0f0a2434(String arg0) {
@@ -3320,7 +3862,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityStandortFolgen5650d84d => 'Follow Location';
 
   @override
-  String get mobilityStandortdatenAelterAlsFuenfe3719933 => 'Location data older than five minutes; not live.';
+  String get mobilityStandortdatenAelterAlsFuenfe3719933 =>
+      'Location data older than five minutes; not live.';
 
   @override
   String get mobilityStarten2beb7350 => 'Start';
@@ -3343,22 +3886,27 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityStationslayerAusblenden28212b4d => 'Hide Station Layer';
 
   @override
-  String get mobilitySuchkoordinatenAnGeoAdmin3849c24c => 'Send search coordinates to geo.admin.ch';
+  String get mobilitySuchkoordinatenAnGeoAdmin3849c24c =>
+      'Send search coordinates to geo.admin.ch';
 
   @override
-  String get mobilitySuchkoordinatenBeimBfeGeo298d1eb7 => 'Search coordinates at the SFOE / geo.admin.ch';
+  String get mobilitySuchkoordinatenBeimBfeGeo298d1eb7 =>
+      'Search coordinates at the SFOE / geo.admin.ch';
 
   @override
-  String get mobilitySuchkoordinatenFuerEineAbfrage44b6f76d => 'Send search coordinates for a query to sharedmobility.ch';
+  String get mobilitySuchkoordinatenFuerEineAbfrage44b6f76d =>
+      'Send search coordinates for a query to sharedmobility.ch';
 
   @override
   String get mobilitySuchradius51fb2797 => 'Search radius';
 
   @override
-  String get mobilitySuchzentrumGespeicherterSpotOptional8f6f54a7 => 'Search center: saved spot (optional)';
+  String get mobilitySuchzentrumGespeicherterSpotOptional8f6f54a7 =>
+      'Search center: saved spot (optional)';
 
   @override
-  String get mobilitySwisseoSentinelVAmtlichedcab45cb => 'swissEO Sentinel-2 v200 / official event recordings · optional';
+  String get mobilitySwisseoSentinelVAmtlichedcab45cb =>
+      'swissEO Sentinel-2 v200 / official event recordings · optional';
 
   @override
   String mobilitySwisseoVhiDatenstatus0fe52fab(String arg0) {
@@ -3387,7 +3935,10 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityTechnologieUnbekanntbdb10475 => 'Technology unknown';
 
   @override
-  String mobilityTeilmeldungenAufgeloestNochOffenaa8196c8(String arg0, String arg1) {
+  String mobilityTeilmeldungenAufgeloestNochOffenaa8196c8(
+    String arg0,
+    String arg1,
+  ) {
     return '$arg0 Partial messages dissolved · $arg1 still open';
   }
 
@@ -3400,10 +3951,15 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityTmcOrtsdatene977fc3e => 'TMC location data';
 
   @override
-  String get mobilityTmcTabellenbezugKeinGenauer361692b0 => 'TMC table reference · no precise road route';
+  String get mobilityTmcTabellenbezugKeinGenauer361692b0 =>
+      'TMC table reference · no precise road route';
 
   @override
-  String mobilityTmcVersionOrteRichtungscodecfd846ff(String arg0, String arg1, String arg2) {
+  String mobilityTmcVersionOrteRichtungscodecfd846ff(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'TMC version $arg0 · Places $arg1 · Direction code $arg2';
   }
 
@@ -3419,10 +3975,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityTrefferlimitErreichtKeineVollstaendigedb231641 => 'Hit limit reached: no complete area detection. Reduce search radius.';
+  String get mobilityTrefferlimitErreichtKeineVollstaendigedb231641 =>
+      'Hit limit reached: no complete area detection. Reduce search radius.';
 
   @override
-  String get mobilityTrockenheitVegetationszustandBafuSwisseoa63812c2 => 'Dryness & Vegetation Condition (BAFU / swissEO)';
+  String get mobilityTrockenheitVegetationszustandBafuSwisseoa63812c2 =>
+      'Dryness & Vegetation Condition (BAFU / swissEO)';
 
   @override
   String mobilityUmstiegeFusswege891d4f80(String arg0, String arg1) {
@@ -3443,10 +4001,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityVerbindungenOfflineAlsMomentaufnahme0524e3f4 => 'Save connections offline as snapshot';
+  String get mobilityVerbindungenOfflineAlsMomentaufnahme0524e3f4 =>
+      'Save connections offline as snapshot';
 
   @override
-  String get mobilityVergleichbareGesamtverkehrsMessungenAller0e5faa9f => 'Comparable total traffic measurements of all alternatives slightly affect the comparison (at most one point of comparison).';
+  String get mobilityVergleichbareGesamtverkehrsMessungenAller0e5faa9f =>
+      'Comparable total traffic measurements of all alternatives slightly affect the comparison (at most one point of comparison).';
 
   @override
   String mobilityVergleichd42555f6(String arg0) {
@@ -3457,25 +4017,32 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityVerkehrAktualisieren7e12eefe => 'Update traffic';
 
   @override
-  String get mobilityVerkehrAutomatischAktualisieren83ed17ce => 'Automatically update traffic';
+  String get mobilityVerkehrAutomatischAktualisieren83ed17ce =>
+      'Automatically update traffic';
 
   @override
-  String get mobilityVerkehrBeiDerRoutenbewertung65a144f1 => 'Taking traffic into account in route evaluation';
+  String get mobilityVerkehrBeiDerRoutenbewertung65a144f1 =>
+      'Taking traffic into account in route evaluation';
 
   @override
-  String get mobilityVerkehrBeiNeuberechnungBeruecksichtigen47577e32 => 'Account for transport when recalculating';
+  String get mobilityVerkehrBeiNeuberechnungBeruecksichtigen47577e32 =>
+      'Account for transport when recalculating';
 
   @override
-  String get mobilityVerkehrEntlangDerRoute746b9545 => 'Traffic along the route';
+  String get mobilityVerkehrEntlangDerRoute746b9545 =>
+      'Traffic along the route';
 
   @override
-  String get mobilityVerkehrsdatenAusgeschalteta2ae8d43 => 'Traffic data disabled';
+  String get mobilityVerkehrsdatenAusgeschalteta2ae8d43 =>
+      'Traffic data disabled';
 
   @override
-  String get mobilityVerkehrsdatenLadenPruefen27aded3f => 'Load/check traffic data';
+  String get mobilityVerkehrsdatenLadenPruefen27aded3f =>
+      'Load/check traffic data';
 
   @override
-  String get mobilityVerkehrsmeldungenWerdenAktualisiert10e1b261 => 'Updating traffic messages ..';
+  String get mobilityVerkehrsmeldungenWerdenAktualisiert10e1b261 =>
+      'Updating traffic messages ..';
 
   @override
   String mobilityVeroeffentlichtf559efaf(String arg0) {
@@ -3483,19 +4050,23 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityVhiVWirdLaute6dca0e6 => 'VHI v200: Metadata applies only to the selected product. It does not confirm the date of the displayed map imagery.';
+  String get mobilityVhiVWirdLaute6dca0e6 =>
+      'VHI v200: Metadata applies only to the selected product. It does not confirm the date of the displayed map imagery.';
 
   @override
   String get mobilityViewOsmSource395c9b71 => 'View OSM source';
 
   @override
-  String get mobilityWebAvailabilityDependsOna0047196 => 'Web availability depends on the public endpoint’s CORS policy; direct requests may fail in browsers. No proxy or intermediary is configured. This search does not download OSM map tiles.';
+  String get mobilityWebAvailabilityDependsOna0047196 =>
+      'Web availability depends on the public endpoint’s CORS policy; direct requests may fail in browsers. No proxy or intermediary is configured. This search does not download OSM map tiles.';
 
   @override
-  String get mobilityWebCorsNichtVerifiziert29e7d189 => 'Web: CORS not verified. Browser lock requires a proprietary proxy; none is set up.';
+  String get mobilityWebCorsNichtVerifiziert29e7d189 =>
+      'Web: CORS not verified. Browser lock requires a proprietary proxy; none is set up.';
 
   @override
-  String get mobilityWebOjpCorsUndd96e47d9 => 'Web: OJP-CORS and browser access not verified. Direct request may fail. No relay/proxy available; keys in the browser are not protected against page scripts.';
+  String get mobilityWebOjpCorsUndd96e47d9 =>
+      'Web: OJP-CORS and browser access not verified. Direct request may fail. No relay/proxy available; keys in the browser are not protected against page scripts.';
 
   @override
   String get mobilityWeiterHerauszoomen212b4f14 => 'Zoom Out More';
@@ -3509,7 +4080,8 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityWeitereMessstellene0dab34a => 'Other measuring points';
 
   @override
-  String get mobilityWeitereStacSeitenVorhanden8ac44f7a => 'More STAC pages available or hit limit reached. Cover incomplete.';
+  String get mobilityWeitereStacSeitenVorhanden8ac44f7a =>
+      'More STAC pages available or hit limit reached. Cover incomplete.';
 
   @override
   String mobilityWeitereUngueltigeAlternativenNichtc1e16f33(String arg0) {
@@ -3530,16 +4102,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get mobilityWolkenanteilNichtAngegeben76ffb608 => 'Cloud share: not specified';
+  String get mobilityWolkenanteilNichtAngegeben76ffb608 =>
+      'Cloud share: not specified';
 
   @override
-  String get mobilityZaehlstellenTokenEntfernen15b8092b => 'Remove Counting Point Token';
+  String get mobilityZaehlstellenTokenEntfernen15b8092b =>
+      'Remove Counting Point Token';
 
   @override
   String get mobilityZaehlstellenTokenSpeichern6579a132 => 'Save Count Tokens';
 
   @override
-  String get mobilityZaehlstellenzugangFreigeschaltetUndAstraa64cddb1 => 'Count access unlocked and ASTRA conditions accepted';
+  String get mobilityZaehlstellenzugangFreigeschaltetUndAstraa64cddb1 =>
+      'Count access unlocked and ASTRA conditions accepted';
 
   @override
   String get mobilityZiel44d12621 => 'Objective';
@@ -3553,18 +4128,26 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityZielSuchen5a773b38 => 'Search Target';
 
   @override
-  String get mobilityZuerstImTrafficTab4547f06d => 'First in the traffic tab store the token for road traffic - traffic situations and accept the provider conditions.';
+  String get mobilityZuerstImTrafficTab4547f06d =>
+      'First in the traffic tab store the token for road traffic - traffic situations and accept the provider conditions.';
 
   @override
-  String get mobilityZuerstWerdenRoutenMit9d2c4bb2 => 'First, routes with associated blocking messages are displayed subordinately. After that, OSRM base time and the largest published delay value count. Delays are not summed up and do not change the displayed arrival time.';
+  String get mobilityZuerstWerdenRoutenMit9d2c4bb2 =>
+      'First, routes with associated blocking messages are displayed subordinately. After that, OSRM base time and the largest published delay value count. Delays are not summed up and do not change the displayed arrival time.';
 
   @override
-  String mobilityZugeordneteDetektorenOhnePassende637e378d(String arg0, String arg1) {
+  String mobilityZugeordneteDetektorenOhnePassende637e378d(
+    String arg0,
+    String arg1,
+  ) {
     return '$arg0 associated detectors · $arg1 without matching metadata';
   }
 
   @override
-  String mobilityZugeordneteSperrmeldungenZugeordneteQuellenhinweiseee632e99(String arg0, String arg1) {
+  String mobilityZugeordneteSperrmeldungenZugeordneteQuellenhinweiseee632e99(
+    String arg0,
+    String arg1,
+  ) {
     return 'Release messages associated with $arg0 · $arg1';
   }
 
@@ -3572,42 +4155,54 @@ class FpvStringsEn extends FpvStrings {
   String get mobilityZuordnungUndQuellend088f13c => 'Allocation and sources';
 
   @override
-  String get mobilityZusaetzlicheDatenebenenAngabenKoennen3a7acd85 => 'Additional data levels · Information may be incomplete or outdated.';
+  String get mobilityZusaetzlicheDatenebenenAngabenKoennen3a7acd85 =>
+      'Additional data levels · Information may be incomplete or outdated.';
 
   @override
-  String observationsAbgerufenZuletztGeprueft118070fc(String arg0, String arg1) {
+  String observationsAbgerufenZuletztGeprueft118070fc(
+    String arg0,
+    String arg1,
+  ) {
     return 'Called: $arg0 Last checked: $arg1';
   }
 
   @override
-  String get observationsAbrufenSendetBeiBafu0559cc82 => 'Retrieving sends a selection of nearby station numbers at BAFU; MeteoSwiss is loaded as a national file.';
+  String get observationsAbrufenSendetBeiBafu0559cc82 =>
+      'Retrieving sends a selection of nearby station numbers at BAFU; MeteoSwiss is loaded as a national file.';
 
   @override
   String get observationsDatenNichtVerfuegbar85f19360 => 'Data not available';
 
   @override
-  String get observationsGemesseneStationswerteKeinePrognosef2d35acc => 'Station values measured · no forecast';
+  String get observationsGemesseneStationswerteKeinePrognosef2d35acc =>
+      'Station values measured · no forecast';
 
   @override
-  String get observationsKeineVerfuegbarenMessstationenImb3c601f8 => 'No available measuring stations in the selected environment. Missing values do not mean no warning.';
+  String get observationsKeineVerfuegbarenMessstationenImb3c601f8 =>
+      'No available measuring stations in the selected environment. Missing values do not mean no warning.';
 
   @override
-  String get observationsLokalenSnapshotLoeschen500f4bea => 'Delete Local Snapshot';
+  String get observationsLokalenSnapshotLoeschen500f4bea =>
+      'Delete Local Snapshot';
 
   @override
   String get observationsMesswerteAbrufen404711d9 => 'Retrieve readings';
 
   @override
-  String get observationsOffizielleStationsdetails03ee57d0 => 'Official Station Details';
+  String get observationsOffizielleStationsdetails03ee57d0 =>
+      'Official Station Details';
 
   @override
-  String get observationsQuelleBafuHydrologischeBeobachtungenc7f7e996 => 'Source: BAFU · Hydrological observations. Live is uncorrected; 10-minute mean and release status remain separate.';
+  String get observationsQuelleBafuHydrologischeBeobachtungenc7f7e996 =>
+      'Source: BAFU · Hydrological observations. Live is uncorrected; 10-minute mean and release status remain separate.';
 
   @override
-  String get observationsQuelleMeteoschweizSwissmetnetCcd346cfc9 => 'Source: MeteoSchweiz · SwissMetNet · CC BY 4.0. Wind/bodies in km/h; precipitation as a 10-minute sum.';
+  String get observationsQuelleMeteoschweizSwissmetnetCcd346cfc9 =>
+      'Source: MeteoSchweiz · SwissMetNet · CC BY 4.0. Wind/bodies in km/h; precipitation as a 10-minute sum.';
 
   @override
-  String get observationsQuelleUndProduktbeschreibunga056e6fd => 'Source and product description';
+  String get observationsQuelleUndProduktbeschreibunga056e6fd =>
+      'Source and product description';
 
   @override
   String get observationsStationenAufDerKarte6bbce8f0 => 'Stations on the map';
@@ -3618,24 +4213,33 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get observationsUnvollstaendigerDatenauszugWeitereMesswerte5c0b8d49 => 'Incomplete data extract; further readings may be missing.';
+  String get observationsUnvollstaendigerDatenauszugWeitereMesswerte5c0b8d49 =>
+      'Incomplete data extract; further readings may be missing.';
 
   @override
-  String observationsVerfuegbareWerte3495e1b4(String arg0, String arg1, String arg2, String arg3) {
+  String observationsVerfuegbareWerte3495e1b4(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0 · $arg1 available values$arg2$arg3';
   }
 
   @override
-  String get obstaclesAmtlicherDatensatzNachImportd2d6162d => 'Official record · available offline after import.';
+  String get obstaclesAmtlicherDatensatzNachImportd2d6162d =>
+      'Official record · available offline after import.';
 
   @override
-  String get obstaclesApproximateGeometryStraightConnectionsbd84ea99 => 'Approximate geometry: straight connections / polygon outlines from the source. Actual cable sag and obstacle surfaces are not defined.';
+  String get obstaclesApproximateGeometryStraightConnectionsbd84ea99 =>
+      'Approximate geometry: straight connections / polygon outlines from the source. Actual cable sag and obstacle surfaces are not defined.';
 
   @override
   String get obstaclesBazlObstacleLegend85da8229 => 'BAZL obstacle legend';
 
   @override
-  String get obstaclesCheckSourceForUpdates9b2adfd6 => 'Check source for updates';
+  String get obstaclesCheckSourceForUpdates9b2adfd6 =>
+      'Check source for updates';
 
   @override
   String get obstaclesCloseObstacleDetails12608787 => 'Close obstacle details';
@@ -3652,7 +4256,8 @@ class FpvStringsEn extends FpvStrings {
   String get obstaclesDatenHoehenbezug36af217e => 'Data & Height Reference';
 
   @override
-  String get obstaclesDownloadVectorDataset689316d7 => 'Download vector dataset';
+  String get obstaclesDownloadVectorDataset689316d7 =>
+      'Download vector dataset';
 
   @override
   String obstaclesEffectiveDateUtc90780bc8(String arg0) {
@@ -3673,12 +4278,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String obstaclesImportedObjectsUnsupportedRecords947e6f13(String arg0, String arg1) {
+  String obstaclesImportedObjectsUnsupportedRecords947e6f13(
+    String arg0,
+    String arg1,
+  ) {
     return '$arg0 imported objects · $arg1 unsupported records';
   }
 
   @override
-  String get obstaclesLegendUnavailableOpenThe1690ecec => 'Legend unavailable. Open the official link below.';
+  String get obstaclesLegendUnavailableOpenThe1690ecec =>
+      'Legend unavailable. Open the official link below.';
 
   @override
   String obstaclesLocalCacheSourceValidity2bcad0a6(String arg0, String arg1) {
@@ -3694,7 +4303,8 @@ class FpvStringsEn extends FpvStrings {
   String get obstaclesNotSupplied25fa1c12 => 'Not supplied';
 
   @override
-  String get obstaclesNurVeroeffentlichteHindernisseFehlende874c23fc => 'Only published obstacles · missing objects possible.';
+  String get obstaclesNurVeroeffentlichteHindernisseFehlende874c23fc =>
+      'Only published obstacles · missing objects possible.';
 
   @override
   String obstaclesObstacleImageryOpacity83ec0630(String arg0) {
@@ -3705,10 +4315,12 @@ class FpvStringsEn extends FpvStrings {
   String get obstaclesOfficialWmsLegenda55cc700 => 'Official WMS legend';
 
   @override
-  String get obstaclesPlanungshilfeKeineFreigabeOder3f2c05b6 => 'Planning assistance · no clearance or distance check.';
+  String get obstaclesPlanungshilfeKeineFreigabeOder3f2c05b6 =>
+      'Planning assistance · no clearance or distance check.';
 
   @override
-  String get obstaclesPublishedObstaclesWms03371ce2 => 'Published obstacles · WMS';
+  String get obstaclesPublishedObstaclesWms03371ce2 =>
+      'Published obstacles · WMS';
 
   @override
   String obstaclesPublishedUtcc490142e(String arg0) {
@@ -3724,10 +4336,12 @@ class FpvStringsEn extends FpvStrings {
   String get obstaclesRetryObstacleImagerya63bb8aa => 'Retry obstacle imagery';
 
   @override
-  String get obstaclesSelectableObstaclesDVectore21d36db => 'Selectable obstacles · 3D vector';
+  String get obstaclesSelectableObstaclesDVectore21d36db =>
+      'Selectable obstacles · 3D vector';
 
   @override
-  String get obstaclesSourceAssetUnavailablebc4a043d => 'Source asset unavailable';
+  String get obstaclesSourceAssetUnavailablebc4a043d =>
+      'Source asset unavailable';
 
   @override
   String get obstaclesSourceAttributesf0c00259 => 'Source attributes';
@@ -3753,7 +4367,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get obstaclesSwissAviationObstacles1befa7cf => 'Swiss aviation obstacles';
+  String get obstaclesSwissAviationObstacles1befa7cf =>
+      'Swiss aviation obstacles';
 
   @override
   String obstaclesTopElevation140c7227(String arg0) {
@@ -3766,10 +4381,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get obstaclesVeroeffentlichteHoeheFormUnd8f84873d => 'Published height · shape and width estimated.';
+  String get obstaclesVeroeffentlichteHoeheFormUnd8f84873d =>
+      'Published height · shape and width estimated.';
 
   @override
-  String obstaclesVerticesAltitudeModeddeefe8a(String arg0, String arg1, String arg2, String arg3) {
+  String obstaclesVerticesAltitudeModeddeefe8a(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0: $arg1 vertices · altitude mode: $arg2 · $arg3';
   }
 
@@ -3777,13 +4398,16 @@ class FpvStringsEn extends FpvStrings {
   String get offlineAddOfflineRegion6d71cdd8 => 'Add offline region';
 
   @override
-  String get offlineAnsichtspufferUndOptionalerLaptop62f2efd5 => 'View buffer and optional laptop export';
+  String get offlineAnsichtspufferUndOptionalerLaptop62f2efd5 =>
+      'View buffer and optional laptop export';
 
   @override
-  String get offlineBereichOfflineVorbereiten91421709 => 'Preparing the offline area';
+  String get offlineBereichOfflineVorbereiten91421709 =>
+      'Preparing the offline area';
 
   @override
-  String get offlineCachedBaseMapTerrainecfb9aaf => 'Cached base map & terrain · coverage may be incomplete or outdated. Live overlays and API actions require separate verification.';
+  String get offlineCachedBaseMapTerrainecfb9aaf =>
+      'Cached base map & terrain · coverage may be incomplete or outdated. Live overlays and API actions require separate verification.';
 
   @override
   String get offlineCentreLatitudea76075f4 => 'Centre latitude';
@@ -3795,19 +4419,25 @@ class FpvStringsEn extends FpvStrings {
   String get offlineDGelaende41d0aed9 => '3D sites';
 
   @override
-  String get offlineDerZusaetzlicheAnsichtspufferEnthaeltb23a8c6c => 'The additional view buffer contains only actually viewed tiles and can remain incomplete. It is independent of the automatic official region download above.';
+  String get offlineDerZusaetzlicheAnsichtspufferEnthaeltb23a8c6c =>
+      'The additional view buffer contains only actually viewed tiles and can remain incomplete. It is independent of the automatic official region download above.';
 
   @override
-  String get offlineGelaendedetailFuerOfflinePaketcbde183b => 'Terrain Detail for Offline Package';
+  String get offlineGelaendedetailFuerOfflinePaketcbde183b =>
+      'Terrain Detail for Offline Package';
 
   @override
   String get offlineGesamteSchweiz533dc2ed => 'Total Switzerland';
 
   @override
-  String get offlineGesamteSchweizOfflineVorbereiten7cb30202 => 'Prepare all Switzerland offline';
+  String get offlineGesamteSchweizOfflineVorbereiten7cb30202 =>
+      'Prepare all Switzerland offline';
 
   @override
-  String offlineGeschaetzterLokalerSpeicherMibae938fa8(String arg0, String arg1) {
+  String offlineGeschaetzterLokalerSpeicherMibae938fa8(
+    String arg0,
+    String arg1,
+  ) {
     return 'Estimated local memory: $arg0 MiB · $arg1 Tile. Original data and map content influence download quantity and duration. Existing region remains active until successful completion.';
   }
 
@@ -3817,22 +4447,27 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get offlineGewuenschtenMittelpunktAufDem999be642 => 'Tap desired center on the globe.';
+  String get offlineGewuenschtenMittelpunktAufDem999be642 =>
+      'Tap desired center on the globe.';
 
   @override
-  String get offlineGrosserDownloadDetailUnd759ef111 => 'Large download. Detail and levels determine the storage requirement; the browser checks its available memory before starting.';
+  String get offlineGrosserDownloadDetailUnd759ef111 =>
+      'Large download. Detail and levels determine the storage requirement; the browser checks its available memory before starting.';
 
   @override
-  String get offlineHoehenAusSwissaltiD5966fff3 => 'Heights from swissALTI3D; selected detail level determines the resolution in the globe.';
+  String get offlineHoehenAusSwissaltiD5966fff3 =>
+      'Heights from swissALTI3D; selected detail level determines the resolution in the globe.';
 
   @override
   String get offlineMaximumImageryDetaile83a21f6 => 'Maximum imagery detail';
 
   @override
-  String get offlineMittelpunktAufGlobeMarkierenec84f922 => 'Mark Center on Globe';
+  String get offlineMittelpunktAufGlobeMarkierenec84f922 =>
+      'Mark Center on Globe';
 
   @override
-  String get offlineMittelpunktAufKarteWaehlen0129acc2 => 'Select Center on Map';
+  String get offlineMittelpunktAufKarteWaehlen0129acc2 =>
+      'Select Center on Map';
 
   @override
   String get offlineMittelpunktUebernehmen654f1ce1 => 'Take centre';
@@ -3850,7 +4485,8 @@ class FpvStringsEn extends FpvStrings {
   String get offlineOfflinePaketImportieren3e6d35a5 => 'Import Offline Package';
 
   @override
-  String get offlineOfflineVerfuegbareKartenebenen3eca4f37 => 'Offline map borders available';
+  String get offlineOfflineVerfuegbareKartenebenen3eca4f37 =>
+      'Offline map borders available';
 
   @override
   String get offlineRefreshStorageStatus889bb274 => 'Refresh storage status';
@@ -3865,7 +4501,8 @@ class FpvStringsEn extends FpvStrings {
   String get offlineSaveRegionForCaching87de5600 => 'Save region for caching';
 
   @override
-  String get offlineSpeicherlimitFuerDiesenDownload142a1d01 => 'Memory limit for this download';
+  String get offlineSpeicherlimitFuerDiesenDownload142a1d01 =>
+      'Memory limit for this download';
 
   @override
   String offlineStufed0ed7705(String arg0, String arg1) {
@@ -3876,7 +4513,14 @@ class FpvStringsEn extends FpvStrings {
   String get offlineSupportedMapb531fbb7 => 'Supported map';
 
   @override
-  String offlineTilesMib2f032565(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5) {
+  String offlineTilesMib2f032565(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+    String arg5,
+  ) {
     return '$arg0 / $arg1 tiles · $arg2 MiB\n$arg3 · $arg4\n$arg5';
   }
 
@@ -3884,13 +4528,16 @@ class FpvStringsEn extends FpvStrings {
   String get offlineTopographicd28af3fe => 'Topographic';
 
   @override
-  String get offlineUnterbrocheneAufbereitungVerwerfenf0149e36 => 'Discard interrupted treatment';
+  String get offlineUnterbrocheneAufbereitungVerwerfenf0149e36 =>
+      'Discard interrupted treatment';
 
   @override
-  String get offlineUseCachedBaseMapcac83b59 => 'Use cached base map and terrain';
+  String get offlineUseCachedBaseMapcac83b59 =>
+      'Use cached base map and terrain';
 
   @override
-  String get offlineVorbereitungsdateiFuerLaptopSpeichern42dca4b8 => 'Save Laptop Preparation File';
+  String get offlineVorbereitungsdateiFuerLaptopSpeichern42dca4b8 =>
+      'Save Laptop Preparation File';
 
   @override
   String offlineZoomb67baf86(String arg0) {
@@ -3898,7 +4545,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get offlineZusaetzlicheDatierteMomentaufnahmenAktualisieren66eddff9 => 'Update additional dated snapshots';
+  String get offlineZusaetzlicheDatierteMomentaufnahmenAktualisieren66eddff9 =>
+      'Update additional dated snapshots';
 
   @override
   String outdoorAbgerufenAmtlichesPublikationsdatumNicht1eb563a2(String arg0) {
@@ -3906,13 +4554,15 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get outdoorAmtlicheLegendeUndQuelle17cac2a2 => 'Official legend and source';
+  String get outdoorAmtlicheLegendeUndQuelle17cac2a2 =>
+      'Official legend and source';
 
   @override
   String get outdoorAmtlicheWegenetzeee6981c0 => 'Official networks';
 
   @override
-  String get outdoorAmtlicherOutdoorKontextab221e59 => 'Official outdoor context';
+  String get outdoorAmtlicherOutdoorKontextab221e59 =>
+      'Official outdoor context';
 
   @override
   String get outdoorAusgewaehlterKartenpunktd902892e => 'Selected map point';
@@ -3927,16 +4577,20 @@ class FpvStringsEn extends FpvStrings {
   String get outdoorBezugWaehlendcf73635 => 'Select Reference';
 
   @override
-  String get outdoorDetailsUmDenKartenpunktdbe266e7 => 'Retrieve details around the map point';
+  String get outdoorDetailsUmDenKartenpunktdbe266e7 =>
+      'Retrieve details around the map point';
 
   @override
-  String get outdoorDieseDetailauszuegeWerdenNur71ff8d83 => 'These detail extracts are only kept in memory. Cross-Canton vector packages and their transmission require appropriate terms of use.';
+  String get outdoorDieseDetailauszuegeWerdenNur71ff8d83 =>
+      'These detail extracts are only kept in memory. Cross-Canton vector packages and their transmission require appropriate terms of use.';
 
   @override
-  String get outdoorErgebnisgrenzeErreichtWeitereObjektefa8b4a21 => 'Result limit reached · other objects may be missing.';
+  String get outdoorErgebnisgrenzeErreichtWeitereObjektefa8b4a21 =>
+      'Result limit reached · other objects may be missing.';
 
   @override
-  String get outdoorFlugrouteAuswaehlenLetzteeb04100f => 'Select route · last 100';
+  String get outdoorFlugrouteAuswaehlenLetzteeb04100f =>
+      'Select route · last 100';
 
   @override
   String get outdoorGespeicherteFlugroutede6dec82 => 'Stored flight route';
@@ -3953,25 +4607,30 @@ class FpvStringsEn extends FpvStrings {
   String get outdoorKartenkachelnErneutLadend22d2379 => 'Re-load map tiles';
 
   @override
-  String get outdoorKeineObjekteImAuszug3e189c68 => 'No objects found in the extract. This does not confirm an open or free route.';
+  String get outdoorKeineObjekteImAuszug3e189c68 =>
+      'No objects found in the extract. This does not confirm an open or free route.';
 
   @override
-  String get outdoorNaturUndWildruhezonen7304b9ec => 'Nature and wild recreation areas';
+  String get outdoorNaturUndWildruhezonen7304b9ec =>
+      'Nature and wild recreation areas';
 
   @override
-  String get outdoorNochKeineFlugroutenGespeichertc7aeb7bc => 'No flight routes saved yet';
+  String get outdoorNochKeineFlugroutenGespeichertc7aeb7bc =>
+      'No flight routes saved yet';
 
   @override
   String get outdoorOffizielleDetails573452dd => 'Official details';
 
   @override
-  String get outdoorOnlineEbeneOfflineKacheldownload52ce6e5a => 'Online level · Offline tile download not released. Coverage and up-to-dateness can be incomplete.';
+  String get outdoorOnlineEbeneOfflineKacheldownload52ce6e5a =>
+      'Online level · Offline tile download not released. Coverage and up-to-dateness can be incomplete.';
 
   @override
   String get outdoorOriginalattribute38290624 => 'Originalattribute';
 
   @override
-  String get outdoorOutdoorEbeneKonnteNichtdae0b0f9 => 'Outdoor level could not be changed. Try again.';
+  String get outdoorOutdoorEbeneKonnteNichtdae0b0f9 =>
+      'Outdoor level could not be changed. Try again.';
 
   @override
   String outdoorQuellenIdba307a43(String arg0, String arg1) {
@@ -3979,10 +4638,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get outdoorRouteOderAuszugUeberschreitene46a9d8f => 'Route or extract exceed the size limit for the complete single adjustment. Please select a shorter section. The original geometry is retained.';
+  String get outdoorRouteOderAuszugUeberschreitene46a9d8f =>
+      'Route or extract exceed the size limit for the complete single adjustment. Please select a shorter section. The original geometry is retained.';
 
   @override
-  String get outdoorSperrungenUndUmleitungenc019df11 => 'Blocks and redirections';
+  String get outdoorSperrungenUndUmleitungenc019df11 =>
+      'Blocks and redirections';
 
   @override
   String get preflightAnyDrone97497506 => 'Any drone';
@@ -3999,10 +4660,12 @@ class FpvStringsEn extends FpvStrings {
   String get preflightChecklistTemplate9368b50e => 'Checklist template';
 
   @override
-  String get preflightCompletionIsSavedOna7956e8f => 'Completion is saved on this device. Start a new checklist for each flight; completing it does not grant flight authorization.';
+  String get preflightCompletionIsSavedOna7956e8f =>
+      'Completion is saved on this device. Start a new checklist for each flight; completing it does not grant flight authorization.';
 
   @override
-  String get preflightEditItemsAssociations032f939c => 'Edit items & associations';
+  String get preflightEditItemsAssociations032f939c =>
+      'Edit items & associations';
 
   @override
   String get preflightFlightPlan4cb79e47 => 'Flight plan';
@@ -4011,7 +4674,8 @@ class FpvStringsEn extends FpvStrings {
   String get preflightItemsOnePerLinee1c97f47 => 'Items · one per line';
 
   @override
-  String get preflightLocalChecklistsUnavailableReopende49292a => 'Local checklists unavailable. Reopen this screen to retry.';
+  String get preflightLocalChecklistsUnavailableReopende49292a =>
+      'Local checklists unavailable. Reopen this screen to retry.';
 
   @override
   String get preflightNewTemplate865095cf => 'New template';
@@ -4028,13 +4692,16 @@ class FpvStringsEn extends FpvStrings {
   String get preflightSaveLocally87522ab5 => 'Save locally';
 
   @override
-  String get preflightStartWithAllItems29c20291 => 'Start with all items unchecked';
+  String get preflightStartWithAllItems29c20291 =>
+      'Start with all items unchecked';
 
   @override
-  String get preflightUnsupportedChecklistDatabe2cc486 => 'Unsupported checklist data';
+  String get preflightUnsupportedChecklistDatabe2cc486 =>
+      'Unsupported checklist data';
 
   @override
-  String get preflightUpToItemsChangeda0ae0a06 => 'Up to 100 items. Changed items or associations must be checked again.';
+  String get preflightUpToItemsChangeda0ae0a06 =>
+      'Up to 100 items. Changed items or associations must be checked again.';
 
   @override
   String get profilesAnderungenVerwerfen9af398c1 => 'Discard changes?';
@@ -4061,13 +4728,16 @@ class FpvStringsEn extends FpvStrings {
   String get profilesHintergrundkarte2f67406f => 'Background map';
 
   @override
-  String get profilesKartenstartwerteBeimAktivierenf2e700fc => 'Card start values when enabled';
+  String get profilesKartenstartwerteBeimAktivierenf2e700fc =>
+      'Card start values when enabled';
 
   @override
-  String get profilesMaximalProfileZumHinzufuegene6d6ba7e => 'Maximum 32 profiles. To add, first delete a profile.';
+  String get profilesMaximalProfileZumHinzufuegene6d6ba7e =>
+      'Maximum 32 profiles. To add, first delete a profile.';
 
   @override
-  String get profilesOhneProfilAlleWerkzeuge5ab1fd0c => 'Without profile · all tools';
+  String get profilesOhneProfilAlleWerkzeuge5ab1fd0c =>
+      'Without profile · all tools';
 
   @override
   String get profilesProfilBearbeitend4e69e62 => 'Edit Profile';
@@ -4076,10 +4746,12 @@ class FpvStringsEn extends FpvStrings {
   String get profilesProfilSpeichernfeda7fb0 => 'Save Profile';
 
   @override
-  String get profilesProfilWurdeNichtGespeichert24e088e3 => 'Profile has not been saved. Your design is retained; please try again.';
+  String get profilesProfilWurdeNichtGespeichert24e088e3 =>
+      'Profile has not been saved. Your design is retained; please try again.';
 
   @override
-  String get profilesProfilaktionFehlgeschlagenBitteErneutfc851528 => 'Profile action failed. Please try again.';
+  String get profilesProfilaktionFehlgeschlagenBitteErneutfc851528 =>
+      'Profile action failed. Please try again.';
 
   @override
   String get profilesSatellit6020d8ce => 'Satellite';
@@ -4094,10 +4766,12 @@ class FpvStringsEn extends FpvStrings {
   String get profilesVorlageWaehlen7df6eb54 => 'Select Template';
 
   @override
-  String get profilesVorlagenSindFreiAnpassbarff309b1d => 'Templates are freely customizable. All tools remain accessible.';
+  String get profilesVorlagenSindFreiAnpassbarff309b1d =>
+      'Templates are freely customizable. All tools remain accessible.';
 
   @override
-  String get profilesWerkzeugePassendZuDeiner8e101852 => 'Tools to match your activity';
+  String get profilesWerkzeugePassendZuDeiner8e101852 =>
+      'Tools to match your activity';
 
   @override
   String profilesWerkzeugeSchnellaktionenc271b295(String arg0, String arg1) {
@@ -4108,10 +4782,12 @@ class FpvStringsEn extends FpvStrings {
   String get profilesWirdGespeichert129ed064 => 'Saving..';
 
   @override
-  String get profilesWomitMoechtestDuStartenee1d09d8 => 'What do you want to start with?';
+  String get profilesWomitMoechtestDuStartenee1d09d8 =>
+      'What do you want to start with?';
 
   @override
-  String get radioADroneCanUsea385a1c2 => 'A drone can use several independent configurations.';
+  String get radioADroneCanUsea385a1c2 =>
+      'A drone can use several independent configurations.';
 
   @override
   String get radioAddEquipmentProfile85022529 => 'Add equipment profile';
@@ -4120,7 +4796,8 @@ class FpvStringsEn extends FpvStrings {
   String get radioAddEquipmentda5d2801 => 'Add equipment';
 
   @override
-  String get radioCreateIndependentControlAndf7437069 => 'Create independent control and video configurations. Leave unknown values empty. Maximum power is the transmitter output before antenna gain and cable loss; record the applicable mode and source below.';
+  String get radioCreateIndependentControlAndf7437069 =>
+      'Create independent control and video configurations. Leave unknown values empty. Maximum power is the transmitter output before antenna gain and cable loss; record the applicable mode and source below.';
 
   @override
   String get radioDeleteEquipmentProfile0d5a874b => 'Delete equipment profile?';
@@ -4135,7 +4812,8 @@ class FpvStringsEn extends FpvStrings {
   String get radioEquipmentDetailse402502a => 'Equipment details';
 
   @override
-  String get radioNoDroneProfilesYetd1f93a9e => 'No drone profiles yet. You can assign this equipment later.';
+  String get radioNoDroneProfilesYetd1f93a9e =>
+      'No drone profiles yet. You can assign this equipment later.';
 
   @override
   String radioPermanentlyDeleteAndIts53a62100(String arg0) {
@@ -4146,7 +4824,8 @@ class FpvStringsEn extends FpvStrings {
   String get radioRadioVideoEquipment93933cea => 'Radio & video equipment';
 
   @override
-  String get radioRecordedSpecificationsUnknownValues7c5d9e94 => 'Recorded specifications. Unknown values remain unrecorded. Maximum transmitter power is before antenna gain and cable loss; the operating setting may be lower.';
+  String get radioRecordedSpecificationsUnknownValues7c5d9e94 =>
+      'Recorded specifications. Unknown values remain unrecorded. Maximum transmitter power is before antenna gain and cable loss; the operating setting may be lower.';
 
   @override
   String get radioRefreshDronesc1a9ec7c => 'Refresh drones';
@@ -4160,13 +4839,16 @@ class FpvStringsEn extends FpvStrings {
   String get radioSystemCategorycc8be0ee => 'System category';
 
   @override
-  String get radioThisEquipmentProfileNo59977e24 => 'This equipment profile no longer exists.';
+  String get radioThisEquipmentProfileNo59977e24 =>
+      'This equipment profile no longer exists.';
 
   @override
-  String get radioUnableToLoadEquipment2a0842d8 => 'Unable to load equipment profiles.';
+  String get radioUnableToLoadEquipment2a0842d8 =>
+      'Unable to load equipment profiles.';
 
   @override
-  String get radioUnableToLoadThise6da0797 => 'Unable to load this equipment profile.';
+  String get radioUnableToLoadThise6da0797 =>
+      'Unable to load this equipment profile.';
 
   @override
   String get routesAboveTerrainAgle2867f26 => 'Above terrain (AGL)';
@@ -4178,10 +4860,12 @@ class FpvStringsEn extends FpvStrings {
   String get routesApplyEquipmente3cb5483 => 'Apply equipment';
 
   @override
-  String get routesApplyHeightAndSpeed4746e071 => 'Apply height and speed to all waypoints';
+  String get routesApplyHeightAndSpeed4746e071 =>
+      'Apply height and speed to all waypoints';
 
   @override
-  String get routesApplyPlanningAssumptions8576b420 => 'Apply planning assumptions';
+  String get routesApplyPlanningAssumptions8576b420 =>
+      'Apply planning assumptions';
 
   @override
   String get routesApplyRouteConstraintsf13386d6 => 'Apply route constraints';
@@ -4193,22 +4877,30 @@ class FpvStringsEn extends FpvStrings {
   String get routesApproximateDroneRadiuse7919b03 => 'Approximate drone radius';
 
   @override
-  String get routesApproximateGreatCircleDistances9807e68d => 'Approximate great-circle distances. Recorded segment times are used when available; modeled times ignore gusts and manoeuvres. Confirm the drone can achieve the required speed and climb rate.';
+  String get routesApproximateGreatCircleDistances9807e68d =>
+      'Approximate great-circle distances. Recorded segment times are used when available; modeled times ignore gusts and manoeuvres. Confirm the drone can achieve the required speed and climb rate.';
 
   @override
-  String get routesAssignAnIndividualBatteryb5d65676 => 'Assign an individual battery in Route equipment to compare capacity and reserve. Capacities of alternative packs are never added.';
+  String get routesAssignAnIndividualBatteryb5d65676 =>
+      'Assign an individual battery in Route equipment to compare capacity and reserve. Capacities of alternative packs are never added.';
 
   @override
   String get routesBackb52b36b7 => 'Back';
 
   @override
-  String get routesBatteriesAreAlternativePackse90e4726 => 'Batteries are alternative packs for one flight. Their capacities are assessed individually.';
+  String get routesBatteriesAreAlternativePackse90e4726 =>
+      'Batteries are alternative packs for one flight. Their capacities are assessed individually.';
 
   @override
-  String get routesBatteryToInspectAnde2d405d0 => 'Battery to inspect and highlight';
+  String get routesBatteryToInspectAnde2d405d0 =>
+      'Battery to inspect and highlight';
 
   @override
-  String routesBazlFocaPublishedRetrievedede87b71(String arg0, String arg1, String arg2) {
+  String routesBazlFocaPublishedRetrievedede87b71(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'BAZL / FOCA · $arg0 · published $arg1 · retrieved $arg2';
   }
 
@@ -4218,7 +4910,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesBvlosPlannedVerifyThe1d105130 => 'BVLOS planned: verify the required operating category and authorisation with FOCA.';
+  String get routesBvlosPlannedVerifyThe1d105130 =>
+      'BVLOS planned: verify the required operating category and authorisation with FOCA.';
 
   @override
   String get routesCalculateCurrentRoutea1896281 => 'Calculate current route';
@@ -4242,13 +4935,16 @@ class FpvStringsEn extends FpvStrings {
   String get routesChecking820d6004 => 'Checking…';
 
   @override
-  String get routesChooseASpotToc0d9ecad => 'Choose a spot to add the first waypoint at its saved coordinates.';
+  String get routesChooseASpotToc0d9ecad =>
+      'Choose a spot to add the first waypoint at its saved coordinates.';
 
   @override
-  String get routesClearanceIsIncompleteSet1a518685 => 'Clearance is incomplete: set a height for every waypoint. Absolute heights need WGS84 ellipsoid reference; other datums cannot be converted here.';
+  String get routesClearanceIsIncompleteSet1a518685 =>
+      'Clearance is incomplete: set a height for every waypoint. Absolute heights need WGS84 ellipsoid reference; other datums cannot be converted here.';
 
   @override
-  String get routesClickTheNewPosition88166db4 => 'Click the new position on the map.';
+  String get routesClickTheNewPosition88166db4 =>
+      'Click the new position on the map.';
 
   @override
   String get routesCloseAnalysis232a00e4 => 'Close analysis';
@@ -4257,7 +4953,8 @@ class FpvStringsEn extends FpvStrings {
   String get routesConfigureConstraintsf3a3a710 => 'Configure constraints';
 
   @override
-  String get routesConfiguredHeightsAreShowna9eb24e8 => 'Configured heights are shown in 3D. Points marked * use a 30 m AGL preview because their height is missing or uses an unsupported datum. Selected routes stay visible in ground view.';
+  String get routesConfiguredHeightsAreShowna9eb24e8 =>
+      'Configured heights are shown in 3D. Points marked * use a 30 m AGL preview because their height is missing or uses an unsupported datum. Selected routes stay visible in ground view.';
 
   @override
   String routesConfiguredLegalCeilingMe4d4520c(String arg0, String arg1) {
@@ -4265,10 +4962,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesCopyAvailableDroneValues12ac7ef8 => 'Copy available drone values for review';
+  String get routesCopyAvailableDroneValues12ac7ef8 =>
+      'Copy available drone values for review';
 
   @override
-  String get routesCreateBatteryProfilesIn4e35a626 => 'Create battery profiles in Equipment first.';
+  String get routesCreateBatteryProfilesIn4e35a626 =>
+      'Create battery profiles in Equipment first.';
 
   @override
   String routesCriticalConservativeSegmentsfecdcba2(String arg0) {
@@ -4276,13 +4975,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesCurveSourceMeasurementConditions241dc3af => 'Curve source / measurement conditions';
+  String get routesCurveSourceMeasurementConditions241dc3af =>
+      'Curve source / measurement conditions';
 
   @override
-  String get routesDInfrastructureClearanceAdvisory02222668 => '3D Infrastructure Clearance (advisory)';
+  String get routesDInfrastructureClearanceAdvisory02222668 =>
+      '3D Infrastructure Clearance (advisory)';
 
   @override
-  String get routesDRoutePreviewIs18af1855 => '3D route preview is hidden until detailed terrain is available.';
+  String get routesDRoutePreviewIs18af1855 =>
+      '3D route preview is hidden until detailed terrain is available.';
 
   @override
   String get routesDeletePoint24dc6e65 => 'Delete point';
@@ -4291,13 +4993,16 @@ class FpvStringsEn extends FpvStrings {
   String get routesDiscardRouteChanges71a9dbd8 => 'Discard route changes?';
 
   @override
-  String get routesEditPlanningAssumptions84735a68 => 'Edit planning assumptions';
+  String get routesEditPlanningAssumptions84735a68 =>
+      'Edit planning assumptions';
 
   @override
-  String get routesEmptyMeansUnknownApplies42bd9aa3 => 'Empty means unknown. Applies to the next segment.';
+  String get routesEmptyMeansUnknownApplies42bd9aa3 =>
+      'Empty means unknown. Applies to the next segment.';
 
   @override
-  String get routesEmptyMeansUnverifiedNotb3d057c4 => 'Empty means unverified / not configured.';
+  String get routesEmptyMeansUnverifiedNotb3d057c4 =>
+      'Empty means unverified / not configured.';
 
   @override
   String routesExaminedUpToModel89dfac48(String arg0, String arg1) {
@@ -4340,15 +5045,26 @@ class FpvStringsEn extends FpvStrings {
   String get routesHeightSpeedd20ac922 => 'Height & speed';
 
   @override
-  String routesHorizontalDAirspeedMeb450600(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5, String arg6, String arg7) {
+  String routesHorizontalDAirspeedMeb450600(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+    String arg5,
+    String arg6,
+    String arg7,
+  ) {
     return '$arg0 horizontal · $arg1 3D\nAirspeed $arg2 m/s ($arg3) · $arg4 ($arg5) · clearance $arg6\nGroundspeed: $arg7 m/s (simulated)';
   }
 
   @override
-  String get routesHorizontalObstacleProximityb3d4572a => 'Horizontal obstacle proximity';
+  String get routesHorizontalObstacleProximityb3d4572a =>
+      'Horizontal obstacle proximity';
 
   @override
-  String get routesImportLocalBridgeSupport8cc6480f => 'Import local bridge/support geometry (JSON)';
+  String get routesImportLocalBridgeSupport8cc6480f =>
+      'Import local bridge/support geometry (JSON)';
 
   @override
   String routesImportRoutes1b71c46b(String arg0) {
@@ -4359,7 +5075,8 @@ class FpvStringsEn extends FpvStrings {
   String get routesImportRoutesbbcd66ff => 'Import routes';
 
   @override
-  String get routesIncludeReturnToTakeoff90a464ac => 'Include return to takeoff';
+  String get routesIncludeReturnToTakeoff90a464ac =>
+      'Include return to takeoff';
 
   @override
   String get routesIncludeSteadyWind4a449918 => 'Include steady wind';
@@ -4381,64 +5098,82 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesLocalGeometryLoadedRe52972d93 => 'Local geometry loaded. Re-run Check current route. Source claims remain unverified.';
+  String get routesLocalGeometryLoadedRe52972d93 =>
+      'Local geometry loaded. Re-run Check current route. Source claims remain unverified.';
 
   @override
   String get routesMAglPreviewOnly1b6aeb60 => '* = 30 m AGL preview only';
 
   @override
-  String get routesManualVerificationRequireda6416489 => 'Manual verification required';
+  String get routesManualVerificationRequireda6416489 =>
+      'Manual verification required';
 
   @override
-  String get routesMapCommandFailedPleasea043b9a7 => 'Map command failed. Please retry.';
+  String get routesMapCommandFailedPleasea043b9a7 =>
+      'Map command failed. Please retry.';
 
   @override
   String get routesMovePoint4cfb85e2 => 'Move point';
 
   @override
-  String get routesNewLocalCopiesArec3efa17b => 'New local copies are created. Existing routes and equipment assignments are preserved.';
+  String get routesNewLocalCopiesArec3efa17b =>
+      'New local copies are created. Existing routes and equipment assignments are preserved.';
 
   @override
   String get routesNewRoutef39fa269 => 'New route';
 
   @override
-  String get routesNoConfiguredLimitExceedance5e7f8c0c => 'No configured limit exceedance detected in the evaluated inputs.';
+  String get routesNoConfiguredLimitExceedance5e7f8c0c =>
+      'No configured limit exceedance detected in the evaluated inputs.';
 
   @override
-  String get routesNoConflictFoundIn4baaf950 => 'No conflict found in the available local models. Infrastructure clearance remains unassessed elsewhere.';
+  String get routesNoConflictFoundIn4baaf950 =>
+      'No conflict found in the available local models. Infrastructure clearance remains unassessed elsewhere.';
 
   @override
-  String get routesNoCurrentInfrastructureAssessmentc3d9ef92 => 'No current infrastructure assessment. Use Check current route.';
+  String get routesNoCurrentInfrastructureAssessmentc3d9ef92 =>
+      'No current infrastructure assessment. Use Check current route.';
 
   @override
   String get routesNoDroneAssigned1a3203b5 => 'No drone assigned';
 
   @override
-  String get routesNoHorizontalMatchIne04da067 => 'No horizontal match in the checked dataset. Unrestricted airspace is not established.';
+  String get routesNoHorizontalMatchIne04da067 =>
+      'No horizontal match in the checked dataset. Unrestricted airspace is not established.';
 
   @override
   String get routesNoMatchingSavedSpots783f2c6f => 'No matching saved spots.';
 
   @override
-  String get routesNoProximityDetectedIn75f77f3a => 'No proximity detected in the evaluated data. This does not establish an obstacle-free route.';
+  String get routesNoProximityDetectedIn75f77f3a =>
+      'No proximity detected in the evaluated data. This does not establish an obstacle-free route.';
 
   @override
-  String get routesNoSavedFlightRoutesa271a04f => 'No saved flight routes yet. Create a route and place waypoints on the map.';
+  String get routesNoSavedFlightRoutesa271a04f =>
+      'No saved flight routes yet. Create a route and place waypoints on the map.';
 
   @override
-  String get routesNoSavedRoutesCreateca237d75 => 'No saved routes. Create one in Flight routes.';
+  String get routesNoSavedRoutesCreateca237d75 =>
+      'No saved routes. Create one in Flight routes.';
 
   @override
-  String get routesNoSavedSpotsYet044a3542 => 'No saved spots yet. Use the place search or tap the map.';
+  String get routesNoSavedSpotsYet044a3542 =>
+      'No saved spots yet. Use the place search or tap the map.';
 
   @override
-  String get routesOfficialFocaFlightRulesa3ad892e => 'Official FOCA flight rules';
+  String get routesOfficialFocaFlightRulesa3ad892e =>
+      'Official FOCA flight rules';
 
   @override
-  String get routesOptInOnlyAvailable291368ee => 'Opt-in. Only available local surface geometry is inspected; 3D Tiles alone do not prove clearance.';
+  String get routesOptInOnlyAvailable291368ee =>
+      'Opt-in. Only available local surface geometry is inspected; 3D Tiles alone do not prove clearance.';
 
   @override
-  String routesOptimisticConservativeReserveOf8919c819(String arg0, String arg1, String arg2) {
+  String routesOptimisticConservativeReserveOf8919c819(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Optimistic ×$arg0 · conservative ×$arg1 · reserve $arg2% of nominal capacity.';
   }
 
@@ -4446,7 +5181,8 @@ class FpvStringsEn extends FpvStrings {
   String get routesOutgoingAirspeedMS43d6115b => 'Outgoing airspeed (m/s)';
 
   @override
-  String get routesPlannedVisibilityScenario8c3dd9f7 => 'Planned visibility scenario';
+  String get routesPlannedVisibilityScenario8c3dd9f7 =>
+      'Planned visibility scenario';
 
   @override
   String get routesPlanningAssumptions61ebf317 => 'Planning assumptions';
@@ -4457,10 +5193,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesPowerIsInterpolatedBy90df4a57 => 'Power is interpolated by airspeed and scaled by (takeoff mass / reference mass)^1.5. Climb adds m·g·height / efficiency. Descent does not recover energy. This assumes multirotor-like behaviour.';
+  String get routesPowerIsInterpolatedBy90df4a57 =>
+      'Power is interpolated by airspeed and scaled by (takeoff mass / reference mass)^1.5. Climb adds m·g·height / efficiency. Descent does not recover energy. This assumes multirotor-like behaviour.';
 
   @override
-  String get routesProcessingLimitReachedThe59278caf => 'Processing limit reached. The assessment or result list is incomplete.';
+  String get routesProcessingLimitReachedThe59278caf =>
+      'Processing limit reached. The assessment or result list is incomplete.';
 
   @override
   String routesPublishedCoverageIsIncomplete8fda9cde(String arg0) {
@@ -4476,13 +5214,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesRecordingDetailsUnavailable028143fa => 'Recording details unavailable';
+  String get routesRecordingDetailsUnavailable028143fa =>
+      'Recording details unavailable';
 
   @override
-  String get routesRedSegmentsTerrainReservefbd059b9 => 'Red segments: terrain / reserve estimates · Open analysis';
+  String get routesRedSegmentsTerrainReservefbd059b9 =>
+      'Red segments: terrain / reserve estimates · Open analysis';
 
   @override
-  String get routesReplacesExistingHeightAndbb3345ca => 'Replaces existing height and speed settings for this draft. Undo is available.';
+  String get routesReplacesExistingHeightAndbb3345ca =>
+      'Replaces existing height and speed settings for this draft. Undo is available.';
 
   @override
   String get routesReserveAndUncertainty53aafdf4 => 'Reserve and uncertainty';
@@ -4502,13 +5243,16 @@ class FpvStringsEn extends FpvStrings {
   String get routesRetryRoutePreview25273ee7 => 'Retry route preview';
 
   @override
-  String get routesReturnEnergyIsUnknownb2869d98 => 'Return energy is unknown; no complete feasibility estimate is available.';
+  String get routesReturnEnergyIsUnknownb2869d98 =>
+      'Return energy is unknown; no complete feasibility estimate is available.';
 
   @override
-  String get routesReturnFlightIsExcluded22c87afc => 'Return flight is excluded from the budget.';
+  String get routesReturnFlightIsExcluded22c87afc =>
+      'Return flight is excluded from the budget.';
 
   @override
-  String get routesReviewCoordinatesAndHeight88280ee0 => 'Review coordinates and height references before planning a flight.';
+  String get routesReviewCoordinatesAndHeight88280ee0 =>
+      'Review coordinates and height references before planning a flight.';
 
   @override
   String get routesRouteAnalysise04589ed => 'Route analysis';
@@ -4550,12 +5294,25 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String routesSegmentMHorizontalSource0f6d6b0d(String arg0, String arg1, String arg2, String arg3, String arg4) {
+  String routesSegmentMHorizontalSource0f6d6b0d(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+  ) {
     return 'Segment $arg0 · $arg1 m horizontal\n$arg2\nSource ID: $arg3$arg4';
   }
 
   @override
-  String routesSegmentSimulatedSeparationM10cc26fd(String arg0, String arg1, String arg2, String arg3, String arg4, String arg5) {
+  String routesSegmentSimulatedSeparationM10cc26fd(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+    String arg4,
+    String arg5,
+  ) {
     return 'Segment $arg0 · simulated separation $arg1 m\n$arg2 · $arg3 · $arg4 / $arg5\nModel geometry only; not real-world flight clearance.';
   }
 
@@ -4565,7 +5322,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesShowDInfrastructureClearancedcae1002 => 'Show 3D Infrastructure Clearance findings on map';
+  String get routesShowDInfrastructureClearancedcae1002 =>
+      'Show 3D Infrastructure Clearance findings on map';
 
   @override
   String get routesShowEntireRoute7e936417 => 'Show entire route';
@@ -4584,7 +5342,8 @@ class FpvStringsEn extends FpvStrings {
   String get routesSonnenUndMondzeit1999dfbc => 'Sun and moon time';
 
   @override
-  String get routesSonnenUndMondzeitDer90b0d9c4 => 'Sun and moon time of the route';
+  String get routesSonnenUndMondzeitDer90b0d9c4 =>
+      'Sun and moon time of the route';
 
   @override
   String routesSteadyWindAssumptionM2884cea1(String arg0, String arg1) {
@@ -4595,16 +5354,20 @@ class FpvStringsEn extends FpvStrings {
   String get routesStoredOnThisDevicece3661a2 => 'Stored on this device';
 
   @override
-  String get routesTapMapToAdddf97da9f => 'Tap map to add · Select a waypoint to edit';
+  String get routesTapMapToAdddf97da9f =>
+      'Tap map to add · Select a waypoint to edit';
 
   @override
-  String get routesTapTheProfileTo8cbd2ae2 => 'Tap the profile to inspect a sample. Planned altitude uses the primary colour; terrain uses grey.';
+  String get routesTapTheProfileTo8cbd2ae2 =>
+      'Tap the profile to inspect a sample. Planned altitude uses the primary colour; terrain uses grey.';
 
   @override
-  String get routesTerrainAndPlannedAltitude8cc1136a => 'Terrain and planned altitude · WGS84 ellipsoid';
+  String get routesTerrainAndPlannedAltitude8cc1136a =>
+      'Terrain and planned altitude · WGS84 ellipsoid';
 
   @override
-  String get routesTerrainClearanceRemainsUnknown8f8dbef8 => 'Terrain clearance remains unknown. The energy budget does not establish route safety.';
+  String get routesTerrainClearanceRemainsUnknown8f8dbef8 =>
+      'Terrain clearance remains unknown. The energy budget does not establish route safety.';
 
   @override
   String routesTerrainSamples14ad50c1(String arg0, String arg1) {
@@ -4617,25 +5380,31 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesTheAssignedDroneWas08ea7895 => 'The assigned drone was deleted. Choose another profile or clear the assignment.';
+  String get routesTheAssignedDroneWas08ea7895 =>
+      'The assigned drone was deleted. Choose another profile or clear the assignment.';
 
   @override
-  String get routesTheCurrentDraftHas0d9d9939 => 'The current draft has unsaved changes.';
+  String get routesTheCurrentDraftHas0d9d9939 =>
+      'The current draft has unsaved changes.';
 
   @override
-  String get routesTheLevelFlightPower308a2473 => 'The level-flight power curve is interpolated without extrapolation and scaled by mass^1.5. Climb work is added with the configured efficiency; descent has no energy recovery.';
+  String get routesTheLevelFlightPower308a2473 =>
+      'The level-flight power curve is interpolated without extrapolation and scaled by mass^1.5. Climb work is added with the configured efficiency; descent has no energy recovery.';
 
   @override
-  String get routesTheSameConfiguredTakeoff20e0843f => 'The same configured takeoff mass is used for alternative packs. Adjust it for the installed battery.';
+  String get routesTheSameConfiguredTakeoff20e0843f =>
+      'The same configured takeoff mass is used for alternative packs. Adjust it for the installed battery.';
 
   @override
   String get routesUasZoneIntersections5bc17c8d => 'UAS zone intersections';
 
   @override
-  String get routesUnableToFrameThisbad8013a => 'Unable to frame this route. Please retry.';
+  String get routesUnableToFrameThisbad8013a =>
+      'Unable to frame this route. Please retry.';
 
   @override
-  String get routesUnableToLoadSaved7cf6f705 => 'Unable to load saved spots. Retry';
+  String get routesUnableToLoadSaved7cf6f705 =>
+      'Unable to load saved spots. Retry';
 
   @override
   String get routesUnableToLoadSavedda813904 => 'Unable to load saved routes.';
@@ -4650,10 +5419,12 @@ class FpvStringsEn extends FpvStrings {
   String get routesUnverifiedeb27a190 => 'Unverified';
 
   @override
-  String get routesVisibilityScenarioUnverifiedConfirmd7996cb0 => 'Visibility scenario unverified. Confirm VLOS/FPV observer requirements and any BVLOS authorisation.';
+  String get routesVisibilityScenarioUnverifiedConfirmd7996cb0 =>
+      'Visibility scenario unverified. Confirm VLOS/FPV observer requirements and any BVLOS authorisation.';
 
   @override
-  String get routesVlosPlannedVerifyActual5fbdce06 => 'VLOS planned: verify actual visibility and surrounding airspace on site. A map radius does not establish VLOS.';
+  String get routesVlosPlannedVerifyActual5fbdce06 =>
+      'VLOS planned: verify actual visibility and surrounding airspace on site. A map radius does not establish VLOS.';
 
   @override
   String routesWaypoint2315aa1f(String arg0) {
@@ -4682,25 +5453,31 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get routesWindIsExcludedEnablee95610f8 => 'Wind is excluded. Enable a manual wind assumption in Planning assumptions.';
+  String get routesWindIsExcludedEnablee95610f8 =>
+      'Wind is excluded. Enable a manual wind assumption in Planning assumptions.';
 
   @override
-  String get routesWirdMitDerRoutece20d1c9 => 'Saved with the route. A fixed time stops; \"Now\" runs with the device time.';
+  String get routesWirdMitDerRoutece20d1c9 =>
+      'Saved with the route. A fixed time stops; \"Now\" runs with the device time.';
 
   @override
-  String get settingsEinstellungKonnteNichtUebernommenf7be0131 => 'Could not apply the setting. Try again.';
+  String get settingsEinstellungKonnteNichtUebernommenf7be0131 =>
+      'Could not apply the setting. Try again.';
 
   @override
-  String get settingsFlugsimulatorControllerb56cd9ea => 'Flight simulator & controller';
+  String get settingsFlugsimulatorControllerb56cd9ea =>
+      'Flight simulator & controller';
 
   @override
-  String get settingsFuerDieNaechsteSimulationfde989c1 => 'For the next simulation';
+  String get settingsFuerDieNaechsteSimulationfde989c1 =>
+      'For the next simulation';
 
   @override
   String get settingsHilfeb74af50b => 'Help';
 
   @override
-  String get settingsKarteneinstellungenZuruecksetzen65775760 => 'Reset Map Settings';
+  String get settingsKarteneinstellungenZuruecksetzen65775760 =>
+      'Reset Map Settings';
 
   @override
   String get settingsLuftraumquellene57512f8 => 'Airspace sources';
@@ -4730,7 +5507,8 @@ class FpvStringsEn extends FpvStrings {
   String get settingsWetteranbietera62920c2 => 'Weather providers';
 
   @override
-  String get signalAnalyzeAppliesInputsSave2af97340 => 'Analyze applies inputs; Save the route to keep them';
+  String get signalAnalyzeAppliesInputsSave2af97340 =>
+      'Analyze applies inputs; Save the route to keep them';
 
   @override
   String get signalAnalyzeRadioPathsf3709ab3 => 'Analyze radio paths';
@@ -4748,10 +5526,12 @@ class FpvStringsEn extends FpvStrings {
   String get signalCloseSignalAnalysisad376625 => 'Close signal analysis';
 
   @override
-  String get signalCurrentFlightLaunchPointb1e984c0 => 'Current flight launch point';
+  String get signalCurrentFlightLaunchPointb1e984c0 =>
+      'Current flight launch point';
 
   @override
-  String get signalEnableLiveRadioPreview96c70f99 => 'Enable live radio preview';
+  String get signalEnableLiveRadioPreview96c70f99 =>
+      'Enable live radio preview';
 
   @override
   String get signalFixedSpotCoordinatese71de0f9 => 'Fixed spot / coordinates';
@@ -4765,13 +5545,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get signalIncludeImportedObservations2e110738 => 'Include imported observations';
+  String get signalIncludeImportedObservations2e110738 =>
+      'Include imported observations';
 
   @override
-  String get signalIncludeImportedSurfaceObservations3dc9dc80 => 'Include imported surface observations';
+  String get signalIncludeImportedSurfaceObservations3dc9dc80 =>
+      'Include imported surface observations';
 
   @override
-  String get signalInspectCommunicationPath2fdd77fe => 'Inspect communication path';
+  String get signalInspectCommunicationPath2fdd77fe =>
+      'Inspect communication path';
 
   @override
   String signalLastCompletedProfileaec2638b(String arg0, String arg1) {
@@ -4790,7 +5573,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get signalLocalSurfaceObservations5f83fa58 => 'Local surface observations';
+  String get signalLocalSurfaceObservations5f83fa58 =>
+      'Local surface observations';
 
   @override
   String get signalLongitudeWgs63c0ff8c => 'Longitude · WGS84';
@@ -4821,16 +5605,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get signalOptionalBuildingVegetationObservations7a6fce33 => 'Optional building / vegetation observations';
+  String get signalOptionalBuildingVegetationObservations7a6fce33 =>
+      'Optional building / vegetation observations';
 
   @override
-  String get signalPeriodicGeometricPreviewBetweenb75cb376 => 'Periodic geometric preview between the transmitter and the simulated drone. This is not measured signal quality or a guaranteed communication range.';
+  String get signalPeriodicGeometricPreviewBetweenb75cb376 =>
+      'Periodic geometric preview between the transmitter and the simulated drone. This is not measured signal quality or a guaranteed communication range.';
 
   @override
   String get signalPilotFrequency12dc826d => 'Pilot & frequency';
 
   @override
-  String get signalProfileBrownTerrainSurface4924cb6b => 'Profile: brown terrain/surface · cyan LOS · purple lower Fresnel boundary. Heights in WGS84 ellipsoid.';
+  String get signalProfileBrownTerrainSurface4924cb6b =>
+      'Profile: brown terrain/surface · cyan LOS · purple lower Fresnel boundary. Heights in WGS84 ellipsoid.';
 
   @override
   String get signalRadioLineOfSight3d11d898 => 'Radio line of sight';
@@ -4855,10 +5642,12 @@ class FpvStringsEn extends FpvStrings {
   String get signalSelectedMapPoint1717e7f7 => 'Selected map point';
 
   @override
-  String get signalSwisstopoTerrainViaCesium5961555e => 'swisstopo terrain via Cesium · terrain level 12 · live LoS from 1 m to 50 km with adaptive two-stage sampling. Up to 6 km uses high resolution; longer links receive targeted refinement. Large sampling gaps are marked uncertain. Heights can be cached for up to 30 seconds; narrow obstacles may be missed.';
+  String get signalSwisstopoTerrainViaCesium5961555e =>
+      'swisstopo terrain via Cesium · terrain level 12 · live LoS from 1 m to 50 km with adaptive two-stage sampling. Up to 6 km uses high resolution; longer links receive targeted refinement. Large sampling gaps are marked uncertain. Heights can be cached for up to 30 seconds; narrow obstacles may be missed.';
 
   @override
-  String get signalTransmitterHeightIsAboveb50b536b => 'Transmitter height is above sampled terrain. The receiving endpoint is the drone’s simulated WGS84 ellipsoidal height.';
+  String get signalTransmitterHeightIsAboveb50b536b =>
+      'Transmitter height is above sampled terrain. The receiving endpoint is the drone’s simulated WGS84 ellipsoidal height.';
 
   @override
   String get signalTransmitterPositiond87196e3 => 'Transmitter position';
@@ -4867,31 +5656,37 @@ class FpvStringsEn extends FpvStrings {
   String get simulationAcroDrehratenf7001f19 => 'Acro rotation rates';
 
   @override
-  String get simulationAcroFreieDrehratena37d7b4c => 'Acro · direct rate control';
+  String get simulationAcroFreieDrehratena37d7b4c =>
+      'Acro · direct rate control';
 
   @override
-  String get simulationAcroHatKeineSelbststabilisierung83a2e981 => 'Acro has no self-stabilization or elevation. Push follows the drone position; low thrust lets it fall free.';
+  String get simulationAcroHatKeineSelbststabilisierung83a2e981 =>
+      'Acro has no self-stabilization or elevation. Push follows the drone position; low thrust lets it fall free.';
 
   @override
   String get simulationAcroPhysikdf296beb => 'Acro physics';
 
   @override
-  String get simulationAglFollowsTheTerrain71243353 => 'AGL follows the terrain between waypoints and may differ from the recorded absolute trajectory.';
+  String get simulationAglFollowsTheTerrain71243353 =>
+      'AGL follows the terrain between waypoints and may differ from the recorded absolute trajectory.';
 
   @override
   String get simulationAkkuprofilf5c68edf => 'Battery profile';
 
   @override
-  String get simulationAngleSelbststabilisierenddb3cdc71 => 'Angle · Self-stabilizing';
+  String get simulationAngleSelbststabilisierenddb3cdc71 =>
+      'Angle · Self-stabilizing';
 
   @override
-  String get simulationAngleStabilisiertDieLage73f2f597 => 'Angle stabilizes the position and limits the inclination to 50°. More gas is needed to hold the height when tilting.';
+  String get simulationAngleStabilisiertDieLage73f2f597 =>
+      'Angle stabilizes the position and limits the inclination to 50°. More gas is needed to hold the height when tilting.';
 
   @override
   String get simulationBalanced03342dbb => 'Balanced';
 
   @override
-  String get simulationBasedOnTerrainLoaded058810aa => 'Based on terrain loaded during recording.';
+  String get simulationBasedOnTerrainLoaded058810aa =>
+      'Based on terrain loaded during recording.';
 
   @override
   String get simulationBetaflightaaa2dc4d => 'Betaflight';
@@ -4909,7 +5704,8 @@ class FpvStringsEn extends FpvStrings {
   String get simulationControllertyp247db158 => 'Controller type';
 
   @override
-  String get simulationDieNiedrigeZellspannungMuss653c3f34 => 'Low voltage warning must be above the critical cell voltage.';
+  String get simulationDieNiedrigeZellspannungMuss653c3f34 =>
+      'Low voltage warning must be above the critical cell voltage.';
 
   @override
   String get simulationDiscard36fff63c => 'Discard';
@@ -4921,7 +5717,8 @@ class FpvStringsEn extends FpvStrings {
   String get simulationDrohnenprofil2c80fbb6 => 'Drone profile';
 
   @override
-  String get simulationDrohnenprofileUebernehmenGeschwindigkeitUndb7b1010f => 'Drone profiles provide the speed and climb rate for Angle and GPS modes. Acro physics and acceleration use estimated model values. Camera settings affect the view.';
+  String get simulationDrohnenprofileUebernehmenGeschwindigkeitUndb7b1010f =>
+      'Drone profiles provide the speed and climb rate for Angle and GPS modes. Acro physics and acceleration use estimated model values. Camera settings affect the view.';
 
   @override
   String get simulationFlugEinstellenf142a101 => 'Flight settings';
@@ -4930,7 +5727,8 @@ class FpvStringsEn extends FpvStrings {
   String get simulationFlugStarten8846a2e4 => 'Take off flight';
 
   @override
-  String get simulationFlugeinstellungenSchliessen974d8874 => 'Close flight settings';
+  String get simulationFlugeinstellungenSchliessen974d8874 =>
+      'Close flight settings';
 
   @override
   String get simulationFlugmodus699cac43 => 'Flight mode';
@@ -4951,10 +5749,12 @@ class FpvStringsEn extends FpvStrings {
   String get simulationGasNullstellungd92cd012 => 'Zero-throttle position';
 
   @override
-  String get simulationGelaendeUndUnterstuetzteModellflaechen2d8c2c0b => 'Terrain and supported model surfaces can stop movement. Obstacle and collision coverage is incomplete. Use the simulator only for simulated flight.';
+  String get simulationGelaendeUndUnterstuetzteModellflaechen2d8c2c0b =>
+      'Terrain and supported model surfaces can stop movement. Obstacle and collision coverage is incomplete. Use the simulator only for simulated flight.';
 
   @override
-  String get simulationGeschaetzteAkkuspannungAnzeigen3fc4417b => 'Show estimated battery voltage';
+  String get simulationGeschaetzteAkkuspannungAnzeigen3fc4417b =>
+      'Show estimated battery voltage';
 
   @override
   String simulationGeschaetztesHorizontaltempoBeiVollgasbf685b25(String arg0) {
@@ -4965,7 +5765,8 @@ class FpvStringsEn extends FpvStrings {
   String get simulationGoggles0b34f86f => 'Goggles';
 
   @override
-  String get simulationGpsBremstAutomatischLinker62b42159 => 'GPS brakes automatically. Left stick: movement; right stick: direction of view.';
+  String get simulationGpsBremstAutomatischLinker62b42159 =>
+      'GPS brakes automatically. Left stick: movement; right stick: direction of view.';
 
   @override
   String get simulationGpsUnterstuetzt4fba7ae2 => 'GPS · supported';
@@ -4974,10 +5775,12 @@ class FpvStringsEn extends FpvStrings {
   String get simulationGrafikprofile6062f50 => 'Graphics profile';
 
   @override
-  String get simulationGueltigeSchubUndWiderstandswerted87ecf7c => 'Enter valid thrust and drag values.';
+  String get simulationGueltigeSchubUndWiderstandswerted87ecf7c =>
+      'Enter valid thrust and drag values.';
 
   @override
-  String get simulationGueltigeSchubwerteFuerDie9f739082 => 'Enter valid thrust values to estimate hover throttle.';
+  String get simulationGueltigeSchubwerteFuerDie9f739082 =>
+      'Enter valid thrust values to estimate hover throttle.';
 
   @override
   String get simulationHudStil9e126e51 => 'HUD style';
@@ -5000,10 +5803,12 @@ class FpvStringsEn extends FpvStrings {
   String get simulationKeinAkkuAusgewaehltce2c46d1 => 'No battery selected';
 
   @override
-  String get simulationKeineAutomatischeAufzeichnungOder98df029c => 'No automatic recording or export. Online map and site calls transmit the area considered to the providers.';
+  String get simulationKeineAutomatischeAufzeichnungOder98df029c =>
+      'No automatic recording or export. Online map and site calls transmit the area considered to the providers.';
 
   @override
-  String get simulationKoordinatenImHudAnzeigen5180787d => 'Show coordinates in HUD';
+  String get simulationKoordinatenImHudAnzeigen5180787d =>
+      'Show coordinates in HUD';
 
   @override
   String simulationMInD2d9450e4(String arg0) {
@@ -5011,7 +5816,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String simulationMInDSeefbaac5(String arg0, String arg1, String arg2, String arg3) {
+  String simulationMInDSeefbaac5(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0 m in 3D · $arg1 s · $arg2 samples → $arg3 waypoints';
   }
 
@@ -5019,13 +5829,15 @@ class FpvStringsEn extends FpvStrings {
   String get simulationManuelleWerte24267a01 => 'Manual values';
 
   @override
-  String get simulationMaximumSimplificationDeviationd255b933 => 'Maximum simplification deviation';
+  String get simulationMaximumSimplificationDeviationd255b933 =>
+      'Maximum simplification deviation';
 
   @override
   String get simulationMitteGamepad3ed3bc49 => '50% · middle (Gamepad)';
 
   @override
-  String get simulationMoreThanWaypointsIncrease766de83d => 'More than 1000 waypoints: increase simplification or trim the section.';
+  String get simulationMoreThanWaypointsIncrease766de83d =>
+      'More than 1000 waypoints: increase simplification or trim the section.';
 
   @override
   String get simulationPerformance63c90455 => 'Performance';
@@ -5034,24 +5846,32 @@ class FpvStringsEn extends FpvStrings {
   String get simulationQualitya60f2c73 => 'Quality';
 
   @override
-  String get simulationRecordOrSelectAt4a275e16 => 'Record or select at least two positions with movement.';
+  String get simulationRecordOrSelectAt4a275e16 =>
+      'Record or select at least two positions with movement.';
 
   @override
-  String simulationRecordedGroundSpeedTerrainb2579dd6(String arg0, String arg1, String arg2) {
+  String simulationRecordedGroundSpeedTerrainb2579dd6(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Recorded ground speed: $arg0 · Terrain samples: $arg1/$arg2';
   }
 
   @override
-  String get simulationReviewSimulatedFlight21515c9f => 'Review simulated flight';
+  String get simulationReviewSimulatedFlight21515c9f =>
+      'Review simulated flight';
 
   @override
-  String get simulationSaveAContinuousSectionead8234c => 'Save a continuous section as a new planning route. Unsaved recordings are lost when closing the app.';
+  String get simulationSaveAContinuousSectionead8234c =>
+      'Save a continuous section as a new planning route. Unsaved recordings are lost when closing the app.';
 
   @override
   String get simulationSaveAsRouteb13386ba => 'Save as route';
 
   @override
-  String get simulationSavedHeightReferenceWgs6f44e746 => 'Saved height reference: WGS84 ellipsoid. Recorded absolute heights are preserved.';
+  String get simulationSavedHeightReferenceWgs6f44e746 =>
+      'Saved height reference: WGS84 ellipsoid. Recorded absolute heights are preserved.';
 
   @override
   String simulationSchwebeschaetzungGas487da692(String arg0) {
@@ -5064,19 +5884,24 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get simulationSimulationKeineRealenFlugeigenschaften596363e0 => 'Simulation · no real flight characteristics';
+  String get simulationSimulationKeineRealenFlugeigenschaften596363e0 =>
+      'Simulation · no real flight characteristics';
 
   @override
-  String get simulationStartAmMarkiertenPunktded1ae8f => 'Start at the marked point.';
+  String get simulationStartAmMarkiertenPunktded1ae8f =>
+      'Start at the marked point.';
 
   @override
-  String get simulationStartUnterDerKartenmitted55a2a7c => 'Start under the center of the card.';
+  String get simulationStartUnterDerKartenmitted55a2a7c =>
+      'Start under the center of the card.';
 
   @override
-  String get simulationTheUnsavedSimulatedFlight363d0ff5 => 'The unsaved simulated flight will be removed.';
+  String get simulationTheUnsavedSimulatedFlight363d0ff5 =>
+      'The unsaved simulated flight will be removed.';
 
   @override
-  String get simulationTrackNorthProfileHeight13701f87 => 'Track: north ↑ · Profile: height in metres';
+  String get simulationTrackNorthProfileHeight13701f87 =>
+      'Track: north ↑ · Profile: height in metres';
 
   @override
   String simulationTrimSectionSamples9e88a826(String arg0, String arg1) {
@@ -5095,16 +5920,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get simulationUnavailableTerrainHeightIs1122a292 => 'Unavailable: terrain height is missing for part of this section.';
+  String get simulationUnavailableTerrainHeightIs1122a292 =>
+      'Unavailable: terrain height is missing for part of this section.';
 
   @override
-  String get simulationUntenFernsteuerungb976566f => '0 % · bottom (remote control)';
+  String get simulationUntenFernsteuerungb976566f =>
+      '0 % · bottom (remote control)';
 
   @override
   String get simulationUsbFernsteuerungdab5ef74 => 'USB remote control';
 
   @override
-  String get simulationUseHeightAboveTerrain0cc4fd11 => 'Use height above terrain (AGL)';
+  String get simulationUseHeightAboveTerrain0cc4fd11 =>
+      'Use height above terrain (AGL)';
 
   @override
   String simulationUtcStartPerPoint7a1f6f82(String arg0) {
@@ -5117,10 +5945,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get simulationZellspannungZusaetzlichAnzeigenb25b8602 => 'Show per-cell voltage';
+  String get simulationZellspannungZusaetzlichAnzeigenb25b8602 =>
+      'Show per-cell voltage';
 
   @override
-  String get simulationZumVerbindenOderFortsetzenb43ff5ab => 'To connect or resume gas to zero and center the remaining sticks. R / Controller A resets; Escape / B terminates the flight. A mode change restarts at the starting point.';
+  String get simulationZumVerbindenOderFortsetzenb43ff5ab =>
+      'To connect or resume gas to zero and center the remaining sticks. R / Controller A resets; Escape / B terminates the flight. A mode change restarts at the starting point.';
 
   @override
   String get spotsAddFavorite4914d44e => 'Add favorite';
@@ -5175,7 +6005,8 @@ class FpvStringsEn extends FpvStrings {
   String get spotsDeleteSpot17e145be => 'Delete spot?';
 
   @override
-  String get spotsDescriptionNotesOptionalcfd33085 => 'Description / notes (optional)';
+  String get spotsDescriptionNotesOptionalcfd33085 =>
+      'Description / notes (optional)';
 
   @override
   String get spotsDrivingRoute9ffe00fc => 'Driving route';
@@ -5199,19 +6030,23 @@ class FpvStringsEn extends FpvStrings {
   String get spotsLongitudeWgs39118820 => 'Longitude (WGS84)';
 
   @override
-  String get spotsMatchesTheCategoryAnd2b0693e2 => 'Matches the category and every selected tag. Search and favorites also apply.';
+  String get spotsMatchesTheCategoryAnd2b0693e2 =>
+      'Matches the category and every selected tag. Search and favorites also apply.';
 
   @override
   String get spotsNoDescriptionAdded0dc3dae3 => 'No description added.';
 
   @override
-  String get spotsNoPhotosYetEdit1cb7ab6f => 'No photos yet. Edit this spot to add photos.';
+  String get spotsNoPhotosYetEdit1cb7ab6f =>
+      'No photos yet. Edit this spot to add photos.';
 
   @override
-  String get spotsNoSpotsFoundAdd55a4157e => 'No spots found. Add a spot or adjust your filters.';
+  String get spotsNoSpotsFoundAdd55a4157e =>
+      'No spots found. Add a spot or adjust your filters.';
 
   @override
-  String get spotsNoSpotsSavedYet3b576669 => 'No spots saved yet.\nAdd a test spot to verify persistence.';
+  String get spotsNoSpotsSavedYet3b576669 =>
+      'No spots saved yet.\nAdd a test spot to verify persistence.';
 
   @override
   String get spotsOpenSpotPhoto9410015a => 'Open spot photo';
@@ -5222,10 +6057,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get spotsOptionalUpToCharactersbcc00326 => 'Optional · up to 40 characters';
+  String get spotsOptionalUpToCharactersbcc00326 =>
+      'Optional · up to 40 characters';
 
   @override
-  String get spotsOriginalOsmSourceReferenceebdb9f0a => 'Original OSM source reference is kept separately from personal edits.';
+  String get spotsOriginalOsmSourceReferenceebdb9f0a =>
+      'Original OSM source reference is kept separately from personal edits.';
 
   @override
   String spotsPermanentlyDeleteAndIts798ab781(String arg0) {
@@ -5278,10 +6115,12 @@ class FpvStringsEn extends FpvStrings {
   String get spotsThisSpotNoLongeraffbf566 => 'This spot no longer exists.';
 
   @override
-  String get spotsUnableToDisplayThis38f897ec => 'Unable to display this photo.';
+  String get spotsUnableToDisplayThis38f897ec =>
+      'Unable to display this photo.';
 
   @override
-  String get spotsUnableToLoadPhotos634c2fc3 => 'Unable to load photos. Close this window and try again.';
+  String get spotsUnableToLoadPhotos634c2fc3 =>
+      'Unable to load photos. Close this window and try again.';
 
   @override
   String get spotsUnableToLoadSpot827d0e55 => 'Unable to load spot details.';
@@ -5290,22 +6129,26 @@ class FpvStringsEn extends FpvStrings {
   String get spotsUnableToLoadThisc9e4faa4 => 'Unable to load this photo.';
 
   @override
-  String get spotsUnableToUpdateFavorite3001cf8d => 'Unable to update favorite. Please retry.';
+  String get spotsUnableToUpdateFavorite3001cf8d =>
+      'Unable to update favorite. Please retry.';
 
   @override
   String get spotsUseCurrentLocation622c745f => 'Use current location';
 
   @override
-  String get spotsWeitereSpotsWerdenBeim1f25ff94 => 'More spots are loaded while scrolling.';
+  String get spotsWeitereSpotsWerdenBeim1f25ff94 =>
+      'More spots are loaded while scrolling.';
 
   @override
-  String get telemetryApplyRouteCalibration5c654485 => 'Apply route calibration?';
+  String get telemetryApplyRouteCalibration5c654485 =>
+      'Apply route calibration?';
 
   @override
   String get telemetryApplyToThisRoute1635cca9 => 'Apply to this route';
 
   @override
-  String get telemetryApproximationForAStill90100705 => 'Approximation for a still-air recording only';
+  String get telemetryApproximationForAStill90100705 =>
+      'Approximation for a still-air recording only';
 
   @override
   String get telemetryDeleteLocalTelemetryfa6452e1 => 'Delete local telemetry';
@@ -5314,22 +6157,27 @@ class FpvStringsEn extends FpvStrings {
   String get telemetryDeleteRawTelemetryad6e4046 => 'Delete raw telemetry?';
 
   @override
-  String get telemetryDifferentDronesAreAssociated17ab6eae => 'Different drones are associated with the log and route. Calibration is disabled.';
+  String get telemetryDifferentDronesAreAssociated17ab6eae =>
+      'Different drones are associated with the log and route. Calibration is disabled.';
 
   @override
-  String get telemetryDurationIncludesAllRecordedb1545492 => 'Duration includes all recorded idle/hover time. Trim the log to one flight before importing.';
+  String get telemetryDurationIncludesAllRecordedb1545492 =>
+      'Duration includes all recorded idle/hover time. Trim the log to one flight before importing.';
 
   @override
-  String get telemetryFlightPlanForComparison6e3eb9d5 => 'Flight plan for comparison';
+  String get telemetryFlightPlanForComparison6e3eb9d5 =>
+      'Flight plan for comparison';
 
   @override
-  String get telemetryImportOneContinuousFlight94f89be2 => 'Import one continuous flight. Raw CSV stays in the local database. No telemetry is uploaded.';
+  String get telemetryImportOneContinuousFlight94f89be2 =>
+      'Import one continuous flight. Raw CSV stays in the local database. No telemetry is uploaded.';
 
   @override
   String get telemetryImportTelemetryCsveb2d1023 => 'Import telemetry CSV';
 
   @override
-  String get telemetryImportTelemetryLocallyf7626443 => 'Import telemetry locally?';
+  String get telemetryImportTelemetryLocallyf7626443 =>
+      'Import telemetry locally?';
 
   @override
   String telemetryImportedbd3c3768(String arg0) {
@@ -5337,7 +6185,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get telemetryLocalTelemetryUnavailableReopencb8a0598 => 'Local telemetry unavailable. Reopen this screen to retry.';
+  String get telemetryLocalTelemetryUnavailableReopencb8a0598 =>
+      'Local telemetry unavailable. Reopen this screen to retry.';
 
   @override
   String telemetryMeasuredEnergyWhAverage9acf6860(String arg0, String arg1) {
@@ -5358,10 +6207,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get telemetryNoAssociatedFlightPlan5a0a6161 => 'No associated flight plan is available. Associate a plan when importing to compare its model.';
+  String get telemetryNoAssociatedFlightPlan5a0a6161 =>
+      'No associated flight plan is available. Associate a plan when importing to compare its model.';
 
   @override
-  String get telemetryPreviewApplyCalibrationa8b7db04 => 'Preview & apply calibration';
+  String get telemetryPreviewApplyCalibrationa8b7db04 =>
+      'Preview & apply calibration';
 
   @override
   String telemetryRecordedDurationSe198ddeb(String arg0) {
@@ -5369,10 +6220,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get telemetryRouteComparisonUnavailableCheck13192917 => 'Route comparison unavailable. Check the saved route inputs.';
+  String get telemetryRouteComparisonUnavailableCheck13192917 =>
+      'Route comparison unavailable. Check the saved route inputs.';
 
   @override
-  String get telemetryRouteComparisonsAssumeThed64d19cc => 'Route comparisons assume the recording covers the same outbound path. Return flights and idle time are not automatically removed.';
+  String get telemetryRouteComparisonsAssumeThed64d19cc =>
+      'Route comparisons assume the recording covers the same outbound path. Return flights and idle time are not automatically removed.';
 
   @override
   String telemetrySamples49577d36(String arg0, String arg1) {
@@ -5398,16 +6251,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get telemetryTheRoutePowerCurvee9b27f2a => 'The route power curve is evaluated at every recorded speed with its mass correction. Energy uses trapezoidal integration of voltage × current. No climb or maneuver correction is inferred.';
+  String get telemetryTheRoutePowerCurvee9b27f2a =>
+      'The route power curve is evaluated at every recorded speed with its mass correction. Energy uses trapezoidal integration of voltage × current. No climb or maneuver correction is inferred.';
 
   @override
   String get telemetryUnassignede57016ed => 'Unassigned';
 
   @override
-  String get telemetryUseGroundSpeedAs5bb04e27 => 'Use ground speed as airspeed';
+  String get telemetryUseGroundSpeedAs5bb04e27 =>
+      'Use ground speed as airspeed';
 
   @override
-  String get weatherAbgelaufenPfeileUndWindeinfluss1572fe42 => 'Expired: Arrows and wind influence are exposed.';
+  String get weatherAbgelaufenPfeileUndWindeinfluss1572fe42 =>
+      'Expired: Arrows and wind influence are exposed.';
 
   @override
   String weatherAbgerufenRasterpunkte7532c53d(String arg0, String arg1) {
@@ -5415,25 +6271,31 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherActiveForecastProvider589a3851 => 'Active forecast provider';
+  String get weatherActiveForecastProvider589a3851 =>
+      'Active forecast provider';
 
   @override
   String get weatherAktuellerModellwind402bf323 => 'Current model wind';
 
   @override
-  String get weatherAllComparisonResultsUse418051c7 => 'All comparison results use the selected provider and identical flight time and criteria; missing data never yields a positive result.';
+  String get weatherAllComparisonResultsUse418051c7 =>
+      'All comparison results use the selected provider and identical flight time and criteria; missing data never yields a positive result.';
 
   @override
-  String get weatherAngleAcroAbdriftGps88b761bf => 'Angle/Acro: Drift. GPS: Restraint to power limit.';
+  String get weatherAngleAcroAbdriftGps88b761bf =>
+      'Angle/Acro: Drift. GPS: Restraint to power limit.';
 
   @override
-  String get weatherAusschnittUmDenGewaehlten25af0329 => 'Section around the selected point';
+  String get weatherAusschnittUmDenGewaehlten25af0329 =>
+      'Section around the selected point';
 
   @override
-  String get weatherAutomaticObservationsFromAnda1a45d31 => 'Automatic observations (from 2023) and historical manual measurements are separate methods. Historical/manual series are not loaded here.';
+  String get weatherAutomaticObservationsFromAnda1a45d31 =>
+      'Automatic observations (from 2023) and historical manual measurements are separate methods. Historical/manual series are not loaded here.';
 
   @override
-  String get weatherChooseASavedFlyingba7ecae9 => 'Choose a saved flying spot or a globe coordinate to inspect nearby monitoring stations.';
+  String get weatherChooseASavedFlyingba7ecae9 =>
+      'Choose a saved flying spot or a globe coordinate to inspect nearby monitoring stations.';
 
   @override
   String get weatherClearRadar66544d4d => 'Clear radar';
@@ -5462,7 +6324,8 @@ class FpvStringsEn extends FpvStrings {
   String get weatherDatenUndGrenzen98079772 => 'Data and borders';
 
   @override
-  String get weatherDiesenAusschnittAktualisierenf0435deb => 'Update this section';
+  String get weatherDiesenAusschnittAktualisierenf0435deb =>
+      'Update this section';
 
   @override
   String get weatherDiesesRasterAusblendenc09fe0a2 => 'Hide this grid';
@@ -5473,7 +6336,8 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherDiscoverPublishedRadarTimes9528700a => 'Discover published radar times';
+  String get weatherDiscoverPublishedRadarTimes9528700a =>
+      'Discover published radar times';
 
   @override
   String weatherDownloadedUtc177de02a(String arg0) {
@@ -5481,16 +6345,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherDroneProfileUserThresholdsf3e5ce7b => 'Drone profile (user thresholds)';
+  String get weatherDroneProfileUserThresholdsf3e5ce7b =>
+      'Drone profile (user thresholds)';
 
   @override
   String get weatherEvaluateSavedSpotsbdd72b2d => 'Evaluate saved spots';
 
   @override
-  String get weatherFindMonitoringStations4d511534 => 'Find monitoring stations';
+  String get weatherFindMonitoringStations4d511534 =>
+      'Find monitoring stations';
 
   @override
-  String get weatherForecastIssueTimeNot72c0daa9 => 'Forecast issue time: not supplied by provider';
+  String get weatherForecastIssueTimeNot72c0daa9 =>
+      'Forecast issue time: not supplied by provider';
 
   @override
   String weatherForecastIssued2ab834ac(String arg0) {
@@ -5498,13 +6365,16 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherFpvSuitabilityThresholdsd468f61f => 'FPV suitability thresholds';
+  String get weatherFpvSuitabilityThresholdsd468f61f =>
+      'FPV suitability thresholds';
 
   @override
-  String get weatherGemesseneWetterUndGewaesserstationen70b38f8d => 'Measured weather and water stations';
+  String get weatherGemesseneWetterUndGewaesserstationen70b38f8d =>
+      'Measured weather and water stations';
 
   @override
-  String get weatherHourlyPrecipitationRefersTob7611db2 => 'Hourly precipitation refers to the preceding hour ending at the forecast timestamp.';
+  String get weatherHourlyPrecipitationRefersTob7611db2 =>
+      'Hourly precipitation refers to the preceding hour ending at the forecast timestamp.';
 
   @override
   String weatherIndependentOpenMeteoSamples4c5f32a2(String arg0) {
@@ -5512,27 +6382,34 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherInspectHourlyObservationUtcae90e45a => 'Inspect hourly observation (UTC)';
+  String get weatherInspectHourlyObservationUtcae90e45a =>
+      'Inspect hourly observation (UTC)';
 
   @override
   String get weatherInspectLocalTerrainc851b2af => 'Inspect local terrain';
 
   @override
-  String get weatherKartenebeneKonnteNichtAktualisiertab47fc9e => 'Could not update map level. Please try again.';
+  String get weatherKartenebeneKonnteNichtAktualisiertab47fc9e =>
+      'Could not update map level. Please try again.';
 
   @override
   String get weatherKmLocal5e8c161b => '1 km local';
 
   @override
-  String weatherLatestStationObservationHourly1d766dcb(String arg0, String arg1) {
+  String weatherLatestStationObservationHourly1d766dcb(
+    String arg0,
+    String arg1,
+  ) {
     return 'Latest station observation: $arg0 · $arg1 · hourly average';
   }
 
   @override
-  String get weatherLetzteAktualisierungFehlgeschlagenDie140dfc53 => 'Last update failed. The previous data will remain available until expiry.';
+  String get weatherLetzteAktualisierungFehlgeschlagenDie140dfc53 =>
+      'Last update failed. The previous data will remain available until expiry.';
 
   @override
-  String get weatherLoadHourlyObservations7bc23c4c => 'Load hourly observations';
+  String get weatherLoadHourlyObservations7bc23c4c =>
+      'Load hourly observations';
 
   @override
   String get weatherLocalTerrainExposuref78de89b => 'Local terrain exposure';
@@ -5543,21 +6420,29 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherMeteoswissEDoesNota574859d => 'MeteoSwiss E4 does not provide this parameter.';
+  String get weatherMeteoswissEDoesNota574859d =>
+      'MeteoSwiss E4 does not provide this parameter.';
 
   @override
-  String get weatherMeteoswissStationDetails565885c8 => 'MeteoSwiss station details';
+  String get weatherMeteoswissStationDetails565885c8 =>
+      'MeteoSwiss station details';
 
   @override
-  String get weatherNativeModelResolutionNot32f4a5e7 => 'Native model resolution: not supplied by this API response. The selected spacing only sets the display sample grid.';
+  String get weatherNativeModelResolutionNot32f4a5e7 =>
+      'Native model resolution: not supplied by this API response. The selected spacing only sets the display sample grid.';
 
   @override
-  String weatherNearbyReliefMFrom3afbc3bf(String arg0, String arg1, String arg2) {
+  String weatherNearbyReliefMFrom3afbc3bf(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Nearby relief $arg0 m from $arg1 terrain samples. $arg2';
   }
 
   @override
-  String get weatherNearestMonitoringStationb112be37 => 'Nearest monitoring station';
+  String get weatherNearestMonitoringStationb112be37 =>
+      'Nearest monitoring station';
 
   @override
   String weatherNiederschlagf18088c2(String arg0) {
@@ -5565,19 +6450,24 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherNoDroneProfilesSaved1b2919fa => 'No drone profiles saved; configure generic thresholds below.';
+  String get weatherNoDroneProfilesSaved1b2919fa =>
+      'No drone profiles saved; configure generic thresholds below.';
 
   @override
-  String get weatherNoOfficialSeverityClasses2d4def34 => 'No official severity classes are inferred. Missing is not zero. Readings describe the monitoring station only.';
+  String get weatherNoOfficialSeverityClasses2d4def34 =>
+      'No official severity classes are inferred. Missing is not zero. Readings describe the monitoring station only.';
 
   @override
-  String get weatherNoPublishedQualityFlag88577e1e => 'No published quality flag for this frame (quality unknown).';
+  String get weatherNoPublishedQualityFlag88577e1e =>
+      'No published quality flag for this frame (quality unknown).';
 
   @override
-  String get weatherNoSavedSpotSelected8861bd5c => 'No saved spot selected. Select a point on the globe or save a spot.';
+  String get weatherNoSavedSpotSelected8861bd5c =>
+      'No saved spot selected. Select a point on the globe or save a spot.';
 
   @override
-  String get weatherNoValidAutomaticObservationse3251aaa => 'No valid automatic observations published in this file.';
+  String get weatherNoValidAutomaticObservationse3251aaa =>
+      'No valid automatic observations published in this file.';
 
   @override
   String weatherObserved6b54f9ec(String arg0, String arg1) {
@@ -5585,36 +6475,48 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherOfficialAirspaceVerification1376fb67 => 'Official airspace verification';
+  String get weatherOfficialAirspaceVerification1376fb67 =>
+      'Official airspace verification';
 
   @override
-  String get weatherOfficialMeteoswissFilesAre0450722a => 'Official MeteoSwiss files are large; comparison is limited to 3 spots per request to reduce traffic.';
+  String get weatherOfficialMeteoswissFilesAre0450722a =>
+      'Official MeteoSwiss files are large; comparison is limited to 3 spots per request to reduce traffic.';
 
   @override
-  String get weatherOfficialMeteoswissPollenStations0d04b249 => 'Official MeteoSwiss pollen stations';
+  String get weatherOfficialMeteoswissPollenStations0d04b249 =>
+      'Official MeteoSwiss pollen stations';
 
   @override
-  String get weatherOfficialMeteoswissPrecipitationRadar58cad390 => 'Official MeteoSwiss precipitation radar';
+  String get weatherOfficialMeteoswissPrecipitationRadar58cad390 =>
+      'Official MeteoSwiss precipitation radar';
 
   @override
-  String get weatherOptionalCesiumReliefCheckff9531d9 => 'Optional Cesium relief check within 300 m (centre and four neighbours). Not an aerodynamic turbulence model.';
+  String get weatherOptionalCesiumReliefCheckff9531d9 =>
+      'Optional Cesium relief check within 300 m (centre and four neighbours). Not an aerodynamic turbulence model.';
 
   @override
-  String get weatherOptionalWinddatenNochNicht638f2548 => 'Optional · Wind data not yet loaded';
+  String get weatherOptionalWinddatenNochNicht638f2548 =>
+      'Optional · Wind data not yet loaded';
 
   @override
-  String get weatherPlannedFlightTimeLocal410bf657 => 'Planned flight time (local)';
+  String get weatherPlannedFlightTimeLocal410bf657 =>
+      'Planned flight time (local)';
 
   @override
   String get weatherPlayForward4b395db1 => 'Play forward';
 
   @override
-  String weatherPrognoseAbgerufenFehlendeStichproben23fbbb89(String arg0, String arg1, String arg2) {
+  String weatherPrognoseAbgerufenFehlendeStichproben23fbbb89(
+    String arg0,
+    String arg1,
+    String arg2,
+  ) {
     return 'Forecast: $arg0 Retrieved: $arg1 · $arg2 missing samples';
   }
 
   @override
-  String get weatherProviderTermsDataSource3870b023 => 'Provider terms / data source';
+  String get weatherProviderTermsDataSource3870b023 =>
+      'Provider terms / data source';
 
   @override
   String weatherPublishedCpcQualityFlagdf44398e(String arg0) {
@@ -5630,16 +6532,19 @@ class FpvStringsEn extends FpvStrings {
   String get weatherRadarProducte1ab732e => 'Radar product';
 
   @override
-  String get weatherRasterAbgelaufenAufDer98608088 => 'Grid expired · hidden on the map';
+  String get weatherRasterAbgelaufenAufDer98608088 =>
+      'Grid expired · hidden on the map';
 
   @override
   String get weatherRefreshForecastfe3dbc62 => 'Refresh forecast';
 
   @override
-  String get weatherRefreshStationMetadataa5976bc4 => 'Refresh station metadata';
+  String get weatherRefreshStationMetadataa5976bc4 =>
+      'Refresh station metadata';
 
   @override
-  String get weatherRequireVisibilityForecastc232c2a0 => 'Require visibility forecast';
+  String get weatherRequireVisibilityForecastc232c2a0 =>
+      'Require visibility forecast';
 
   @override
   String weatherResolutiona39d34b8(String arg0) {
@@ -5661,10 +6566,12 @@ class FpvStringsEn extends FpvStrings {
   String get weatherShowSelectedFrame26955c78 => 'Show selected frame';
 
   @override
-  String get weatherSourceMeteoswissFsdiStacb55f0dac => 'Source: MeteoSwiss · FSDI STAC · online HDF5/WASM · EPSG:2056. Radar can be unavailable on Web or Android if data or decoder access is blocked.';
+  String get weatherSourceMeteoswissFsdiStacb55f0dac =>
+      'Source: MeteoSwiss · FSDI STAC · online HDF5/WASM · EPSG:2056. Radar can be unavailable on Web or Android if data or decoder access is blocked.';
 
   @override
-  String get weatherSourcePublicationTimeNot23697f29 => 'Source publication time: not provided';
+  String get weatherSourcePublicationTimeNot23697f29 =>
+      'Source publication time: not provided';
 
   @override
   String weatherSourceStacUpdateddde9e800(String arg0) {
@@ -5677,10 +6584,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherStationDirectoryCachedLastf07e00ef => 'Station directory: cached; last metadata refresh failed (original publication time unavailable).';
+  String get weatherStationDirectoryCachedLastf07e00ef =>
+      'Station directory: cached; last metadata refresh failed (original publication time unavailable).';
 
   @override
-  String get weatherStationDirectoryLocallyCached005bbea0 => 'Station directory: locally cached (original publication time unavailable).';
+  String get weatherStationDirectoryLocallyCached005bbea0 =>
+      'Station directory: locally cached (original publication time unavailable).';
 
   @override
   String weatherStationDirectoryRetrieved72729476(String arg0) {
@@ -5688,7 +6597,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String weatherTerrainAndLegalAirspacedb03e335(String arg0, String arg1, String arg2, String arg3) {
+  String weatherTerrainAndLegalAirspacedb03e335(
+    String arg0,
+    String arg1,
+    String arg2,
+    String arg3,
+  ) {
     return '$arg0\n$arg1\n$arg2\n$arg3 · Terrain and legal airspace not assessed.';
   }
 
@@ -5703,10 +6617,12 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherWeatherFpvSuitabilitye893355f => 'Weather & FPV suitability';
+  String get weatherWeatherFpvSuitabilitye893355f =>
+      'Weather & FPV suitability';
 
   @override
-  String get weatherWeatherMapOpenMeteodb0c967f => 'Weather map (Open-Meteo sample grid)';
+  String get weatherWeatherMapOpenMeteodb0c967f =>
+      'Weather map (Open-Meteo sample grid)';
 
   @override
   String weatherWeatherOverlayUnavailablef9e466e1(String arg0) {
@@ -5714,34 +6630,41 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get weatherWeatherPreferencesCouldNot1aa91b1b => 'Weather preferences could not be saved';
+  String get weatherWeatherPreferencesCouldNot1aa91b1b =>
+      'Weather preferences could not be saved';
 
   @override
-  String get weatherWindBeeinflusstDenSimulator0792a00b => 'Wind affects the simulator';
+  String get weatherWindBeeinflusstDenSimulator0792a00b =>
+      'Wind affects the simulator';
 
   @override
   String get weatherWindImFlugeffc2149 => 'Wind in flight';
 
   @override
-  String get weatherWindImFlugsimulatorBeruecksichtigen2a47223c => 'Take wind into account in flight simulator';
+  String get weatherWindImFlugsimulatorBeruecksichtigen2a47223c =>
+      'Take wind into account in flight simulator';
 
   @override
-  String get weatherWinddarstellungUndEinflussAus5d5ce187 => 'Wind display and influence from';
+  String get weatherWinddarstellungUndEinflussAus5d5ce187 =>
+      'Wind display and influence from';
 
   @override
   String get weatherWinddatenAbgelaufend96548ce => 'Wind data expired';
 
   @override
-  String get weatherWinddatenFuerPunktAnsichtfa5e2d66 => 'Load wind data for point / view';
+  String get weatherWinddatenFuerPunktAnsichtfa5e2d66 =>
+      'Load wind data for point / view';
 
   @override
-  String get weatherWindpfeileWartenAufGeladenes9bd078a7 => 'Wind arrows are waiting for loaded 3D terrain.';
+  String get weatherWindpfeileWartenAufGeladenes9bd078a7 =>
+      'Wind arrows are waiting for loaded 3D terrain.';
 
   @override
   String get weatherWindquelleZeitfc844a65 => 'Wind source / time';
 
   @override
-  String get weatherZusaetzlichesPrognoseraster279c3ee9 => 'Additional forecast grid';
+  String get weatherZusaetzlichesPrognoseraster279c3ee9 =>
+      'Additional forecast grid';
 
   @override
   String commonSavedRouteCount(int count) {
@@ -5773,7 +6696,8 @@ class FpvStringsEn extends FpvStrings {
   String get signalUseTakeoffAsGroundStation => 'Reset to takeoff position';
 
   @override
-  String get signalChooseGroundStationFromMap => 'Select a point on the 3D map, then reopen this panel and choose “Selected map point”.';
+  String get signalChooseGroundStationFromMap =>
+      'Select a point on the 3D map, then reopen this panel and choose “Selected map point”.';
 
   @override
   String get signalHudDjiWarning => 'DJI: bottom-edge signal warning';
@@ -5785,10 +6709,12 @@ class FpvStringsEn extends FpvStrings {
   String get signalHudAnalogNoise => 'Betaflight: analog video interference';
 
   @override
-  String get signalHudTerrainIllustration => 'Visualize terrain risk as video interference';
+  String get signalHudTerrainIllustration =>
+      'Visualize terrain risk as video interference';
 
   @override
-  String get signalHudTerrainDisclaimer => 'Illustration only, not an RF measurement. RC quality remains unknown.';
+  String get signalHudTerrainDisclaimer =>
+      'Illustration only, not an RF measurement. RC quality remains unknown.';
 
   @override
   String get signalHudIntensity => 'Analog noise intensity';
@@ -5806,19 +6732,23 @@ class FpvStringsEn extends FpvStrings {
   String get failsafeSimulationTitle => 'Simulated RC failsafe';
 
   @override
-  String get failsafeSimulationDisclaimer => 'Only explicit simulated RC loss can activate it. Not a real RF prediction.';
+  String get failsafeSimulationDisclaimer =>
+      'Only explicit simulated RC loss can activate it. Not a real RF prediction.';
 
   @override
   String get failsafeSimulationAction => 'Failsafe action';
 
   @override
-  String get batteryChemistryAutoThresholds => 'Chemistry-based warning thresholds (SIM)';
+  String get batteryChemistryAutoThresholds =>
+      'Chemistry-based warning thresholds (SIM)';
 
   @override
-  String get batteryChemistryAutoThresholdsHint => 'Uses the selected battery chemistry; disable for custom voltages.';
+  String get batteryChemistryAutoThresholdsHint =>
+      'Uses the selected battery chemistry; disable for custom voltages.';
 
   @override
-  String get batteryChemistryResistanceAutomatic => 'Cell resistance (Ω; 0 = chemistry estimate)';
+  String get batteryChemistryResistanceAutomatic =>
+      'Cell resistance (Ω; 0 = chemistry estimate)';
 
   @override
   String get batteryChemistryField => 'Battery chemistry';
@@ -5839,10 +6769,12 @@ class FpvStringsEn extends FpvStrings {
   String get batteryInternalResistance => 'Internal resistance (mΩ/cell)';
 
   @override
-  String get batteryElectricalHint => 'Optional pack-specific values override chemistry assumptions. Burst rating and duration must be set together.';
+  String get batteryElectricalHint =>
+      'Optional pack-specific values override chemistry assumptions. Burst rating and duration must be set together.';
 
   @override
-  String get batteryBurstValidation => 'Enter burst rating and duration together; burst rating must not be lower than continuous rating.';
+  String get batteryBurstValidation =>
+      'Enter burst rating and duration together; burst rating must not be lower than continuous rating.';
 
   @override
   String get batteryTypeLiPo => 'LiPo — Lithium polymer';
@@ -5868,16 +6800,19 @@ class FpvStringsEn extends FpvStrings {
   }
 
   @override
-  String get batteryNickelChargingHint => 'Charging reference: nickel cells require delta-peak/temperature monitoring; no fixed voltage-only cutoff applies.';
+  String get batteryNickelChargingHint =>
+      'Charging reference: nickel cells require delta-peak/temperature monitoring; no fixed voltage-only cutoff applies.';
 
   @override
-  String get droneCurrentLimitsHint => 'Optional ESC and motor continuous current ratings are per channel/per motor. Pack DC current divided by motor count is only a rough input-equivalent comparison, not phase current.';
+  String get droneCurrentLimitsHint =>
+      'Optional ESC and motor continuous current ratings are per channel/per motor. Pack DC current divided by motor count is only a rough input-equivalent comparison, not phase current.';
 
   @override
   String get simulationPhysicsModelTitle => 'Physics model';
 
   @override
-  String get simulationPhysicsModelHint => 'Advanced (default) uses hardware-aware physics with a fixed timestep. Legacy remains available as a fallback.';
+  String get simulationPhysicsModelHint =>
+      'Advanced (default) uses hardware-aware physics with a fixed timestep. Legacy remains available as a fallback.';
 
   @override
   String get simulationPhysicsStepRate => 'Physics frequency';
