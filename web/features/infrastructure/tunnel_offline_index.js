@@ -86,7 +86,7 @@
             [metres(tags.maxheight),'maxheight','legal-clearance-estimate'],[nonMotorized?2.7:transport==='railway'?6:5,'transport default','estimated']],1.5,12);
         const shape=lower(tags['tunnel:shape']);
         const profile=['rectangular','box','rectangle'].includes(shape)?'rectangular':
-            ['arch','vaulted','circular'].includes(shape)?'vaulted':nonMotorized?'rectangular':'vaulted';
+            shape==='circular'?'circular':['arch','vaulted'].includes(shape)?'vaulted':nonMotorized?'rectangular':'vaulted';
         return {widthMeters:width.value,heightMeters:height.value,profile,
             dimensionSources:{width:width.source,height:height.source,widthQuality:width.quality,heightQuality:height.quality,
                 profile:shape&&['rectangular','box','rectangle','arch','vaulted','circular'].includes(shape)?'mapped-shape-approximation':'type-estimate'}};

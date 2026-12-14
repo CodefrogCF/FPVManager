@@ -1528,3 +1528,90 @@ test('source dimensions and varying way intervals govern the same visual and phy
 test('an unqualified above-ground nonmotorized passage is not turned into a tube by lowering its floor',()=>{
     assert.throws(()=>T.procedural({...source,kind:'tunnel',nonMotorized:true,widthMeters:2.5,heightMeters:2.7},[510,510,510,510]),/natural terrain cover/);
 });
+
+test('mapped round tunnel shape is a distinct, bounded profile and does not change legacy classification',()=>{
+    const A=require('../../web/features/infrastructure/tunnel_offline_index.js');
+    const tags={highway:'primary',tunnel:'yes','tunnel:shape':'circular'};
+    assert.equal(A.routeMetadata(tags).profile,'circular');
+    assert.equal(A.routeMetadata({...tags,'tunnel:shape':'arch'}).profile,'vaulted');
+    assert.equal(A.routeMetadata({...tags,tunnel:'avalanche_protector'}).generationAllowed,false);
+    assert.equal(A.routeMetadata({...tags,tunnel:'building_passage'}),null);
+    const m=T.procedural({...source,kind:'tunnel',profile:'circular'},[510,520,520,510]);
+    assert.equal(m.profile,'circular');assert.equal(m.clearanceVerified,false);
+});
+
+test('round bore uses the same flat invert and sixteen arc facets in render and collision',()=>{
+    const base=model(),m=T.importSections({version:1,source:'Explicit round fixture',
+        elevationReference:'WGS84_ELLIPSOID',profile:'circular',sections:base.sections.map(s=>({...s,heightMeters:4.5}))});
+    const ring=T.rings(m),s=m.sections[1],f=s.floorMetersWgs84;
+    assert.equal(ring[0].length,17);assert.equal(ring[1][0][2],f);assert.equal(ring[1][1][2],f);
+    assert.ok(Math.abs((ring[1][1][1]-ring[1][0][1])*111319.49-6*Math.sqrt(.75))<.001);
+    const centre=point(s,0,f+1.5);
+    assert.equal(T.inside(m,centre),true);
+    assert.equal(T.inside(m,point(s,2.8,f+.2),0),false,'lower outside corner');
+    assert.equal(T.inside(m,point(s,2.8,f+4.2),0),false,'upper outside corner');
+    assert.equal(T.inside(m,point(s,2.6,f+1.5),.25),true,'wide spring line');
+    assert.equal(T.collision(m,centre,point(s,4,f+1.5)),true,'curved side');
+    assert.equal(T.collision(m,centre,point(s,0,f+5)),true,'curved crown');
+    assert.equal(T.collision(m,centre,point(s,0,f-.3)),true,'flat invert');
+    assert.equal(T.collision(m,point(s,2.8,f+4.2),point(s,3.8,f+4.2),.05),false,'no rectangular corner wall');
+    assert.equal(T.geometry(ActualCesium,m).indices.length/3,T.collisionMesh(m).triangleCount);
+    const surfaces=T.surfaceGeometries(ActualCesium,m).filter(g=>['road','walls','ceiling'].includes(g.kind));
+    assert.equal(surfaces.reduce((sum,g)=>sum+g.geometry.indices.length/3,0),T.collisionMesh(m).triangleCount);
+});
+
+test('round portal CPU planes, GPU shape marker and physical corridor preserve round corners',()=>{
+    const m=T.procedural({...source,kind:'tunnel'},[510,520,520,510],{profile:'circular'});
+    const spec=T.boundedClipSpec(m,0),C=ActualCesium;
+    assert.equal(spec.shape,'circular');
+    const cut=T.clippingVolume(C,spec);assert.equal(cut.length,21);
+    const coords=Array.from({length:cut.length},(_,i)=>cut.get(i));
+    const inside=(x,z)=>coords.every(p=>p.normal.x*(-spec.forward.north*x)+p.normal.y*spec.forward.east*x+p.normal.z*z+p.distance<1e-8);
+    assert.equal(inside(0,2),true);assert.equal(inside(spec.halfWidth*.97,spec.above-.1),false);
+    assert.equal(inside(spec.halfWidth*.97,-spec.below+.1),false);
+    assert.equal(inside(0,spec.above+.1),false);
+    const material=T.slopeClipMaterial(C,spec);assert.equal(material.uniforms.apertureRoof.z,-1);
+    assert.match(material.shaderSource,/i < 16/);material.destroy();cut.destroy();
+    const s=m.sections[0],approach={longitude:s.longitude-.00001,latitude:s.latitude,height:s.floorMetersWgs84+2};
+    assert.notEqual(T.portalApproachFloor(m,approach,0,spec),null);
+    assert.equal(T.portalApproachFloor(m,{...approach,latitude:s.latitude+2.7/111320,height:s.floorMetersWgs84+4.5},0,spec),null);
+    assert.ok(T.flightClipSpecs(m,point(m.sections[1])).every(v=>v.shape==='circular'));
+});
+
+test('maximum section count of round profile fits the existing indexed mesh budget',()=>{
+    const sections=Array.from({length:96},(_,i)=>({longitude:8.2+i*.0001,latitude:46.8,floorMetersWgs84:510,widthMeters:6,heightMeters:4.5}));
+    const m=T.importSections({version:1,source:'Long round fixture',elevationReference:'WGS84_ELLIPSOID',profile:'circular',sections});
+    const g=T.geometry(ActualCesium,m);assert.equal(g.attributes.position.values.length/3,96*17);
+    assert.equal(g.indices.length/3,95*34);assert.equal(T.collisionMesh(m).triangleCount,95*34);
+});
+
+test('explicit open galleries share physical and visible faces, never clip terrain or fabricate an open-side stripe',()=>{
+    for(const profile of ['gallery-left','gallery-right']){
+        const doc={version:1,source:'Explicit oriented gallery fixture',elevationReference:'WGS84_ELLIPSOID',profile,sections:model().sections};
+        assert.throws(()=>T.importSections(doc),/Explicit gallery/);
+        assert.throws(()=>T.procedural(source,[510,510,511,511],{profile}),/Unsupported/);
+        const m=T.importSections({...doc,kind:'covered-way'}),s=m.sections[1],f=s.floorMetersWgs84;
+        const side=profile==='gallery-left'?1:-1,centre=point(s,0,f+2);
+        assert.equal(T.collision(m,centre,point(s,side*4,f+2)),false,'open side');
+        assert.equal(T.collision(m,centre,point(s,-side*4,f+2)),true,'retaining wall');
+        assert.equal(T.collision(m,centre,point(s,0,f+6)),true,'roof');
+        assert.equal(T.collision(m,centre,point(s,0,f-.4)),true,'floor');
+        assert.equal(T.collisionMesh(m).triangleCount,3*3*2);
+        assert.equal(T.geometry(ActualCesium,m).indices.length/3,3*3*2);
+        const draw=T.surfaceGeometries(ActualCesium,m);
+        assert.equal(draw.find(g=>g.kind==='walls').geometry.indices.length/3,3*2);
+        assert.equal(draw.find(g=>g.kind==='wall-band').geometry.indices.length/3,3*2);
+        assert.equal(T.inside(m,centre),false,'no underground exemption');
+        assert.equal(T.boundedClipSpec(m,0),null);assert.equal(T.flightClipSpec(m,centre),null);
+        const fx=fake();const result=fx.service.importModel({...doc,kind:'covered-way'});
+        assert.equal(result.canFly,false,'no isolated tunnel spawn for an above-ground gallery');
+        assert.equal(fx.events.filter(e=>e.type==='tunnel-model-state').at(-1).canFly,false);
+        assert.throws(()=>fx.service.firstPose(),/ordinary FPV/);assert.throws(()=>fx.service.activate(),/ordinary FPV/);
+        fx.service.setCollisionEnabled(true);
+        assert.equal(fx.service.segmentInside(centre,point(m.sections[2])),false);
+        assert.equal(fx.service.floorAt(centre),null);
+        assert.equal(fx.service.intersects(centre,point(s,-side*4,f+2)),true);
+        assert.equal(fx.viewer.scene.globe.material,undefined);
+        fx.service.dispose();
+    }
+});

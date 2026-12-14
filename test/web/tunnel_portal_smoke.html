@@ -109,6 +109,13 @@ window.__portalSmoke={state:'running'};
     await frame();await frame();const vaultedAfter=await pixels();
     check(fixtures.every((f,i)=>vaultedAfter[i].green===!f.clipped),
         'Vaulted roof facets preserve the same slope and aperture boundaries');
+    const roundAperture=T.slopeClipMaterial(C,{...spec,shape:'circular'});
+    const round=new C.Material({fabric:{type:'FPVPortalSmokeCircular',
+        uniforms:roundAperture.uniforms,source:visibleSource},translucent:false});
+    for(const p of primitives)p.appearance.material=round;
+    await frame();await frame();const roundAfter=await pixels();
+    check(fixtures.every((f,i)=>roundAfter[i].green===!f.clipped),
+        'Round lining aperture preserves slope guard and clips only within its curved profile');
     for(const p of primitives)p.appearance.material=masked;
     // Exercise Cesium's actual GlobeFS integration too. With no imagery or
     const secondOrigin=C.Cartographic.fromCartesian(world(10,0,0));
@@ -153,7 +160,7 @@ window.__portalSmoke={state:'running'};
     let enabled=true;const toggle=document.getElementById('toggle');toggle.disabled=false;
     toggle.onclick=()=>{enabled=!enabled;for(const p of primitives)p.appearance.material=enabled?masked:baseline;
         toggle.textContent=enabled?'Show all fixture faces':'Enable slope-aware aperture';scene.requestRender();};
-    window.__portalSmoke={state:'passed',before,after,vaultedAfter,multipleAfter,globeColor};
+    window.__portalSmoke={state:'passed',before,after,vaultedAfter,roundAfter,multipleAfter,globeColor};
     document.getElementById('status').textContent='PASS: horizontal ground retained; only steep faces inside aperture removed';
 })().catch(error=>{
     window.__portalSmoke={state:'failed',error:String(error.stack||error)};

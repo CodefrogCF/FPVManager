@@ -67,16 +67,69 @@ automatic and manual synthetic geometry, not to explicitly imported meshes.
   Missing values use transport-specific defaults; unsupported physical sizes
   are deferred instead of narrowed to fit the model budget.
 - Connected ways may use different section dimensions. Rendering, collision,
-  portal clipping and tunnel queries consume the same section model. Rectangular
-  and vaulted profiles are supported; circular tags are approximated by vaults.
-  Explicit measured section/mesh models can use the existing import workflow.
-  Open galleries and culverts do not yet have their own 3D generators.
+  portal clipping and tunnel queries consume the same section model. Rectangular,
+  vaulted and round (`circular`) profiles are supported. A round bore uses a
+  16-facet circular/elliptical lining with a flat road invert, at one quarter
+  of the full diameter. Width is the full bore width and height is road-to-crown
+  clearance. The radii are equal when height is 0.75 times width; other dimension
+  pairs form an ellipse. The usable road floor is narrower than the full bore.
+  These dimensions are estimates, not measured clearances. The mapped
+  `tunnel:shape=circular` tag selects the round profile without rebuilding an
+  index that already retains source tags.
+- The version-1 section import supports explicitly oriented open galleries;
+  see below. Unknown opening side, columns, mixed profile transitions and
+  culverts are not inferred. Covered ways without sufficient evidence still
+  do not generate automatic gallery or tunnel collision exemptions.
 - The official fallback reads swissTLM3D object/road class attributes (see the
   [swissTLM3D product and object catalogue](https://www.swisstopo.admin.ch/en/landscape-model-swisstlm3d)).
   No surveyed national tunnel cross-section dataset is bundled. The actual
   road grade and clearance remain unverified even when source tags exist.
 - Network failures use per-source backoff; recent same-area successful results
   may remain available for up to 30 minutes without refreshing their age.
+
+## Explicit open gallery section import (+148)
+
+Import via **Tunnel tools → Import tunnel model** using the existing version-1
+JSON interface. A gallery requires `kind: "covered-way"` and either
+`profile: "gallery-left"` or `profile: "gallery-right"`. Left/right is relative
+to travel from the first section to the last (reversing the section order
+reverses the meaning). Each section still requires a geographic axis position,
+WGS84 ellipsoidal road height, width and height. For example, the following
+is an illustrative schema fixture, not a reconstruction of a real gallery:
+
+```json
+{
+  "version": 1,
+  "kind": "covered-way",
+  "identity": "gallery-demo",
+  "source": "Local synthetic example; replace with verified local dimensions",
+  "elevationReference": "WGS84_ELLIPSOID",
+  "profile": "gallery-left",
+  "sections": [
+    {"longitude": 8.2, "latitude": 46.8, "floorMetersWgs84": 510,
+     "widthMeters": 8, "heightMeters": 6},
+    {"longitude": 8.2002, "latitude": 46.8, "floorMetersWgs84": 510,
+     "widthMeters": 8, "heightMeters": 6}
+  ]
+}
+```
+
+The specified side is omitted from both rendering and swept-triangle collision,
+including decorative wall bands. The other side, roof and road remain physical
+surfaces. No periodic columns, retaining-wall thickness or surveyed dimensions
+are inferred. Route-advisory proximity uses the actual section edges rather
+than an imaginary closed rectangular volume. The ordinary terrain and other
+world collisions stay active; a gallery does not enable special tunnel-entry
+teleportation or an underground terrain exemption. Use ordinary FPV flight
+with model contacts enabled. A manually imported gallery remains externally
+unverified. Automatic gallery discovery does not fabricate a side from a bare
+`avalanche_protector` or `covered=yes` tag. The generated index is unchanged.
+
+For browser/GPU acceptance, run `python tool/browser/serve_globe_smoke.py` and
+open `/tunnel-portal-smoke` and `/tunnel-wall-opacity-smoke` on the local server.
+The former includes the round shader path, the latter both explicit gallery
+orientations and a round opaque shell. These GPU checks complement (not replace)
+the CPU containment, clipping-plane, collision and advisory tests.
 
 ## Data and runtime behavior
 

@@ -49,7 +49,7 @@ window.__wallOpacitySmoke={state:'running'};
   return Array.from(context.getImageData(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1).data);
  }
  const results=[];
- for(const profile of ['balanced','quality','performance','compatibility','imported-mesh']){
+ for(const profile of ['balanced','quality','performance','compatibility','round-balanced','imported-mesh']){
   const service=T.create(C,viewer,()=>{},{now:()=>0});
   if(profile==='imported-mesh'){
    const vertices=[[4,-20,0],[4,20,0],[4,20,6],[4,-20,6]].map(p=>coordinate(...p));
@@ -57,8 +57,8 @@ window.__wallOpacitySmoke={state:'running'};
    service.importModel({version:2,format:'fpvmanager-georeferenced-trimesh',coordinateReference:'EPSG:4979',
     elevationReference:'WGS84_ELLIPSOID',source:'Opaque imported wall fixture',visualMesh:mesh,collisionMesh:mesh});
   }else{
-   service.setPerformanceProfile(profile);
-   service.importModel({version:1,elevationReference:'WGS84_ELLIPSOID',source:'Opaque tunnel fixture',profile:'rectangular',sections});
+   service.setPerformanceProfile(profile==='round-balanced'?'balanced':profile);
+   service.importModel({version:1,elevationReference:'WGS84_ELLIPSOID',source:'Opaque tunnel fixture',profile:profile==='round-balanced'?'circular':'rectangular',sections});
   }
   look(false);await frame();await frame();
   const primitives=shellPrimitives();check(primitives.length>0,profile+': actual production shell is present');
@@ -82,8 +82,30 @@ window.__wallOpacitySmoke={state:'running'};
     profile+': '+(outside?'outside':'inside')+' face is visibly solid');
    results.push({profile,side:outside?'outside':'inside',magenta,cyan});
   }
-  if(profile==='imported-mesh')window.wallOpacityProofService=service;
-  else service.dispose();
+  service.dispose();
+ }
+ // Direction of travel is north: left is west, right is east. Test the
+ // actual production shell with the same two-colour occlusion measurement.
+ for(const profile of ['gallery-left','gallery-right']){
+  const service=T.create(C,viewer,()=>{},{now:()=>0});
+  try{
+   const imported=service.importModel({version:1,kind:'covered-way',elevationReference:'WGS84_ELLIPSOID',
+    source:'Oriented open gallery fixture',profile,sections});
+   check(imported.canFly===false,profile+': no special underground spawn');
+   const side=profile==='gallery-left'?-1:1;
+   for(const direction of [side,-side]){
+    const eye=world(0,0,3),target=world(direction*4,0,3);
+    viewer.camera.setView({destination:eye,orientation:{
+     direction:C.Cartesian3.normalize(C.Cartesian3.subtract(target,eye,new C.Cartesian3()),new C.Cartesian3()),
+     up:C.Matrix4.multiplyByPointAsVector(enu,new C.Cartesian3(0,0,1),new C.Cartesian3())}});
+    const magenta=await color(C.Color.fromBytes(255,0,255)),cyan=await color(C.Color.fromBytes(0,255,255));
+    const unchanged=magenta.slice(0,3).every((v,i)=>Math.abs(v-cyan[i])<=1);
+    if(direction===side)check(!unchanged&&magenta[0]>200&&magenta[2]>200&&cyan[1]>200&&cyan[2]>200,
+     profile+': open side reveals both changing backgrounds');
+    else check(unchanged,profile+': retaining wall remains opaque');
+    results.push({profile,side:direction===side?'open':'retained',magenta,cyan});
+   }
+  }finally{service.dispose();}
  }
  check(!errors.length,'No shader or rendering errors');
  window.__wallOpacitySmoke={state:'passed',results};

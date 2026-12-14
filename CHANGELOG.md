@@ -2,6 +2,13 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Round tunnel sections and explicitly oriented open galleries (+148)
+
+- Preserve mapped `tunnel:shape=circular` as a distinct round profile, with sixteen arc facets and a flat road invert. Independent width/height estimates form an ellipse unless their radii match; shared ring geometry drives rendering, collision, local containment and junction openings. Keep the 96-section and 8k indexed-position budgets; retain rectangular and vaulted behavior.
+- Use the round section in CPU portal planes, slope-aware GPU aperture, local flight corridor and approach clearance without clipping the upper/lower rectangular corners. Extend explicit closed section imports and the Flutter preparation command to accept circular profiles.
+- Add version-1 section imports for `covered-way` / `gallery-left` and `gallery-right` with explicit orientation. Omit the open side and its stripe in both visual and physical meshes; no tunnel spawn or terrain exemption. Ordinary FPV collision remains opt-in as for other imported models. No automatic side inference from OSM covered/avalanche-protector tags; no generated index changes.
+- Extend advisory clearance for the new profiles to use their actual section edges. Add regression tests for crown, invert, open/closed sides, portal clipping, maximum section count and unchanged source classification. Production datum flags and completed infrastructure evidence are unchanged.
+
 ### Nationwide CPU evidence complete and incremental scenery RF (+147)
 
 - Preserve the last four user-supplied failure-only reports byte-for-byte; verify all six remaining large Draco tiles passed captured-header CPU replay and all 570 candidates have historical passing records. Keep renderer, collision, independent datum and device approval separate; no runtime admission or experimental flag changes.

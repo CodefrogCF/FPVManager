@@ -1366,7 +1366,36 @@
     'use strict';
     const R=6378137,DEG=Math.PI/180,MAX_SECTIONS=96,MAX_LENGTH=2200;
     const finite=Number.isFinite;
-    const PROFILES=Object.freeze(['rectangular','vaulted']);
+    const PROFILES=Object.freeze(['rectangular','vaulted','circular']);
+    const GALLERY_PROFILES=Object.freeze(['gallery-left','gallery-right']);
+    const isGallery=model=>GALLERY_PROFILES.includes(model?.profile);
+    // Round bore with a flat road invert at one quarter of the full diameter.
+    // Width is the full bore width; height is road-to-crown clearance. Equal
+    // radii (height = .75 * width) yield a circle, otherwise an ellipse.
+    // Sixteen arc facets include both spring points and the crown exactly.
+    // Local positive lateral is LEFT along the ordered section axis.
+    function circularSection(half,height,bottom=0){
+        const radiusY=(height-bottom)/1.5,center=bottom+radiusY*.5;
+        const arc=j=>{const theta=-Math.PI/6+j*Math.PI/12;
+            return [half*Math.cos(theta),center+radiusY*Math.sin(theta)];};
+        const right=arc(0),left=arc(16);
+        right[1]=left[1]=bottom;
+        return [left,right,...Array.from({length:15},(_,j)=>arc(j+1))];
+    }
+    function inConvexSection(vertices,side,up,margin=0,ignoreFloor=false){
+        return vertices.every((a,i)=>{
+            if(ignoreFloor&&i===0)return true;
+            const b=vertices[(i+1)%vertices.length],dx=b[0]-a[0],dy=b[1]-a[1];
+            return dx*(up-a[1])-dy*(side-a[0])>=margin*Math.hypot(dx,dy)-1e-8;
+        });
+    }
+    function circularContains(half,height,side,up,margin=0,ignoreFloor=false){
+        return inConvexSection(circularSection(half,height),side,up,margin,ignoreFloor);
+    }
+    // Shared draw/physics face selection. A gallery side is defined relative
+    // to the explicit ordered axis, never guessed from terrain or OSM tags.
+    const hasFace=(model,face)=>!(model.profile==='gallery-left'&&face===1||model.profile==='gallery-right'&&face===3);
+    const clipShape=model=>model.profile==='circular'?'circular':model.profile==='vaulted'?'vaulted':'rectangular';
     const xy=(point,origin)=>({x:(point.longitude-origin.longitude)*DEG*R*Math.cos(origin.latitude*DEG),
         y:(point.latitude-origin.latitude)*DEG*R});
     function length(a,b){const p=xy(b,a);return Math.hypot(p.x,p.y);}
@@ -2037,13 +2066,15 @@
         if(!document||document.version!==1||document.elevationReference!=='WGS84_ELLIPSOID'
             ||typeof document.source!=='string'||!document.source.trim()
             ||document.source.length>256)throw Error('Explicit WGS84 elevation and source required.');
-        if(document.profile!==undefined&&!PROFILES.includes(document.profile))
+        if(document.profile!==undefined&&!PROFILES.includes(document.profile)&&!isGallery(document))
             throw Error('Unsupported tunnel cross-section profile.');
-        return {version:1,kind:'tunnel',identity:String(document.identity||'imported').slice(0,150),
+        if(isGallery(document)&&document.kind!=='covered-way')
+            throw Error('Explicit gallery requires kind covered-way and ordered sections.');
+        return {version:1,kind:isGallery(document)?'covered-way':'tunnel',identity:String(document.identity||'imported').slice(0,150),
             source:document.source,sourceId:String(document.sourceId||'').slice(0,160),
             quality:'external-unverified',elevationReference:'WGS84_ELLIPSOID',
             portalsVerified:false,clearanceVerified:false,
-            label:'EXTERNAL GEOMETRY · CLEARANCE NOT VERIFIED',profile:document.profile??'rectangular',
+            label:isGallery(document)?'EXTERNAL GALLERY · CLEARANCE NOT VERIFIED':'EXTERNAL GEOMETRY · CLEARANCE NOT VERIFIED',profile:document.profile??'rectangular',
             sections:validateSections(document.sections)};
     }
     /* Version 2 is an explicit, local, georeferenced triangle mesh interchange.
@@ -2133,8 +2164,7 @@
         }
         let sections=null;
         if(doc.flightProfile!==undefined){
-            if(!doc.flightProfile||doc.flightProfile.profile!=='rectangular'&&
-                doc.flightProfile.profile!=='vaulted')throw Error('Invalid explicit flight profile.');
+            if(!doc.flightProfile||!PROFILES.includes(doc.flightProfile.profile))throw Error('Invalid explicit flight profile.');
             sections=validateSections(doc.flightProfile.sections);
         }
         const canFly=!!entryPose&&!!sections&&flightClips.length>0;
@@ -2222,9 +2252,12 @@
         return {aligned:true,differenceMeters:correction,samples:overlaps.length};
     }
     function inside(model,point,radius=.25){
-        if(!finite(radius)||radius<0||radius>1)return false;
+        if(!finite(radius)||radius<0||radius>1||isGallery(model))return false;
         const p=closest(model,point);if(!p||model.blockedSegments?.includes(p.segment))return false;
         const half=p.width/2;
+        if(model.profile==='circular')return !(p.segment===0&&p.raw<0)&&
+            !(p.segment===model.sections.length-2&&p.raw>1)&&
+            circularContains(half,p.height,p.lateral,point.height-p.floor,radius);
         const roof=model.profile==='vaulted'
             ? p.height-Math.min(p.height*.45,half)+Math.min(p.height*.45,half)*
                 Math.sqrt(Math.max(0,1-Math.pow(p.lateral/half,2)))
@@ -2266,7 +2299,28 @@
         const rise=model.profile==='vaulted'?Math.min(height*.45,section.widthMeters/2):0;
         const roof=height-rise+rise*Math.sqrt(Math.max(0,1-(across/half)**2));
         const floor=spec.floor+(along<0?approachGrade:grade)*along,up=point.height-floor;
+        if(model.profile==='circular')return up>=(allowFloorContact?-radius:radius)&&
+            circularContains(half,height,across,up,radius,allowFloorContact)?floor:null;
         return up>=(allowFloorContact?-radius:radius)&&up<=roof-radius?floor:null;
+    }
+    // Local-section advisory distance, not a survey or a replacement for the
+    // exact ECEF swept-triangle collision. Keep the open side absent here too.
+    function profileSurfaceDistance(model,point,near=closest(model,point)){
+        if(!near||model.blockedSegments?.includes(near.segment)||
+            (near.segment===0&&near.raw<0)||(near.segment===model.sections.length-2&&near.raw>1))return null;
+        const half=near.width/2,height=near.height;
+        const vertices=model.profile==='circular'?circularSection(half,height):
+            isGallery(model)?[[-half,0],[half,0],[half,height],[-half,height]]:null;
+        if(!vertices)return null;
+        const side=-near.lateral,up=point.height-near.floor;
+        let best=Infinity;
+        for(let i=0;i<vertices.length;i++){
+            if(!hasFace(model,i))continue;
+            const a=vertices[i],b=vertices[(i+1)%vertices.length],dx=b[0]-a[0],dy=b[1]-a[1];
+            const t=Math.max(0,Math.min(1,((side-a[0])*dx+(up-a[1])*dy)/(dx*dx+dy*dy)));
+            best=Math.min(best,Math.hypot(side-a[0]-t*dx,up-a[1]-t*dy));
+        }
+        return finite(best)?best:null;
     }
     function ringAt(model,i){
         const sections=model.sections;
@@ -2280,6 +2334,7 @@
         const point=(lateral,up)=>[s.longitude+lonOffset(east*lateral),
             s.latitude+latOffset(north*lateral),s.floorMetersWgs84+up];
         const half=s.widthMeters/2;
+        if(model.profile==='circular')return circularSection(half,s.heightMeters).map(([side,up])=>point(side,up));
         if(!vaulted)return [point(-half,0),point(half,0),point(half,s.heightMeters),point(-half,s.heightMeters)];
         // Interior vaulted profile: flat floor, vertical sidewalls and a
         // tessellated elliptical arch. The roof is part of the actual
@@ -2328,7 +2383,14 @@
                 };
                 const planes=[p=>local(p).along+.003,p=>span-local(p).along+.003,
                     p=>half-local(p).side+.003,p=>half+local(p).side+.003,p=>local(p).up+.003];
-                if(opening.profile==='vaulted'){
+                if(opening.profile==='circular'){
+                    const ring=circularSection(half,height);
+                    for(let j=1;j<ring.length;j++){
+                        const [x0,y0]=ring[j],[x1,y1]=ring[(j+1)%ring.length];
+                        const dx=x1-x0,dy=y1-y0;
+                        planes.push(p=>{const q=local(p);return dx*(q.up-y0)-dy*(q.side-x0)+.003;});
+                    }
+                }else if(opening.profile==='vaulted'){
                     const rise=Math.min(height*.45,half),spring=height-rise;
                     for(let j=0;j<8;j++){
                         const t0=Math.PI*j/8,t1=Math.PI*(j+1)/8;
@@ -2405,12 +2467,17 @@
                 boundingSphere:C.BoundingSphere.fromVertices(coords)});
         }
         const ring=rings(model),coords=[],indices=[];
-        const put=p=>{const xyz=C.Cartesian3.fromDegrees(p[0],p[1],p[2]);
-            coords.push(xyz.x,xyz.y,xyz.z);return coords.length/3-1;};
+        // Round profiles have more facets. Share their existing ring vertices
+        // to retain the established 8k position budget at 96 sections.
+        const shared=model.profile==='circular'?new Map():null;
+        const put=p=>{
+            if(shared?.has(p))return shared.get(p);
+            const xyz=C.Cartesian3.fromDegrees(p[0],p[1],p[2]),index=coords.length/3;
+            coords.push(xyz.x,xyz.y,xyz.z);shared?.set(p,index);return index;};
         // Open at both ends: no invisible blocking face across either portal.
         // Double-sided rendering matches the collision triangles exactly.
         for(let face=0;face<ring[0].length;face++)for(let i=0;i<ring.length-1;i++){
-            if(model.blockedSegments?.includes(i))continue;
+            if(model.blockedSegments?.includes(i)||!hasFace(model,face))continue;
             const quad=[ring[i][face],ring[i][(face+1)%ring[i].length],
                 ring[i+1][(face+1)%ring[i+1].length],ring[i+1][face]];
             for(const triangle of junctionTriangles(model,quad,face===0))indices.push(...triangle.map(put));
@@ -2436,6 +2503,7 @@
             if(model.blockedSegments?.includes(i))continue;
             const a=sections[i],b=sections[i+1];
             for(let f=0;f<faces;f++){
+                if(!hasFace(model,f))continue;
                 const target=f===0?groups[0]:(f===1||f===faces-1)?groups[1]:groups[2];
                 addQuad(target,a[f],a[(f+1)%faces],b[(f+1)%faces],b[f],f===0);
             }
@@ -2467,6 +2535,7 @@
             // Wall-base bands make roll orientation obvious without a texture
             // image, network request, or changing the collision surface.
             for(const side of [1,faces-1]){
+                if(!hasFace(model,side))continue;
                 const low=side===1?1:0,up=side===1?2:faces-1;
                 const lowA=a[low],lowB=b[low],highA=a[up],highB=b[up];
                 const w0=point(lowA,highA,.13),w1=point(lowA,highA,.17);
@@ -2615,7 +2684,7 @@
         return {longitude:s.longitude,latitude:s.latitude,floor:s.floorMetersWgs84,
             forward:{east:d.x/m,north:d.y/m},halfWidth:s.widthMeters/2+.55,
             // The portal cut matches the shape used by the vaulted rings.
-            shape:model.profile==='vaulted'?'vaulted':'rectangular',
+            shape:clipShape(model),
             roofRise:model.profile==='vaulted'?
                 Math.min(s.heightMeters*.45,s.widthMeters/2):0,
             // Leave a short look-in corridor outside the real portal. The
@@ -2669,7 +2738,7 @@
         });
     }
     function flightClipSpec(model,point){
-        if(!model?.sections||!point||model.blockedSegments?.length)return null;
+        if(!model?.sections||!point||model.blockedSegments?.length||isGallery(model))return null;
         const near=closest(model,point);
         if(!near||near.distance>near.width/2+1.5||
             Math.abs(point.height-near.floor)>near.height+2)return null;
@@ -2684,7 +2753,7 @@
         return {longitude:east,latitude:north,floor:near.floor,interior:true,
             forward:{east:Math.sin(near.heading),north:Math.cos(near.heading)},
             halfWidth:near.width/2+.65,before:12,after:38,
-            shape:model.profile==='vaulted'?'vaulted':'rectangular',
+            shape:clipShape(model),
             roofRise:model.profile==='vaulted'?Math.min(near.height*.45,near.width/2):0,
             below:1.1,above:near.height+.8,
             grade:(next.floorMetersWgs84-s.floorMetersWgs84)/Math.max(.5,length(s,next))};
@@ -2739,7 +2808,7 @@
                 latitude:a.latitude+(b.latitude-a.latitude)*t,floor:a.floorMetersWgs84+grade*originAlong,
                 interior:true,forward:{east,north},halfWidth:width/2+.65,
                 before:Math.min(28,originAlong+overlap),after:Math.min(45,span-originAlong+overlap),
-                below:1.1,above:height+.8,grade,shape:model.profile==='vaulted'?'vaulted':'rectangular',
+                below:1.1,above:height+.8,grade,shape:clipShape(model),
                 roofRise:model.profile==='vaulted'?Math.min(height*.45,width/2):0};
             if(near.raw<0&&near.segment===0&&model.portalEnds?.[0]===false)spec.before=Math.max(spec.before,12);
             if(near.raw>1&&near.segment===sections.length-2&&model.portalEnds?.[1]===false)spec.after=Math.max(spec.after,12);
@@ -2754,6 +2823,9 @@
         const p=xy(point,spec),along=p.x*spec.forward.east+p.y*spec.forward.north,
             across=-p.x*spec.forward.north+p.y*spec.forward.east;
         const grade=along<0?(spec.approachGrade??spec.grade??0):(spec.grade??0);
+        if(spec.shape==='circular')return along>-spec.before+.1&&along<spec.after-.1&&
+            inConvexSection(circularSection(spec.halfWidth,spec.above,-spec.below),across,
+                point.height-spec.floor-grade*along,.1);
         return Math.abs(across)<spec.halfWidth-.1&&along>-spec.before+.1&&along<spec.after-.1&&
             point.height>spec.floor+grade*along-spec.below&&point.height<spec.floor+grade*along+spec.above-.5;
     }
@@ -2777,7 +2849,17 @@
             [[grade*east/Math.hypot(grade,1),grade*north/Math.hypot(grade,1),-1/Math.hypot(grade,1)],
                 spec.below/Math.hypot(grade,1)],
         ];
-        if(spec.shape==='vaulted'){
+        if(spec.shape==='circular'){
+            // Same polygon as the shader; the flat floor is already in limits.
+            const ring=circularSection(spec.halfWidth,spec.above,-spec.below);
+            for(let j=1;j<ring.length;j++){
+                const [x0,y0]=ring[j],[x1,y1]=ring[(j+1)%ring.length];
+                const dx=x1-x0,dy=y1-y0;
+                const normal=[dy*side.east+dx*grade*east,dy*side.north+dx*grade*north,-dx];
+                const norm=Math.hypot(...normal);
+                limits.push([normal.map(v=>v/norm),(dy*x0-dx*y0)/norm]);
+            }
+        }else if(spec.shape==='vaulted'){
             const rise=spec.roofRise;
             if(!finite(rise)||rise<=.1||rise>spec.above-.7||rise>spec.halfWidth)
                 return null;
@@ -2846,6 +2928,22 @@
             float roadGrade = along < 0.0 ? bounds.w : apertureRoof.w;
             float roadRelativeHeight = local.z - roadGrade * along;
             float roof = apertureRoof.y;
+            // A negative shape marker selects the same sixteen-sided round
+            // profile as the CPU aperture. Do not remove the lower corners.
+            if (apertureRoof.z < 0.0) {
+                float ry = (apertureRoof.y + apertureRoof.x) / 1.5;
+                float cy = -apertureRoof.x + ry * 0.5;
+                vec2 q = vec2(across, roadRelativeHeight);
+                for (int i = 0; i < 16; ++i) {
+                    float t0 = -0.5235987755982988 + float(i) * 0.2617993877991494;
+                    float t1 = t0 + 0.2617993877991494;
+                    vec2 a = vec2(bounds.x * cos(t0), cy + ry * sin(t0));
+                    vec2 b = vec2(bounds.x * cos(t1), cy + ry * sin(t1));
+                    vec2 d = b - a;
+                    if (d.x * (q.y-a.y) - d.y * (q.x-a.x) < 0.0) return false;
+                }
+                return along > -bounds.y && along < bounds.z && roadRelativeHeight > -apertureRoof.x;
+            }
             // Match the six roof facets of the vaulted tunnel aperture.
             if (apertureRoof.z > 0.0) {
                 for (int i = 0; i < 6; ++i) {
@@ -2909,7 +3007,7 @@
         return {[name('OriginHigh')]:encoded.high,[name('OriginLow')]:encoded.low,
             [name('East')]:side,[name('North')]:forward,[name('Up')]:up,
             [name('Bounds')]:new C.Cartesian4(spec.halfWidth,spec.before,spec.after,spec.approachGrade??spec.grade??0),
-            [name('Roof')]:new C.Cartesian4(spec.below,spec.above,spec.shape==='vaulted'?spec.roofRise:0,spec.grade??0)};
+            [name('Roof')]:new C.Cartesian4(spec.below,spec.above,spec.shape==='circular'?-1:spec.shape==='vaulted'?spec.roofRise:0,spec.grade??0)};
     }
     const slopeClipMaterials=new WeakMap();
     function updateSlopeClipMaterial(C,material,viewMatrix){
@@ -3087,6 +3185,7 @@
             const all=a.concat(b),min=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),
                 max=[0,1,2].map(k=>Math.max(...all.map(p=>p[k]))),triangles=[];
             for(let j=0;j<a.length;j++){
+                if(!hasFace(model,j))continue;
                 const k=(j+1)%a.length;
                 if(!hasOpenings){
                     // These are the same ring triangles as rendering. Share
@@ -4331,7 +4430,7 @@
 
         function publish(error=null){syncTunnelCredits();emit('tunnel-model-state',{ready:!!model,flight,pending,
             quality:model?.quality??null,label:model?.label??null,datasetSource:model?.source??null,
-            canFly:model?model.kind!=='georeferenced-trimesh'||model.canFly:false,
+            canFly:!!model&&!isGallery(model)&&(model.kind!=='georeferenced-trimesh'||model.canFly),
             visualTriangles:model?.visualMesh?.triangles.length??null,
             collisionTriangles:model?.collisionGeometry?.triangles.length??null,error});}
         function stop(){
@@ -4381,7 +4480,7 @@
             scene.requestRender?.();publish();return {ready:true,quality:model.quality,modelLabel:model.label,
                 sections:model.sections?.length??0,visualTriangles:model.visualMesh?.triangles.length??null,
                 collisionTriangles:model.collisionGeometry?.triangles.length??null,
-                canFly:model.kind!=='georeferenced-trimesh'||model.canFly,
+                canFly:!isGallery(model)&&(model.kind!=='georeferenced-trimesh'||model.canFly),
                 portalsVerified:false,clearanceVerified:false};
         }
         async function prepare(route,settings={},signal){
@@ -4411,6 +4510,7 @@
         }
         function firstPose(){
             if(!model)throw Error('Prepare a supported model before flying.');
+            if(isGallery(model))throw Error('Open gallery: use ordinary FPV flight with model contacts enabled.');
             if(model.kind==='georeferenced-trimesh'){
                 if(!model.canFly)throw Error('Mesh flight needs an explicit pose, floor profile and terrain clipping.');
                 return {...model.entryPose};
@@ -4421,6 +4521,7 @@
         }
         function activate(){
             if(!model)throw Error('Tunnel model missing.');
+            if(isGallery(model))throw Error('Open gallery: use ordinary FPV flight with model contacts enabled.');
             if(model.kind==='georeferenced-trimesh'&&!model.canFly)
                 throw Error('Mesh flight needs an explicit pose, floor profile and terrain clipping.');
             if(model.kind!=='georeferenced-trimesh'){
@@ -4469,7 +4570,7 @@
             return inside(candidate,point,.25)||approachFloor(candidate,point)!==null;
         }
         function candidateFloor(candidate,point){
-            if(!candidate?.sections)return null;
+            if(!candidate?.sections||isGallery(candidate))return null;
             const near=closest(candidate,point);
             if(near&&candidate.blockedSegments?.includes(near.segment))return null;
             if(near){
@@ -4479,7 +4580,8 @@
                 // Height probes keep the same physical floor through a light
                 // contact on either side of the portal. Body containment and
                 // geometric collision retain their stricter clearance rules.
-                if(near.distance<=half-.25&&up>=-.25&&up<=roof-.25&&
+                if((candidate.profile==='circular'?up>=-.25&&circularContains(half,near.height,near.lateral,up,.25,true):
+                    near.distance<=half-.25&&up>=-.25&&up<=roof-.25)&&
                     !(near.segment===0&&near.raw<0)&&
                     !(near.segment===candidate.sections.length-2&&near.raw>1)){
                     if(up>=.25&&isSimulating())lastInterior={point:{...point},at:now()};
@@ -4622,6 +4724,7 @@
             // continuous, genuinely connected junction. Lining collision is
             // checked separately, including on the newly opened branch mouth.
             if(flight&&model){
+                if(isGallery(model))return false;
                 if(inside(model,a)&&inside(model,b))return true;
                 return containsPassage(model,a)&&containsPassage(model,b)&&passageSamples(a,b,null,model);
             }
@@ -4713,7 +4816,7 @@
                 collisionEnabled,autoEnabled,autoCount:autoModels.length,quality:model?.quality??null};}};
     }
     return {procedural,importSections,importGeoreferencedMesh,validateSections,validateTriMesh,
-        closest,inside,portalApproachFloor,collision,collisionMesh,sweptSphereHitsTriangle,rings,geometry,surfaceGeometries,texturedSurfaceGeometries,
+        closest,inside,profileSurfaceDistance,portalApproachFloor,collision,collisionMesh,sweptSphereHitsTriangle,rings,geometry,surfaceGeometries,texturedSurfaceGeometries,
         TUNNEL_MATERIAL_SOURCE,
         boundedClipSpec,portalConflictProbes,segmentConflictProbes,flightClipSpec,flightClipSpecs,clippingVolume,
         slopeClipMaterial,updateSlopeClipMaterial,updateSlopeClipSpecs,SLOPE_CLIP_MATERIAL_SOURCE,portalClipShaderSource,apertureUniforms,
@@ -4816,6 +4919,10 @@
         if (near.distance > near.width / 2 + 2 + radius ||
             point.height < near.floor - 2 - radius ||
             point.height > near.floor + near.height + 2 + radius) return null;
+        if (['circular','gallery-left','gallery-right'].includes(model.profile)) {
+            const distance = tunnel.profileSurfaceDistance(model, point, near);
+            return distance === null ? null : distance - radius;
+        }
         const wall = near.width / 2 - near.distance;
         const floor = point.height - near.floor;
         const ceiling = near.floor + near.height - point.height;

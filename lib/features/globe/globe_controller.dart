@@ -708,7 +708,9 @@ class GlobeController extends ChangeNotifier {
         heightMeters > 12) {
       throw ArgumentError('Unsupported simulated tunnel dimensions');
     }
-    if (profile != 'vaulted' && profile != 'rectangular') {
+    if (profile != 'vaulted' &&
+        profile != 'rectangular' &&
+        profile != 'circular') {
       throw ArgumentError('Unsupported tunnel cross-section profile');
     }
     _tunnelModelPending = true;

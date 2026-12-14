@@ -163,3 +163,21 @@ test('the route assessment traverses all long-route chunks and reports a contact
     assert.equal(service.status().hasReport,false);
     service.dispose();
 });
+
+test('advisory clearance uses round lining and omits the explicitly open gallery side',()=>{
+    const sections=[8.2,8.20014].map(longitude=>({latitude:46.8,longitude,floorMetersWgs84:100,
+        heightMeters:6,widthMeters:8}));
+    const make=profile=>T.importSections({version:1,source:'profile fixture',elevationReference:'WGS84_ELLIPSOID',
+        kind:profile.startsWith('gallery')?'covered-way':'tunnel',profile,sections});
+    const lat=m=>46.8+m/111319.49;
+    const probe=(x,z)=>samples(100+z,lat(x),8.20004,8.20008);
+    const round=make('circular');
+    assert.ok(I.analyse(probe(2,5.4),[],round).findings.some(h=>h.status==='model-contact'),
+        'curved crown is closer than rectangular ceiling');
+    for(const profile of ['gallery-left','gallery-right']){
+        const m=make(profile),side=profile==='gallery-left'?1:-1;
+        assert.equal(I.analyse(probe(side*4,3),[],m).findings.length,0,'no phantom wall at opening');
+        assert.ok(I.analyse(probe(-side*4,3),[],m).findings.some(h=>h.status==='model-contact'));
+        assert.ok(I.analyse(probe(0,5.9),[],m).findings.some(h=>h.status==='model-contact'));
+    }
+});
