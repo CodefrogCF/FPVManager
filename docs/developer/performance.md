@@ -916,3 +916,39 @@ by the reported device-memory estimate. Measure with
 `await FPVManager.measureSceneStability()` and copy the returned data separately
 in DevTools. The b3dm fallback is CPU bounded and cooperatively yielded; real
 browser frame-time and RF/collision acceptance remain open.
+
+### Live scenery RF continuation between moving observations (+149)
+
+The first scenery RF calculation still runs on the original captured terrain
+observation with the ordinary 6 ms per-band BVH deadline. A resumable traversal
+can receive at most eight additional cooperative timer slices (16 ms delay,
+160 ms elapsed cap, 2 ms per-band BVH deadline). These deadlines govern BVH
+work, not all JS, render, or GPU work. Record actual additional wall time in the
+infrastructure scheduler. Keep the exact original ray, observation ID, expiry
+and capture-to-publication age; additional slices never sample terrain or move
+the endpoints. Only identical rays can reuse traversal state. Do not rebuild
+unchanged line/Fresnel geometry on each slice. Cancel when a newer observation,
+flight/mode/station/provider or scenery revision supersedes the work, when
+freshness expires, or when the latest pose is missing, older than 750 ms or
+more than 10 m from the captured target (including height in the same datum).
+No pending work is retained across quiescence or disposal. Partial clearance
+cannot establish RF recovery; confirmed terrain or modeled loss remains subject
+to the existing observation and failsafe rules. The 10 m threshold only bounds
+continuation of an existing observation; it is not a ray-equivalence tolerance.
+
+Read `FPVManager.liveRadioObservation()?.sceneryContinuation` for started,
+slices, completed, cancelled, budgetExhausted, driftRejected and pending. Compare
+counter deltas over a repeated route, along with terrain observation age,
+scenery band completion, RF availability and frame p95. The deterministic moving
+replay tests, including the bundled FPC with 975,919 triangles, use artificially
+limited work counts; they are not wall-time, mobile or actual-flight acceptance.
+
+`FPVManager.nativeModelCollisionObservation()` reports the last bounded native
+depth probe, its age, and whether selected-content identity is known. A cached
+contact must revalidate both source and target selection identity before use.
+Unknown selection allows a fresh positive probe at its exact horizontal point
+only; no sideways transfer. Quarantine padding accounts for latitude. These
+changes do not construct a CPU BVH for native b3dm, certify missing surfaces as
+clear, or change the approximate top-surface collision into a wall/triangle
+collision. Native triangle extraction, residency ownership, material semantics
+and combined RF/physical admission remain separate release requirements.

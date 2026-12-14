@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./rf_estimation.js'):root.FPVRfEstimation,typeof module==='object'&&module.exports?require('./live_terrain_tile_cache.js'):root.FPVLiveTerrainTileCache);if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVLiveRadio=api;})(typeof globalThis!=='undefined'?globalThis:this,function(rfEstimation,terrainTiles){
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
-        sceneryPath=null,canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
+        sceneryPath=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
         const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:sampleTimeoutMs,timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
@@ -14,8 +14,44 @@
         let stationKey='',quiescent=false;
         let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
         let lastSampleLatency=100;
+        // Finish a captured ray between incoming position publications. These
+        // are additional slices of the SAME observation, not new measurements.
+        const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
+        let continuation=null,currentPose=null;
+        const continuationStats={started:0,slices:0,completed:0,cancelled:0,budgetExhausted:0,driftRejected:0};
+        function cancelContinuation(){if(!continuation)return;timers.clearTimeout(continuation.timer);continuation=null;continuationStats.cancelled++;}
+        function poseMatches(ray){
+            if(!currentPose||clock()-currentPose.at>750||![ray?.longitude,ray?.latitude,ray?.height].every(Number.isFinite))return false;
+            // Regional native heights must be compared in the ray's datum.
+            let pose;try{pose=sceneryPose(currentPose);}catch(_){return false;}
+            if(!pose||![pose.longitude,pose.latitude,pose.height].every(Number.isFinite))return false;
+            const lon=((pose.longitude-ray.longitude+540)%360)-180;
+            return Math.hypot(lon*Math.cos((pose.latitude+ray.latitude)*Math.PI/360)*111320,
+                (pose.latitude-ray.latitude)*111320,pose.height-ray.height)<=continuationMaxDriftM;
+        }
+        function continueScenery(c,scenery,inputAge,job,drawKey){
+            const pending=[scenery?.control,scenery?.video].some(r=>r?.complete===false&&r.pendingTraversals>0);
+            if(!pending){if(job){continuation=null;if(scenery?.control.complete&&scenery?.video.complete)continuationStats.completed++;}return;}
+            if(!poseMatches(c.rays[0])){if(job)continuation=null;continuationStats.driftRejected++;return;}
+            if(disposed||quiescent||!enabled||!active||paused||revision!==c.revision||flightId!==c.flightId)return;
+            if(!job){job={command:JSON.parse(JSON.stringify(c)),start:clock(),age:inputAge??0,slices:0,timer:null,geometry:sceneryRevision(),drawKey};continuation=job;continuationStats.started++;}
+            if(job.slices>=continuationMaxSlices||clock()-job.start+continuationDelayMs>continuationMaxMs){continuation=null;continuationStats.budgetExhausted++;return;}
+            job.timer=timers.setTimeout(()=>{
+                if(continuation!==job)return;
+                job.timer=null;
+                const elapsed=clock()-job.start;
+                if(disposed||quiescent||!enabled||!active||paused||revision!==job.command.revision||flightId!==job.command.flightId||
+                    wallClock()>=job.command.expiresAtMs||job.age+elapsed>=5000||sceneryRevision()!==job.geometry){cancelContinuation();return;}
+                if(elapsed>continuationMaxMs){continuation=null;continuationStats.budgetExhausted++;return;}
+                if(!poseMatches(job.command.rays[0])){continuation=null;continuationStats.driftRejected++;return;}
+                job.slices++;continuationStats.slices++;
+                // Preserve both capture age and expiry, including bridge transit.
+                const next={...job.command,observation:{...job.command.observation,ageMs:job.age+elapsed}};
+                const started=clock();try{set(next,job);}catch(_){unknown('error','SCENERY_INCOMPLETE');}finally{recordSceneryWork(Math.max(0,clock()-started));}
+            },continuationDelayMs);
+        }
         function cancelPrefetch(){prefetchController?.abort();prefetchController=null;}
-        function resetPrediction(){cancelPrefetch();previousPose=latestPose=null;lastPrefetch=-Infinity;}
+        function resetPrediction(){cancelContinuation();currentPose=null;cancelPrefetch();previousPose=latestPose=null;lastPrefetch=-Infinity;}
         function prefetchNext(){
             if(disposed||quiescent||!enabled||!active||paused||busy||prefetchController||!stationPosition||!previousPose||!latestPose||!canPrefetch()||clock()-lastPrefetch<1200)return;
             const provider=terrain.provider;
@@ -70,7 +106,7 @@
             details.textContent=translate(detailMessage);
         }
         const removeLanguage=language?.onChange(updateLabels);
-        function unknown(quality='unknown',errorCategory=null,reset=false){clearTimeout(expiry);expiry=null;resultAt=-Infinity;
+        function unknown(quality='unknown',errorCategory=null,reset=false){cancelContinuation();clearTimeout(expiry);expiry=null;resultAt=-Infinity;
             observationQuality=quality;observationError=errorCategory;observationReason=null;if(reset){lastValidAt=-Infinity;observationId=null;}currentAssessment=unknownAssessment;layer.clear();badge.dataset.state='unknown';detailMessage='Unknown / awaiting a terrain profile';updateLabels();onAssessmentChange();}
         function monitor(c){
             if(disposed)throw Error('Live radio disposed');
@@ -91,9 +127,15 @@
             const mode=`${!!s.active}/${!!s.paused}/${s.flightId}`;
             const speed=Number.isFinite(s.speed)?Math.max(0,s.speed):0;
             const interval=speed>=12?200:750;
+            // Physics poses arrive more often than bridge publications. Track
+            // actual drift even when the publication throttle suppresses a send.
+            const pose=s.active&&!s.paused&&[s.position?.longitude,s.position?.latitude,s.height].every(Number.isFinite)?
+                {...s.position,height:s.height,at:clock()}:null;
+            currentPose=pose;
+            if(continuation&&!poseMatches(continuation.command.rays[0])){continuationStats.driftRejected++;cancelContinuation();}
             if(mode===lastMode&&clock()-last<interval)return;
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
-            last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
+            currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
                 previousPose=latestPose;latestPose={...s.position,speed,at:clock()};
             }
@@ -122,7 +164,7 @@
                 consecutiveFailures:failures,failures:remoteDiagnostics.failures??failures,
                 error:remoteDiagnostics.error??lastError,errorCategory:lastError,lastErrorCategory:lastError,
                 p50Ms:p50,p95Ms:p95,latencyP50Ms:p50,latencyP95Ms:p95,
-                latencyWindowSamples:latencies.length,cacheEntries:cache.size,scenery:currentAssessment.scenery??null};
+                latencyWindowSamples:latencies.length,cacheEntries:cache.size,sceneryContinuation:{...continuationStats,pending:!!continuation},scenery:currentAssessment.scenery??null};
         }
         function setDiagnostics(c){
             if(typeof c.enabled!=='boolean')throw Error('Invalid live radio diagnostics setting');
@@ -238,10 +280,11 @@
                 }
             }
         }
-        function set(c){
+        function set(c,job=null){
             if(disposed||quiescent||!Number.isInteger(c.revision)||c.revision<revision||!enabled)return {};
+            if(!job)cancelContinuation();
             if(!Object.hasOwn(names,c.state))throw Error('Invalid live radio result');
-            recordRemoteDiagnostics(c.diagnostics);
+            if(!job)recordRemoteDiagnostics(c.diagnostics);
             if(Number.isFinite(c.distanceMeters))lastDistance=c.distanceMeters;
             if(c.state!=='unknown'&&(!active||paused||c.flightId!==flightId)){unknown('unknown','SUPERSEDED',true);return {};}
             if(!Array.isArray(c.rays)||c.rays.length>1||!c.rays.length&&c.state!=='unknown'||c.rays.some(r=>r.state!==c.state))throw Error('Inconsistent live radio result');
@@ -272,8 +315,9 @@
             // Preserve explicit link readings, including externally supplied profiles.
             let scenery=null,displayState=c.state;
             if(sceneryPath&&c.state!=='unknown'&&c.pilot&&c.rays?.[0]&&Number.isFinite(c.pilot.height)&&Number.isFinite(c.rays[0].height)){
-                try{scenery={control:sceneryPath(c.pilot,c.rays[0],rfSettings.control.frequencyMhz,c.fraction??.6),
-                    video:sceneryPath(c.pilot,c.rays[0],rfSettings.video.frequencyMhz,c.fraction??.6)};}
+                try{const work=job?{workMs:2}:undefined;
+                    scenery={control:sceneryPath(c.pilot,c.rays[0],rfSettings.control.frequencyMhz,c.fraction??.6,work),
+                    video:sceneryPath(c.pilot,c.rays[0],rfSettings.video.frequencyMhz,c.fraction??.6,work)};}
                 catch(_){scenery={control:{complete:false,lossDb:0,obstructions:0,reason:'Scenery RF calculation failed'},video:{complete:false,lossDb:0,obstructions:0,reason:'Scenery RF calculation failed'}};}
             }
             const explicitControl=currentAssessment.controlLink,explicitVideo=currentAssessment.videoLink;
@@ -311,9 +355,14 @@
             // if its earlier standalone marker command arrived out of order.
             if(c.pilot&&Number.isFinite(c.pilot.latitude)&&Number.isFinite(c.pilot.longitude))
                 drawStation(showMarker?{latitude:c.pilot.latitude,longitude:c.pilot.longitude}:null);
-            if(showPath&&!(currentAssessment.confidence==='limited'&&
-                c.state==='noSampledObstruction'&&displayState==='noSampledObstruction'))layer.set({...c,state:displayState,rays:c.rays.map(r=>({...r,state:displayState})),showPilot:false,showTargetMarkers:false});
-            else layer.clear();
+            const drawPath=showPath&&!(currentAssessment.confidence==='limited'&&
+                c.state==='noSampledObstruction'&&displayState==='noSampledObstruction');
+            const drawKey=drawPath?displayState:'hidden';
+            // The same captured geometry need not rebuild the Cesium Fresnel
+            // datasource on every CPU slice. A state change still redraws it.
+            if(!job||job.drawKey!==drawKey){if(drawPath)layer.set({...c,state:displayState,rays:c.rays.map(r=>({...r,state:displayState})),showPilot:false,showTargetMarkers:false});
+                else layer.clear();}
+            if(job)job.drawKey=drawKey;
             revision=c.revision;
             badge.dataset.state=(currentAssessment.confidence==='limited'&&
                 c.state==='noSampledObstruction'&&displayState==='noSampledObstruction')?'unknown':displayState;
@@ -349,7 +398,8 @@
                 const parts=[brief('Video',currentAssessment.videoLink),brief('RC',currentAssessment.controlLink)].filter(Boolean);
                 if(parts.length)detailMessage+=` · SIM ${parts.join(' | ')}`;
             }
-            updateLabels();onAssessmentChange(c);if(quality==='valid')prefetchNext();return {};
+            updateLabels();onAssessmentChange(c);if(quality==='valid'&&!job)prefetchNext();
+            if(!job||continuation===job)continueScenery(c,scenery,inputAge,job,drawKey);return {};
         }
         function station(c){
             if(disposed||!enabled||!Number.isInteger(c.revision)||c.revision<revision)return {};
@@ -364,7 +414,7 @@
         const settings=()=>emit('flight-radio-settings-request');
         badge.addEventListener('click',settings);doc.getElementById('configure-flight-radio').addEventListener('click',settings);
         toggle.addEventListener('change',()=>emit('flight-radio-toggle',{enabled:toggle.checked}));
-        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set,station,assessment,setTrainingRc,diagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
+        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set:c=>set(c),station,assessment,setTrainingRc,diagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
     }
     return {create};
 });

@@ -826,7 +826,11 @@
         function coverageAt(point){
             if(!point||![point.longitude,point.latitude].every(Number.isFinite)||coverageUnknown)return 'unknown';
             const x=point.longitude*rad,y=point.latitude*rad,pad=10/6378137;
-            const inside=r=>x>=r[0]-pad&&x<=r[2]+pad&&y>=r[1]-pad&&y<=r[3]+pad;
+            // Pad in metres in both horizontal directions (longitude degrees
+            // shrink with latitude). A nearby cache sample must not straddle
+            // a quarantined content region just outside the original bounds.
+            const lonPad=pad/Math.max(.01,Math.cos(y));
+            const inside=r=>x>=r[0]-lonPad&&x<=r[2]+lonPad&&y>=r[1]-pad&&y<=r[3]+pad;
             if(quarantineRegions.some(inside))return 'quarantined';
             let missingResident=false;
             for(const j of meshJobs.values())if(inside(j.region)){

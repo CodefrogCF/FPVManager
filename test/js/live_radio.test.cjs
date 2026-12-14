@@ -571,3 +571,105 @@ test('optional building RF uses both band profiles and incomplete coverage canno
         mode='off';send(4);assert.equal(p.api.assessment().visibility,'clear');assert.equal(p.api.assessment().controlLink.estimatedSceneryLossDb,0);
     }finally{p.api.dispose();}
 });
+
+// A deterministic flight replay exercises the actual publication scheduling,
+// not just the per-mesh continuation cache. Rays move between publications but
+// are immutable within the additional work slices of each publication.
+function movingContinuationFixture(options={}){
+    const timers=deterministicTimers(),calls=[],byRay=new Map(),work=[];
+    const report=(from,to,frequency,fraction,budget)=>{
+        const key=JSON.stringify([from,to,frequency,fraction]),n=(byRay.get(key)??0)+1;byRay.set(key,n);
+        calls.push({from:{...from},to:{...to},frequency,fraction,budget,key});
+        const done=n>=4;return {complete:done,pendingTraversals:done?0:1,lossDb:0,obstructions:0,fresnelIntrusion:false};
+    };
+    const p=setup({timers,clock:timers.clock,wallClock:()=>100000+timers.clock(),sceneryPath:report,recordSceneryWork:n=>work.push(n),...options});
+    p.api.monitor({enabled:true,revision:1});
+    function pose(longitude=8.001,height=500,extra={}){p.api.observe({active:true,paused:false,flightId:1,position:{latitude:47,longitude},height,speed:30,...extra});}
+    function send(revision,longitude=8.001,height=500,age=0){const c={revision,flightId:1,expiresAtMs:105000+timers.clock()-age,
+        state:'noSampledObstruction',distanceMeters:100,observation:{quality:'valid',id:`capture-${revision}`,ageMs:age},
+        pilot:{latitude:47,longitude:8,height:500},rays:[{latitude:47,longitude,height,state:'noSampledObstruction'}],
+        assessment:{visibility:'clear',source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',sampleCount:8,minimumClearanceMeters:30,minimumFresnelMarginMeters:25}};p.api.set(c);return c;}
+    return {...p,timers,calls,byRay,work,pose,send};
+}
+
+test('moving live RF completes exact snapshots between bridge publications without renewing freshness or redrawing unchanged geometry',()=>{
+    const f=movingContinuationFixture();try{
+        for(let i=0;i<5;i++){
+            const longitude=8.001+i*.00008;f.pose(longitude);const c=f.send(2+i,longitude,500,40);
+            const layers=f.layers.length;
+            assert.equal(f.api.assessment().controlLink,'unknown');assert.equal(f.api.diagnostics().sceneryContinuation.pending,true);
+            // Mutating the caller's command must not change the stored ray.
+            c.rays[0].longitude=9;
+            for(let slice=1;slice<=3;slice++){f.pose(longitude+slice*.000006);f.timers.advance(16);}
+            const a=f.api.assessment();assert.equal(a.visibility,'clear');assert.equal(a.observation.id,`capture-${2+i}`);assert.equal(a.observation.ageMs,88);
+            assert.equal(a.observation.quality,'valid');assert.ok(a.controlLink.quality>0);assert.equal(f.layers.length,layers+1,'only completed state redraws');
+            const latest=f.calls.slice(-8);assert.ok(latest.every(x=>x.to.longitude===longitude));
+            assert.ok(latest.slice(2).every(x=>x.budget.workMs===2));assert.equal(new Set(latest.map(x=>x.key)).size,2);
+            f.timers.advance(152);
+        }
+        assert.equal(f.api.diagnostics().sceneryContinuation.completed,5);assert.equal(f.api.diagnostics().sceneryContinuation.slices,15);assert.equal(f.work.length,15);
+        assert.equal(f.api.diagnostics().sceneryContinuation.pending,false);assert.equal(f.events.filter(e=>e.type==='flight-radio-position').length,5);
+    }finally{f.api.dispose();}
+});
+
+test('continuation stops at new snapshots, pose drift, mode changes, provider/catalog revisions and expiry',()=>{
+    let geometry=1;const f=movingContinuationFixture({sceneryRevision:()=>geometry});try{
+        f.pose();f.send(2);f.timers.advance(16);assert.equal(f.calls.length,4);
+        f.pose(8.0012);f.timers.advance(16);assert.equal(f.calls.length,4);assert.equal(f.api.diagnostics().sceneryContinuation.pending,false);
+        f.pose();f.send(3,8.00105);f.send(4,8.00106,500);f.timers.advance(16);assert.equal(f.calls.length,10,'only latest command owns the continuation');
+        geometry++;f.timers.advance(16);assert.equal(f.calls.length,10);
+        f.pose(8.0013);f.send(5,8.0013);f.pose(8.0013,500,{paused:true});f.timers.advance(16);assert.equal(f.calls.length,12);
+        f.pose(8.0015);f.send(6,8.0015,500,4990);f.timers.advance(16);assert.equal(f.calls.length,14,'expired evidence cannot be completed');
+        f.pose(8.0016);f.send(7,8.0016);f.api.terrainChanged();f.timers.advance(16);assert.equal(f.calls.length,16);
+        f.pose(8.0017);f.send(10,8.0017);f.api.dispose();f.timers.advance(16);assert.equal(f.calls.length,18);
+        assert.equal(f.timers.size,0);
+    }finally{f.api.dispose();}
+});
+
+test('continuation is bounded and terminal incomplete work cannot establish RC recovery',()=>{
+    let calls=0;const f=movingContinuationFixture({sceneryPath:()=>{calls++;return {complete:false,pendingTraversals:1,obstructions:0,lossDb:0,fresnelIntrusion:false};}});
+    try{f.pose();f.send(2);for(let i=0;i<12;i++){f.pose();f.timers.advance(16);}
+        assert.equal(calls,18);assert.equal(f.api.diagnostics().sceneryContinuation.budgetExhausted,1);
+        assert.equal(f.api.assessment().controlLink,'unknown');assert.equal(f.api.assessment().visibility,'unknown');
+        assert.equal(require('../../web/features/signal/simulated_failsafe.js').rcQuality(f.api.assessment()),null);
+    }finally{f.api.dispose();}
+});
+
+test('regional continuation drift guard compares matching height datums and rejects missing conversion',()=>{
+    let covered=true;const f=movingContinuationFixture({sceneryPose:p=>{if(!covered)throw Error('missing datum');return {...p,height:p.height+40};}});
+    try{f.pose(8.001,460);f.send(2);assert.equal(f.api.diagnostics().sceneryContinuation.pending,true);
+        f.timers.advance(16);covered=false;f.timers.advance(16);assert.equal(f.calls.length,4);assert.equal(f.api.diagnostics().sceneryContinuation.pending,false);
+    }finally{f.api.dispose();}
+});
+
+test('captured moving flight observations complete real bundled FPC paths under deterministic interrupted quotas',()=>{
+    const fs=require('node:fs'),C=require('../../web/cesium/index.cjs'),Collision=require('../../web/features/scenery/scenery_collision.js'),Maths=require('../../web/features/scenery/scenery_editor_math.js');
+    const catalog=JSON.parse(fs.readFileSync('web/assets/scenery/catalog.json','utf8')).sceneries[0];
+    const bytes=fs.readFileSync('web/assets/scenery/'+catalog.collisionAsset),mesh=Collision.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+    const alignment=catalog.alignment,frame=Collision.transform(alignment),geo=xyz=>{const g=Maths.geographic(C,Maths.point(C,alignment,{x:xyz[0],y:xyz[1],z:xyz[2]}));return {longitude:g.longitude,latitude:g.latitude,height:g.ellipsoidHeightM};};
+    const cache=Collision.createRfTraversalCache(),timers=deterministicTimers();let firstSlices=0,continuations=0;
+    function report(trace,frequency){const loss=Collision.rfPathLoss(trace.hits.map(()=>({assumed:true,lossDb:0})),frequency,trace.fresnel);return {complete:trace.complete,obstructions:trace.hits.length,fresnelIntrusion:trace.fresnel,...loss};}
+    const p=setup({timers,clock:timers.clock,wallClock:()=>100000+timers.clock(),sceneryPath:(a,b,f,fraction,work)=>{
+        const trace=cache.trace(mesh,frame.local(a),frame.local(b),frame.scale,f,fraction,{nodes:512,triangles:256,clock:()=>0});
+        if(work){continuations++;assert.equal(trace.reused,true);}else{firstSlices++;assert.equal(trace.reused,false);}
+        return {...report(trace,f),pendingTraversals:trace.pending?1:0};
+    }});
+    try{p.api.monitor({enabled:true,revision:1});const pilot=geo([-12,4.5,-2]);
+        for(let i=0;i<3;i++){
+            const ray=geo([12+i*.1,4.5,-2]),revision=2+i;
+            const observe=position=>p.api.observe({active:true,paused:false,flightId:1,position,height:position.height,speed:30});
+            observe(ray);p.api.set({revision,flightId:1,expiresAtMs:105000+timers.clock(),state:'noSampledObstruction',distanceMeters:400,
+                observation:{quality:'valid',id:revision,ageMs:0},pilot,rays:[{...ray,state:'noSampledObstruction'}],fraction:.6,
+                assessment:{visibility:'clear',source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',minimumClearanceMeters:30,minimumFresnelMarginMeters:25}});
+            assert.equal(p.api.assessment().scenery.control.complete,false);
+            for(let slice=1;slice<=8&&p.api.diagnostics().sceneryContinuation.pending;slice++){observe(geo([12+i*.1+slice*.025,4.5,-2]));timers.advance(16);}
+            const a=p.api.assessment();assert.equal(a.observation.id,revision);assert.equal(a.scenery.control.complete,true);assert.equal(a.scenery.video.complete,true);
+            for(const [band,f] of [['control',868],['video',5800]]){
+                const expected=report(Collision.rfTrace(mesh,frame.local(pilot),frame.local(ray),frame.scale,f,.6,{nodes:mesh.nodeCount*2+1,triangles:mesh.triangleCount*2+1,clock:()=>0}),f);
+                assert.ok(expected.obstructions>0);assert.deepEqual(Object.fromEntries(Object.keys(expected).map(k=>[k,a.scenery[band][k]])),expected);
+            }
+            timers.advance(200);
+        }
+        assert.equal(firstSlices,6);assert.ok(continuations>0);assert.equal(p.api.diagnostics().sceneryContinuation.completed,3);
+    }finally{p.api.dispose();}
+});

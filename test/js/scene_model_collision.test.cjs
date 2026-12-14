@@ -163,3 +163,25 @@ test('an unknown residency invalidates a previously sampled contact rather than 
     const below={...f.a,height:120};f.probe.collision(below,below);f.flush();assert.equal(f.attempts(),1);
     signature=null;assert.equal(f.probe.collision(f.a,f.a),false);assert.equal(f.probe.diagnostics().residencyInvalidations,1);f.probe.dispose();
 });
+
+test('nearby contact cannot borrow a depth sample across a quarantined or changed target tile',()=>{
+    let boundary=8.200003;const f=fixture({top:130,residencySignature:p=>p.longitude<boundary?'tile-a':null});
+    try{f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+        f.probe.collision(f.a,f.b);f.flush();assert.equal(f.probe.status().probe.residency,'selected-content-identity');
+        const target={...f.b,longitude:8.200005};assert.equal(f.probe.collision(f.a,target),false);
+        assert.equal(f.probe.diagnostics().targetResidencyInvalidations,1);assert.equal(f.probe.status().probe,null);
+        f.flush();assert.equal(f.probe.status().probe.residency,'unknown');
+        assert.equal(f.probe.status().completeGeometryCoverage,false);
+        assert.equal(f.probe.collision(f.a,target),'model','fresh positive rendered depth at its own position remains usable');
+    }finally{f.probe.dispose();}
+});
+
+test('unknown residency cannot transfer a fresh positive depth sample sideways or survive selection changes',()=>{
+    let signature=null;const f=fixture({residencySignature:()=>signature});
+    try{f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.probe.collision(f.a,f.a),false);assert.equal(f.probe.diagnostics().unknownSpatialReuseRejected,1);
+        f.flush();assert.equal(f.probe.status().probe.residency,'unknown');signature='tile-a';
+        assert.equal(f.probe.collision(f.a,f.a),false);assert.equal(f.probe.status().probe,null);
+        f.flush();assert.equal(f.probe.status().probe.residency,'selected-content-identity');assert.equal(f.probe.collision(f.a,f.a),'model');
+    }finally{f.probe.dispose();}
+});

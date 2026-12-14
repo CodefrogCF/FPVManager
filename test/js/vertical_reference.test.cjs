@@ -414,6 +414,9 @@ test('rejected infrastructure parent leaves valid children reachable and unknown
     const h={asset:{version:'1.0'},root:{boundingVolume:{region:r},geometricError:100,refine:'REPLACE',content:{uri:'a.b3dm'},children:[{boundingVolume:{region:small},geometricError:0,content:{uri:'b.b3dm'}}]}};
     const out=e.rewrite(h);assert.equal(out.root.content,undefined);assert.ok(out.root.children[0].content);assert.ok(out.root.children[0].transform);
     assert.equal(e.coverageAt({longitude:8,latitude:46.5}),'quarantined');
+    const east=m=>10+C.Math.toDegrees(m/(6378137*Math.cos(C.Math.toRadians(46.5))));
+    assert.equal(e.coverageAt({longitude:east(9),latitude:46.5}),'quarantined','10 m longitude padding uses local latitude');
+    assert.equal(e.coverageAt({longitude:east(12),latitude:46.5}),'not-quarantined');
     assert.throws(()=>e.rewrite({...h,root:{...h.root,content:{uri:'unknown.pnts'}}}),/Unqualified structures manifest/);
     assert.equal(e.coverageAt({longitude:8,latitude:46.5}),'unknown');
 });

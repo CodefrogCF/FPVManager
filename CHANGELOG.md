@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Moving live RF snapshots and native depth residency (+149)
+
+- Resume pending scenery RF work between live terrain publications, retaining the exact captured ray, ID, original age and expiry. Allow at most eight additional timer slices, 16 ms apart, within 160 ms, with 2 ms BVH deadlines per band. Account for work in the infrastructure scheduler and do not rebuild unchanged Fresnel overlays. Cancel on newer results, flight/mode/station/provider/catalog changes, missing datum conversion or more than 10 m of live pose drift; never reuse an old ray as a new position or promote incomplete clear coverage. Keep the existing RF model and failsafe thresholds.
+- Revalidate native depth-cache residency at both the sampled point and the proposed contact point; discard on changes and disallow sideways transfer when the original selection identity is unknown. A fresh positive native depth result at its own position remains an approximate contact, never a proof of complete coverage. Use latitude-aware 10 m padding around quarantined infrastructure regions. Expose read-only probe diagnostics in `FPVManager.nativeModelCollisionObservation()`.
+- Add deterministic moving-publication, supersession, expiry, regional height, bounded work and real bundled FPC regression tests; preserve previous mesh evidence and all experimental provider flags. Native shared triangle collision/RF, actual flight continuity and device acceptance remain open.
+
 ### Round tunnel sections and explicitly oriented open galleries (+148)
 
 - Preserve mapped `tunnel:shape=circular` as a distinct round profile, with sixteen arc facets and a flat road invert. Independent width/height estimates form an ellipse unless their radii match; shared ring geometry drives rendering, collision, local containment and junction openings. Keep the 96-section and 8k indexed-position budgets; retain rectangular and vaulted behavior.

@@ -1222,6 +1222,7 @@ function postToFlutter(message) {
         // Explicit console-only diagnostic; no automatic picks or height changes.
         sceneStabilityObservation: () => sceneEnvironment?.sceneStabilityObservation?.()??null,
         liveRadioObservation: () => liveRadio?.diagnostics?.()??null,
+        nativeModelCollisionObservation: () => modelCollisions?.status?.()??null,
         measureSceneStability: async ({seconds=30,intervalSeconds=5,layer='buildings'}={}) => {
             if(!rendererReady||navigationActive()||!['buildings','vegetation','structures'].includes(layer)||!Number.isFinite(seconds)||seconds<5||seconds>60||!Number.isFinite(intervalSeconds)||intervalSeconds<1||intervalSeconds>10)throw Error('Expected idle scene and bounded sampling interval');
             const start=performance.now(),samples=[];
@@ -1466,7 +1467,7 @@ function postToFlutter(message) {
         function applyAdaptive(level,cfg){
             const base=sceneEnvironment.baselineStructuresSse();
             const effective=FPVScenePerformance.adaptiveOverrides(level,cfg,{baselineSse:base,baselineScale:adaptiveBaseScale,
-                depthCollision:modelCollisions?.status().enabled!==false,terrainCollision:!benchmarkSession||!routePlayback?.active||!!flyer?.benchmarkStatus()});
+                depthCollision:modelCollisions?.enabled!==false,terrainCollision:!benchmarkSession||!routePlayback?.active||!!flyer?.benchmarkStatus()});
             adaptivePressure=effective.discoveryPressure;
             obstacleVectors?.setAdaptivePressure?.(effective.obstaclePressure);
             sceneEnvironment.setAdaptiveSse(effective.structuresSse===base?null:effective.structuresSse);
@@ -1584,6 +1585,9 @@ function postToFlutter(message) {
         const radioLayer=FPVSignalAnalysis.createLayer(Cesium,viewer,{name:'Simulated radio link'});
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
             canPrefetch:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canPrefetchRadio()===true,
+            sceneryRevision:()=>sceneryManager?.rfRevision?.()??null,
+            sceneryPose:point=>regionalTerrain?bkgRfHeight.point(point,1):point,
+            recordSceneryWork:cost=>infrastructureScheduler?.critical(cost),
             sceneryPath:(from,to,...args)=>sceneryManager?.radioPath(regionalTerrain?bkgRfHeight.point(from,-1):from,regionalTerrain?bkgRfHeight.point(to,-1):to,...args)??{complete:false,obstructions:0,lossDb:0},
             onAssessmentChange:publication=>{if(flyer?.active){flyer.linkAssessment(liveRadio.assessment(),publication);
                 flightHud.update(flyer.status(),viewer.camera.heading,liveRadio.assessment());}},
