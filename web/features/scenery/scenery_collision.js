@@ -90,7 +90,17 @@
                 }
                 if(!T.sweptSphereHitsTriangle(p,lerp(p,q,fraction),tri,r2))continue;
                 let lo=0,hi=fraction;
-                if(T.sweptSphereHitsTriangle(p,p,tri,r2))hi=0;
+                if(T.sweptSphereHitsTriangle(p,p,tri,r2)){
+                    if(budget?.allowInitialEscape){
+                        const move=sub(lerp(p,q,fraction),p),normal=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]));
+                        // The gradient of squared distance to a convex triangle
+                        // is twice the separation vector. A nonnegative
+                        // directional derivative cannot move deeper into it.
+                        // Degenerate triangles remain conservative hard stops.
+                        if(dot(normal,normal)>1e-16&&dot(move,move)>1e-16&&dot(T.pointTriangleDelta(p,...tri),move)>=0)continue;
+                    }
+                    hi=0;
+                }
                 else for(let step=0;step<16;step++){const mid=(lo+hi)/2;if(T.sweptSphereHitsTriangle(p,lerp(p,q,mid),tri,r2))hi=mid;else lo=mid;}
                 fraction=hi;best={fraction:hi,normal:faceNormal(p,q,tri,radius,hi),triangle:k};if(hi===0)return best;
             }

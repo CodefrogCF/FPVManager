@@ -1486,6 +1486,7 @@
             if(modeledContact&&!resolvedMesh){
                 brake();reason=modeledContact==='bridge' ? 'Simulated bridge or support surface contact: movement stopped' :
                     modeledContact==='model' ? 'Approximate rendered 3D surface contact: movement stopped (not surveyed)' :
+                    modeledContact==='building' ? 'Simulated building surface contact: movement stopped' :
                     modeledContact?.kind==='scenery' ? 'Simulated scenery surface contact: movement stopped' :
                     'Simulated tunnel surface contact: movement stopped';pose();return;
             }

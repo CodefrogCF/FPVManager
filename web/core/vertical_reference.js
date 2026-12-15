@@ -623,7 +623,7 @@
     // translation per small content tile approximates the location-dependent
     // grid; the source matrix is retained for unqualified content/children.
     const lenzburgExperiment=Object.freeze([8.168,47.379,8.192,47.396]);
-    function createLocalGeometryExperiment(C,grid,kind,{nationwide=false,meshCorrection=false}={}){
+    function createLocalGeometryExperiment(C,grid,kind,{nationwide=false,meshCorrection=false,buildingCpu=false}={}){
         if(C.VERSION!=='1.145.0'||grid?.reference!=='ln02'||!grid.covers)throw Error('Unsupported streamed datum experiment');
         const vegetation=kind==='vegetation',structures=kind==='structures';
         if(!['buildings','vegetation','structures'].includes(kind))throw Error('Unknown geometry provider');
@@ -802,6 +802,12 @@
                 }
                 const needsMatrix=!!delta||!M.equals(rawParent,fixedParent);
                 const out={...node};
+                // Only corrected content from the pinned building release.
+                // Keep the small anchor/bound on the actual content header.
+                if(buildingCpu&&kind==='buildings'&&nationwide&&delta&&version==='20261116'&&
+                    meshKey(uri,sourceUrl).startsWith(officialRoot+'20261116/')&&/\.(?:b3dm|glb)(?:[?#]|$)/i.test(uri)&&Number.isFinite(headerBound)&&headerBound<.1){
+                    const r=contentRegion;out.extras={...node.extras,fpvBuildingCpu:[(r[0]+r[2])/2,(r[1]+r[3])/2,(r[4]+r[5])/2,headerBound]};
+                }
                 if(needsMatrix)out.transform=M.pack(M.multiply(M.inverse(fixedParent,new M()),fixed,new M()),[]);
                 // Geographic regions ignore the tile transform in 3D Tiles.
                 // Enclose old and translated content, including unloaded external
@@ -908,7 +914,14 @@
             meshCache.set(key,{...result,buffer:result.buffer.slice(0)});stats.meshCacheBytes+=result.buffer.byteLength;stats.meshCacheEntries=meshCache.size;
         }
         function prepareHeaderCpu(tile,resource,buffer,offset,{upAxis}={}){
-            if(!meshEnabled||!resource?.url||!officialUrl(resource.url)||!['Y','Z'].includes(upAxis))return null;
+            if(!resource?.url||!officialUrl(resource.url)||!['Y','Z'].includes(upAxis))return null;
+            if(buildingCpu&&kind==='buildings'&&nationwide){
+                const marker=tile?._header?.extras?.fpvBuildingCpu,world=tile?.computedTransform;
+                if(!meshKey(resource.url).startsWith(officialRoot+'20261116/')||!Array.isArray(marker)||marker.length!==4||!marker.every(Number.isFinite)||marker[3]<0||marker[3]>=.1||!world||!Array.from({length:16},(_,i)=>world[i]).every(Number.isFinite))return null;
+                const enu=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromRadians(...marker.slice(0,3)));
+                return {buffer,offset,cpuSource:{headerCorrected:true,building:true,sourceToEcef:M.pack(world,[]),upAxis,enuToEcef:M.pack(enu,[]),ecefToEnu:M.pack(M.inverseTransformation(enu,new M()),[]),maxEncodingM:0,maxBoundM:marker[3]}};
+            }
+            if(!meshEnabled)return null;
             const job=headerCpuJobs.get(meshKey(resource.url));
             if(!job||!tile?.computedTransform||job.sourceToEcef.some((x,i)=>!Number.isFinite(tile.computedTransform[i])||Math.abs(x-tile.computedTransform[i])>1e-6))return null;
             const r=job.region,anchor=[(r[0]+r[2])/2,(r[1]+r[3])/2,(r[4]+r[5])/2];

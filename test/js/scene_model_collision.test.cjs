@@ -352,3 +352,42 @@ test('deferred roof and deck hits acquired during a real fixed-step approach rem
         }finally{sim.stop();f.probe.dispose();}
     }
 });
+
+test('native CPU building contact is authoritative without depth support, diagnostic mode, or additional GPU probes',()=>{
+    const C=require('../../web/cesium/index.cjs');let allowed=true,result={state:'partial',hit:true,nodes:3,triangles:2,durationMs:.1};
+    const viewer={scene:{mode:C.SceneMode.SCENE3D,sampleHeightSupported:false,globe:{},sampleHeight(){throw Error('GPU unavailable');}}};
+    const p=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,nativeBuildingAllowed:()=>allowed,nativeBuildingSweep:()=>result});
+    const a={longitude:8.2,latitude:46.8,height:130},b={...a,height:129.9};
+    try{p.setEnabled(true);for(let n=0;n<100;n++)assert.equal(p.collision(a,b),'building');
+        p.setDiagnosticsEnabled(true);assert.equal(p.collision(a,b),'building');assert.equal(p.diagnostics().buildingCpuHits,1);assert.equal(p.diagnostics().buildingCpuTriangles,2);assert.equal(p.diagnostics().rayContacts,0);
+        result={state:'partial',hit:null,nodes:0,triangles:0};assert.equal(p.collision(a,b),false);assert.equal(p.diagnostics().buildingCpuPartial,2);
+        result={state:'budget',hit:true,nodes:1024,triangles:256};assert.equal(p.collision(a,b),'building','confirmed partial positive still blocks');
+        allowed=false;p.beginPhysicsFrame();assert.equal(p.collision(a,b),false);p.endPhysicsFrame();
+        allowed=true;p.setEnabled(false);assert.equal(p.collision(a,b),false);
+    }finally{p.dispose();}
+});
+
+test('unrelated terrain revision after the physics frame does not discard an otherwise valid deferred directional ray',()=>{
+    const f=directionalFixture();try{f.probe.collision(f.pos(0),f.pos(.1));f.unrelatedChange();f.flush();assert.equal(f.rays(),1);assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model');}finally{f.probe.dispose();}
+});
+
+test('native CPU triangle contact remains solid through real Advanced 60/120/240 Hz and Legacy approaches',async()=>{
+    const C=require('../../web/cesium/index.cjs'),{createSimulator}=require('../../web/features/flight/free_flight.js'),R=require('../../web/features/scene/structure_cpu_registry.js'),B=require('../../web/features/scene/structure_cpu_bvh.js'),S=require('../../web/features/scenery/scenery_collision.js');
+    const origin={longitude:8.2,latitude:46.8,height:130},center=C.Cartesian3.fromDegrees(origin.longitude,origin.latitude,origin.height),enu=C.Transforms.eastNorthUpToFixedFrame(center);
+    for(const [physicsModel,hz] of [['advanced',60],['advanced',120],['advanced',240],['legacy',120]])for(const sign of [-1,1]){
+        const roof=sign*2,mesh=S.parse(B.build({positions:new Float32Array([-20,-20,roof,20,-20,roof,20,20,roof,-20,20,roof]),indices:new Uint32Array([0,1,2,0,2,3])}).buffer);
+        const tile={contentReady:true,boundingSphere:{center,radius:40}},entry={mesh,enuToEcef:C.Matrix4.pack(enu,[])};
+        const viewer={scene:{mode:C.SceneMode.SCENE3D,sampleHeightSupported:false,globe:{}}};
+        const p=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,nativeBuildingSweep:(a,b,radius)=>R.shadowSweep([tile],()=>entry,C.Cartesian3.fromDegrees(a.longitude,a.latitude,a.height),C.Cartesian3.fromDegrees(b.longitude,b.latitude,b.height),radius,{now:()=>0,allowInitialEscape:true})});
+        p.setEnabled(true);p.setDiagnosticsEnabled(true);
+        const sim=createSimulator({sampleHeight:async()=>100,renderedHeight:()=>100,captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{},modeledCollision:(a,b)=>p.collision(a,b),beginPhysicsFrame:()=>p.beginPhysicsFrame(),endPhysicsFrame:()=>p.endPhysicsFrame()});
+        try{
+            await sim.start({...origin,agl:30,physicsModel,physicsStepHz:hz,flightMode:'gps'},new AbortController().signal);sim.vertical(sign);
+            for(let i=0;i<600;i++)sim.tick(1/60);
+            assert.ok(sign*(sim.status().height-130)<=1.751,`${physicsModel} ${hz} ${sign} cannot penetrate`);
+            assert.ok(p.diagnostics().buildingCpuHits>50);assert.equal(p.diagnostics().rayAttempts,0);
+            sim.vertical(-sign);for(let i=0;i<60;i++)sim.tick(1/60);
+            assert.ok(sign*(sim.status().height-130)<1.5,'escape');
+        }finally{sim.stop();p.dispose();}
+    }
+});

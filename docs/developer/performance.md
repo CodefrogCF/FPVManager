@@ -1240,3 +1240,58 @@ Tests cover six seconds of sustained real Advanced simulator steps at
 local contact hold. This does not guarantee initial hit acquisition or exact
 collision coverage; repeat the roof, deck, gap and obstacle live checks with
 recording enabled and disabled.
+
+### Native building CPU contact pilot (build 158)
+
+The manual build 157 evidence (`desktop_build157_2026-12-15_summary.json`)
+separates initial acquisition (58 accepted directional hits, 25 consumed
+latches, 26 invalidated unconsumed rays) from persistent contact (5,433 held
+sweep queries, no source-invalidated held contacts). These counts are not
+labelled impacts. The prior CPU shadow covers structures only; its zero
+triangle tests cannot establish reliable building collision. The separate
+geographic RF matrix is not a building-contact acceptance test.
+
+With the existing nationwide and building/terrain datum experiment flags,
+corrected official building content under the pinned `20261116` release
+carries a small capture marker. Both native b3dm and standalone GLB factories
+can stage the original static geometry and its actual corrected matrix in a
+separate CPU registry. No second height conversion or modification of render
+bytes is performed. Decode and FPC1 BVH construction run in a worker; reuse
+one successful worker/local Draco decoder rather than launching one per tile.
+Payload accounting is capped at 48 MiB desktop / 24 MiB mobile, with at most
+8 / 4 pending building jobs and one active job. This is additional to the
+unchanged structures registry, and does not include renderer memory, worker
+heap or temporary WASM decode allocations. Nearer content can evict distant
+queued/resident entries; active work is not preempted. Budget-deferred,
+unsupported or evicted content is not automatically re-fetched/re-admitted
+until the native loader imports it again.
+
+Only published, ready content with matching content identity and matrix can
+supply a positive CPU collision. Selected content and nearby resident leaves
+not represented by a currently selected ancestor contribute to a frame-local
+candidate shortlist. Sweeps use the existing FPC1 geometry in local ENU, with
+1 ms / 1,024 nodes / 256 triangle-candidate work limits per query and no GPU
+readback. The deadline is cooperative, not a hard wall-clock guarantee. A
+positive triangle contact hard-stops the movement; negative, missing or
+budget-limited results are not coverage claims. Initial overlap permits
+movement with a nonnegative separating derivative against the intersecting
+nondegenerate triangle, but not further penetration. Building collision is
+bypassed for replacement rules, clipping, active tunnel aperture shaders and
+unqualified foreign shaders/styles because the CPU source cannot prove feature
+visibility equivalence. The native directional and approximate height fallback
+remain available. Native structures CPU geometry is still shadow-only; RF is
+unchanged. This is a scoped simulation pilot, not production provider approval.
+
+Inspect `layerStats.buildings.nativeCpu.*` for worker publication, failures,
+`workerReuses`, `evictedForNear`, accounted/resident bytes and geometry counts.
+`infrastructure.modelCollision.buildingCpuQueries`, `buildingCpuHits`,
+`buildingCpuTriangles`, `buildingCpuNodes`, `buildingCpuMs`,
+`buildingCpuUnavailable`, `buildingCpuPartial`, `buildingCpuBudget` and
+`buildingCpuErrors` distinguish exact positive sweeps from the GPU fallback.
+New directional acquisition counters separate expired, selection-invalidated,
+source-invalidated, superseded, positionless, out-of-reach and rejected-source
+probes. No extra build flag is required. Synthetic static GLB/b3dm native import
+and actual worker tests cover wall/roof contacts, open space, sustained input,
+escape and content identity; real Swiss building tiles and Windows/mobile
+acceptance still require measurement. Unsupported glTF layouts, streaming gaps
+and approximate fallback acquisition can still cause missed contacts.

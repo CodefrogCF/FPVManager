@@ -430,3 +430,21 @@ test('bridge profile controls preserve source UUID, route bends, endpoints and b
     assert.throws(()=>V.bridgeProfileControls(axis,'missing',25),/Invalid/);
     assert.throws(()=>V.bridgeProfileControls([axis[0],axis[0]],id,25),/Invalid/);
 });
+
+test('native building CPU marker is restricted to corrected official pinned b3dm/GLB content and snapshots the rendered transform',()=>{
+    const C=require('../../web/cesium/index.cjs'),M=C.Matrix4;
+    const base='https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset.json';
+    const r=[8.179,47.386,8.181,47.388].map(C.Math.toRadians).concat(400,450);
+    const mk=uri=>({asset:{version:'1.0'},root:{boundingVolume:{region:r},geometricError:0,content:{uri}}});
+    const e=V.createBuildingExperiment(C,grid,{nationwide:true,buildingCpu:true});
+    for(const name of ['model.b3dm','model.glb']){
+        const fixed=e.rewrite(mk(name),M.IDENTITY,base),tile={_header:fixed.root,computedTransform:M.unpack(fixed.root.transform)};
+        assert.ok(fixed.root.extras.fpvBuildingCpu);const buffer=new ArrayBuffer(32),url=new URL(name,base).href;
+        const capture=e.prepareHeaderCpu(tile,{url},buffer,0,{upAxis:'Y'});
+        assert.ok(capture?.cpuSource.building);assert.equal(capture.buffer,buffer);assert.deepEqual(capture.cpuSource.sourceToEcef,M.pack(tile.computedTransform,[]));
+        assert.equal(e.prepareHeaderCpu({...tile,_header:{}},{url},buffer,0,{upAxis:'Y'}),null);
+        assert.equal(e.prepareHeaderCpu(tile,{url:url.replace('20261116','20261117')},buffer,0,{upAxis:'Y'}),null);
+    }
+    assert.equal(e.rewrite(mk('model.glb'),M.IDENTITY,base.replace('20261116','20261117')).root.extras?.fpvBuildingCpu,undefined);
+    assert.equal(V.createBuildingExperiment(C,grid,{nationwide:true}).rewrite(mk('model.b3dm'),M.IDENTITY,base).root.extras?.fpvBuildingCpu,undefined);
+});

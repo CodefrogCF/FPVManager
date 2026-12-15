@@ -20,11 +20,14 @@
     function parseB3dm(buffer){
         check(buffer instanceof ArrayBuffer&&buffer.byteLength>=28&&buffer.byteLength<=16*1024*1024,'CPU b3dm size');
         const v=new DataView(buffer),u=o=>v.getUint32(o,true),json=(o,n)=>JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,o,n)).replace(/\0+$/g,''));
-        check(u(0)===0x6d643362&&u(4)===1&&u(8)===buffer.byteLength,'CPU b3dm header');
-        const fj=u(12),fb=u(16),start=28+fj+fb+u(20)+u(24);
-        check(fj>0&&start+28<=buffer.byteLength,'CPU feature table bounds');
-        const ft=json(28,fj);let rtc=ft.RTC_CENTER??[0,0,0];
-        if(!Array.isArray(rtc)){const o=rtc?.byteOffset;check(Number.isInteger(o)&&o>=0&&o+12<=fb,'CPU RTC bounds');rtc=[0,1,2].map(j=>v.getFloat32(28+fj+o+j*4,true));}
+        let start=0,rtc=[0,0,0];
+        if(u(0)!==0x46546c67){
+            check(u(0)===0x6d643362&&u(4)===1&&u(8)===buffer.byteLength,'CPU b3dm header');
+            const fj=u(12),fb=u(16);start=28+fj+fb+u(20)+u(24);
+            check(fj>0&&start+28<=buffer.byteLength,'CPU feature table bounds');
+            const ft=json(28,fj);rtc=ft.RTC_CENTER??[0,0,0];
+            if(!Array.isArray(rtc)){const o=rtc?.byteOffset;check(Number.isInteger(o)&&o>=0&&o+12<=fb,'CPU RTC bounds');rtc=[0,1,2].map(j=>v.getFloat32(28+fj+o+j*4,true));}
+        }
         check(finite(rtc,3),'CPU RTC');
         check(u(start)===0x46546c67&&u(start+4)===2&&u(start+8)===buffer.byteLength-start,'CPU GLB header');
         const j=u(start+12),bh=start+20+j;check(j>0&&j%4===0&&bh+8<=buffer.byteLength&&u(start+16)===0x4e4f534a,'CPU GLB JSON');

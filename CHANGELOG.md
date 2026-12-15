@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.22] - 2026-12-15
+
+### Native building CPU contact pilot (+158)
+
+- Preserve source-hashed build 157 manual and geographic RF evidence: 25 confirmed directional latches, 5,433 held sweep contacts and 26 invalidated unconsumed rays; the initial building contact remains unreliable. The structure-only CPU shadow tested zero actual triangles in the manual recording. Keep the 5/10 km RF layer verification gaps explicit.
+- In the existing national Swiss building-datum experiment, capture static native b3dm and GLB geometry from corrected official `20261116` headers into a separate bounded worker/BVH registry, without changing native render bytes or applying a second height conversion. Prioritize nearer captures and reuse the successful building worker and its local Draco decoder. Publish only after native tile load and validated geometry; invalidate on content/transform change or unload.
+- Use positive, bounded two-sided CPU swept-sphere contacts in each physics step for available building meshes, independent of GPU support and diagnostics. Keep the directional/height fallback for missing or incomplete geometry. Permit monotonic escape from initial overlap; omit native CPU building authority when replacement, clipping, portal or unqualified shader/style state could disagree with the source triangles. Keep structure CPU shadow, pier/obstacle paths and RF authority unchanged.
+- Separate CPU building contact counters and directional acquisition failure reasons. Do not cancel a directional probe solely because unrelated terrain/obstacle revisions changed after the physics frame. Add synthetic native b3dm/GLB worker, priority/lifecycle, open-space, repeated contact and Advanced/Legacy physics regressions. Real provider building coverage, performance and device acceptance remain open; no new build flags.
+
+
 ## [0.21.21] - 2026-12-15
 
 ### Sustained native model contact response (+157)

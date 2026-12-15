@@ -24,8 +24,9 @@ function headerDecoder(){
     }
     return {async decode(parameters){await (ready??=init());return call(parameters,[parameters.array.buffer]);},close};
 }
+let sharedDecoder=null;
 self.onmessage=async({data})=>{
-    let decoder,headerDecodeMs=0;
+    let decoder=data.reuseDecoder?sharedDecoder:null,headerDecodeMs=0,success=false;
     try{
         const start=performance.now();
         const geometry=data.source?.headerCorrected
@@ -34,8 +35,10 @@ self.onmessage=async({data})=>{
         const extracted=performance.now(),result=FPVStructureCpuBvh.build(geometry),built=performance.now();
         FPVSceneryCollision.parse(result.buffer);
         const validated=performance.now();
+        success=true;
+        if(data.reuseDecoder)sharedDecoder=decoder;
         self.postMessage({buffer:result.buffer,maxCollisionEncodingM:geometry.maxCollisionEncodingM,
             timing:{extractMs:extracted-start,bvhMs:built-extracted,validateMs:validated-built,...(data.source?.headerCorrected?{headerDecodeMs}: {})}},[result.buffer]);
     }catch(error){self.postMessage({error:String(error?.message??error).slice(0,512)});}
-    finally{decoder?.close();}
+    finally{if(!data.reuseDecoder||!success){decoder?.close();if(data.reuseDecoder)sharedDecoder=null;}}
 };

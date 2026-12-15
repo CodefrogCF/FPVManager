@@ -210,3 +210,65 @@ test('optional header capture reserves a vertex slot, preserves native bytes and
         ts.destroy();assert.equal(pilot.status().accountedBytes,0);
     }finally{loader.dispose();pilot.dispose();}
 });
+
+test('building queue prioritizes nearby content, reuses only a successful worker and rejects replaced native identity',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,building:true,priority:t=>t.distance,maxPending:2,budgetBytes:24*1048576});
+    const a={...tile(),distance:30,content:{}},far={...tile(),distance:500},near={...tile(),distance:1,content:{}};
+    const header=()=>({buffer:new ArrayBuffer(32),cpuSource:{...source,headerCorrected:true,building:true}});
+    try{
+        r.commit(r.stage(a,'a',header()));r.commit(r.stage(far,'far',header()));r.commit(r.stage(near,'near',header()));
+        assert.equal(r.status().evictedForNear,1);assert.equal(r.status().queued,1);assert.equal(w.workers.length,1);
+        r.residency(a,true);w.workers[0].finish();assert.ok(r.get(a));assert.equal(w.workers.length,1);assert.equal(r.status().workerReuses,1);
+        r.residency(near,true);w.workers[0].finish();assert.ok(r.get(near));assert.deepEqual(r.residentTiles(),[a,near]);assert.equal(r.get(far),null);
+        near.content={};assert.equal(r.get(near),null);assert.equal(w.workers[0].terminated,false);
+        const next={...tile(),distance:0};r.commit(r.stage(next,'next',header()));w.workers[0].finish({error:'invalid mesh'});assert.equal(w.workers[0].terminated,true);
+        r.commit(r.stage(next,'next',header()));assert.equal(w.workers.length,2);
+    }finally{r.dispose();}
+});
+
+// Synthetic static native geometry, not a geographical provider qualification.
+// A thin roof and facade leave the other side open. Exercise both factory
+// formats and the actual worker, not a GPU ray or a generated bounding box.
+function buildingGlb(){
+    const p=new Float32Array([-2,-2,0,2,-2,0,2,2,0,-2,2,0,-2,-2,-3,-2,2,-3]),i=new Uint16Array([0,1,2,0,2,3,0,3,5,0,5,4]);
+    const json={asset:{version:'2.0'},scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}],buffers:[{byteLength:p.byteLength+i.byteLength}],bufferViews:[{buffer:0,byteOffset:0,byteLength:p.byteLength},{buffer:0,byteOffset:p.byteLength,byteLength:i.byteLength}],accessors:[{bufferView:0,componentType:5126,count:6,type:'VEC3'},{bufferView:1,componentType:5123,count:12,type:'SCALAR'}]};
+    const j=Buffer.from(JSON.stringify(json)),jn=Math.ceil(j.length/4)*4,bn=p.byteLength+i.byteLength,b=Buffer.alloc(28+jn+bn);
+    b.writeUInt32LE(0x46546c67,0);b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);b.writeUInt32LE(jn,12);b.writeUInt32LE(0x4e4f534a,16);b.fill(32,20,20+jn);j.copy(b,20);
+    b.writeUInt32LE(bn,20+jn);b.writeUInt32LE(0x004e4942,24+jn);Buffer.from(p.buffer).copy(b,28+jn);Buffer.from(i.buffer).copy(b,28+jn+p.byteLength);
+    return b;
+}
+function wrapB3dm(glb){const ft=Buffer.from('{"BATCH_LENGTH":0}  '),b=Buffer.alloc(28+ft.length+glb.length);b.write('b3dm');b.writeUInt32LE(1,4);b.writeUInt32LE(b.length,8);b.writeUInt32LE(ft.length,12);ft.copy(b,28);glb.copy(b,28+ft.length);return b;}
+test('corrected building GLB and b3dm capture use actual worker, unchanged bytes, two-sided wall/roof sweeps and open spaces', {timeout:30000}, async()=>{
+    const lon=8.18,lat=47.387,base='https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset.json',r=[lon-.0001,lat-.0001,lon+.0001,lat+.0001].map(C.Math.toRadians).concat(390,410);
+    const frame=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(lon,lat,400));
+    const e=V.createBuildingExperiment(C,{reference:'ln02',covers:()=>true,offset:()=>50},{nationwide:true,buildingCpu:true});
+    const pilot=Registry.create({workerFactory:nodeWorker,building:true});
+    const native={_modelUpAxis:C.Axis.Z,_modelForwardAxis:C.Axis.X,show:true,tileLoad:new C.Event(),tileUnload:new C.Event(),tileFailed:new C.Event(),destroy(){}};
+    let lastInput;const original=(_ts,_tile,_resource,b,offset)=>{lastInput={b,offset};return {ready:true};};
+    const factory={externalTileset(){},b3dm:original,glb:original};
+    const runtime={...C,Cesium3DTileContentFactory:factory,Cesium3DTileset:{async fromUrl(){return native;}}},loader=Loader.create(runtime);
+    try{
+        const ts=await loader.load(base,{},null,null,{prepareHeaderCpu:e.prepareHeaderCpu,cpuPilot:pilot});
+        for(const [n,format] of ['glb','b3dm'].entries()){
+            const name='test.'+format,uri=new URL(name,base).href,doc={asset:{version:'1.0',gltfUpAxis:'Z'},root:{transform:M.pack(frame,[]),boundingVolume:{region:r},geometricError:0,content:{uri:name}}};
+            const fixed=e.rewrite(doc,M.IDENTITY,base),world=M.unpack(fixed.root.transform),at=(x,y,z)=>M.multiplyByPoint(world,new C.Cartesian3(x,y,z),new C.Cartesian3());
+            const tile={_header:fixed.root,computedTransform:world,contentReady:true,content:{},children:[],boundingSphere:{center:at(0,0,0),radius:10}},bytes=format==='glb'?buildingGlb():wrapB3dm(buildingGlb());
+            const b=new Uint8Array(bytes.length+12);b.set(bytes,12);const before=b.slice();
+            factory[format](ts,tile,new C.Resource(uri),b.buffer,12);assert.equal(lastInput.b,b.buffer);assert.equal(lastInput.offset,12);assert.deepEqual(b,before);
+            assert.equal(loader.nativeCpuForTile(ts,tile),null);native.tileLoad.raiseEvent(tile);
+            await wait(()=>pilot.status().published===n+1||pilot.status().failed>0);assert.equal(pilot.status().failed,0,pilot.status().lastError);
+            const entry=loader.nativeCpuForTile(ts,tile);assert.ok(entry);assert.equal(entry.mesh.triangleCount,4);assert.ok(loader.nativeCpuResidentTiles(ts).includes(tile));
+            const sweep=(a,b)=>Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),at(...a),at(...b),.25,{now:()=>0,maxNodes:1024,maxTriangles:256,allowInitialEscape:true});
+            for(const sign of [-1,1]){
+                assert.equal(sweep([0,0,sign*2],[0,0,-sign*2]).hit,true,'roof from both sides');
+                assert.equal(sweep([-2+sign*2,0,-1],[-2-sign*2,0,-1]).hit,true,'wall from both sides');
+            }
+            assert.equal(sweep([3,0,2],[3,0,-2]).hit,false,'open space beside roof');
+            assert.equal(sweep([0,0,.1],[0,0,.2]).hit,false,'initial overlap can move away');
+            assert.equal(sweep([0,0,.1],[0,0,-.2]).hit,true,'initial overlap cannot cross');
+            for(let step=0;step<1200;step++)assert.equal(sweep([0,0,.26],[0,0,.24]).hit,true,'sustained inward sweep');
+            native.tileUnload.raiseEvent(tile);assert.equal(loader.nativeCpuForTile(ts,tile),null);
+        }
+        assert.equal(pilot.status().workerReuses,1);
+    }finally{loader.dispose();}
+});

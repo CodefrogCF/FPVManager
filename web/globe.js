@@ -1574,6 +1574,8 @@ function postToFlutter(message) {
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
+                    nativeBuildingSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius)=>sceneEnvironment?.nativeBuildingCollisionSweep(from,to,radius)??null):null,
+                    nativeBuildingAllowed:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true,
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
                     nativeRayExclusions:()=>sceneEnvironment?.nativeCollisionRayExclusions()??[],nativeRayRevision:()=>sceneryReplacement?.revision()??0,
@@ -1835,8 +1837,8 @@ function postToFlutter(message) {
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),
             measurePhysicsPhase:(name,call)=>scenePerformance.measurePhysicsPhase(name,call),
             profilePhysics:()=>scenePerformance.detailedPhysics,
-            beginPhysicsFrame:()=>{flightRenderer.beginPhysicsFrame();sceneryManager?.beginPhysicsFrame();modelCollisions?.beginPhysicsFrame();},
-            endPhysicsFrame:()=>{modelCollisions?.endPhysicsFrame();sceneryManager?.endPhysicsFrame();flightRenderer.endPhysicsFrame();},
+            beginPhysicsFrame:()=>{flightRenderer.beginPhysicsFrame();sceneryManager?.beginPhysicsFrame();sceneEnvironment?.beginNativeBuildingCollisionFrame();modelCollisions?.beginPhysicsFrame();},
+            endPhysicsFrame:()=>{modelCollisions?.endPhysicsFrame();sceneEnvironment?.endNativeBuildingCollisionFrame();sceneryManager?.endPhysicsFrame();flightRenderer.endPhysicsFrame();},
             collisionAvailability:(from,to)=>sceneryManager?.collisionAvailability(from,to)??{ready:true},
             modeledCollision:(from,to)=>tunnelVolumes?.intersects(from,to)===true ? 'tunnel' :
                 // A surface-height approximation must not fill the interior of

@@ -96,7 +96,7 @@
             const proxy={...node,content:{uri}};delete proxy.contents;delete proxy.children;
             // The synthetic JSON proxy is not the b3dm content. Only the
             // deferred root retains the vertex-correction marker.
-            if(proxy.extras?.fpvStructureMeshCorrection===true){proxy.extras={...proxy.extras};delete proxy.extras.fpvStructureMeshCorrection;if(!Object.keys(proxy.extras).length)delete proxy.extras;}
+            if(proxy.extras?.fpvStructureMeshCorrection===true||proxy.extras?.fpvBuildingCpu){proxy.extras={...proxy.extras};delete proxy.extras.fpvStructureMeshCorrection;delete proxy.extras.fpvBuildingCpu;if(!Object.keys(proxy.extras).length)delete proxy.extras;}
             sizes.set(proxy,1);return proxy;
         }
         for(let i=nodes.length-1;i>=0;i--){
@@ -277,7 +277,7 @@
                         // Header CPU capture is opportunistic. Never await decoding,
                         // reject native content, or modify its render bytes.
                         let cpu=null;
-                        if(kind==='b3dm'&&owner?.cpuPilot&&owner.prepareHeaderCpu&&!owner.abort.signal.aborted){
+                        if((kind==='b3dm'||kind==='glb')&&owner?.cpuPilot&&owner.prepareHeaderCpu&&!owner.abort.signal.aborted){
                             try{
                                 const upAxis=tileset._modelUpAxis===C.Axis?.Y?'Y':tileset._modelUpAxis===C.Axis?.Z?'Z':null;
                                 if(upAxis&&tileset._modelForwardAxis===C.Axis?.X){
@@ -347,6 +347,10 @@
             nativeCpuForTile(tileset,tile){
                 const owner=tileset&&registry.owners.get(tileset);
                 return !disposed&&tileset?.show===true?owner?.cpuPilot?.get(tile)??null:null;
+            },
+            nativeCpuResidentTiles(tileset){
+                const owner=tileset&&registry.owners.get(tileset);
+                return !disposed&&tileset?.show===true?owner?.cpuPilot?.residentTiles?.()??[]:[];
             },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
