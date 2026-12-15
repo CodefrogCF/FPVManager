@@ -1155,3 +1155,45 @@ traversed header tile candidates (not samples), `headerTriangles` counts
 triangle tests and `headerCpuHits` counts observations with a positive header
 contact, even when other candidates remain incomplete. No collision decision,
 RF policy or GPU query is changed. Device acceptance remains required.
+
+### Build 155 missing collision evidence and targeted recovery (build 156)
+
+The source-hashed `tool/benchmarks/reference/desktop_build155_2026-12-15_summary.json`
+records 88 Windows / RTX 2070 Balanced, 120 Hz snapshots over 87.27 seconds.
+All 68 active, unpaused snapshots had model collision enabled and supported,
+but none exposed a cached native top-height result. There were 520 scheduled
+height reads, 501 residency invalidations, 14 exclusion invalidations and no
+reported native GPU contact. These counters do not identify a particular
+missed building or bridge. The independent physical obstacle path reported
+910 positive collision queries (not 910 distinct crashes). The CPU structure
+shadow produced 524 observations, including 170 tested header candidates,
+321 BVH nodes and zero triangle tests or CPU hits; no CPU authority is justified.
+Header publication advanced from 27 to 68 during this recording; the counters
+already contained work before recording started.
+
+Build 156 supplements rather than replaces the native top-height probe with
+one deferred directional ray per adaptive ray interval (350–2500 ms).
+Only positive hits within a 3–15 m acceptance distance are retained, and only
+for a visible native building or structure feature. A later physics segment
+must pass within the aircraft radius plus 5 cm of that exact point, while
+approaching in the sampled direction. Source content, selection, visibility,
+transform, replacement revision and a 500 ms maximum age are revalidated.
+This does not extrapolate a wall or fill the space below a bridge deck. It is
+still an approximate GPU pick, not continuous triangle collision: a fast turn,
+missing tile, unsupported feature, grazing contact or GPU stall can cause a miss.
+An accepted or slow (>12 ms) directional pick skips the additional top-height
+read; a cheap miss can use the existing height path. Native CPU shadow and RF
+policies remain unchanged. Monitor `infrastructure.modelCollision.rayAttempts`,
+`rayHits`, `rayBuildingHits`, `rayStructureHits`, `rayContacts`,
+`rayBuildingContacts`, `rayStructureContacts`, `rayInvalidations`, `rayMs`,
+`rayMisses` and `rayFailures`. `pickMs` continues to mean top-height reads only.
+
+Published procedural bridge supports now provide their own bounded CPU
+collision sweep in the same ENU reference as their 12-sided rendered prisms.
+The radius-expanded half-space intersection is conservative around corners and
+caps, not an exact swept sphere or surveyed pier. Pending or hidden supports
+cannot collide. Compare `bridgeSupports.physicalQueries` and
+`bridgeSupports.physicalContacts` against deliberate pier/clear-gap flights.
+Verify roof, facade, deck top, deck underside, open space under decks and the
+working obstacle models separately; repeat with recording disabled. Do not
+promote the native CPU shadow to authority on the basis of these counters.

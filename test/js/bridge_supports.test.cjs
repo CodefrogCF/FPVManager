@@ -977,3 +977,19 @@ test('Ganter seven reviewed supports replay the captured 29-point native deck an
         p.manager.setEnabled(true);try{await p.manager.refresh(center);const status=p.manager.status();assert.equal(status.count,7);assert.equal(status.admission.reviewed.filter(p=>p.status==='accepted').length,7);assert.ok(status.supports.every(p=>p.top-p.bottom>2.5&&p.top-p.bottom<150&&p.quality==='simulation-only'));assert.ok(status.supports.some(p=>p.top-p.bottom>100),'preserve tall main support');}finally{p.manager.dispose();}
     }finally{if(previous===undefined)delete globalThis.FPVVerticalReference;else globalThis.FPVVerticalReference=previous;}
 });
+
+test('published piers have a swept physical collider including side and cap, with open space between piers',async()=>{
+    const f=fixture();f.manager.setEnabled(true);f.manager.setDiagnosticsEnabled(true);
+    try{
+        await f.manager.refresh(ORIGIN);const p=f.manager.benchmarkCoverage().published[0];
+        const offset=(east,height)=>({longitude:p.longitude+east/(111319.49*Math.cos(p.latitude*Math.PI/180)),latitude:p.latitude,height});
+        const mid=(p.top+p.bottom)/2;
+        assert.equal(f.manager.collision(offset(-3,mid),offset(3,mid)),true,'side sweep');
+        assert.equal(f.manager.collision(offset(0,p.top+2),offset(0,p.top-.1)),true,'cap sweep');
+        assert.equal(f.manager.collision(offset(p.radius+1,mid),offset(p.radius+1,mid+.5)),false,'open air next to pier');
+        assert.equal(f.manager.collision(offset(-3,p.top+2),offset(3,p.top+2)),false,'above pier');
+        assert.equal(f.manager.diagnostics().physicalContacts,2);
+        f.manager.setBenchmarkMode(2);assert.equal(f.manager.collision(offset(-3,mid),offset(3,mid)),false,'hidden benchmark geometry cannot collide');
+        f.manager.setEnabled(false);assert.equal(f.manager.collision(offset(-3,mid),offset(3,mid)),false);
+    }finally{f.manager.dispose();}
+});

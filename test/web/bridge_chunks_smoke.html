@@ -36,6 +36,8 @@ try{
     check(d.chunkFailures===0,'both synchronous and asynchronous cylinders prepared');
     check(d.deckPicks===0&&manager.status().supports.every(p=>p.heightMethod==='mapped-height-estimate'&&
         Math.abs(p.bottom-499.7)<1e-8&&Math.abs(p.top-519.9)<1e-8),'mapped pier dimensions without native deck picks');
+    const cross=(x,h)=>({longitude:lon+x/(111319.49*Math.cos(lat*Math.PI/180)),latitude:lat,height:h});
+    check(manager.collision(cross(-3,510),cross(3,510))&&!manager.collision(cross(-3,525),cross(3,525)),'published pier side is solid, air above remains open');
     const old=new Set(Array.from({length:viewer.scene.primitives.length},(_,i)=>viewer.scene.primitives.get(i)));
     const builds=d.chunkBuilds;await set([first,...east,feature('new',425)]);
     await wait(()=>manager.diagnostics().geometryReady&&manager.diagnostics().visibleSupports===18);

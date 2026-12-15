@@ -25,6 +25,29 @@
         (a.latitude-b.latitude)*DEG*R);
     const valid=p=>p&&[p.longitude,p.latitude].every(finite)&&p.longitude>=5.8&&p.longitude<=10.7&&
         p.latitude>=45.6&&p.latitude<=47.9;
+    // The rendered support is a 12-sided closed ENU prism. Clip the swept
+    // centre against its radius-expanded half spaces (conservative at edges).
+    function supportIntersects(p,a,b,radius=.25){
+        if(!p||!a||!b||![p.longitude,p.latitude,p.bottom,p.top,p.radius,a.longitude,a.latitude,a.height,b.longitude,b.latitude,b.height,radius].every(finite)||radius<0||radius>1||p.radius<=0||p.top<=p.bottom)return false;
+        // Cheap geographic rejection before ECEF conversion; margin includes
+        // the small variation in scale with height in the supported region.
+        const pad=(p.radius+radius+1)/65000;
+        if(Math.max(a.longitude,b.longitude)<p.longitude-pad||Math.min(a.longitude,b.longitude)>p.longitude+pad||
+            Math.max(a.latitude,b.latitude)<p.latitude-pad||Math.min(a.latitude,b.latitude)>p.latitude+pad||
+            Math.max(a.height,b.height)<p.bottom-radius-1||Math.min(a.height,b.height)>p.top+radius+1)return false;
+        const lon=p.longitude*DEG,lat=p.latitude*DEG,sl=Math.sin(lon),cl=Math.cos(lon),sp=Math.sin(lat),cp=Math.cos(lat),mid=(p.top+p.bottom)/2;
+        const e2=6.6943799901413165e-3;
+        const ecef=(l,f,h)=>{const sf=Math.sin(f),cf=Math.cos(f),n=R/Math.sqrt(1-e2*sf*sf);return [(n+h)*cf*Math.cos(l),(n+h)*cf*Math.sin(l),(n*(1-e2)+h)*sf];};
+        const origin=ecef(lon,lat,mid);
+        const local=q=>{const [x,y,z]=ecef(q.longitude*DEG,q.latitude*DEG,q.height).map((v,i)=>v-origin[i]);return [-sl*x+cl*y,-sp*cl*x-sp*sl*y+cp*z,cp*cl*x+cp*sl*y+sp*z];};
+        const u=local(a),v=local(b);let enter=0,exit=1;
+        function clip(x,y,limit){const d=y-x;if(Math.abs(d)<1e-12)return x<=limit;if(d>0)exit=Math.min(exit,(limit-x)/d);else enter=Math.max(enter,(limit-x)/d);return enter<=exit;}
+        const half=(p.top-p.bottom)/2+radius;
+        if(!clip(u[2],v[2],half)||!clip(-u[2],-v[2],half))return false;
+        const side=p.radius*Math.cos(Math.PI/12)+radius;
+        for(let i=0;i<12;i++){const t=(i+.5)*Math.PI/6,x=Math.cos(t),y=Math.sin(t);if(!clip(x*u[0]+y*u[1],x*v[0]+y*v[1],side))return false;}
+        return true;
+    }
     // Structural tags are authoritative; names only qualify when they explicitly
     // name the bridge type. A generic footbridge or a road name is insufficient.
     function mappedOnlyBridge(value){
@@ -1284,11 +1307,22 @@
             freezeContaminated=detailedActive>0||[...desired].some(([key,items])=>!same(groups.get(key)?.active,items));
             for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
-        return {setQuiescent,benchmarkCoverage(){
+        function collision(a,b,radius=.25){
+            if(disposed||!enabled||hidden()||!a||!b)return false;
+            if(metrics)metrics.physicalQueries++;
+            for(const g of groups.values()){
+                const batch=g.active;if(!batch?.ready||batch.failed)continue;
+                for(const p of batch.items){if(batch.hidden.has(p.id))continue;
+                    if(supportIntersects(p,a,b,radius)){if(metrics)metrics.physicalContacts++;return true;}
+                }
+            }
+            return false;
+        }
+        return {collision,setQuiescent,benchmarkCoverage(){
                 const describe=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,source:p.source,sourceId:p.sourceId,longitude:p.longitude,latitude:p.latitude,top:p.top,bottom:p.bottom,radius:p.radius}));
                 return {computed:describe(supports),published:describe(published())};
             },hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,
-            setDiagnosticsEnabled(value){if(value)metrics??={groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0,deckCoherentProbeReuses:0,sessionReadmitted:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
+            setDiagnosticsEnabled(value){if(value)metrics??={physicalQueries:0,physicalContacts:0,groundHits:0,groundMisses:0,groundBatches:0,groundPoints:0,groundWallMs:0,deckPicks:0,deckPickMs:0,deckHits:0,deckMisses:0,deckStaleHits:0,deckCooldownFrames:0,deckPersistentHits:0,deckStableHits:0,deckLodInvalidations:0,deckVisualInvalidations:0,supportHeightHeld:0,deckDetailedConfirmed:0,deckBaseChanged:0,deckExpired:0,deckHeightRejected:0,deckUnidentified:0,deckIncoherent:0,deckInvalidGround:0,deckGroundOnly:0,deckRetryDeferred:0,detailedRequests:0,detailedResolved:0,detailedWallMs:0,detailedDeferred:0,geometryBuilds:0,geometryBuildMs:0,fullRebuilds:0,incrementalUpdates:0,chunkBuilds:0,chunkReuses:0,chunkPublications:0,chunkCancelled:0,chunkFailures:0,builtInstances:0,reusedInstances:0,chunkReadyWallMs:0,primitiveDisposals:0,primitiveDisposeMs:0,primitiveReplacements:0,refreshes:0,refreshDeferred:0,refreshCompleted:0,refreshInvalidated:0,progressPublishes:0,retainedSupports:0,supportRemovedDuringDraw:0,supportRetainedSameSource:0,supportAdded:0,supportCleared:0,supportPositionChanged:0,supportHeightChanged:0,supportRadiusChanged:0,lastRemovalReason:null,deckAdaptiveWaitMs:0,deckIndependentRechecks:0,deckPromotionDeferred:0,deckPromotionMisses:0,deckCoherentProbeReuses:0,sessionReadmitted:0};else {metrics=null;audit.length=0;}setDiscoveryDiagnostics(value);},
             diagnostics(){if(!metrics)return null;const shown=published(),batches=allBatches(),owners=new Set(batches.map(b=>b.primitive)),active=[...groups.values()].filter(g=>g.active);
                 const hash=items=>idHash([...items].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>JSON.stringify([p.id,p.longitude,p.latitude,p.top,p.bottom,p.radius])).join(''));
                 const readyById=new Map(shown.map(p=>[p.id,signature(p)]));const current=supports.filter(p=>readyById.get(p.id)===signature(p)).length;
@@ -1305,5 +1339,5 @@
             dispose(){if(disposed)return;disposed=true;enabled=false;++revision;controller?.abort();pending=null;
                 removeFrame?.();clear();cache=null;groundCache.clear();invalidateDeckCache();deckTileset=null;metrics=null;sourceSets.clear();disposeDiscovery();}};
     }
-    return {create,parseBridges,parseBridgeData,parseSourceFeatures,stations,reviewedGanterStations,BUDGETS};
+    return {create,supportIntersects,parseBridges,parseBridgeData,parseSourceFeatures,stations,reviewedGanterStations,BUDGETS};
 });

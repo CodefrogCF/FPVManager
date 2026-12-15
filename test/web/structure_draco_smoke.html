@@ -75,6 +75,24 @@ try{
   const origin=P.add(best.point,P.multiplyByScalar(best.normal,2,new P()),new P()),ray=new C.Ray(origin,P.negate(best.normal,new P()));
   const hit=await viewer.scene.pickFromRayMostDetailed(ray,[],.05);check(!!hit?.position&&P.distance(hit.position,best.point)<3,entry.file+' native ray hit');
   check(hit.object?.getProperty?.('UUID')===original.bt.UUID[best.batch],entry.file+' native ray feature UUID');
+  // Exercise the non-most-detailed deferred production ray against actual
+  // selected native content, with an independent, controlled clock.
+  const geo=point=>{const c=C.Cartographic.fromCartesian(point);return {longitude:C.Math.toDegrees(c.longitude),latitude:C.Math.toDegrees(c.latitude),height:c.height};};
+  const step=P.subtract(origin,P.multiplyByScalar(best.normal,.1,new P()),new P());
+  const physicalSource=(feature,selected)=>feature?.tileset===tileset&&feature.show!==false&&feature.content===loaded.content&&loaded.contentReady&&(!selected||tileset._selectedTiles.includes(loaded));
+  let task=null,clock=1000;
+  const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,nativeRaySource:physicalSource,now:()=>clock,setTimer:f=>{task=f;return 1;},clearTimer:()=>{task=null;}});
+  try{
+   const direct=viewer.scene.pickFromRay(ray,[],.1);
+   check(!!direct?.position&&physicalSource(direct.object,false),entry.file+' native directional source identity');
+   probe.setEnabled(true);probe.setDiagnosticsEnabled(true);probe.collision(geo(origin),geo(step));
+   await wait(()=>!!task,entry.file+' deferred ray scheduling');const run=task;task=null;run();
+   check(probe.diagnostics().rayHits===1,entry.file+' deferred native ray accepted');
+   viewer.scene.requestRender();await new Promise(r=>setTimeout(r,100));
+   const near=P.add(direct.position,P.multiplyByScalar(best.normal,.4,new P()),new P());
+   const past=P.subtract(direct.position,P.multiplyByScalar(best.normal,.2,new P()),new P());
+   check(probe.collision(geo(near),geo(past))==='model'&&probe.diagnostics().rayContacts===1,entry.file+' deferred native collision contact');
+  }finally{probe.dispose();}
   // Correctness replay at the same corrected triangle, not a mobile timing test.
   const end=P.subtract(best.point,P.multiplyByScalar(best.normal,2,new P()),new P());
   const shadow=FPVStructureCpuRegistry.shadowSweep([loaded],tile=>loader.nativeCpuForTile(tileset,tile),origin,end,.05,{now:()=>0,maxNodes:1e6,maxTriangles:1e6});

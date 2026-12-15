@@ -574,3 +574,18 @@ test('layer profiler exposes only bounded numeric vertical qualification and dis
         assert.equal(d.layerFailed,true);assert.equal(d.state,'partial');
     }finally{f.manager.dispose();}
 });
+
+test('directional native source admits only selected current visible building/structure features',async()=>{
+    const f=fixture();try{
+        f.set({buildings:true,structures:true,vegetation:true});await flush();
+        const building=f.manager.buildingsTileset(),structure=f.manager.structuresTileset(),tree=f.primitives.find(t=>t!==building&&t!==structure);
+        const featureFor=t=>{const tile={contentReady:true},content={tile,tileset:t};tile.content=content;t._selectedTiles=[tile];return {content,tileset:t,show:true};};
+        const b=featureFor(building),s=featureFor(structure),v=featureFor(tree);
+        assert.equal(f.manager.nativeCollisionRaySource(b,true),'buildings');assert.equal(f.manager.nativeCollisionRaySource(s,true),'structures');
+        assert.equal(f.manager.nativeCollisionRaySource(v,true),false);b.show=false;assert.equal(f.manager.nativeCollisionRaySource(b,true),false);b.show=true;
+        building._selectedTiles=[];assert.equal(f.manager.nativeCollisionRaySource(b,true),false);assert.equal(f.manager.nativeCollisionRaySource(b,false),'buildings');
+        s.content.tile.content={};assert.equal(f.manager.nativeCollisionRaySource(s,false),false);
+        f.set({buildings:false,structures:false,vegetation:true});assert.equal(f.manager.hasNativeCollisionModels(),false);
+        assert.equal(f.manager.nativeCollisionRaySource(b,false),false);
+    }finally{f.manager.dispose();}
+});

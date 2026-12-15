@@ -535,6 +535,22 @@
                 }
                 return relevant?values.join('|'):null;
             },
+            // Directional positive contacts are tied to the actual native
+            // feature/content, not to an unrelated vegetation or terrain tile.
+            hasNativeCollisionModels(){return ['buildings','structures'].some(k=>layers[k].tileset?.show===true);},
+            nativeCollisionRayExclusions(){
+                const allowed=new Set(['buildings','structures'].map(k=>layers[k].tileset).filter(t=>t?.show===true));
+                const collection=scene.primitives,excluded=[];
+                for(let i=0;i<(collection?.length??0);i++){const p=collection.get(i);if(!allowed.has(p))excluded.push(p);}
+                return excluded;
+            },
+            nativeCollisionRaySource(feature,requireSelected=false){
+                const content=feature?.content,tile=content?.tile,t=feature?.tileset??content?.tileset;
+                if(disposed||feature?.show===false||!tile||!t||t.show!==true||tile.contentReady!==true||tile.content!==content||
+                    !['buildings','structures'].some(k=>layers[k].tileset===t))return false;
+                if(requireSelected&&(!Array.isArray(t._selectedTiles)||!t._selectedTiles.includes(tile)))return false;
+                return ['buildings','structures'].find(k=>layers[k].tileset===t)??false;
+            },
             prepareGraphics(){
                 if(disposed||!Object.values(layers).some(l=>l.requested))return;
                 // The first glTF material builds Cesium's shared BRDF lookup.
@@ -5154,20 +5170,63 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,residencySignature=()=>null,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
+        let rayCached=null,nextRayAt=-Infinity;
+        const raySupported=()=>!!nativeRaySource&&nativeRayAvailable()&&typeof scene.pickFromRay==='function'&&!!C.Ray&&typeof C.Cartesian3?.fromDegrees==='function';
+        const ecef=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
+        const xyz=p=>[p.x,p.y,p.z];
+        const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+        const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+        function sampleRay(target){
+            if(!raySupported()||!target.from||!target.to||now()<nextRayAt)return;
+            const start=now(),d=metrics;nextRayAt=start+MIN_INTERVAL_MS;
+            const p=xyz(ecef(target.from)),q=xyz(ecef(target.to)),delta=sub(q,p),length=Math.hypot(...delta);
+            if(!Number.isFinite(length)||length<.002||length>15)return;
+            const dir=delta.map(v=>v/length),reach=Math.min(15,Math.max(3,length*120));
+            const revision=nativeRayRevision();let accepted=false;
+            if(d)d.rayAttempts++;
+            try{
+                const hit=scene.pickFromRay(new C.Ray(new C.Cartesian3(...p),new C.Cartesian3(...dir)),[...nativeRayExclusions(),...visualOnlyExclusions()],.1);
+                const pos=hit?.position&&xyz(hit.position),along=pos&&dot(sub(pos,p),dir);
+                const source=pos?.every(Number.isFinite)&&along>=0&&along<=reach&&nativeRayRevision()===revision?nativeRaySource(hit.object,false):false;
+                if(source){
+                    const matrix=hit.object?.content?.tile?.computedTransform;
+                    rayCached={point:pos,dir,feature:hit.object,source,matrix:matrix?Array.from({length:16},(_,i)=>matrix[i]):null,revision,at:now()};
+                    accepted=true;if(d){d.rayHits++;if(source==='buildings')d.rayBuildingHits++;if(source==='structures')d.rayStructureHits++;}
+                }else if(d)d.rayMisses++;
+            }catch(_){if(d)d.rayFailures++;}
+            finally{const cost=Math.max(0,now()-start);if(d)d.rayMs+=cost;scheduler?.critical(cost);nextRayAt=now()+Math.min(MAX_INTERVAL_MS,Math.max(MIN_INTERVAL_MS,cost*12));}
+            // Avoid a redundant height read after a positive or expensive ray.
+            return accepted||now()-start>12;
+        }
+        function rayContact(from,to,radius,time){
+            if(!rayCached)return false;
+            const r=rayCached;
+            let valid=false;try{const matrix=r.feature?.content?.tile?.computedTransform;
+                valid=time-r.at<=MAX_CACHE_AGE_MS&&nativeRayRevision()===r.revision&&nativeRaySource(r.feature,true)===r.source&&
+                    (!r.matrix||!!matrix&&r.matrix.every((v,i)=>Number.isFinite(v)&&Math.abs(v-matrix[i])<=1e-6));
+            }catch(_){/* unloaded feature */}
+            if(!valid){rayCached=null;if(metrics)metrics.rayInvalidations++;return false;}
+            const p=xyz(ecef(from)),q=xyz(ecef(to)),v=sub(q,p),len2=dot(v,v);
+            if(!(len2>0)||dot(v,r.dir)<=0)return false;
+            const w=sub(r.point,p);if(dot(w,r.dir)<-.05)return false;
+            const f=Math.max(0,Math.min(1,dot(w,v)/len2));
+            if(Math.hypot(...w.map((x,i)=>x-f*v[i]))>radius+.05)return false;
+            rayCached=null;if(metrics){metrics.rayContacts++;if(r.source==='buildings')metrics.rayBuildingContacts++;if(r.source==='structures')metrics.rayStructureContacts++;}return true;
+        }
         const shadowMetrics=()=>({samples:0,unavailable:0,partial:0,budget:0,sampled:0,errors:0,cpuHits:0,testedMisses:0,gpuContacts:0,bothContacts:0,cpuHitWithoutGpuContact:0,gpuContactWithoutCpuHit:0,neitherContact:0,nodes:0,triangles:0,headerTested:0,headerTriangles:0,headerCpuHits:0,totalMs:0,maxMs:0,last:null,completeCoverage:false,intervalMs:shadowIntervalMs});
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={rayAttempts:0,rayHits:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
-        function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached,probe:probeObservation()}:null;}
+        function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached,probe:probeObservation(),rayCached:!!rayCached,rayProbe:rayCached?{source:rayCached.source,ageMs:Math.max(0,now()-rayCached.at)}:null}:null;}
         const horizontalDistance=(a,b)=>Math.hypot((a.longitude-b.longitude)*111320*
             Math.cos((a.latitude+b.latitude)*Math.PI/360),(a.latitude-b.latitude)*111320);
         function supported(){
@@ -5196,6 +5255,8 @@
             const target=requested;requested=null;
             if(!target||!supported()||now()<nextSampleAt)return;
             if(exclusionRevision()!==lastExclusionRevision){cached=null;nextSampleAt=-Infinity;return;}
+            const workStart=now();
+            if(sampleRay(target)){nextSampleAt=nextRayAt;return;}
             const time=now(),d=metrics;
             const signature=residencySignature(target);if(signature===null&&d)d.unknownResidencySamples++;
             const revision=exclusionRevision();
@@ -5214,11 +5275,11 @@
                     ground=scene.globe.getHeight(point);
                 const sampled=now();lastSampleMs=Math.max(0,sampled-time);samples++;
                 nextSampleAt=sampled+Math.min(MAX_INTERVAL_MS,
-                    Math.max(MIN_INTERVAL_MS,lastSampleMs*12));
+                    Math.max(MIN_INTERVAL_MS,(sampled-workStart)*12));
                 const unchanged=residencySignature(target)===signature;
                 if(!unchanged&&d)d.residencyInvalidations++;
                 cached=unchanged&&Number.isFinite(top)&&Number.isFinite(ground)?
-                    {...target,top,ground,at:sampled,residency:signature,revision}:null;
+                    {latitude:target.latitude,longitude:target.longitude,top,ground,at:sampled,residency:signature,revision}:null;
             }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{const cost=Math.max(0,now()-time);if(d)d.pickMs+=cost;scheduler?.critical(cost);}
         }
         // Depth reads can force an offscreen scene render and a GPU readback.
@@ -5233,7 +5294,7 @@
         function setEnabled(value){
             if(typeof value!=='boolean')throw Error('Invalid 3D collision preference');
             if(!disposed){
-                endPhysicsFrame();enabled=value;nextSampleAt=nextShadowAt=-Infinity;requested=cached=null;
+                endPhysicsFrame();enabled=value;nextSampleAt=nextShadowAt=-Infinity;requested=cached=rayCached=null;nextRayAt=-Infinity;
                 if(timer!==null){clearTimer(timer);timer=null;}
             }
             return {enabled};
@@ -5249,11 +5310,12 @@
             if(distance>15)return false;
             const time=now();
             if(time>=nextSampleAt){
-                requested={latitude:to.latitude,longitude:to.longitude};
+                requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                 // Headless/minimal consumers without a Cesium event still get
                 // a deferred probe; never fall back to a synchronous query.
                 if(!removePost)schedule();
             }
+            if(rayContact(from,to,radius,time))return 'model';
             // Never spread one sampled roof/deck across a valley or reuse it
             // after its bounded lifetime. This remains an approximate top
             // surface test; the open volume below a bridge is not solid.
@@ -5275,7 +5337,7 @@
                         if(metrics){metrics.residencyInvalidations++;
                             if(targetSignature!==cached.residency)metrics.targetResidencyInvalidations++;
                             if(!samePoint&&cached.residency===null)metrics.unknownSpatialReuseRejected++;}
-                        cached=null;nextSampleAt=-Infinity;requested={latitude:to.latitude,longitude:to.longitude};
+                        cached=null;nextSampleAt=-Infinity;requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                         if(!removePost)schedule();return false;
                     }
                     cached.contactReported=true;return 'model';
@@ -5311,10 +5373,10 @@
             return contact;
         }
         return {setEnabled,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
-            enabled=false;disposed=true;requested=cached=null;removePost?.();
+            enabled=false;disposed=true;requested=cached=rayCached=null;removePost?.();
             if(timer!==null){clearTimer(timer);timer=null;}
         },
-            status(){return {enabled,samples,lastSampleMs,approximate:true,method:'rendered-top-surface-depth',
+            status(){return {enabled,samples,lastSampleMs,approximate:true,method:nativeRaySource?'rendered-depth-and-directional-ray':'rendered-top-surface-depth',
                 completeGeometryCoverage:false,pending:!!requested||timer!==null,probe:probeObservation(),diagnostics:diagnostics()};}};
     }
     return {create};

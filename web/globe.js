@@ -1574,6 +1574,9 @@ function postToFlutter(message) {
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
+                    nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
+                    nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
+                    nativeRayExclusions:()=>sceneEnvironment?.nativeCollisionRayExclusions()??[],nativeRayRevision:()=>sceneryReplacement?.revision()??0,
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
         infrastructureClearance = typeof FPVInfrastructureClearance !== 'undefined'
             ? FPVInfrastructureClearance.create(Cesium, viewer, () => tunnelVolumes?.model ?? null)
@@ -1824,7 +1827,8 @@ function postToFlutter(message) {
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
             benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||
                 tunnelVolumes?.intersects(from,to)===true||infrastructureClearance?.collision(from,to)===true||
-                obstacleVectors?.benchmarkCorridorBlocked(from,to,allowed)===true||!!sceneryManager?.collision(from,to),
+                obstacleVectors?.benchmarkCorridorBlocked(from,to,allowed)===true||
+                (modelCollisions?.enabled===true&&bridgeSupports?.collision(from,to)===true)||!!sceneryManager?.collision(from,to),
             benchmarkTargetCollision:(from,to,target)=>obstacleVectors?.benchmarkTargetCollision(from,to,target)===true,benchmarkTargetContact:(from,to,target)=>obstacleVectors?.benchmarkTargetContact(from,to,target)??null,
             renderedHeight:point=>tunnelVolumes?.floorAt(point)??sceneryManager?.replacementHeight(point,poly=>sceneryReplacement?.terrainMaskActive(poly)===true||regional3D?.terrainMaskActive(poly)===true)??flightRenderer.renderedHeight(point),
             measurePhysicsStep:(integrate,dt)=>scenePerformance.measurePhysicsStep(integrate,dt),
@@ -1839,6 +1843,7 @@ function postToFlutter(message) {
                 // floor and ceiling are still tested by intersects() above.
                 tunnelVolumes?.segmentInside(from,to)===true ? (!tunnelVolumes?.flight&&sceneryManager?.collision(from,to)||false) :
                 infrastructureClearance?.collision(from,to)===true ? 'bridge' :
+                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && bridgeSupports?.collision(from,to) ? 'bridge' : false) ||
                 (!tunnelVolumes?.flight && modelCollisions?.enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
                 (!tunnelVolumes?.flight && modelCollisions?.collision(from,to)) || sceneryManager?.collision(from,to) || false,
             terrainCollision:flightRenderer.terrainCollision,

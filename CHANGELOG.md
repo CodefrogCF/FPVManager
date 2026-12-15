@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.20] - 2026-12-15
+
+### Native model and bridge pier collision recovery (+156)
+
+- Preserve build 155 source-hashed Windows evidence: the enabled native-depth path made 520 reads but never exposed a cached result in active snapshots, with 501 residency invalidations and zero reported GPU contacts; the separate obstacle CPU path produced 910 positive queries. The native structure CPU shadow reached 170 header candidates but still tested zero triangles.
+- Add bounded deferred directional positive GPU contacts for loaded native building/structure features, with exact current content identity, selected tile, unchanged transform and replacement revision checks before consumption. No raycast in the physics loop, no cached clear-space claim, no inferred walls from top heights; retain the existing deferred height fallback. Skip an extra height read after an accepted or slow ray. Distinguish building and structure ray hits/contacts in diagnostics.
+- Add CPU swept-volume collision for the published 12-sided synthetic bridge support prisms, using the existing canonical WGS84/ENU placement and a conservatively radius-expanded volume. Ignore hidden, pending, disabled or removed supports; preserve open space between piers and the existing obstacle/tunnel/scenery collision paths.
+- Keep native CPU structure shadow observational, provider precision gates, RF policy and build flags unchanged. Add deterministic source lifecycle, directional cache and pier regressions, and extend the actual Cesium browser fixtures. Live coverage and performance acceptance remain open.
+
+
+
 ## [0.21.19] - 2026-12-15
 
 ### Native header-corrected structure CPU shadow (+155)
