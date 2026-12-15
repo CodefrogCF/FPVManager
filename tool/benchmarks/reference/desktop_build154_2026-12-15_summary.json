@@ -1,0 +1,1027 @@
+{
+  "schemaVersion": 1,
+  "kind": "derived-user-device-benchmark-summary",
+  "productionApproved": false,
+  "notes": [
+    "Two consecutive recordings from the same Windows session; CPU, mesh and imagery counters carry over. Use start/end differences for cumulative work, not the sum of last values; peak and resident gauges are not additive.",
+    "Renderer quality is counted only in active unpaused snapshots, not duration-weighted continuity. Routes and full provider errors are omitted.",
+    "Zero triangle tests or fully sampled CPU comparisons: no evidence to enable CPU authority or remove GPU queries.",
+    "Worker wall time minus internal phase time includes initialization, transfer and scheduling; it is not CPU utilization."
+  ],
+  "runs": [
+    {
+      "source": "fpv-performance-1797345657956(1).json",
+      "sha256": "84246540f66a22823260e7b868e326e162cf03aec099cd9a31baf219dd4050d9",
+      "startedUtc": "2026-12-15T14:40:57.956430Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 154,
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 238,
+      "elapsedMs": 238006,
+      "activeSamples": 181,
+      "activeRendererQualityCounts": {
+        "pending": 4,
+        "error": 2,
+        "valid": 171,
+        "stale": 4
+      },
+      "activeValidFraction": 0.9447513812154696,
+      "activeInvalidResultSamples": [
+        {
+          "elapsedMs": 43043,
+          "samples": 2,
+          "validSamples": 2
+        },
+        {
+          "elapsedMs": 44042,
+          "samples": 2,
+          "validSamples": 2
+        }
+      ],
+      "activeStats": {
+        "renderFps": {
+          "count": 181,
+          "min": 19.224145527956463,
+          "median": 64.46241035035577,
+          "p95": 125.16297262059975,
+          "max": 142.84013809501522
+        },
+        "framePacingMs.p95": {
+          "count": 181,
+          "min": 10,
+          "median": 31.2,
+          "p95": 53.1,
+          "max": 164.1
+        },
+        "rf.terrainWallMs": {
+          "count": 181,
+          "min": 0.0,
+          "median": 11.05,
+          "p95": 52.059,
+          "max": 584.821
+        },
+        "rf.publicationWallMs": {
+          "count": 181,
+          "min": 0.0,
+          "median": 15.989,
+          "p95": 41.857,
+          "max": 116.173
+        },
+        "rf.poseWaitMs": {
+          "count": 181,
+          "min": 0.007,
+          "median": 131.972,
+          "p95": 436.961,
+          "max": 751.472
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 178,
+          "min": 20.199999809265137,
+          "median": 372.3500003814697,
+          "p95": 1182.7650000572205,
+          "max": 2188
+        }
+      },
+      "nativeCpu": {
+        "staged": {
+          "first": 0,
+          "last": 25,
+          "peak": 25,
+          "delta": 25
+        },
+        "started": {
+          "first": 0,
+          "last": 25,
+          "peak": 25,
+          "delta": 25
+        },
+        "built": {
+          "first": 0,
+          "last": 19,
+          "peak": 19,
+          "delta": 19
+        },
+        "published": {
+          "first": 0,
+          "last": 19,
+          "peak": 19,
+          "delta": 19
+        },
+        "failed": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cancelled": {
+          "first": 0,
+          "last": 6,
+          "peak": 6,
+          "delta": 6
+        },
+        "budgetDeferred": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "unsupported": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "peakBytes": {
+          "first": 0,
+          "last": 9585152,
+          "peak": 9585152,
+          "delta": 9585152
+        },
+        "peakPending": {
+          "first": 0,
+          "last": 2,
+          "peak": 2,
+          "delta": 2
+        },
+        "copyTotalMs": {
+          "first": 0,
+          "last": 14.19999885559082,
+          "peak": 14.19999885559082,
+          "delta": 14.19999885559082
+        },
+        "copyMaxMs": {
+          "first": 0,
+          "last": 1.6999998092651367,
+          "peak": 1.6999998092651367,
+          "delta": 1.6999998092651367
+        },
+        "workerTotalMs": {
+          "first": 0,
+          "last": 5303.900002479553,
+          "peak": 5303.900002479553,
+          "delta": 5303.900002479553
+        },
+        "workerMaxMs": {
+          "first": 0,
+          "last": 1132.5999994277954,
+          "peak": 1132.5999994277954,
+          "delta": 1132.5999994277954
+        },
+        "workerComputeSamples": {
+          "first": 0,
+          "last": 19,
+          "peak": 19,
+          "delta": 19
+        },
+        "workerComputeTotalMs": {
+          "first": 0,
+          "last": 1935.0000019073486,
+          "peak": 1935.0000019073486,
+          "delta": 1935.0000019073486
+        },
+        "workerComputeMaxMs": {
+          "first": 0,
+          "last": 164.69999980926514,
+          "peak": 164.69999980926514,
+          "delta": 164.69999980926514
+        },
+        "workerOverheadMaxMs": {
+          "first": 0,
+          "last": 974.2999992370605,
+          "peak": 974.2999992370605,
+          "delta": 974.2999992370605
+        },
+        "workerExtractMaxMs": {
+          "first": 0,
+          "last": 37.70000076293945,
+          "peak": 37.70000076293945,
+          "delta": 37.70000076293945
+        },
+        "workerBvhMaxMs": {
+          "first": 0,
+          "last": 118.39999961853027,
+          "peak": 118.39999961853027,
+          "delta": 118.39999961853027
+        },
+        "workerValidateMaxMs": {
+          "first": 0,
+          "last": 9.600000381469727,
+          "peak": 9.600000381469727,
+          "delta": 9.600000381469727
+        },
+        "budgetBytes": {
+          "first": 50331648,
+          "last": 50331648,
+          "peak": 50331648,
+          "delta": 0
+        },
+        "accountedBytes": {
+          "first": 0,
+          "last": 7081416,
+          "peak": 8996576,
+          "delta": 7081416
+        },
+        "retainedBytes": {
+          "first": 0,
+          "last": 7081416,
+          "peak": 7081416,
+          "delta": 7081416
+        },
+        "resident": {
+          "first": 0,
+          "last": 6,
+          "peak": 6,
+          "delta": 6
+        },
+        "triangles": {
+          "first": 0,
+          "last": 217648,
+          "peak": 217648,
+          "delta": 217648
+        },
+        "pending": {
+          "first": 0,
+          "last": 0,
+          "peak": 1,
+          "delta": 0
+        }
+      },
+      "slowestWorker": {
+        "wallMs": 1132.5999994277954,
+        "vertices": 75614,
+        "triangles": 61264,
+        "inputBytes": 4313656,
+        "outputBytes": 1904664,
+        "extractMs": 32,
+        "bvhMs": 117.5,
+        "validateMs": 8.800000190734863,
+        "overheadMs": 974.2999992370605
+      },
+      "shadow": {
+        "samples": {
+          "first": 0,
+          "last": 1559,
+          "peak": 1559,
+          "delta": 1559
+        },
+        "unavailable": {
+          "first": 0,
+          "last": 1318,
+          "peak": 1318,
+          "delta": 1318
+        },
+        "partial": {
+          "first": 0,
+          "last": 241,
+          "peak": 241,
+          "delta": 241
+        },
+        "budget": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "sampled": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "errors": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cpuHits": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "testedMisses": {
+          "first": 0,
+          "last": 241,
+          "peak": 241,
+          "delta": 241
+        },
+        "gpuContacts": {
+          "first": 0,
+          "last": 12,
+          "peak": 12,
+          "delta": 12
+        },
+        "bothContacts": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cpuHitWithoutGpuContact": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "gpuContactWithoutCpuHit": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "neitherContact": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "nodes": {
+          "first": 0,
+          "last": 388,
+          "peak": 388,
+          "delta": 388
+        },
+        "triangles": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "totalMs": {
+          "first": 0,
+          "last": 77.80000686645508,
+          "peak": 77.80000686645508,
+          "delta": 77.80000686645508
+        },
+        "maxMs": {
+          "first": 0,
+          "last": 0.5,
+          "peak": 0.5,
+          "delta": 0.5
+        }
+      },
+      "nativeDepth": {
+        "queries": {
+          "first": 0,
+          "last": 21063,
+          "peak": 21063,
+          "delta": 21063
+        },
+        "pickAttempts": {
+          "first": 0,
+          "last": 1653,
+          "peak": 1653,
+          "delta": 1653
+        },
+        "pickFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "pickMs": {
+          "first": 0,
+          "last": 13013.700012207031,
+          "peak": 13013.700012207031,
+          "delta": 13013.700012207031
+        },
+        "residencyInvalidations": {
+          "first": 0,
+          "last": 1205,
+          "peak": 1205,
+          "delta": 1205
+        }
+      },
+      "longTasks": {
+        "count": {
+          "first": 0,
+          "last": 92,
+          "peak": 92,
+          "delta": 92
+        },
+        "totalMs": {
+          "first": 0,
+          "last": 19028,
+          "peak": 19028,
+          "delta": 19028
+        },
+        "maxMs": {
+          "first": 0,
+          "last": 1487,
+          "peak": 1487,
+          "delta": 1487
+        }
+      },
+      "meshQualification": {
+        "corrected": {
+          "first": 0,
+          "last": 2463,
+          "peak": 2463,
+          "delta": 2463
+        },
+        "meshAttempts": {
+          "first": 0,
+          "last": 25,
+          "peak": 25,
+          "delta": 25
+        },
+        "meshTransformed": {
+          "first": 0,
+          "last": 18,
+          "peak": 18,
+          "delta": 18
+        },
+        "meshAccepted": {
+          "first": 0,
+          "last": 18,
+          "peak": 18,
+          "delta": 18
+        },
+        "meshReady": {
+          "first": 0,
+          "last": 18,
+          "peak": 18,
+          "delta": 18
+        },
+        "meshFailed": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "meshQueueRejected": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "meshMaxBoundM": {
+          "first": 0,
+          "last": 0.06575085281996507,
+          "peak": 0.06575085281996507,
+          "delta": 0.06575085281996507
+        }
+      },
+      "meshRequests": {
+        "meshRequestsAdmitted": {
+          "first": 0,
+          "last": 27,
+          "peak": 27,
+          "delta": 27
+        },
+        "meshRequestsDeferred": {
+          "first": 0,
+          "last": 524,
+          "peak": 524,
+          "delta": 524
+        },
+        "meshRequestsPeak": {
+          "first": 0,
+          "last": 4,
+          "peak": 4,
+          "delta": 4
+        },
+        "meshRequestsActive": {
+          "first": 0,
+          "last": 0,
+          "peak": 4,
+          "delta": 0
+        }
+      },
+      "imagery": {
+        "wmtsRequests": {
+          "first": 44,
+          "last": 2623,
+          "peak": 2623,
+          "delta": 2579
+        },
+        "wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "wmsRequests": {
+          "first": 1,
+          "last": 1,
+          "peak": 1,
+          "delta": 0
+        },
+        "wmsFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        }
+      }
+    },
+    {
+      "source": "fpv-performance-1797345906129(1).json",
+      "sha256": "25e3a975a63b64e7643f3ef91598128abc624371971988aad3596346347d09aa",
+      "startedUtc": "2026-12-15T14:45:06.129804Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 154,
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 112,
+      "elapsedMs": 111005,
+      "activeSamples": 81,
+      "activeRendererQualityCounts": {
+        "unknown": 1,
+        "valid": 79,
+        "error": 1
+      },
+      "activeValidFraction": 0.9753086419753086,
+      "activeInvalidResultSamples": [
+        {
+          "elapsedMs": 29023,
+          "samples": 2,
+          "validSamples": 2
+        }
+      ],
+      "activeStats": {
+        "renderFps": {
+          "count": 81,
+          "min": 35.01604902246863,
+          "median": 78.58288859073556,
+          "p95": 142.602495543672,
+          "max": 143.81591561155878
+        },
+        "framePacingMs.p95": {
+          "count": 81,
+          "min": 7.7,
+          "median": 32.4,
+          "p95": 42.5,
+          "max": 45.3
+        },
+        "rf.terrainWallMs": {
+          "count": 81,
+          "min": 0.0,
+          "median": 7.339,
+          "p95": 76.275,
+          "max": 164.154
+        },
+        "rf.publicationWallMs": {
+          "count": 81,
+          "min": 0.0,
+          "median": 8.92,
+          "p95": 44.229,
+          "max": 274.611
+        },
+        "rf.poseWaitMs": {
+          "count": 81,
+          "min": 0.006,
+          "median": 147.967,
+          "p95": 608.682,
+          "max": 720.345
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 80,
+          "min": 19.399999618530273,
+          "median": 445.84999990463257,
+          "p95": 1324.024999809265,
+          "max": 1842.6999998092651
+        }
+      },
+      "nativeCpu": {
+        "staged": {
+          "first": 25,
+          "last": 36,
+          "peak": 36,
+          "delta": 11
+        },
+        "started": {
+          "first": 25,
+          "last": 36,
+          "peak": 36,
+          "delta": 11
+        },
+        "built": {
+          "first": 19,
+          "last": 30,
+          "peak": 30,
+          "delta": 11
+        },
+        "published": {
+          "first": 19,
+          "last": 30,
+          "peak": 30,
+          "delta": 11
+        },
+        "failed": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cancelled": {
+          "first": 6,
+          "last": 6,
+          "peak": 6,
+          "delta": 0
+        },
+        "budgetDeferred": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "unsupported": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "peakBytes": {
+          "first": 9585152,
+          "last": 17985768,
+          "peak": 17985768,
+          "delta": 8400616
+        },
+        "peakPending": {
+          "first": 2,
+          "last": 2,
+          "peak": 2,
+          "delta": 0
+        },
+        "copyTotalMs": {
+          "first": 14.19999885559082,
+          "last": 25.399999618530273,
+          "peak": 25.399999618530273,
+          "delta": 11.200000762939453
+        },
+        "copyMaxMs": {
+          "first": 1.6999998092651367,
+          "last": 3.5,
+          "peak": 3.5,
+          "delta": 1.8000001907348633
+        },
+        "workerTotalMs": {
+          "first": 5303.900002479553,
+          "last": 7890.700003623962,
+          "peak": 7890.700003623962,
+          "delta": 2586.800001144409
+        },
+        "workerMaxMs": {
+          "first": 1132.5999994277954,
+          "last": 1132.5999994277954,
+          "peak": 1132.5999994277954,
+          "delta": 0.0
+        },
+        "workerComputeSamples": {
+          "first": 19,
+          "last": 30,
+          "peak": 30,
+          "delta": 11
+        },
+        "workerComputeTotalMs": {
+          "first": 1935.0000019073486,
+          "last": 3041.4000034332275,
+          "peak": 3041.4000034332275,
+          "delta": 1106.400001525879
+        },
+        "workerComputeMaxMs": {
+          "first": 164.69999980926514,
+          "last": 270.9000005722046,
+          "peak": 270.9000005722046,
+          "delta": 106.20000076293945
+        },
+        "workerOverheadMaxMs": {
+          "first": 974.2999992370605,
+          "last": 974.2999992370605,
+          "peak": 974.2999992370605,
+          "delta": 0.0
+        },
+        "workerExtractMaxMs": {
+          "first": 37.70000076293945,
+          "last": 69.80000019073486,
+          "peak": 69.80000019073486,
+          "delta": 32.09999942779541
+        },
+        "workerBvhMaxMs": {
+          "first": 118.39999961853027,
+          "last": 185.19999980926514,
+          "peak": 185.19999980926514,
+          "delta": 66.80000019073486
+        },
+        "workerValidateMaxMs": {
+          "first": 9.600000381469727,
+          "last": 15.90000057220459,
+          "peak": 15.90000057220459,
+          "delta": 6.300000190734863
+        },
+        "budgetBytes": {
+          "first": 50331648,
+          "last": 50331648,
+          "peak": 50331648,
+          "delta": 0
+        },
+        "accountedBytes": {
+          "first": 7081416,
+          "last": 4227584,
+          "peak": 17985768,
+          "delta": -2853832
+        },
+        "retainedBytes": {
+          "first": 7081416,
+          "last": 4227584,
+          "peak": 11023784,
+          "delta": -2853832
+        },
+        "resident": {
+          "first": 6,
+          "last": 5,
+          "peak": 8,
+          "delta": -1
+        },
+        "triangles": {
+          "first": 217648,
+          "last": 119972,
+          "peak": 261704,
+          "delta": -97676
+        },
+        "pending": {
+          "first": 0,
+          "last": 0,
+          "peak": 1,
+          "delta": 0
+        }
+      },
+      "slowestWorker": {
+        "wallMs": 1132.5999994277954,
+        "vertices": 75614,
+        "triangles": 61264,
+        "inputBytes": 4313656,
+        "outputBytes": 1904664,
+        "extractMs": 32,
+        "bvhMs": 117.5,
+        "validateMs": 8.800000190734863,
+        "overheadMs": 974.2999992370605
+      },
+      "shadow": {
+        "samples": {
+          "first": 0,
+          "last": 674,
+          "peak": 674,
+          "delta": 674
+        },
+        "unavailable": {
+          "first": 0,
+          "last": 672,
+          "peak": 672,
+          "delta": 672
+        },
+        "partial": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "budget": {
+          "first": 0,
+          "last": 2,
+          "peak": 2,
+          "delta": 2
+        },
+        "sampled": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "errors": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cpuHits": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "testedMisses": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "gpuContacts": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "bothContacts": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "cpuHitWithoutGpuContact": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "gpuContactWithoutCpuHit": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "neitherContact": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "nodes": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "triangles": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "totalMs": {
+          "first": 0,
+          "last": 21.900009155273438,
+          "peak": 21.900009155273438,
+          "delta": 21.900009155273438
+        },
+        "maxMs": {
+          "first": 0,
+          "last": 2.3000001907348633,
+          "peak": 2.3000001907348633,
+          "delta": 2.3000001907348633
+        }
+      },
+      "nativeDepth": {
+        "queries": {
+          "first": 0,
+          "last": 9484,
+          "peak": 9484,
+          "delta": 9484
+        },
+        "pickAttempts": {
+          "first": 0,
+          "last": 714,
+          "peak": 714,
+          "delta": 714
+        },
+        "pickFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "pickMs": {
+          "first": 0,
+          "last": 5482.499998092651,
+          "peak": 5482.499998092651,
+          "delta": 5482.499998092651
+        },
+        "residencyInvalidations": {
+          "first": 0,
+          "last": 697,
+          "peak": 697,
+          "delta": 697
+        }
+      },
+      "longTasks": {
+        "count": {
+          "first": 0,
+          "last": 48,
+          "peak": 48,
+          "delta": 48
+        },
+        "totalMs": {
+          "first": 0,
+          "last": 10101,
+          "peak": 10101,
+          "delta": 10101
+        },
+        "maxMs": {
+          "first": 0,
+          "last": 852,
+          "peak": 852,
+          "delta": 852
+        }
+      },
+      "meshQualification": {
+        "corrected": {
+          "first": 2463,
+          "last": 2463,
+          "peak": 2463,
+          "delta": 0
+        },
+        "meshAttempts": {
+          "first": 25,
+          "last": 37,
+          "peak": 37,
+          "delta": 12
+        },
+        "meshTransformed": {
+          "first": 18,
+          "last": 27,
+          "peak": 27,
+          "delta": 9
+        },
+        "meshAccepted": {
+          "first": 18,
+          "last": 27,
+          "peak": 27,
+          "delta": 9
+        },
+        "meshReady": {
+          "first": 18,
+          "last": 27,
+          "peak": 27,
+          "delta": 9
+        },
+        "meshFailed": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "meshQueueRejected": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "meshMaxBoundM": {
+          "first": 0.06575085281996507,
+          "last": 0.06631374570380227,
+          "peak": 0.06631374570380227,
+          "delta": 0.0005628928838372071
+        }
+      },
+      "meshRequests": {
+        "meshRequestsAdmitted": {
+          "first": 27,
+          "last": 44,
+          "peak": 44,
+          "delta": 17
+        },
+        "meshRequestsDeferred": {
+          "first": 524,
+          "last": 832,
+          "peak": 832,
+          "delta": 308
+        },
+        "meshRequestsPeak": {
+          "first": 4,
+          "last": 4,
+          "peak": 4,
+          "delta": 0
+        },
+        "meshRequestsActive": {
+          "first": 0,
+          "last": 2,
+          "peak": 4,
+          "delta": 2
+        }
+      },
+      "imagery": {
+        "wmtsRequests": {
+          "first": 2623,
+          "last": 3968,
+          "peak": 3968,
+          "delta": 1345
+        },
+        "wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        },
+        "wmsRequests": {
+          "first": 1,
+          "last": 1,
+          "peak": 1,
+          "delta": 0
+        },
+        "wmsFailures": {
+          "first": 0,
+          "last": 0,
+          "peak": 0,
+          "delta": 0
+        }
+      }
+    }
+  ]
+}

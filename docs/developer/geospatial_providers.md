@@ -868,3 +868,28 @@ not a replacement-aware collision oracle or proof of local/world clearance.
 The current native depth response, synthetic and custom scenery contacts,
 RF decisions, render cache and production flags are unchanged. See the
 [performance guide](performance.md) for diagnostic semantics and bounds.
+
+### Header-corrected native structure CPU capture (build 155)
+
+For the nationwide experimental structure layer only, record the final ECEF
+matrix and approximation bound of successfully rigid/affine-corrected b3dm
+headers from provider revision `20260520`. A URI associated with incompatible
+frames is not used for header CPU capture. The loader stages a copy of the
+original content bytes before native import and commits only after native
+factory success. The render path receives the original bytes and offset.
+The worker reads supported static triangle glTF, decoding only Draco POSITION
+and triangle indices where needed using the existing Cesium 1.145 resources.
+RTC, glTF node hierarchy, axis conversion and the **already corrected** matrix
+are applied exactly once, then vertices are encoded into a tile-local ENU frame
+and a validated FPC1 BVH. The combined encoding/approximation limits remain
+0.02/0.10 m; missing, unsupported or over-budget geometry remains unavailable.
+The CPU representation does not claim shader- or feature-exclusion equivalence.
+
+This extends eligible capture to the previously omitted header path; it does
+not certify all 2,463 header-corrected contents as supported or resident. The
+new local-worker tests use original compressed provider bytes with an explicitly
+synthetic constant grid to force the header branch and compare against an
+independent matrix calculation. They do not constitute an independent geographic
+reference or a live-device acceptance test. The browser regression exercises
+native import and the CPU worker separately on the same captured bytes. All
+experimental/production gates remain in place.

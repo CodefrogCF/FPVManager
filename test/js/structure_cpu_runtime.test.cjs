@@ -47,11 +47,24 @@ test('CPU worker failures, size rejection and native load expiry never publish g
 // isolated Node worker thread. Real transferable ArrayBuffers, no GPU claims.
 function nodeWorker(){
     const entry=path.resolve('web/features/scene/structure_cpu_worker.js');
-    const w=new Worker(`const {parentPort,workerData}=require('node:worker_threads'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-        const ctx=vm.createContext({ArrayBuffer,Float32Array,Float64Array,Uint32Array,Int32Array,Uint8Array,DataView,TextDecoder,TextEncoder,performance});ctx.self=ctx;
+    // Browser Worker/fetch shims use only the pinned local decoder and WASM.
+    // Execute the actual nested worker message protocol, not a decoded fixture.
+    const childBootstrap=`const {parentPort,workerData}=require('node:worker_threads'),path=require('node:path'),{pathToFileURL}=require('node:url');
+        global.self=global;global.require=require;global.__dirname=path.dirname(workerData);
+        global.postMessage=(data,transfer)=>parentPort.postMessage(data,transfer);
+        import(pathToFileURL(workerData).href).then(()=>parentPort.on('message',data=>self.onmessage({data})));`;
+    const w=new Worker(`const {Worker,parentPort,workerData}=require('node:worker_threads'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{fileURLToPath,pathToFileURL}=require('node:url');
+        const entry=workerData.entry,cesium=path.resolve(path.dirname(entry),'../../cesium');
+        class BrowserWorker{
+            constructor(url,options){const file=fileURLToPath(url);if(file!==path.join(cesium,'Workers/decodeDraco.js')||options.type!=='module')throw Error('unexpected decoder');
+                this.worker=new Worker(workerData.childBootstrap,{eval:true,workerData:file});this.worker.on('message',data=>this.onmessage?.({data}));this.worker.on('error',error=>this.onerror?.(error));this.worker.on('messageerror',error=>this.onmessageerror?.(error));}
+            postMessage(data,transfer){this.worker.postMessage(data,transfer);} terminate(){this.worker.terminate();}
+        }
+        const fetch=async url=>{const file=fileURLToPath(url);if(file!==path.join(cesium,'ThirdParty/draco_decoder.wasm'))throw Error('unexpected WASM');const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};};
+        const ctx=vm.createContext({ArrayBuffer,Float32Array,Float64Array,Uint32Array,Int32Array,Uint8Array,DataView,TextDecoder,TextEncoder,performance,URL,Worker:BrowserWorker,fetch,location:{href:pathToFileURL(entry).href}});ctx.self=ctx;
         ctx.postMessage=(data,transfer)=>parentPort.postMessage(data,transfer);
-        ctx.importScripts=(...names)=>names.forEach(name=>vm.runInContext(fs.readFileSync(path.resolve(path.dirname(workerData),name),'utf8'),ctx));
-        vm.runInContext(fs.readFileSync(workerData,'utf8'),ctx);parentPort.on('message',data=>ctx.onmessage({data}));`,{eval:true,workerData:entry});
+        ctx.importScripts=(...names)=>names.forEach(name=>vm.runInContext(fs.readFileSync(path.resolve(path.dirname(entry),name),'utf8'),ctx));
+        vm.runInContext(fs.readFileSync(entry,'utf8'),ctx);parentPort.on('message',data=>ctx.onmessage({data}));`,{eval:true,workerData:{entry,childBootstrap}});
     const a={postMessage:(data,transfer)=>w.postMessage(data,transfer),terminate:()=>w.terminate()};
     w.on('message',data=>a.onmessage?.({data}));w.on('error',error=>a.onerror?.(error));w.on('messageerror',error=>a.onmessageerror?.(error));return a;
 }
@@ -136,4 +149,64 @@ test('budget-stopped native sweep keeps confirmed partial contact but does not p
     assert.equal(partial.state,'budget');assert.equal(partial.hit,true);assert.equal(partial.triangles,1);assert.equal(partial.tested,0);assert.equal(partial.completeCoverage,false);
     assert.equal(complete.state,'sampled');assert.equal(complete.hit,true);assert.ok(complete.fraction<partial.fraction);
     assert.throws(()=>S.sweep(mesh,[.2,.2,2],[.2,.2,-1],.1,'double',null,{now:()=>0,deadline:2,nodes:1,triangles:1}),/requires work diagnostics/);
+});
+
+// A real provider mesh with an explicitly synthetic constant grid exercises
+// the other transform path; this is not independent geographic qualification.
+test('header-only native geometry uses the corrected matrix and real Draco positions, without rewarping bytes', {timeout:30000}, async()=>{
+    const entry=manifest.files.find(x=>x.file==='5-15-5.b3dm'),doc=fixtureDocument(entry),uri=new URL(entry.uri,entry.manifest).href;
+    const raw=fs.readFileSync(path.join('test/fixtures/vertical_reference/meshes',entry.file)),buffer=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+    const exp=V.createStructuresExperiment(C,{reference:'ln02',covers:()=>true,offset:()=>50,meshSlopeBound:.0001},{nationwide:true,meshCorrection:true});
+    const fixed=exp.rewrite(doc,M.IDENTITY,entry.manifest),tile={computedTransform:M.unpack(fixed.root.transform),contentReady:true};
+    assert.equal(exp.stats.corrected,1);assert.equal(exp.stats.affineCorrected,1);assert.equal(exp.stats.meshCandidates,0);
+    const result=exp.prepareHeaderCpu(tile,{url:uri},buffer,0,{upAxis:'Y'});assert.ok(result?.cpuSource.headerCorrected);assert.equal(result.buffer,buffer);assert.ok(result.cpuSource.maxBoundM<.1);
+    assert.equal(exp.prepareHeaderCpu({...tile,computedTransform:M.unpack(doc.root.transform)},{url:uri},buffer,0,{upAxis:'Y'}),null);
+    assert.equal(exp.prepareHeaderCpu(tile,{url:'https://example.com/fixture.b3dm'},buffer,0,{upAxis:'Y'}),null);
+    const {extractHeader}=require('../../web/features/scene/structure_cpu_extract.js'),decoder=require('../../tool/data/structure_draco_node.cjs').createDecoder();
+    try{
+        assert.equal(await decoder.ready,true);let first,decoded=0;
+        const geometry=await extractHeader(buffer,result.cpuSource,async p=>{const out=await decoder.decode(p);if(!first)first=out.attributeData.POSITION.array.slice(0,3);decoded++;return out;});
+        assert.equal(decoded,2);assert.equal(geometry.positions.length/3,21720);assert.equal(geometry.indices.length/3,11068);
+        assert.ok(geometry.maxCollisionEncodingM+result.cpuSource.maxBoundM<=.1);
+        const glb=28+[12,16,20,24].reduce((sum,i)=>sum+raw.readUInt32LE(i),0),gltf=JSON.parse(raw.toString('utf8',glb+20,glb+20+raw.readUInt32LE(glb+12))),ft=JSON.parse(raw.toString('utf8',28,28+raw.readUInt32LE(12))),node=gltf.nodes[0];
+        const nodeMatrix=M.fromTranslationQuaternionRotationScale(new C.Cartesian3(...node.translation),new C.Quaternion(...node.rotation),new C.Cartesian3(1,1,1));
+        let point=M.multiplyByPoint(nodeMatrix,new C.Cartesian3(...first),new C.Cartesian3());
+        point=M.multiplyByPoint(C.Axis.Y_UP_TO_Z_UP,point,point);C.Cartesian3.add(point,new C.Cartesian3(...ft.RTC_CENTER),point);M.multiplyByPoint(tile.computedTransform,point,point);
+        const actual=M.multiplyByPoint(M.unpack(result.cpuSource.enuToEcef),new C.Cartesian3(...geometry.positions.slice(0,3)),new C.Cartesian3());
+        assert.ok(C.Cartesian3.distance(actual,point)<=geometry.maxCollisionEncodingM+1e-6);
+        const mesh=S.parse(build(geometry).buffer),world=actual;
+        // Actual classic CPU worker and nested pinned Draco worker, with
+        // transferable buffers; compare the output to the independent call.
+        const pilot=Registry.create({workerFactory:nodeWorker});
+        try{
+            const staged=pilot.stage(tile,uri,result);assert.ok(staged);pilot.commit(staged);pilot.residency(tile,true);
+            await wait(()=>pilot.status().headerPublished===1||pilot.status().headerFailed>0);
+            assert.equal(pilot.status().headerFailed,0,pilot.status().lastError);const resident=pilot.get(tile);assert.ok(resident?.headerCorrected);
+            assert.deepEqual(resident.mesh.vertices,mesh.vertices);assert.deepEqual(resident.mesh.indices,mesh.indices);assert.equal(pilot.status().headerDecodeSamples,1);assert.ok(pilot.status().headerDecodeTotalMs>0);
+            pilot.residency(tile,false);assert.equal(pilot.status().accountedBytes,0);
+        }finally{pilot.dispose();}
+        const sweep=Registry.shadowSweep([{contentReady:true,boundingSphere:{center:world,radius:100}}],()=>({mesh,enuToEcef:result.cpuSource.enuToEcef,headerCorrected:true}),world,world,.05,{now:()=>0,maxNodes:1e6,maxTriangles:1e6});
+        assert.equal(sweep.state,'sampled');assert.equal(sweep.hit,true);assert.equal(sweep.headerHit,true);assert.equal(sweep.headerTested,1);assert.ok(sweep.headerTriangles>0);
+        await assert.rejects(extractHeader(buffer,result.cpuSource,async p=>{const out=await decoder.decode(p);out.attributeData.POSITION.array=new Float32Array(3);return out;}),/Draco result/);
+        const ambiguous=structuredClone(doc);ambiguous.root.transform[12]+=1;
+        exp.rewrite(ambiguous,M.IDENTITY,entry.manifest);
+        assert.equal(exp.prepareHeaderCpu(tile,{url:uri},buffer,0,{upAxis:'Y'}),null);
+    }finally{decoder.destroy();}
+});
+
+test('optional header capture reserves a vertex slot, preserves native bytes and cancels on native failure',async()=>{
+    const w=controlled(),pilot=Registry.create({workerFactory:w.factory}),native={_modelUpAxis:C.Axis.Y,_modelForwardAxis:C.Axis.X,show:true,tileLoad:new C.Event(),tileUnload:new C.Event(),tileFailed:new C.Event(),destroy(){}};
+    const input=new ArrayBuffer(48),resource=new C.Resource('https://test/header.b3dm');let shouldFail=false;
+    const factory={externalTileset(){},async b3dm(_ts,_tile,_resource,bytes,offset){assert.equal(bytes,input);assert.equal(offset,16);if(shouldFail)throw Error('native failed');return {ready:true};}};
+    const runtime={...C,Cesium3DTileContentFactory:factory,Cesium3DTileset:{async fromUrl(){return native;}}},loader=Loader.create(runtime),a=tile(),b=tile();
+    try{
+        const ts=await loader.load(resource.url,{},null,null,{prepareHeaderCpu:(_tile,_r,buffer,offset)=>({buffer,offset,cpuSource:{...source,headerCorrected:true,vertices:undefined,triangles:undefined}}),cpuPilot:pilot});
+        assert.deepEqual(await factory.b3dm(ts,a,resource,input,16),{ready:true});assert.equal(w.workers[0].data.buffer.byteLength,32);
+        assert.equal(pilot.status().headerStaged,1);assert.equal(pilot.stage(b,'b',{buffer:input,cpuSource:{...source,headerCorrected:true}}),null);assert.equal(pilot.status().headerDeferred,1);
+        assert.ok(pilot.stage(b,'vertex',result())); // vertex admission still available
+        native.tileLoad.raiseEvent(a);w.workers[0].finish();assert.equal(pilot.status().headerPublished,1);assert.equal(pilot.status().headerResident,1);assert.equal(loader.nativeCpuForTile(ts,a).headerCorrected,true);
+        native.tileUnload.raiseEvent(a);assert.equal(pilot.status().headerResident,0);
+        shouldFail=true;await assert.rejects(factory.b3dm(ts,a,resource,input,16),/native failed/);assert.equal(pilot.status().headerCancelled,1);assert.equal(pilot.status().headerFailed,0);
+        ts.destroy();assert.equal(pilot.status().accountedBytes,0);
+    }finally{loader.dispose();pilot.dispose();}
 });

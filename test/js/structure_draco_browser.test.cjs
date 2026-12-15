@@ -23,6 +23,6 @@ test('real Cesium browser worker decodes, imports and ray-picks all three native
     });
     try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
         const result=await runPage('http://127.0.0.1:'+server.address().port+'/test/web/structure_draco_smoke.html',{timeoutMs:120000});
-        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.metrics.length,3);assert.ok(result.checks.length>=99);assert.equal(result.checks.filter(x=>x.endsWith("validated resident CPU geometry")).length,3);assert.equal(result.checks.filter(x=>x.endsWith("native CPU resources released")).length,3);assert.equal(result.checks.filter(x=>x.endsWith("native CPU shadow contact")).length,3);console.log(JSON.stringify(result.metrics));
+        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.metrics.length,3);assert.ok(result.checks.length>=99);assert.equal(result.checks.filter(x=>x.endsWith("validated resident CPU geometry")).length,3);assert.equal(result.checks.filter(x=>x.endsWith("native CPU resources released")).length,3);assert.equal(result.checks.filter(x=>x.endsWith("native CPU shadow contact")).length,3);assert.equal(result.headerMetrics.length,1);assert.ok(result.checks.includes('header CPU shadow contact'));console.log(JSON.stringify({vertex:result.metrics,header:result.headerMetrics}));
     }finally{server.closeAllConnections();if(server.listening)await new Promise(r=>server.close(r));}
 });

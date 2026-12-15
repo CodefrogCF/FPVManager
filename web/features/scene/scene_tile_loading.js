@@ -273,7 +273,25 @@
             for(const [kind,original] of binaryFactories){
                 meshWrappers.set(kind,function(tileset,tile,resource,buffer,offset=0,...rest){
                     const owner=owners.get(tileset);
-                    if(tile?._header?.extras?.fpvStructureMeshCorrection!==true)return original.apply(this,arguments);
+                    if(tile?._header?.extras?.fpvStructureMeshCorrection!==true){
+                        // Header CPU capture is opportunistic. Never await decoding,
+                        // reject native content, or modify its render bytes.
+                        let cpu=null;
+                        if(kind==='b3dm'&&owner?.cpuPilot&&owner.prepareHeaderCpu&&!owner.abort.signal.aborted){
+                            try{
+                                const upAxis=tileset._modelUpAxis===C.Axis?.Y?'Y':tileset._modelUpAxis===C.Axis?.Z?'Z':null;
+                                if(upAxis&&tileset._modelForwardAxis===C.Axis?.X){
+                                    const result=owner.prepareHeaderCpu(tile,resource,buffer,offset,{upAxis});
+                                    if(result)cpu=owner.cpuPilot.stage(tile,resource.url,result);
+                                }
+                            }catch(_){/* Optional capture cannot affect rendering. */}
+                        }
+                        if(!cpu)return original.apply(this,arguments);
+                        const accept=content=>{owner.cpuPilot.commit(cpu);return content;};
+                        const reject=error=>{owner.cpuPilot.cancel(cpu);throw error;};
+                        try{const content=original.apply(this,arguments);return content?.then?content.then(accept,reject):accept(content);}
+                        catch(error){return reject(error);}
+                    }
                     if(!owner)throw Error('Missing owner for corrected structures content');
                     if(!owner.prepareMesh||kind!=='b3dm'){const error=Error('Unqualified structure mesh content format');owner.finishMesh?.(resource,null,error);throw error;}
                     const signal=owner.abort.signal,upAxis=tileset._modelUpAxis===C.Axis?.Y?'Y':tileset._modelUpAxis===C.Axis?.Z?'Z':null;
@@ -308,9 +326,9 @@
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,finishMesh=null,cpuPilot=null}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,finishMesh,cpuPilot,cpuRemovers:[]};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[]};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);

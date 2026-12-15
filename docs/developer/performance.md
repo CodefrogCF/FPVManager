@@ -1107,3 +1107,51 @@ the same feature or surface. A budget-stopped positive fraction is a confirmed p
 the earliest hit. The GPU path is an approximate cached top surface
 and may report another layer. No feature mapping, clipping/exclusion equivalence,
 complete local coverage, RF change or performance approval is asserted.
+
+### Build 154 desktop evidence and header CPU shadow (build 155)
+
+The two consecutive Windows / RTX 2070 Balanced, 120 Hz recordings are
+summarized in `tool/benchmarks/reference/desktop_build154_2026-12-15_summary.json`
+with their source SHA-256 values. The second recording carries cumulative native
+CPU and streaming counters from the first; compare deltas, not the sum of final
+counters. Of 262 active, unpaused renderer snapshots, 250 were valid RF
+observations (95.42%, not a duration-weighted link reliability measure).
+Median active FPS was 64.46 and 78.58 on the two different flights.
+
+The shadow produced 2,233 observations (1,990 unavailable, 241 partial,
+2 budget-limited), 12 existing depth contacts, **zero CPU triangle tests** and
+zero fully sampled comparisons. The 241 tested misses are BVH broad-phase
+misses, not a demonstration of triangle-level agreement. Peak managed CPU
+payload was 17.15 MiB of 48 MiB. The slowest successful worker took 1,132.6 ms,
+of which 158.3 ms was timed inside the extraction/build/validation phases and
+974.3 ms remained unallocated. This is wall time, not measured exclusive CPU
+execution or proof that startup alone caused the delay.
+
+Build 155 opportunistically stages header-corrected b3dm content from the pinned
+Swiss structures revision. A separate local nested Draco worker is initialized
+only for compressed header content. CPU geometry is extracted from the original
+bytes and final native matrix, not a second vertical transformation. It does
+not wait in the native render path, except for the bounded source byte copy and
+synchronous admission checks already used by the CPU registry.
+
+The existing 48/24 MiB desktop/mobile managed-payload budget, single active
+CPU job and four/two total pending-job cap remain. Header admission is limited
+to one pending header job, leaves a pending slot for vertex work and requires
+that the resulting total accounted payload fits half the configured budget.
+Vertex jobs take priority in the waiting queue (an active header job is not
+preempted). Before parsing counts, a header job reserves the maximum FPC payload
+for 200,000 vertices and 200,000 triangles, plus its source bytes. This is not
+an upper bound on the decoder or worker heap. Deferred content may remain
+unavailable until it is imported again.
+
+New recording fields under `layerStats.structures.nativeCpu`:
+`headerStaged`, `headerStarted`, `headerBuilt`, `headerPublished`,
+`headerFailed`, `headerCancelled`, `headerDeferred`, `headerResident`,
+`headerWorkerTotalMs`, `headerDecodeSamples`, `headerDecodeTotalMs` and
+`headerDecodeMaxMs`. Header decode time is a subset of extraction wall time,
+including local decoder initialization and nested worker scheduling. Under
+`infrastructure.modelCollision.nativeCpuShadow`, `headerTested` counts fully
+traversed header tile candidates (not samples), `headerTriangles` counts
+triangle tests and `headerCpuHits` counts observations with a positive header
+contact, even when other candidates remain incomplete. No collision decision,
+RF policy or GPU query is changed. Device acceptance remains required.

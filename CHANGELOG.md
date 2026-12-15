@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.19] - 2026-12-15
+
+### Native header-corrected structure CPU shadow (+155)
+
+- Preserve source-hashed build 154 Windows evidence: 2,233 shadow observations but no triangle tests, fully sampled comparisons or CPU hits; 12 native depth contacts. Keep collision and RF decisions unchanged until actual geometry coverage is demonstrated.
+- Capture eligible pinned `20260520` Swiss structure b3dm content already corrected by a rigid or affine header matrix. Preserve original render bytes and the exact corrected native transform; optionally decode only Draco positions and triangle indices using the bundled Cesium decoder in the CPU worker. Build and validate the same tile-local ENU FPC1 mesh, reject unsupported static layouts or exceeded precision/work limits, and publish only on matching native residency.
+- Keep the existing CPU budget and one active job. At most one pending header job, with a pending slot and half of accounted payload budget reserved against header admission; prioritize vertex-corrected jobs in the queue. No additional provider downloads, no mandatory CPU decode for rendering, no new CDN or production approval. Raw header geometry remains an observational subset, including when LOD or other layers differ.
+- Export header-specific residency, failure, deferral, decode wall time and shadow triangle/contact counters. Extend real local Draco worker and native browser regression fixtures (synthetic constant grid to exercise the header path, not geographic qualification). The 2 cm encoding and 10 cm combined approximation gates remain in force.
+
+
 ## [0.21.18] - 2026-12-11
 
 ### Native structure CPU shadow contact comparison (+154)

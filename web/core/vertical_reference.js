@@ -632,7 +632,7 @@
         const officialRoot=structures?'https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/':vegetation?'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/':'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/';
         const directPattern=vegetation||structures?/\.(?:i3dm|b3dm|cmpt|glb)(?:[?#]|$)/i:/\.(?:b3dm|glb)(?:[?#]|$)/i;
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
-        const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map();let coverageUnknown=false;
+        const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map(),headerCpuJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
         if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
@@ -643,7 +643,7 @@
         const valid=r=>Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3]&&r[4]<=r[5]&&r[0]>=-Math.PI&&r[2]<=Math.PI&&r[1]>=-Math.PI/2&&r[3]<=Math.PI/2;
         function envelope(r){return [r[0]-1e-6,r[1]-1e-6,r[2]+1e-6,r[3]+1e-6,r[4]-1,r[5]+61];}
         function union(a,b){if(a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3]&&a[4]<=b[4]&&a[5]>=b[5])return a;return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3]),Math.min(a[4],b[4]),Math.max(a[5],b[5])];}
-        function correction(r,reject,onAffine){
+        function correction(r,reject,onAffine,onRigid=()=>{}){
             if(!valid(r))return reject('invalid-region');
             const b=r.slice(0,4).map(x=>x*deg),[w,s,e,n]=b;
             if(w<bounds[0]||s<bounds[1]||e>bounds[2]||n>bounds[3])return reject('outside-scope');
@@ -657,10 +657,11 @@
             const xs=[w,e],ys=[s,n];
             for(let i=Math.ceil((w-5.85)*120);5.85+i/120<e;i++)xs.push(5.85+i/120);
             for(let i=Math.ceil((s-45.75)*120);45.75+i/120<n;i++)ys.push(45.75+i/120);
-            let rigid=true;
-            for(const x of xs)for(const y of ys){const value=grid.offset(x,y);if(!Number.isFinite(value))return reject('grid-nodata');if(Math.abs(value-offset)>.07)rigid=false;}
+            let rigid=true,variation=0;
+            for(const x of xs)for(const y of ys){const value=grid.offset(x,y);if(!Number.isFinite(value))return reject('grid-nodata');variation=Math.max(variation,Math.abs(value-offset));if(variation>.07)rigid=false;}
             // Bound grid variation and local-up approximation before use.
             if(diameter<=1800&&rigid&&Math.abs(offset)*diameter/6370000<=.03){
+                onRigid(variation+Math.abs(offset)*diameter/6370000);
                 const a=C.Cartesian3.fromDegrees(lon,lat,0),z=C.Cartesian3.fromDegrees(lon,lat,offset);
                 return M.fromTranslation(C.Cartesian3.subtract(z,a,new C.Cartesian3()));
             }
@@ -745,7 +746,7 @@
             if(seen.has(json))return seen.get(json);
             const start=typeof performance!=='undefined'?performance.now():Date.now();
             let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,quarantined=0,oversizeAttempted=0,context={path:'root'};
-            const reasons={},samples=[],rejectedRegions=[],newMeshJobs=new Map();
+            const reasons={},samples=[],rejectedRegions=[],newMeshJobs=new Map(),newHeaderCpuJobs=new Map();
             const version=/\/v1\/(\d{8})\//.exec(sourceUrl)?.[1]??json?.asset?.tilesetVersion??'unversioned';
             const shortUrl=String(sourceUrl).split(/[?#]/)[0].slice(0,300);
             const fail=reason=>{throw Error(reason);};
@@ -782,8 +783,8 @@
                 if(structures&&nationwide&&content&&!direct&&!childJson)fail('Unsupported structures content');
                 const contentRegion=content?.boundingVolume?.region??region;
                 if(content?.metadata||content?.boundingVolume&&(content.boundingVolume.extensions||!valid(content.boundingVolume.region)))throw Error('Unsupported content bounds');
-                let rejection=null;
-                const delta=direct?correction(contentRegion,reason=>{rejection=reason;return intersects(contentRegion)?sample(reason,contentRegion,uri,raw):null;},bound=>{affineCount++;maxBound=Math.max(maxBound,bound);}):null;
+                let rejection=null,headerBound=null;
+                const delta=direct?correction(contentRegion,reason=>{rejection=reason;return intersects(contentRegion)?sample(reason,contentRegion,uri,raw):null;},bound=>{affineCount++;maxBound=Math.max(maxBound,bound);headerBound=bound;},bound=>{headerBound=bound;}):null;
                 if(structures&&direct&&intersects(contentRegion)){
                     const r=contentRegion,mid=(r[1]+r[3])/2;
                     if(Math.hypot((r[2]-r[0])*6378137*Math.cos(mid),(r[3]-r[1])*6378137)>1800)oversizeAttempted++;
@@ -791,6 +792,14 @@
                 if(delta)count++;else if(direct&&intersects(contentRegion))skipped++;
                 if(childJson&&intersects(region))external++;
                 const fixed=delta?M.multiply(delta,raw,new M()):raw;
+                // Optional CPU capture of the exact native header-transformed
+                // render content. No change to the original bytes or correction.
+                if(meshEnabled&&delta&&version==='20260520'&&/\.b3dm(?:[?#]|$)/i.test(uri)&&meshKey(uri,sourceUrl).startsWith(officialRoot+'20260520/')&&Number.isFinite(headerBound)&&headerBound<=.1&&newHeaderCpuJobs.size+headerCpuJobs.size<8192){
+                    const key=meshKey(uri,sourceUrl),job={region:contentRegion.slice(0,6),sourceToEcef:M.pack(fixed,[]),maxBoundM:headerBound};
+                    // Ambiguous content instances must not borrow a different frame.
+                    const previous=newHeaderCpuJobs.has(key)?newHeaderCpuJobs.get(key):headerCpuJobs.get(key);
+                    newHeaderCpuJobs.set(key,previous===null||previous&&(!M.equals(M.unpack(previous.sourceToEcef),fixed)||previous.maxBoundM!==headerBound||previous.region.some((x,i)=>x!==job.region[i]))?null:job);
+                }
                 const needsMatrix=!!delta||!M.equals(rawParent,fixedParent);
                 const out={...node};
                 if(needsMatrix)out.transform=M.pack(M.multiply(M.inverse(fixedParent,new M()),fixed,new M()),[]);
@@ -834,6 +843,7 @@
             if(quarantineRegions.length+meshJobs.size+quarantined>8192||rejectedRegions.length+newMeshJobs.size!==quarantined)coverageUnknown=true;
             else quarantineRegions.push(...rejectedRegions);
             for(const [key,job] of newMeshJobs)meshJobs.set(key,job);
+            for(const [key,job] of newHeaderCpuJobs)headerCpuJobs.set(key,job);
             if(meshEnabled)stats.meshCandidates+=newMeshJobs.size;
             stats.quarantined+=quarantined;stats.oversizeAttempted+=oversizeAttempted;
             stats.corrected+=count;stats.affineCorrected+=affineCount;stats.cartesianContainers+=boxCount;stats.maxAffineBoundM=Math.max(stats.maxAffineBoundM,maxBound);stats.skipped+=skipped;stats.external+=external;stats.manifests++;
@@ -897,6 +907,14 @@
             while(meshCache.size>=8||stats.meshCacheBytes+result.buffer.byteLength>cacheLimit){const first=meshCache.keys().next().value;stats.meshCacheBytes-=meshCache.get(first).buffer.byteLength;meshCache.delete(first);}
             meshCache.set(key,{...result,buffer:result.buffer.slice(0)});stats.meshCacheBytes+=result.buffer.byteLength;stats.meshCacheEntries=meshCache.size;
         }
+        function prepareHeaderCpu(tile,resource,buffer,offset,{upAxis}={}){
+            if(!meshEnabled||!resource?.url||!officialUrl(resource.url)||!['Y','Z'].includes(upAxis))return null;
+            const job=headerCpuJobs.get(meshKey(resource.url));
+            if(!job||!tile?.computedTransform||job.sourceToEcef.some((x,i)=>!Number.isFinite(tile.computedTransform[i])||Math.abs(x-tile.computedTransform[i])>1e-6))return null;
+            const r=job.region,anchor=[(r[0]+r[2])/2,(r[1]+r[3])/2,(r[4]+r[5])/2];
+            const enu=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromRadians(...anchor));
+            return {buffer,offset,cpuSource:{headerCorrected:true,sourceToEcef:job.sourceToEcef.slice(),upAxis,enuToEcef:M.pack(enu,[]),ecefToEnu:M.pack(M.inverseTransformation(enu,new M()),[]),maxEncodingM:0,maxBoundM:job.maxBoundM}};
+        }
         function prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis,captureCpuSource=false}={}){
             if(tile?._header?.extras?.fpvStructureMeshCorrection!==true)return null;
             const key=meshKey(resource.url),job=meshJobs.get(key);
@@ -952,7 +970,7 @@
             residentTiles.set(tile,job);job.resident++;stats.meshResident++;if(!job.ready){job.ready=true;stats.meshReady++;}
         }
         function meshContentFailed(event){if(meshEnabled&&event?.url)finishMesh({url:event.url},null,stageError('cesium-content',event.message??'tile loading failed'));}
-        return {stats,rewrite,rootResource,coverageAt,meshInventory,prepareMesh,finishMesh,meshResidency,meshContentFailed};
+        return {stats,rewrite,rootResource,coverageAt,meshInventory,prepareMesh,prepareHeaderCpu,finishMesh,meshResidency,meshContentFailed};
     }
     const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);

@@ -428,7 +428,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,finishMesh:experiment?.finishMesh,cpuPilot:key==='structures'&&experiment&&nationwideDatumExperiment?globalThis.FPVStructureCpuRegistry?.create({mobile})??null:null}),
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:key==='structures'&&experiment&&nationwideDatumExperiment?globalThis.FPVStructureCpuRegistry?.create({mobile})??null:null}),
                 replaceTrees&&forestComposition?.load(),
             ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}
@@ -5160,7 +5160,7 @@
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
-        const shadowMetrics=()=>({samples:0,unavailable:0,partial:0,budget:0,sampled:0,errors:0,cpuHits:0,testedMisses:0,gpuContacts:0,bothContacts:0,cpuHitWithoutGpuContact:0,gpuContactWithoutCpuHit:0,neitherContact:0,nodes:0,triangles:0,totalMs:0,maxMs:0,last:null,completeCoverage:false,intervalMs:shadowIntervalMs});
+        const shadowMetrics=()=>({samples:0,unavailable:0,partial:0,budget:0,sampled:0,errors:0,cpuHits:0,testedMisses:0,gpuContacts:0,bothContacts:0,cpuHitWithoutGpuContact:0,gpuContactWithoutCpuHit:0,neitherContact:0,nodes:0,triangles:0,headerTested:0,headerTriangles:0,headerCpuHits:0,totalMs:0,maxMs:0,last:null,completeCoverage:false,intervalMs:shadowIntervalMs});
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
         function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
@@ -5294,6 +5294,7 @@
                 const r=nativeShadow(from,to,radius);if(!r)return contact;attempted=true;
                 if(!['sampled','partial','budget','unavailable'].includes(r.state)||![r.nodes,r.triangles].every(x=>Number.isFinite(x)&&x>=0))throw Error('Invalid native CPU shadow observation');
                 m.samples++;m[r.state]++;m.nodes+=r.nodes;m.triangles+=r.triangles;
+                m.headerTested+=r.headerTested??0;m.headerTriangles+=r.headerTriangles??0;if(r.headerHit===true)m.headerCpuHits++;
                 const gpuContact=contact==='model';if(gpuContact)m.gpuContacts++;
                 if(r.hit===true)m.cpuHits++;else if(r.hit===false)m.testedMisses++;
                 // Even a fully tested local selection is not global coverage.

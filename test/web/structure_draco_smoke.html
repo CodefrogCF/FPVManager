@@ -10,9 +10,9 @@
 <style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
 <script>
 (async()=>{
-const C=Cesium,V=FPVVerticalReference,P=C.Cartesian3,M=C.Matrix4,checks=[],metrics=[];
+const C=Cesium,V=FPVVerticalReference,P=C.Cartesian3,M=C.Matrix4,checks=[],metrics=[],headerMetrics=[];
 const check=(v,label)=>{if(!v)throw Error(label);checks.push(label);};
-const finish=(status,error)=>{document.body.dataset.status=status;document.getElementById('result').textContent=JSON.stringify({status,checks,metrics,error});};
+const finish=(status,error)=>{document.body.dataset.status=status;document.getElementById('result').textContent=JSON.stringify({status,checks,metrics,headerMetrics,error});};
 let viewer,loader;
 const originalXhr=C.Resource._Implementations.loadWithXhr,requests=[];
 // Redirect only the pinned fixture HTTP requests. Cesium still sees their
@@ -82,6 +82,29 @@ try{
   metrics.push({file:entry.file,vertices:result.vertices,triangles:result.triangles,maxBoundM:result.maxBoundM,wallMs:performance.now()-start,cpuBytes:cpu.mesh.byteLength,cpuEncodingM:cpu.maxCollisionEncodingM});
   viewer.scene.primitives.remove(tileset);
   check(pilot.status().disposed&&pilot.status().accountedBytes===0,entry.file+' native CPU resources released');
+ }
+ // A synthetic constant LN02 grid deliberately routes a captured Draco
+ // fixture through the affine/header branch. Native renderer still receives
+ // the original compressed source; the CPU worker decodes independently.
+ {
+  const entry=manifest.files.find(x=>x.file==='5-15-5.b3dm');
+  document.body.dataset.progress=entry.file+': header CPU decoder';
+  const exp=V.createStructuresExperiment(C,{reference:'ln02',covers:()=>true,offset:()=>50,meshSlopeBound:.0001},{nationwide:true,meshCorrection:true});
+  const pilot=FPVStructureCpuRegistry.create(),tileset=await loader.load(exp.rootResource(providerBase+'fixture-'+entry.file+'.json'),{maximumScreenSpaceError:4,dynamicScreenSpaceError:false,cullRequestsWhileMoving:false,foveatedScreenSpaceError:false},null,exp.rewrite,{prepareMesh:exp.prepareMesh,prepareHeaderCpu:exp.prepareHeaderCpu,finishMesh:exp.finishMesh,cpuPilot:pilot});
+  check(exp.stats.corrected===1&&exp.stats.meshCandidates===0&&exp.stats.affineCorrected===1,'header fixture follows affine path');
+  let loaded,failed;renderError=null;
+  tileset.tileLoad.addEventListener(tile=>{loaded=tile;});tileset.tileFailed.addEventListener(e=>{failed=e.message;});
+  viewer.scene.primitives.add(tileset);viewer.camera.viewBoundingSphere(tileset.boundingSphere,new C.HeadingPitchRange(0,-.8,Math.max(1500,tileset.boundingSphere.radius*2.5)));viewer.camera.lookAtTransform(M.IDENTITY);
+  await wait(()=>!!loaded||!!failed||!!renderError,'header native render ready',()=>({failed,renderError,stats:exp.stats}));
+  check(loaded?.contentReady&&!failed&&!renderError,'header native render uses original Draco content');
+  await wait(()=>pilot.status().headerResident===1||pilot.status().headerFailed>0,'header CPU decoder ready',()=>pilot.status());
+  const cpu=loader.nativeCpuForTile(tileset,loaded);
+  check(cpu?.headerCorrected===true&&cpu.mesh.vertices.length/3===21720&&cpu.mesh.triangleCount===11068&&pilot.status().headerPublished===1,'header resident CPU geometry');
+  const m=M.unpack(cpu.enuToEcef),p=M.multiplyByPoint(m,new P(...cpu.mesh.vertices.slice(0,3)),new P());
+  const sweep=FPVStructureCpuRegistry.shadowSweep([loaded],tile=>loader.nativeCpuForTile(tileset,tile),p,p,.05,{now:()=>0,maxNodes:1e6,maxTriangles:1e6});
+  check(sweep.state==='sampled'&&sweep.headerHit&&sweep.headerTested===1&&sweep.headerTriangles>0,'header CPU shadow contact');
+  headerMetrics.push({file:entry.file,vertices:cpu.mesh.vertices.length/3,triangles:cpu.mesh.triangleCount,encodingM:cpu.maxCollisionEncodingM,workerMs:pilot.status().workerTotalMs});
+  viewer.scene.primitives.remove(tileset);check(pilot.status().disposed&&pilot.status().accountedBytes===0,'header CPU resources released');
  }
  finish('pass');
 }catch(error){finish('fail',String(error?.stack??error));}finally{viewer?.destroy();loader?.dispose();C.Resource._Implementations.loadWithXhr=originalXhr;}
