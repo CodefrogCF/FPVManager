@@ -391,3 +391,14 @@ test('native CPU triangle contact remains solid through real Advanced 60/120/240
         }finally{sim.stop();p.dispose();}
     }
 });
+
+test('qualified structure CPU positives use a separate hard-stop path and report local exclusions without GPU support',()=>{
+    const C=require('../../web/cesium/index.cjs');let allowed=true,r={state:'partial',hit:true,nodes:3,triangles:2,durationMs:.1};
+    const p=FPVSceneModelCollision.create(C,{scene:{mode:C.SceneMode.SCENE3D,globe:{}}},{hasVisibleModels:()=>true,nativeStructureSweep:()=>r,nativeStructureAllowed:()=>allowed,nativeBuildingSweep:()=>({state:'unavailable',reason:'portal',hit:null,nodes:0,triangles:0})});
+    const a={longitude:8.2,latitude:46.8,height:130},b={...a,height:126};
+    try{p.setEnabled(true);p.setDiagnosticsEnabled(true);assert.equal(p.collision(a,b),'structure');
+        let d=p.diagnostics();assert.equal(d.structureCpuHits,1);assert.equal(d.structureCpuTriangles,2);assert.equal(d.buildingCpuUnavailablePortal,1);assert.equal(d.rayAttempts,0);
+        r={state:'unavailable',reason:'mesh',hit:null,nodes:0,triangles:0};assert.equal(p.collision(a,b),false);assert.equal(p.diagnostics().structureCpuUnavailableMesh,1);
+        allowed=false;p.beginPhysicsFrame();assert.equal(p.collision(a,b),false);p.endPhysicsFrame();assert.equal(p.diagnostics().structureCpuSkipped,1);
+    }finally{p.dispose();}
+});

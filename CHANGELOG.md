@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.21.24] - 2026-12-16
+
+### Deterministic native collision integration regression (+160)
+
+- Use a deterministic clock in the native portal/building/structure collision integration fixture instead of retrying against the real 1 ms deadline. Preserve the actual BVH traversal, production time and work caps, positive-only contact policy and all existing geometry assertions.
+- Explicitly simulate deadline exhaustion for both native layers, require an unknown contact result rather than a clear-space claim, and verify recovery on the next query. No production collision logic, runtime budgets or build flags changed.
+
+
+## [0.21.23] - 2026-12-15
+
+### Local native collision authority and structure contacts (+159)
+
+- Preserve build 158 source-hashed live evidence: 168 building meshes published but all 9,156 building CPU queries unavailable, zero triangle tests and six tunnel apertures in all 76 active samples. The previous global portal gate explains the bypass; per-contact bridge classification was not recorded.
+- Scope the portal exclusion to the aircraft's full swept sphere against conservative oriented, grade-aware aperture bounds. Preserve the fallback inside possible clipping volumes and for malformed apertures, stale or foreign shaders, style, clipping, replacement and regional terrain gates. Distant portals no longer disable every native CPU query.
+- Enable positive-only, bounded native structure swept-triangle contacts from the already validated, identity-matched resident CPU meshes under the existing national experiment. Apply the same geometry path to road and railway decks without artificial solid envelopes. Preserve GPU fallback on missing/incomplete geometry, pier/obstacle/tunnel paths, RF and provider production gates. Reuse successful structure workers and their local Draco decoders while keeping the existing admission budgets and vertex priority.
+- Stop bounded CPU sweeps at a confirmed positive, without spending time refining an unused contact fraction. Add separate structure contact and building/structure bypass-reason counters, and full-segment, high-speed, portal-locality, open-gap, source lifecycle and worker reuse regression tests. No new build flags; live road/rail and mobile qualification remain open.
+
+
+
 ## [0.21.22] - 2026-12-15
 
 ### Native building CPU contact pilot (+158)

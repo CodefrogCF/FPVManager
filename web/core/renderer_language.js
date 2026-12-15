@@ -78,6 +78,8 @@
         'Tunnel continuation loading: movement paused': 'Tunnel wird nachgeladen. Bewegung pausiert.',
         'Simulated bridge or support surface contact: movement stopped': 'Kontakt mit Brücke oder Pfeiler: Bewegung gestoppt',
         'Approximate rendered 3D surface contact: movement stopped (not surveyed)': 'Kontakt mit angenäherter 3D-Oberfläche: Bewegung gestoppt',
+        'Simulated building surface contact: movement stopped': 'Kontakt mit Gebäudeoberfläche: Bewegung gestoppt',
+        'Simulated structure surface contact: movement stopped': 'Kontakt mit Bauwerksoberfläche: Bewegung gestoppt',
         'Simulated tunnel surface contact: movement stopped': 'Kontakt mit Tunneloberfläche: Bewegung gestoppt',
         'Simulated infrastructure model contact; replay paused': 'Kontakt mit simuliertem Bauwerk. Wiedergabe pausiert.',
         'SIMULATION ONLY – tunnel dimensions are not surveyed': 'NUR SIMULATION – Tunnelmaße sind nicht vermessen',

@@ -90,6 +90,18 @@ test('marked native import builds worker FPC from real corrected render bytes, c
             tile.contentReady=true;tile.boundingSphere={center:world,radius:100};
             const shadow=Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),world,world,.01,{now:()=>0,maxNodes:1e6,maxTriangles:1e6});
             assert.equal(shadow.state,'sampled');assert.equal(shadow.hit,true);assert.equal(shadow.completeCoverage,false);
+            // Positive-only runtime mode on an actual captured provider mesh,
+            // not just a synthetic flat plane. Use a nondegenerate face normal.
+            const verts=got.mesh.vertices,ids=got.mesh.indices;let face;
+            for(let j=0;j<ids.length;j+=3){const [a,b,c]=Array.from(ids.subarray(j,j+3),i=>new C.Cartesian3(...verts.subarray(3*i,3*i+3)));
+                const n=C.Cartesian3.cross(C.Cartesian3.subtract(b,a,new C.Cartesian3()),C.Cartesian3.subtract(c,a,new C.Cartesian3()),new C.Cartesian3());
+                if(C.Cartesian3.magnitude(n)>.01){face={center:C.Cartesian3.multiplyByScalar(C.Cartesian3.add(C.Cartesian3.add(a,b,new C.Cartesian3()),c,new C.Cartesian3()),1/3,new C.Cartesian3()),normal:C.Cartesian3.normalize(n,n)};break;}}
+            assert.ok(face);const matrix=M.unpack(got.enuToEcef),end=sign=>M.multiplyByPoint(matrix,C.Cartesian3.add(face.center,C.Cartesian3.multiplyByScalar(face.normal,sign*.5,new C.Cartesian3()),new C.Cartesian3()),new C.Cartesian3());
+            // Use the fixture bounding sphere centered at the test face (not a
+            // claim about the provider tile's live selection or visibility).
+            tile.boundingSphere={center:end(0),radius:100};
+            const positive=Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),end(1),end(-1),.05,{now:()=>0,maxNodes:1e6,maxTriangles:1e6,positiveOnly:true});
+            assert.equal(positive.hit,true);assert.equal(positive.fraction,null);assert.ok(positive.triangles>0);
             tile.contentReady=false;assert.equal(Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),world,world,.01,{now:()=>0}).state,'unavailable');tile.contentReady=true;
             native.show=false;assert.equal(loader.nativeCpuForTile(ts,tile),null);native.show=true;
             if(i===0)native.tileUnload.raiseEvent(tile);else native.tileFailed.raiseEvent({url:uri,message:'late native error'});
@@ -271,4 +283,31 @@ test('corrected building GLB and b3dm capture use actual worker, unchanged bytes
         }
         assert.equal(pilot.status().workerReuses,1);
     }finally{loader.dispose();}
+});
+
+test('positive-only native sweeps cannot tunnel through thin walls and decks across speed, direction and fixed-step phase',()=>{
+    const center=C.Cartesian3.fromDegrees(8.2,47.3,450),frame=C.Transforms.eastNorthUpToFixedFrame(center),at=(x,y,z)=>M.multiplyByPoint(frame,new C.Cartesian3(x,y,z),new C.Cartesian3());
+    const make=(pos,idx)=>({mesh:S.parse(build({positions:new Float32Array(pos),indices:new Uint32Array(idx)}).buffer),enuToEcef:M.pack(frame,[]),headerCorrected:true});
+    const wall=make([0,-4,-4,0,4,-4,0,4,4,0,-4,4],[0,1,2,0,2,3]);
+    const deck=make([-4,-1,0,4,-1,0,4,1,0,-4,1,0],[0,1,2,0,2,3]);
+    const tile={contentReady:true,boundingSphere:{center,radius:10}};
+    const query=(entry,p,q)=>Registry.shadowSweep([tile],()=>entry,at(...p),at(...q),.25,{now:()=>0,allowInitialEscape:true,positiveOnly:true});
+    for(const hz of [60,120,240])for(const speed of [20,50,100,150])for(const sign of [-1,1])for(const phase of [.05,.37,.83]){
+        const len=speed/hz;let x=-sign*(.26+phase*len),blocked=false;
+        for(let i=0;i<4;i++){const y=x+sign*len;const a=query(wall,[x,0,0],[y,0,0]),b=query(deck,[0,0,x],[0,0,y]);assert.equal(a.hit,b.hit);if(a.hit){assert.equal(a.fraction,null);blocked=true;break;}x=y;}
+        assert.ok(blocked,`miss at ${speed} m/s ${hz} Hz ${sign} ${phase}`);
+        assert.ok(sign*x<=-.25+1e-6,'never commit a penetrating step');
+    }
+    assert.equal(query(deck,[0,2,-5],[0,2,5]).hit,false,'narrow deck clearance outside its triangles');
+    assert.equal(query(deck,[0,0,.1],[0,0,.3]).hit,false,'escape initial overlap');
+    assert.equal(query(deck,[0,0,.1],[0,0,-.3]).hit,true,'do not penetrate from initial overlap');
+    const r=Registry.shadowSweep([tile],()=>deck,at(0,0,5),at(0,0,-5),.25,{now:()=>0,allowInitialEscape:true});
+    assert.ok(r.fraction>0&&r.fraction<1,'shadow still computes actual first hit fraction');
+});
+
+test('structure worker reuse preserves conservative header admission and native residency',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,budgetBytes:10000,maxPending:2,reuseWorker:true});
+    try{for(let i=0;i<2;i++){const t=tile(),job=r.stage(t,`https://test/${i}`,result());assert.ok(job);r.commit(job);r.residency(t,true);w.workers[0].finish();assert.ok(r.get(t));r.residency(t,false);assert.equal(r.get(t),null);}
+        assert.equal(w.workers.length,1);assert.equal(r.status().workerReuses,1);assert.equal(w.workers[0].data.reuseDecoder,true);
+    }finally{r.dispose();}assert.equal(w.workers[0].terminated,true);
 });

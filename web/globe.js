@@ -1576,6 +1576,8 @@ function postToFlutter(message) {
                     obstacleVectors?.hasVisibleModels?.()===true),
                     nativeBuildingSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius)=>sceneEnvironment?.nativeBuildingCollisionSweep(from,to,radius)??null):null,
                     nativeBuildingAllowed:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true,
+                    nativeStructureSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius)=>sceneEnvironment?.nativeStructureCollisionSweep(from,to,radius)??null):null,
+                    nativeStructureAllowed:()=>!regionalTerrain&&!regionalTerrainChanging,
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
                     nativeRayExclusions:()=>sceneEnvironment?.nativeCollisionRayExclusions()??[],nativeRayRevision:()=>sceneryReplacement?.revision()??0,

@@ -101,7 +101,11 @@
                     }
                     hi=0;
                 }
-                else for(let step=0;step<16;step++){const mid=(lo+hi)/2;if(T.sweptSphereHitsTriangle(p,lerp(p,q,mid),tri,r2))hi=mid;else lo=mid;}
+                // Native hard-stop callers only need a proven positive.
+                // Do not spend the remaining physics budget refining an impact
+                // fraction or normal that will not be consumed.
+                if(budget?.positiveOnly)return {fraction:null,normal:null,triangle:k};
+                if(hi!==0)for(let step=0;step<16;step++){const mid=(lo+hi)/2;if(T.sweptSphereHitsTriangle(p,lerp(p,q,mid),tri,r2))hi=mid;else lo=mid;}
                 fraction=hi;best={fraction:hi,normal:faceNormal(p,q,tri,radius,hi),triangle:k};if(hi===0)return best;
             }
         }

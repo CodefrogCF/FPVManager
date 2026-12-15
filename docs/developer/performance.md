@@ -1295,3 +1295,57 @@ and actual worker tests cover wall/roof contacts, open space, sustained input,
 escape and content identity; real Swiss building tiles and Windows/mobile
 acceptance still require measurement. Unsupported glTF layouts, streaming gaps
 and approximate fallback acquisition can still cause missed contacts.
+
+
+### Local native collision authority and structure contact pilot (build 159)
+
+`desktop_build158_2026-12-15_summary.json` records the build 158 manual
+flight: 168 building CPU publications, 135 maximum resident meshes and
+9,156 unavailable building CPU queries with zero triangle tests. All 76
+active/unpaused samples contained six tunnel apertures. The global
+`portalApertures.length` guard in build 158 could bypass every CPU sweep even
+when all apertures were distant. The recording did not include per-query gate
+reasons or labeled railway/road bridge contacts.
+
+The native building and structure paths now reject only sweeps intersecting a
+conservative oriented box for a possible portal shader discard. The box is
+computed in ECEF from the same floor, across/along axes, width, approach/exit
+length and both grades as the shader; the entire segment is tested with the
+aircraft radius plus 0.15 m padding. The entire box is excluded even for round
+or vaulted openings, deliberately more conservative than the actual discard.
+Malformed bounds and a stale/foreign shader, style or external clipping retain
+fallback. Existing building replacement and regional terrain gates remain.
+This is not a triangle-level shader-clipping equivalence implementation.
+
+Under the existing national Swiss datum experiment, already validated native
+structure CPU meshes can now provide positive two-sided swept-sphere contacts
+just like building meshes. No guessed bridge deck height, extruded bridge
+solid or road-only classification is required. Only identity/transform-matched
+published resident tiles can contribute. A nearby off-camera leaf is admitted
+only when it is not represented by a currently selected ancestor. The nearest
+shortlist is evaluated in a 1 ms / 1,024-node / 256-triangle cooperative budget
+per layer, returning on the first confirmed positive. The physical caller uses
+hard stop, not an estimated fraction or normal; `fraction:null` is intentional
+for positive-only mode. The original shadow sweep still computes a first-hit
+fraction when explicitly requested. Shadow comparisons do not run on a
+structure CPU hard stop, because that preempts GPU contact acquisition.
+
+Successful structure workers now reuse their local Draco decoder; the original
+structure registry budget, single active worker and vertex-priority/header
+admission restrictions remain. The two layer budgets are separate, not a 1 ms
+combined guarantee. Missing, evicted or deferred content is still subject to
+GPU directional/height fallback; no coverage claim follows from a miss.
+No RF changes, no geometry for missing provider tiles is fabricated and
+`productionApproved` remains false.
+
+Inspect `infrastructure.modelCollision.buildingCpu*` and `structureCpu*`.
+`UnavailablePortal`, `UnavailableVisual`, `UnavailableLayer`,
+`UnavailableMesh`, `UnavailableNoCandidate`, `UnavailableOther` and `Skipped`
+separate local aperture suppression, visual incompatibility, missing layer,
+missing resident mesh, no near candidate, other unavailability and policy
+bypass. `Hits` counts positive sweeps, not unique crashes. A no-candidate result
+is not an error and does not imply complete geographic coverage. Test repeated
+high-speed wall and roof approaches, both directions across a railway deck and
+road deck, gaps and open underside, plus tunnel and pier/obstacle regression.
+The supplied log cannot identify which bridge was tested or determine its
+source geometry coverage; live acceptance still requires those checks.

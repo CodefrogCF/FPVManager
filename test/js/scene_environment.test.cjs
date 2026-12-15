@@ -589,3 +589,79 @@ test('directional native source admits only selected current visible building/st
         assert.equal(f.manager.nativeCollisionRaySource(b,false),false);
     }finally{f.manager.dispose();}
 });
+
+test('native CPU portal exclusion is local to the swept radius and contains sloped round portal envelopes',()=>{
+    const C=require('../../web/cesium/index.cjs'),{nativePortalCollisionBounds,nativePortalSweepOverlaps}=require('../../web/features/scene/scene_environment.js');
+    const spec={longitude:8.2,latitude:47.3,floor:450,forward:{east:0,north:1},halfWidth:4,before:12,after:30,below:1,above:6,grade:.3,approachGrade:-.2,shape:'circular'};
+    const frame=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(spec.longitude,spec.latitude,spec.floor));
+    const at=(x,y,z)=>C.Matrix4.multiplyByPoint(frame,new C.Cartesian3(x,y,z),new C.Cartesian3());
+    const bounds=nativePortalCollisionBounds(C,[spec]);
+    const overlap=(a,b)=>nativePortalSweepOverlaps(bounds,at(...a),at(...b),.25);
+    assert.equal(overlap([0,-20,1],[0,40,1]),true,'segment crosses portal despite both endpoints outside');
+    assert.equal(overlap([4.3,1,1],[4.3,2,1]),true,'radius and precision padding');
+    assert.equal(overlap([5,1,1],[5,2,1]),false,'outside width');
+    assert.equal(overlap([0,25,12],[0,26,12]),true,'grade expands vertical extent');
+    assert.equal(overlap([0,25,16],[0,26,16]),false,'above bounded clipping region');
+    assert.equal(overlap([100,0,1],[110,0,1]),false,'remote portal cannot suppress wall collision');
+    assert.equal(nativePortalSweepOverlaps(nativePortalCollisionBounds(C,[{...spec,halfWidth:NaN}]),at(100,0,1),at(110,0,1),.25),true,'unknown aperture is conservative');
+});
+
+test('scene collision manager integration keeps distant portal apertures from disabling building and bridge CPU geometry',async()=>{
+    const C=require('../../web/cesium/index.cjs'),Loader=require('../../web/features/scene/scene_tile_loading.js'),Registry=require('../../web/features/scene/structure_cpu_registry.js'),B=require('../../web/features/scene/structure_cpu_bvh.js'),S=require('../../web/features/scenery/scenery_collision.js');
+    const orig=Loader.create,oldRegistry=globalThis.FPVStructureCpuRegistry,entries=new Map(),residents=new Map();let f;
+    const origin=C.Cartesian3.fromDegrees(8.2,47.3,450),frame=C.Transforms.eastNorthUpToFixedFrame(origin),at=(x,y,z)=>C.Matrix4.multiplyByPoint(frame,new C.Cartesian3(x,y,z),new C.Cartesian3());
+    const pose=(x,y,z)=>{const a=C.Cartographic.fromCartesian(at(x,y,z));return {longitude:C.Math.toDegrees(a.longitude),latitude:C.Math.toDegrees(a.latitude),height:a.height};};
+    const spec=(x,y,z)=>({...pose(x,y,z),floor:pose(x,y,z).height,forward:{east:0,north:1},halfWidth:4,before:12,after:30,below:1,above:6,grade:0});
+    let apertures=Array.from({length:6},(_,i)=>spec(150+i*40,0,0)),revision=1;
+    Loader.create=runtime=>({load:(url,opts)=>runtime.Cesium3DTileset.fromUrl(url,opts),dispose(){},nativeCpuForTile:(_t,tile)=>entries.get(tile),nativeCpuResidentTiles:t=>residents.get(t)??[]});
+    // The integration contract is geometry and portal locality, not host CPU
+    // scheduling. Exercise the real traversal with a deterministic clock;
+    // keep the production work caps and 1 ms deadline intact. A loaded CI
+    // runner can otherwise exhaust the deadline before the first triangle.
+    let expireSweep=false;
+    globalThis.FPVStructureCpuRegistry={...Registry,shadowSweep(tiles,get,from,to,radius,options){
+        assert.equal(options.budgetMs,1);
+        assert.equal(options.maxNodes,1024);assert.equal(options.maxTriangles,256);
+        assert.equal(options.maxTiles,512);
+        assert.equal(options.allowInitialEscape,true);assert.equal(options.positiveOnly,true);
+        let reads=0;
+        return Registry.shadowSweep(tiles,get,from,to,radius,{...options,now:()=>expireSweep&&reads++>0?options.budgetMs:0});
+    }};
+    try{
+        f=fixture(undefined,{nationwideDatumExperiment:true,getTunnelApertures:()=>apertures,getTunnelApertureRevision:()=>revision});
+        Object.assign(f.C,{Cartesian3:C.Cartesian3,Cartographic:C.Cartographic});
+        f.set({buildings:true,structures:true});await flush();
+        const building=f.manager.buildingsTileset(),structure=f.manager.structuresTileset();
+        function attach(t,positions,indices){const mesh=S.parse(B.build({positions:new Float32Array(positions),indices:new Uint32Array(indices)}).buffer),tile={contentReady:true,children:[],boundingSphere:{center:origin,radius:30}};
+            entries.set(tile,{mesh,enuToEcef:C.Matrix4.pack(frame,[]),headerCorrected:true});residents.set(t,[tile]);t._selectedTiles=[];t.fpvVerticalExperiment={};return tile;}
+        const wall=attach(building,[0,-6,-6,0,6,-6,0,6,6,0,-6,6],[0,1,2,0,2,3]);
+        // Two separate narrow decks: the gap and space underneath stay open.
+        const deck=attach(structure,[-6,-5,2,6,-5,2,6,-2,2,-6,-2,2,-6,2,2,6,2,2,6,5,2,-6,5,2],[0,1,2,0,2,3,4,5,6,4,6,7]);
+        f.viewer.scene.preUpdate.fire();
+        const sweep=(method,a,b)=>f.manager[method](pose(...a),pose(...b),.25);
+        const wallSweep=(a,b)=>sweep('nativeBuildingCollisionSweep',a,b),deckSweep=(a,b)=>sweep('nativeStructureCollisionSweep',a,b);
+        assert.equal(wallSweep([-2,0,0],[2,0,0]).hit,true,'distant six portals no longer disable the building CPU path');
+        assert.equal(wallSweep([2,0,0],[-2,0,0]).hit,true);
+        assert.equal(deckSweep([0,-3,6],[0,-3,-2]).hit,true,'deck contact from above');
+        assert.equal(deckSweep([0,3,-2],[0,3,6]).hit,true,'narrow deck contact from below');
+        assert.equal(deckSweep([0,0,-2],[0,0,6]).hit,false,'gap between deck parts is not a solid envelope');
+        assert.equal(deckSweep([-4,-3,0],[4,-3,0]).hit,false,'open volume beneath deck');
+        expireSweep=true;
+        for(const result of [wallSweep([-2,0,0],[2,0,0]),deckSweep([0,-3,6],[0,-3,-2])]){
+            assert.equal(result.state,'budget');assert.equal(result.hit,null);
+            assert.equal(result.triangles,0);assert.equal(result.completeCoverage,false);
+        }
+        expireSweep=false;
+        assert.equal(wallSweep([-2,0,0],[2,0,0]).hit,true,'next query can recover after a deadline');
+        assert.equal(deckSweep([0,-3,6],[0,-3,-2]).hit,true);
+        apertures=[spec(0,0,0)];revision++;f.viewer.scene.preUpdate.fire();
+        assert.equal(wallSweep([-2,0,0],[2,0,0]).reason,'portal');
+        assert.equal(deckSweep([0,-3,6],[0,-3,-2]).reason,'portal');
+        apertures=[];revision++;f.viewer.scene.preUpdate.fire();
+        assert.equal(wallSweep([-2,0,0],[2,0,0]).hit,true);
+        building.clippingPolygons={enabled:true,length:1};assert.equal(wallSweep([-2,0,0],[2,0,0]).reason,'visual');building.clippingPolygons=undefined;
+        structure.style={show:false};assert.equal(deckSweep([0,-3,6],[0,-3,-2]).reason,'visual');structure.style=undefined;
+        wall.contentReady=false;assert.equal(wallSweep([-2,0,0],[2,0,0]).reason,'mesh');
+        deck.contentReady=false;assert.equal(deckSweep([0,-3,6],[0,-3,-2]).reason,'mesh');
+    }finally{f?.manager.dispose();Loader.create=orig;if(oldRegistry===undefined)delete globalThis.FPVStructureCpuRegistry;else globalThis.FPVStructureCpuRegistry=oldRegistry;}
+});
