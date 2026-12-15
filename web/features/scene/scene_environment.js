@@ -697,6 +697,14 @@
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,tileLoading:tileLoader.status?.()??null,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
+            nativeStructureShadowSweep(from,to,radius){
+                const t=layers.structures.tileset;
+                if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!tileLoader.nativeCpuForTile)return null;
+                const registry=globalThis.FPVStructureCpuRegistry;
+                if(!registry?.shadowSweep)return null;
+                return registry.shadowSweep(t._selectedTiles,tile=>tileLoader.nativeCpuForTile(t,tile),
+                    C.Cartesian3.fromDegrees(from.longitude,from.latitude,from.height),C.Cartesian3.fromDegrees(to.longitude,to.latitude,to.height),radius);
+            },
             structureMeshInventory(){return layers.structures.tileset?.fpvStructureMeshInventory?.()??null;},
             verticalObservation(key){return Vertical?.tilesetObservation(C,layers[key]?.tileset)??null;},
             probeVerticalSurface(key,control){return Vertical.probeStreamedSurface(C,scene,layers[key]?.tileset,control);},
@@ -5146,14 +5154,16 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,residencySignature=()=>null,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
-        let physicsFrame=false,frameSupported,frameExclusionRevision;
+        let physicsFrame=false,frameSupported,frameExclusionRevision,nextShadowAt=-Infinity;
+        const shadowIntervalMs=100;
+        const shadowMetrics=()=>({samples:0,unavailable:0,partial:0,budget:0,sampled:0,errors:0,cpuHits:0,testedMisses:0,gpuContacts:0,bothContacts:0,cpuHitWithoutGpuContact:0,gpuContactWithoutCpuHit:0,neitherContact:0,nodes:0,triangles:0,totalMs:0,maxMs:0,last:null,completeCoverage:false,intervalMs:shadowIntervalMs});
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0};else metrics=null;}
+        function setDiagnosticsEnabled(value){if(value)metrics??={queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -5223,12 +5233,12 @@
         function setEnabled(value){
             if(typeof value!=='boolean')throw Error('Invalid 3D collision preference');
             if(!disposed){
-                endPhysicsFrame();enabled=value;nextSampleAt=-Infinity;requested=cached=null;
+                endPhysicsFrame();enabled=value;nextSampleAt=nextShadowAt=-Infinity;requested=cached=null;
                 if(timer!==null){clearTimer(timer);timer=null;}
             }
             return {enabled};
         }
-        function collision(from,to,radius=.25){
+        function collisionCore(from,to,radius=.25){
             if(metrics)metrics.queries++;
             const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){if(cached&&metrics)metrics.exclusionInvalidations++;lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
             if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
@@ -5272,6 +5282,32 @@
                 }
             }
             return false;
+        }
+        function collision(from,to,radius=.25){
+            const contact=collisionCore(from,to,radius),m=metrics?.nativeCpuShadow;
+            if(!m||!nativeShadow||!(physicsFrame?frameSupported:supported())||!from||!to||
+                ![from.latitude,from.longitude,from.height,to.latitude,to.longitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return contact;
+            const start=now();if(start<nextShadowAt&&contact!=='model')return contact;
+            nextShadowAt=start+shadowIntervalMs;
+            let attempted=false;
+            try{
+                const r=nativeShadow(from,to,radius);if(!r)return contact;attempted=true;
+                if(!['sampled','partial','budget','unavailable'].includes(r.state)||![r.nodes,r.triangles].every(x=>Number.isFinite(x)&&x>=0))throw Error('Invalid native CPU shadow observation');
+                m.samples++;m[r.state]++;m.nodes+=r.nodes;m.triangles+=r.triangles;
+                const gpuContact=contact==='model';if(gpuContact)m.gpuContacts++;
+                if(r.hit===true)m.cpuHits++;else if(r.hit===false)m.testedMisses++;
+                // Even a fully tested local selection is not global coverage.
+                // GPU contact may refer to another layer or a cached top surface.
+                if(r.state==='sampled'){
+                    if(r.hit&&gpuContact)m.bothContacts++;
+                    else if(r.hit)m.cpuHitWithoutGpuContact++;
+                    else if(gpuContact)m.gpuContactWithoutCpuHit++;
+                    else m.neitherContact++;
+                }
+                m.last={...r,gpuContact};
+            }catch(_){attempted=true;m.errors++;}
+            finally{if(attempted){const cost=Math.max(0,now()-start);m.totalMs+=cost;m.maxMs=Math.max(m.maxMs,cost);scheduler?.critical(cost);}}
+            return contact;
         }
         return {setEnabled,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;requested=cached=null;removePost?.();

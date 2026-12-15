@@ -851,3 +851,20 @@ mesh. No RF material/feature metadata, LOD-selection/replacement qualification,
 header-corrected content extraction, or full local coverage assertion yet.
 The existing GPU-pick and RF decision paths remain unchanged. Production
 flags remain gated.
+
+
+### Selected native CPU contact shadow (build 154)
+
+Only while performance diagnostics and the existing model-collision path are
+active, the experimental nationwide structure layer can supply an observational
+CPU swept-sphere query from its current selected tile list. Tile readiness,
+exact registry identity, unchanged transform and tileset visibility gate access.
+Conservative sphere filtering is only a broad phase. ENU uses the same rigid
+frame from the validated worker output; no new datum transformation occurs.
+Regional terrain datum transitions disable this pilot. A cooperative deadline
+and shared node/triangle budgets limit work; incomplete
+or missing geometry remains explicit. This is raw corrected mesh evidence,
+not a replacement-aware collision oracle or proof of local/world clearance.
+The current native depth response, synthetic and custom scenery contacts,
+RF decisions, render cache and production flags are unchanged. See the
+[performance guide](performance.md) for diagnostic semantics and bounds.

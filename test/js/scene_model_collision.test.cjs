@@ -2,14 +2,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {FPVSceneModelCollision}=require('../../web/features/scene/scene_environment.js');
-function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null}={}){
+function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null}={}){
     let calls=0,time=1000,job=0,lastPoint=null;
     const timers=new Map(),listeners=new Set();
     const C={Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},SceneMode:{SCENE3D:3}};
     const viewer={scene:{mode:3,sampleHeightSupported:supported,
         sampleHeight:point=>{calls++;time+=cost;lastPoint=point;return top;},globe:{getHeight:()=>ground}}};
     if(postRender)viewer.scene.postRender={addEventListener:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
-    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,
+    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     const a={latitude:46.8,longitude:8.2,height:130},b={...a,longitude:8.200001};
     const render=()=>{for(const listener of listeners)listener();};
@@ -183,5 +183,21 @@ test('unknown residency cannot transfer a fresh positive depth sample sideways o
         f.flush();assert.equal(f.probe.status().probe.residency,'unknown');signature='tile-a';
         assert.equal(f.probe.collision(f.a,f.a),false);assert.equal(f.probe.status().probe,null);
         f.flush();assert.equal(f.probe.status().probe.residency,'selected-content-identity');assert.equal(f.probe.collision(f.a,f.a),'model');
+    }finally{f.probe.dispose();}
+});
+
+
+test('native CPU shadow is rate limited, diagnostic only and never changes the rendered collision decision',()=>{
+    let calls=0,mode='sampled';const f=fixture({nativeShadow:()=>{calls++;if(mode==='error')throw Error('shadow failure');return {state:mode,nodes:3,triangles:2,hit:true,completeCoverage:false};}});
+    try{
+        f.probe.setEnabled(true);assert.equal(f.probe.collision(f.a,f.b),false);assert.equal(calls,0);
+        f.probe.setDiagnosticsEnabled(true);
+        assert.equal(f.probe.collision(f.a,f.b),false);assert.equal(calls,1);
+        for(let i=0;i<100;i++)assert.equal(f.probe.collision(f.a,f.b),false);assert.equal(calls,1);
+        f.flush();assert.equal(f.probe.collision(f.a,f.b),'model');assert.equal(calls,2,'positive depth contact also gets compared');
+        let d=f.probe.diagnostics().nativeCpuShadow;assert.equal(d.cpuHits,2);assert.equal(d.bothContacts,1);assert.equal(d.cpuHitWithoutGpuContact,1);assert.equal(d.completeCoverage,false);
+        mode='partial';f.advance(100);assert.equal(f.probe.collision(f.a,f.b),false);d=f.probe.diagnostics().nativeCpuShadow;assert.equal(d.partial,1);assert.equal(d.cpuHitWithoutGpuContact,1,'incomplete local scope is not a comparison');
+        mode='error';f.advance(100);assert.equal(f.probe.collision(f.a,f.b),false);assert.equal(f.probe.diagnostics().nativeCpuShadow.errors,1);
+        f.probe.setDiagnosticsEnabled(false);f.advance(200);const n=calls;f.probe.collision(f.a,f.b);assert.equal(calls,n);
     }finally{f.probe.dispose();}
 });

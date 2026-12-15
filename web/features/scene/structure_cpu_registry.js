@@ -6,7 +6,7 @@
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
         budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000}={}){
         const records=new Map(),queue=[];let active=null,disposed=false,bytes=0;
-        const counters={staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,lastError:null};
+        const counters={staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         const pending=()=>Array.from(records.values()).filter(r=>!r.mesh).length;
         function account(delta){bytes+=delta;counters.peakBytes=Math.max(counters.peakBytes,bytes);}
         function stop(r){if(r.timer!=null)clearTimeout(r.timer);r.timer=null;if(r.worker){r.worker.onmessage=r.worker.onerror=r.worker.onmessageerror=null;r.worker.terminate();r.worker=null;}if(active===r)active=null;}
@@ -25,7 +25,18 @@
                         if(h.getUint32(0,true)!==0x31435046||v!==s.vertices||t!==s.triangles||!n||n>2*t||16+12*v+12*t+32*n!==b.byteLength||!Number.isFinite(err)||err<0||err+s.maxEncodingM>.02||err+s.maxBoundM>.1)throw Error('CPU worker result header/precision');
                         // The worker has fully validated FPC1 before transfer.
                         r.mesh={vertices:new Float32Array(b,16,3*v),indices:new Uint32Array(b,16+12*v,3*t),bounds:new Float32Array(b,16+12*v+12*t,6*n),children:new Int32Array(b,16+12*v+12*t+24*n,2*n),triangleCount:t,nodeCount:n,byteLength:b.byteLength};
-                        r.maxCollisionEncodingM=err;const wall=performance.now()-r.startedAt;counters.workerTotalMs+=wall;counters.workerMaxMs=Math.max(counters.workerMaxMs,wall);account(b.byteLength-r.bytes);r.bytes=b.byteLength;stop(r);counters.built++;publish(r);drain();
+                        r.maxCollisionEncodingM=err;const wall=performance.now()-r.startedAt;counters.workerTotalMs+=wall;counters.workerMaxMs=Math.max(counters.workerMaxMs,wall);
+                        const timing=data.timing,validTiming=timing&&[timing.extractMs,timing.bvhMs,timing.validateMs].every(x=>Number.isFinite(x)&&x>=0);
+                        if(validTiming){
+                            const compute=timing.extractMs+timing.bvhMs+timing.validateMs;
+                            counters.workerComputeSamples++;counters.workerComputeTotalMs+=compute;counters.workerComputeMaxMs=Math.max(counters.workerComputeMaxMs,compute);
+                            counters.workerOverheadMaxMs=Math.max(counters.workerOverheadMaxMs,wall-compute);
+                            counters.workerExtractMaxMs=Math.max(counters.workerExtractMaxMs,timing.extractMs);counters.workerBvhMaxMs=Math.max(counters.workerBvhMaxMs,timing.bvhMs);counters.workerValidateMaxMs=Math.max(counters.workerValidateMaxMs,timing.validateMs);
+                        }
+                        if(wall>=counters.workerMaxMs)counters.slowestWorker={wallMs:wall,vertices:v,triangles:t,inputBytes:r.bytes-r.outputReserve,outputBytes:b.byteLength,
+                            extractMs:validTiming?timing.extractMs:null,bvhMs:validTiming?timing.bvhMs:null,validateMs:validTiming?timing.validateMs:null,
+                            overheadMs:validTiming?Math.max(0,wall-timing.extractMs-timing.bvhMs-timing.validateMs):null};
+                        account(b.byteLength-r.bytes);r.bytes=b.byteLength;stop(r);counters.built++;publish(r);drain();
                     }catch(error){fail(r,error);}
                 };
                 w.onerror=()=>{if(active===r)fail(r,Error('CPU geometry worker unavailable'));};
@@ -63,5 +74,40 @@
         function dispose(){if(disposed)return;disposed=true;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
         return {stage,commit,cancel,residency,failed,get,status,dispose};
     }
-    return {create};
+    // Observational sweep only. Test the actual selected native tiles, never
+    // infer complete infrastructure coverage from a cached CPU subset.
+    function shadowSweep(tiles,get,from,to,radius,{now=()=>performance.now(),budgetMs=2,maxNodes=1024,maxTriangles=256,maxTiles=512}={}){
+        const start=now(),deadline=start+budgetMs,stats={nodes:0,triangles:0};
+        let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,limited=false;
+        const result=()=>({state:limited?'budget':!tested&&best===null?'unavailable':missing||unknownBounds?'partial':'sampled',
+            candidates,tested,missing,unknownBounds,nodes:stats.nodes,triangles:stats.triangles,
+            hit:best!==null?true:tested>0&&!limited?false:null,fraction:best,completeCoverage:false,durationMs:Math.max(0,now()-start)});
+        if(!Array.isArray(tiles)||!tiles.length||!from||!to||![from.x,from.y,from.z,to.x,to.y,to.z,radius].every(Number.isFinite)||radius<=0||radius>1)return result();
+        if(tiles.length>maxTiles){limited=true;return result();}
+        const Collision=typeof module==='object'&&module.exports?require('../scenery/scenery_collision.js'):globalThis.FPVSceneryCollision;
+        if(!Collision?.sweep)return result();
+        const p=[from.x,from.y,from.z],q=[to.x,to.y,to.z],d=q.map((v,i)=>v-p[i]),length2=d.reduce((sum,v)=>sum+v*v,0);
+        if(length2>225)return result();
+        const seen=new Set();
+        for(const tile of tiles){
+            if(now()>=deadline){limited=true;break;}
+            if(seen.has(tile))continue;seen.add(tile);
+            const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
+            if(c&&[c.x,c.y,c.z,sphere.radius].every(Number.isFinite)&&sphere.radius>=0){
+                const delta=[c.x-p[0],c.y-p[1],c.z-p[2]],f=length2?Math.max(0,Math.min(1,delta.reduce((sum,v,i)=>sum+v*d[i],0)/length2)):0;
+                // The native sphere is a broad-phase only, never coverage evidence.
+                if(Math.hypot(...delta.map((v,i)=>v-f*d[i]))>sphere.radius+radius+.1)continue;
+            }else unknownBounds++;
+            candidates++;
+            const entry=tile?.contentReady===true?get(tile):null,m=entry?.enuToEcef;
+            if(!entry?.mesh||!m||m.length!==16||!Array.from(m).every(Number.isFinite)){missing++;continue;}
+            const local=a=>{const x=a[0]-m[12],y=a[1]-m[13],z=a[2]-m[14];return [m[0]*x+m[1]*y+m[2]*z,m[4]*x+m[5]*y+m[6]*z,m[8]*x+m[9]*y+m[10]*z];};
+            const hit=Collision.sweep(entry.mesh,local(p),local(q),radius,'double',stats,{now,deadline,nodes:maxNodes,triangles:maxTriangles});
+            if(hit)best=best===null?hit.fraction:Math.min(best,hit.fraction);
+            if(stats.incomplete){limited=true;break;}
+            tested++;
+        }
+        return result();
+    }
+    return {create,shadowSweep};
 });

@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native structure CPU shadow contact comparison (+154)
+
+- Preserve the source-hashed build 153 Windows recording summary: 28 published CPU jobs, zero CPU or render mesh failures, peak 10 resident CPU meshes and 11.22 MiB accounted payload; no production approval.
+- During performance diagnostics, compare the existing rendered-depth collision decision with an observational swept-sphere query against selected, ready, transform-matching native CPU structure meshes. Limit ordinary sampling to once per 100 ms (also sample positive depth contacts), at most 512 selected tiles, 1024 BVH nodes, 256 triangle tests and a cooperative 2 ms deadline. Report partial, missing and budget-limited coverage explicitly. Never change flight collision decisions or infer clearance from this subset; the GPU result is not a same-feature ground truth.
+- Separate worker extraction, BVH building, validation and total turnaround timings. Add real worker, ECEF/ENU sweep, budget, cancellation and observational-only regressions; extend the mandatory native browser regression. Keep all existing RF and datum/production gates.
+
 ### Native structure CPU worker and residency shadow pilot (+153)
 
 - Extract the exact final corrected b3dm render bytes (including cached outputs) in a dedicated local worker, apply the captured source/RTC/node/axis and local ENU frames, build the shared deterministic FPC1 BVH and validate before transfer. No second height conversion or Draco decode, no change to rendering or existing collision/RF decisions.

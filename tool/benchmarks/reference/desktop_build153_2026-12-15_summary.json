@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "kind": "derived-user-device-benchmark-summary",
+  "productionApproved": false,
+  "notes": [
+    "Active renderer snapshots only, not duration-weighted continuity; no raw routes or coordinates.",
+    "Worker times are wall times; peaks are managed payload reservations, not heap peaks. Cumulative jobs include reimports, not unique URIs.",
+    "Native CPU shadow decisions were not active in build 153. No evidence of replacement of GPU picks or complete local geometry."
+  ],
+  "source": "fpv-performance-1797343657099.json",
+  "sha256": "b6769e0ade1a3a402d07d9c2d57edb01a8fbef1c6f8ff2b47fe39546b101a5b9",
+  "startedUtc": "2026-12-15T14:07:37.099380Z",
+  "platform": "windows",
+  "applicationVersion": "0.21.18",
+  "applicationBuildNumber": 153,
+  "graphicsProfile": "balanced",
+  "physicsHz": 120,
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "rawSamples": 201,
+  "elapsedMs": 200006,
+  "activeSamples": 157,
+  "activeRendererQualityCounts": {
+    "pending": 1,
+    "valid": 146,
+    "error": 4,
+    "stale": 6
+  },
+  "activeSamplesWithResidentCpu": 157,
+  "activeInvalidResultSamples": [
+    {
+      "elapsedMs": 48026,
+      "samples": 2,
+      "validSamples": 2
+    },
+    {
+      "elapsedMs": 49005,
+      "samples": 2,
+      "validSamples": 2
+    },
+    {
+      "elapsedMs": 160027,
+      "samples": 2,
+      "validSamples": 2
+    },
+    {
+      "elapsedMs": 161028,
+      "samples": 2,
+      "validSamples": 2
+    }
+  ],
+  "nativeCpu": {
+    "staged": {
+      "last": 30,
+      "peak": 30
+    },
+    "started": {
+      "last": 30,
+      "peak": 30
+    },
+    "built": {
+      "last": 28,
+      "peak": 28
+    },
+    "published": {
+      "last": 28,
+      "peak": 28
+    },
+    "failed": {
+      "last": 0,
+      "peak": 0
+    },
+    "cancelled": {
+      "last": 2,
+      "peak": 2
+    },
+    "budgetDeferred": {
+      "last": 0,
+      "peak": 0
+    },
+    "unsupported": {
+      "last": 0,
+      "peak": 0
+    },
+    "peakBytes": {
+      "last": 11762016,
+      "peak": 11762016
+    },
+    "peakPending": {
+      "last": 2,
+      "peak": 2
+    },
+    "copyTotalMs": {
+      "last": 15.599998474121094,
+      "peak": 15.599998474121094
+    },
+    "copyMaxMs": {
+      "last": 1.5999994277954102,
+      "peak": 1.5999994277954102
+    },
+    "workerTotalMs": {
+      "last": 10453.900003433228,
+      "peak": 10453.900003433228
+    },
+    "workerMaxMs": {
+      "last": 4198.699999809265,
+      "peak": 4198.699999809265
+    },
+    "budgetBytes": {
+      "last": 50331648,
+      "peak": 50331648
+    },
+    "maxPending": {
+      "last": 4,
+      "peak": 4
+    },
+    "accountedBytes": {
+      "last": 7605056,
+      "peak": 8769200
+    },
+    "retainedBytes": {
+      "last": 7605056,
+      "peak": 8769200
+    },
+    "resident": {
+      "last": 7,
+      "peak": 10
+    },
+    "awaitingLoad": {
+      "last": 0,
+      "peak": 0
+    },
+    "triangles": {
+      "last": 222716,
+      "peak": 280484
+    },
+    "pending": {
+      "last": 0,
+      "peak": 2
+    },
+    "queued": {
+      "last": 0,
+      "peak": 1
+    }
+  },
+  "verticalQualification": {
+    "corrected": {
+      "last": 2463,
+      "peak": 2463
+    },
+    "skipped": {
+      "last": 570,
+      "peak": 570
+    },
+    "quarantined": {
+      "last": 548,
+      "peak": 570
+    },
+    "meshCandidates": {
+      "last": 570,
+      "peak": 570
+    },
+    "meshAttempts": {
+      "last": 31,
+      "peak": 31
+    },
+    "meshDecoded": {
+      "last": 22,
+      "peak": 22
+    },
+    "meshTransformed": {
+      "last": 22,
+      "peak": 22
+    },
+    "meshAccepted": {
+      "last": 22,
+      "peak": 22
+    },
+    "meshReady": {
+      "last": 22,
+      "peak": 22
+    },
+    "meshResident": {
+      "last": 7,
+      "peak": 10
+    },
+    "meshFailed": {
+      "last": 0,
+      "peak": 0
+    },
+    "meshLargeTiles": {
+      "last": 0,
+      "peak": 0
+    },
+    "meshMaxVertices": {
+      "last": 88076,
+      "peak": 88076
+    },
+    "meshMaxOutputBytes": {
+      "last": 4936416,
+      "peak": 4936416
+    },
+    "meshMaxBoundM": {
+      "last": 0.06611355352520176,
+      "peak": 0.06611355352520176
+    },
+    "meshCacheHits": {
+      "last": 1,
+      "peak": 1
+    },
+    "meshQueueRejected": {
+      "last": 0,
+      "peak": 0
+    },
+    "failedManifestSamples": {
+      "last": 0,
+      "peak": 0
+    }
+  },
+  "meshAdmission": {
+    "RequestLimit": {
+      "last": 4,
+      "peak": 4
+    },
+    "RequestsActive": {
+      "last": 2,
+      "peak": 4
+    },
+    "RequestsPeak": {
+      "last": 4,
+      "peak": 4
+    },
+    "RequestsAdmitted": {
+      "last": 35,
+      "peak": 35
+    },
+    "RequestsDeferred": {
+      "last": 417,
+      "peak": 417
+    },
+    "RequestsSchedulerDeferred": {
+      "last": 0,
+      "peak": 0
+    }
+  },
+  "activeSnapshotMetrics": {
+    "renderFps": {
+      "count": 157,
+      "median": 77.1356945284639,
+      "p95": 136.30168103930174,
+      "max": 143.8072982532555
+    },
+    "framePacingMs.p95": {
+      "count": 157,
+      "median": 25.9,
+      "p95": 67.3,
+      "max": 102.8
+    },
+    "rf.terrainWallMs": {
+      "count": 157,
+      "median": 8.915,
+      "p95": 104.134,
+      "max": 429.616
+    },
+    "rf.publicationWallMs": {
+      "count": 157,
+      "median": 9.047,
+      "p95": 35.573,
+      "max": 85.487
+    },
+    "rf.poseWaitMs": {
+      "count": 157,
+      "median": 109.193,
+      "p95": 586.362,
+      "max": 780.625
+    },
+    "radioRenderer.observationAgeMs": {
+      "count": 156,
+      "median": 386.09999990463257,
+      "p95": 1249.4000005722046,
+      "max": 2783.5
+    },
+    "physicsStep.p95Ms": {
+      "count": 157,
+      "median": 0.5,
+      "p95": 0.7,
+      "max": 3.5
+    },
+    "scenery.activeCollisionTriangles": {
+      "count": 157,
+      "median": 0,
+      "p95": 0,
+      "max": 0
+    }
+  },
+  "nativeDepth": {
+    "pickAttempts": 1198,
+    "pickMs": 8445.700008392334,
+    "pickFailures": 0
+  },
+  "longTasks": {
+    "count": 105,
+    "totalMs": 18497,
+    "maxMs": 1322
+  },
+  "wmtsRequests": 2090,
+  "wmtsFailures": 0
+}

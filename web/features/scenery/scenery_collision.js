@@ -65,17 +65,24 @@
         for(const [u,v] of [[a,b],[b,c],[c,a]])if(dot(cross(sub(v,u),sub(contact,u)),n)<-1e-9)return null;
         n=n.map(x=>x*Math.sign(d));return dot(n,sub(q,p))<0?n:null;
     }
-    function sweep(mesh,p,q,radius,sidedness='double',stats=null){
+    function sweep(mesh,p,q,radius,sidedness='double',stats=null,budget=null){
         if(!['double','front','back'].includes(sidedness))throw Error('Invalid collision sidedness');
         if(!mesh||![...p,...q,radius].every(Number.isFinite)||radius<=0)return null;
         const r2=radius*radius,stack=[0];let best=null,fraction=1;
-        while(stack.length){const i=stack.pop(),b=i*6,end=lerp(p,q,fraction);let overlap=true;
-            if(stats)stats.nodes=(stats.nodes??0)+1;
+        // Optional observational work budget. A stopped traversal is never a
+        // complete miss; any returned contact is only a confirmed partial hit.
+        if(budget&&!stats)throw Error('Bounded sweep requires work diagnostics');
+        const work=stats;
+        const limited=budget?()=>(budget.now()>=budget.deadline||
+            (work.nodes??0)>=budget.nodes||(work.triangles??0)>=budget.triangles):null;
+        while(stack.length){if(limited?.()){work.incomplete=true;return best;}const i=stack.pop(),b=i*6,end=lerp(p,q,fraction);let overlap=true;
+            if(work)work.nodes=(work.nodes??0)+1;
             for(let j=0;j<3;j++)if(Math.max(p[j],end[j])+radius<mesh.bounds[b+j]||Math.min(p[j],end[j])-radius>mesh.bounds[b+j+3]){overlap=false;break;}
             if(!overlap)continue;
             const l=mesh.children[2*i],r=mesh.children[2*i+1];if(l>=0){stack.push(r,l);continue;}
             for(let k=-l-1;k<-l-1+r;k++){
-                if(stats)stats.triangles=(stats.triangles??0)+1;
+                if(limited?.()){work.incomplete=true;return best;}
+                if(work)work.triangles=(work.triangles??0)+1;
                 const tri=triangle(mesh,k);
                 if(sidedness!=='double'){
                     let n=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]));const length=Math.hypot(...n),sign=sidedness==='front'?1:-1;if(length<1e-12)continue;n=n.map(x=>x/length);

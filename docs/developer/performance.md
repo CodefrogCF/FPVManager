@@ -1076,3 +1076,34 @@ The shadow path does not yet replace depth picks or change RF results; expect
 some extra copy/worker cost, not a measured FPS improvement. Compare actual
 resident counts, failure reasons and frame timing on the same route before
 connecting these records to active collision queries.
+
+
+### Native CPU contact comparison (build 154)
+
+The source-hashed `tool/benchmarks/reference/desktop_build153_2026-12-15_summary.json`
+records 201 Windows snapshots (200 s), with 28 successfully published CPU jobs,
+2 cancelled jobs, no failures or budget deferrals, peak 10 resident meshes and
+11.22 MiB accounted payload. One successful job took 4.20 s wall time; this
+is not an isolated CPU benchmark. `workerComputeSamples`, `workerComputeTotalMs`,
+`workerComputeMaxMs`, `workerExtractMaxMs`, `workerBvhMaxMs`, `workerValidateMaxMs`
+and `workerOverheadMaxMs` separate worker-local elapsed phases from round-trip
+wall time. `slowestWorker` records all phases and sizes for the same slowest
+job, without its URI. The residual includes startup, transfer and scheduling; none of
+these counters measure exclusive CPU time.
+
+During performance recording only, the native rendered-depth collision path
+also observes a short swept sphere against selected, ready, transform-matching
+native structure CPU meshes. It samples at most once per 100 ms for ordinary
+contacts and also on an existing positive depth contact. The cooperative
+work limit is 2 ms, 1024 nodes, 256 triangles and 512 selected tiles; a single
+triangle operation or main-thread scheduling delay can exceed the wall target.
+No extra GPU readbacks or collision decisions are introduced. Inspect
+`FPVManager.nativeModelCollisionObservation().diagnostics?.nativeCpuShadow` or
+`infrastructure.modelCollision.nativeCpuShadow.*` in recording exports.
+`sampled` means all broad-phase candidates in that bounded selected scope were
+tested; `partial`, `unavailable`, `budget` explicitly do not establish coverage.
+The counts compare two observations for the same physics sweep, not necessarily
+the same feature or surface. A budget-stopped positive fraction is a confirmed partial hit, not necessarily
+the earliest hit. The GPU path is an approximate cached top surface
+and may report another layer. No feature mapping, clipping/exclusion equivalence,
+complete local coverage, RF change or performance approval is asserted.

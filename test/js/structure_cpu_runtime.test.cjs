@@ -72,11 +72,17 @@ test('marked native import builds worker FPC from real corrected render bytes, c
             native.tileLoad.raiseEvent(tile);const got=loader.nativeCpuForTile(ts,tile);assert.ok(got);assert.equal(got.mesh.triangleCount,26668);assert.equal(got.mesh.vertices.length/3,29520);assert.ok(got.maxCollisionEncodingM<.001);
             // Actual mesh views are usable by the same scenery CPU algorithms.
             const p=Array.from(got.mesh.vertices.subarray(0,3));assert.ok(S.sweep(got.mesh,p,p,.01));
+            // Live shadow query uses the exact loaded tile and ECEF -> ENU frame.
+            const world=M.multiplyByPoint(M.unpack(got.enuToEcef),new C.Cartesian3(...p),new C.Cartesian3());
+            tile.contentReady=true;tile.boundingSphere={center:world,radius:100};
+            const shadow=Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),world,world,.01,{now:()=>0,maxNodes:1e6,maxTriangles:1e6});
+            assert.equal(shadow.state,'sampled');assert.equal(shadow.hit,true);assert.equal(shadow.completeCoverage,false);
+            tile.contentReady=false;assert.equal(Registry.shadowSweep([tile],t=>loader.nativeCpuForTile(ts,t),world,world,.01,{now:()=>0}).state,'unavailable');tile.contentReady=true;
             native.show=false;assert.equal(loader.nativeCpuForTile(ts,tile),null);native.show=true;
             if(i===0)native.tileUnload.raiseEvent(tile);else native.tileFailed.raiseEvent({url:uri,message:'late native error'});
             assert.equal(loader.nativeCpuForTile(ts,tile),null);assert.equal(pilot.status().accountedBytes,0);
         }
-        assert.equal(exp.stats.meshCacheHits,1);assert.equal(exp.stats.meshFailed,0);assert.equal(pilot.status().failed,0);assert.equal(pilot.status().published,2);
+        assert.equal(exp.stats.meshCacheHits,1);assert.equal(exp.stats.meshFailed,0);assert.equal(pilot.status().failed,0);assert.equal(pilot.status().published,2);assert.equal(pilot.status().workerComputeSamples,2);assert.ok(pilot.status().workerComputeTotalMs>0);assert.equal(pilot.status().slowestWorker.vertices,29520);assert.equal(pilot.status().slowestWorker.wallMs,pilot.status().workerMaxMs);assert.ok(pilot.status().slowestWorker.bvhMs>=0);
         ts.destroy();assert.equal(pilot.status().disposed,true);assert.equal(native.tileLoad.numberOfListeners,0);
     }finally{loader.dispose();pilot.dispose();}
 });
@@ -96,4 +102,38 @@ test('native import failure and optional CPU worker failure are independent',asy
         assert.equal(rejected,1);assert.equal(w.workers.length,1);assert.equal(pilot.status().accountedBytes,0);
         ts.destroy();assert.equal(pilot.status().disposed,true);
     }finally{loader.dispose();pilot.dispose();}
+});
+
+
+test('shadow query respects selected tile scope, native readiness, transform and bounded work',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory});
+    const frame=M.pack(C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(8.2,46.8,100)),[]);
+    const world=(x,y,z)=>M.multiplyByPoint(M.unpack(frame),new C.Cartesian3(x,y,z),new C.Cartesian3());
+    const a=tile(),missing=tile(),far=tile();a.contentReady=missing.contentReady=far.contentReady=true;
+    a.boundingSphere=missing.boundingSphere={center:world(0,0,0),radius:3};far.boundingSphere={center:world(100,0,0),radius:3};
+    const get=t=>r.get(t),from=world(.2,.2,1),to=world(.2,.2,-1),opts={now:()=>0};
+    try{
+        const staged=r.stage(a,'native',{...result(),cpuSource:{...source,enuToEcef:frame}});r.commit(staged);w.workers[0].finish();
+        assert.equal(Registry.shadowSweep([a],get,from,to,.1,opts).state,'unavailable');
+        r.residency(a,true);
+        const hit=Registry.shadowSweep([a,a,far],get,from,to,.1,opts);assert.equal(hit.state,'sampled');assert.equal(hit.tested,1);assert.equal(hit.hit,true);assert.ok(Math.abs(hit.fraction-.45)<.001);assert.equal(hit.completeCoverage,false);
+        const partial=Registry.shadowSweep([a,missing],get,from,to,.1,opts);assert.equal(partial.state,'partial');assert.equal(partial.missing,1);assert.equal(partial.hit,true);
+        const miss=Registry.shadowSweep([a],get,world(-1,-1,1),world(-1,-1,-1),.1,opts);assert.equal(miss.state,'sampled');assert.equal(miss.hit,false);assert.equal(miss.completeCoverage,false);
+        const limited=Registry.shadowSweep([a],get,from,to,.1,{...opts,maxNodes:0});assert.equal(limited.state,'budget');assert.equal(limited.hit,null);assert.equal(limited.tested,0);
+        assert.equal(Registry.shadowSweep([a,missing],get,from,to,.1,{...opts,maxTiles:1}).state,'budget');
+        a.computedTransform[12]=1;assert.equal(Registry.shadowSweep([a],get,from,to,.1,opts).hit,null);a.computedTransform[12]=0;
+        r.residency(a,false);assert.equal(Registry.shadowSweep([a],get,from,to,.1,opts).hit,null);
+    }finally{r.dispose();}
+});
+
+
+test('budget-stopped native sweep keeps confirmed partial contact but does not publish a nearest-hit claim',()=>{
+    const mesh=S.parse(build({positions:new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1,1,0,1,0,1,1]),indices:new Uint32Array([0,1,2,3,4,5])}).buffer);
+    const tile={contentReady:true,boundingSphere:{center:{x:0,y:0,z:0},radius:3}},get=()=>({mesh,enuToEcef:identity});
+    const from={x:.2,y:.2,z:2},to={x:.2,y:.2,z:-1},opts={now:()=>0};
+    const partial=Registry.shadowSweep([tile],get,from,to,.1,{...opts,maxTriangles:1});
+    const complete=Registry.shadowSweep([tile],get,from,to,.1,opts);
+    assert.equal(partial.state,'budget');assert.equal(partial.hit,true);assert.equal(partial.triangles,1);assert.equal(partial.tested,0);assert.equal(partial.completeCoverage,false);
+    assert.equal(complete.state,'sampled');assert.equal(complete.hit,true);assert.ok(complete.fraction<partial.fraction);
+    assert.throws(()=>S.sweep(mesh,[.2,.2,2],[.2,.2,-1],.1,'double',null,{now:()=>0,deadline:2,nodes:1,triangles:1}),/requires work diagnostics/);
 });
