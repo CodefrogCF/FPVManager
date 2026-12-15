@@ -39,6 +39,9 @@ test('b3dm correction transforms exact source vertices, normals and accessor bou
     assert.deepEqual(out.prefix.subarray(12),original.prefix.subarray(12),'Exact original feature and batch tables');
     assert.deepEqual(out.binary.subarray(0,f.binary.length),f.binary,'All original attributes and indices are preserved');
     assert.equal(result.vertices,3);assert.equal(result.triangles,1);assert.ok(result.maxBoundM<.1);assert.ok(result.maxEncodingM<.02);
+    const {extract}=require('../../web/features/scene/structure_cpu_extract.js');
+    const runtime=extract(result.buffer,{sourceToEcef:job.sourceToEcef,upAxis:'Y',vertices:result.vertices,triangles:result.triangles,maxEncodingM:result.maxEncodingM,maxBoundM:result.maxBoundM,enuToEcef:result.geometry.enuToEcef,ecefToEnu:C.Matrix4.pack(C.Matrix4.inverseTransformation(C.Matrix4.unpack(result.geometry.enuToEcef),new C.Matrix4()),[])});
+    assert.deepEqual(runtime.indices,result.geometry.indices);assert.deepEqual(runtime.positions,result.geometry.positions);
     const expectedMatrix=C.Matrix4.multiply(C.Matrix4.multiply(frame,C.Matrix4.fromTranslation(new C.Cartesian3(...f.rtc)),new C.Matrix4()),C.Axis.Y_UP_TO_Z_UP,new C.Matrix4());
     C.Matrix4.multiply(expectedMatrix,C.Matrix4.fromTranslation(new C.Cartesian3(...f.nodeTranslation)),expectedMatrix);
     const a=out.doc.accessors[0],v=out.doc.bufferViews[a.bufferView],n=out.doc.accessors[1],nv=out.doc.bufferViews[n.bufferView];

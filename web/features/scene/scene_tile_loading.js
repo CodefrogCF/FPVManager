@@ -202,6 +202,7 @@
             });
             function release(owner){
                 owner.abort.abort();
+                owner.cpuPilot?.dispose();for(const remove of owner.cpuRemovers??[])remove();owner.cpuRemovers=[];
                 for(const url of owner.urls.keys())localFragments.delete(url);
                 liveBytes-=owner.bytes;owner.urls.clear();owner.bytes=0;
             }
@@ -278,12 +279,13 @@
                     const signal=owner.abort.signal,upAxis=tileset._modelUpAxis===C.Axis?.Y?'Y':tileset._modelUpAxis===C.Axis?.Z?'Z':null;
                     if(!upAxis||tileset._modelForwardAxis!==C.Axis?.X){const error=Error('Unsupported Cesium mesh axis');owner.finishMesh?.(resource,null,error);throw error;}
                     const context=this;
-                    return Promise.resolve().then(()=>owner.prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis})).then(async result=>{
+                    return Promise.resolve().then(()=>owner.prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis,captureCpuSource:!!owner.cpuPilot})).then(async result=>{
                         if(!result?.buffer)throw Error('Missing qualified mesh correction');signal.throwIfAborted();
+                        const cpu=owner.cpuPilot?.stage(tile,resource.url,result);
                         try{
                             const content=await original.call(context,tileset,tile,resource,result.buffer,0,...rest);
-                            signal.throwIfAborted();owner.finishMesh?.(resource,result,null);return content;
-                        }catch(error){if(!signal.aborted)owner.finishMesh?.(resource,null,error);throw error;}
+                            signal.throwIfAborted();owner.finishMesh?.(resource,result,null);owner.cpuPilot?.commit(cpu);return content;
+                        }catch(error){owner.cpuPilot?.cancel(cpu);if(!signal.aborted)owner.finishMesh?.(resource,null,error);throw error;}
                     });
                 });
             }
@@ -306,23 +308,31 @@
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,finishMesh=null}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,finishMesh=null,cpuPilot=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,finishMesh};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,finishMesh,cpuPilot,cpuRemovers:[]};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);
                     if(disposed){tileset.destroy();throw Error('Scene loader disposed');}
                     registry.owners.set(tileset,owner);
+                    if(cpuPilot){
+                        for(const [event,callback] of [['tileLoad',tile=>cpuPilot.residency(tile,true)],['tileUnload',tile=>cpuPilot.residency(tile,false)],['tileFailed',event=>cpuPilot.failed(event.url)]])
+                            if(tileset[event]?.addEventListener)owner.cpuRemovers.push(tileset[event].addEventListener(callback));
+                    }
                     const destroy=tileset.destroy;
                     tileset.destroy=function(...args){registry.releaseOwner(owner);registry.owners.delete(tileset);active.delete(owner);return destroy.apply(this,args);};
                     return tileset;
                 }catch(error){registry.releaseOwner(owner);active.delete(owner);throw error;}
             },
             status:registry.status,
+            nativeCpuForTile(tileset,tile){
+                const owner=tileset&&registry.owners.get(tileset);
+                return !disposed&&tileset?.show===true?owner?.cpuPilot?.get(tile)??null:null;
+            },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
-                return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
+                return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
             },
             dispose(){if(disposed)return;disposed=true;for(const owner of active)registry.releaseOwner(owner);active.clear();registry.release();}
         };

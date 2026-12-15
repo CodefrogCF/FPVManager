@@ -428,7 +428,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,finishMesh:experiment?.finishMesh}),
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,finishMesh:experiment?.finishMesh,cpuPilot:key==='structures'&&experiment&&nationwideDatumExperiment?globalThis.FPVStructureCpuRegistry?.create({mobile})??null:null}),
                 replaceTrees&&forestComposition?.load(),
             ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}

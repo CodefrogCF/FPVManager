@@ -897,7 +897,7 @@
             while(meshCache.size>=8||stats.meshCacheBytes+result.buffer.byteLength>cacheLimit){const first=meshCache.keys().next().value;stats.meshCacheBytes-=meshCache.get(first).buffer.byteLength;meshCache.delete(first);}
             meshCache.set(key,{...result,buffer:result.buffer.slice(0)});stats.meshCacheBytes+=result.buffer.byteLength;stats.meshCacheEntries=meshCache.size;
         }
-        function prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis}={}){
+        function prepareMesh(tile,resource,buffer,offset,{signal,kind,upAxis,captureCpuSource=false}={}){
             if(tile?._header?.extras?.fpvStructureMeshCorrection!==true)return null;
             const key=meshKey(resource.url),job=meshJobs.get(key);
             if(!job||!meshEnabled||kind!=='b3dm')throw Error('Unqualified structure mesh content');
@@ -914,13 +914,20 @@
                     const hash=await sourceHash(buffer,offset);signal?.throwIfAborted();
                     if(hash&&job.sha256&&hash!==job.sha256)throw stageError('source-revision-mismatch','Different source bytes for the same pinned mesh URI');
                     if(hash)job.sha256=hash;
+                    const withCpuSource=result=>{
+                        if(!captureCpuSource)return result;
+                        try{const r=job.region,anchor=[(r[0]+r[2])/2,(r[1]+r[3])/2,(r[4]+r[5])/2];
+                        const enu=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromRadians(...anchor));
+                        return {...result,cpuSource:{sourceToEcef:job.sourceToEcef.slice(),upAxis,enuToEcef:M.pack(enu,[]),ecefToEnu:M.pack(M.inverseTransformation(enu,new M()),[]),vertices:result.vertices,triangles:result.triangles,maxEncodingM:result.maxEncodingM,maxBoundM:result.maxBoundM}};
+                        }catch(_){return result;} // Shadow CPU preparation cannot reject render content.
+                    };
                     const cacheKey=hash?key+'|'+upAxis+'|'+hash:null,cached=meshCache.get(cacheKey);
-                    if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return {...cached,buffer:cached.buffer.slice(0)};}
+                    if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return withCpuSource({...cached,buffer:cached.buffer.slice(0)});}
                     const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
                         if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);stats.meshMaxBatchIdStep=Math.max(stats.meshMaxBatchIdStep,info.maxBatchIdStep);stats.meshBatchIdRecovered+=info.batchIdRecovered;}
                     }});
                     if(!job.transformed){job.transformed=true;job.correctedVertices=result.vertices;job.vertexLimit=result.vertexLimit;job.outputBytes=result.buffer.byteLength;if(result.vertices>100000)stats.meshLargeTiles++;stats.meshMaxVertices=Math.max(stats.meshMaxVertices,result.vertices);stats.meshMaxOutputBytes=Math.max(stats.meshMaxOutputBytes,result.buffer.byteLength);job.maxSourceHeightOverrunM=result.maxSourceHeightOverrunM;stats.meshMaxSourceHeightOverrunM=Math.max(stats.meshMaxSourceHeightOverrunM,result.maxSourceHeightOverrunM);stats.meshTransformed++;stats.meshSubdivisionVertices+=result.subdivisionVertices;stats.meshSubdivisionTriangles+=result.subdivisionTriangles;}
-                    cacheResult(cacheKey,result);return result;
+                    cacheResult(cacheKey,result);return withCpuSource(result);
                 }catch(error){if(!signal?.aborted)finishMesh(resource,null,error.stage?error:stageError('mesh-transform',error));throw error;}
             };
             const task=meshQueue.then(run).finally(()=>{queuedBytes-=bytes;queuedJobs--;});meshQueue=task.catch(()=>{});return task;

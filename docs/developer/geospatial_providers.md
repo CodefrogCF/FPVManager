@@ -812,3 +812,42 @@ implemented for these colliders. Existing GPU/depth collisions and RF decisions
 remain unchanged. Do not treat the pilot as production qualification or import
 the FPC1 files without the correct geographic frame. See
 `tool/benchmarks/reference/native_structure_cpu_pilot_build152.json`.
+
+
+### Native structure CPU worker and residency shadow pilot (build 153)
+
+With the existing nationwide and structure datum experiments enabled, the
+structure loader stages a bounded copy of a successfully corrected b3dm before
+native import can consume it. This includes render-cache hits. After native
+factory success, a dedicated local classic worker extracts final POSITION and
+index accessors, applies the original tile/RTC/glTF up-axis/node transforms and
+ECEF-to-ENU frame, builds the shared FPC1 BVH and validates it using the scenery
+collision parser. The worker transfers the validated FPC bytes back; no new
+Draco decode, height transformation or texture processing occurs. CPU admission
+and worker errors do not change the visual tile's qualification.
+
+Only one worker runs per structure tileset owner. Source-copy plus worst-case
+encoded BVH bytes are reserved before copying; completed records retain only
+FPC bytes. Desktop/mobile caps are 48/24 MiB and 4/2 pending jobs. These are
+accounted payload limits, not measurements or upper bounds of total process
+heap, worker sort scratch space, or GPU allocations. Budget-deferred tiles
+remain unavailable for the CPU path until another native import of that tile;
+there is no unbounded retry queue or second network fetch. Worker timeout is
+30 s; unpublished records expire after 60 s. Tile unload, native failure,
+replacement and owner disposal cancel work and release payloads. A worker
+result alone never establishes residency: both the native `tileLoad` event and
+a validated FPC must exist for that exact tile object. The internal access
+path also checks the unchanged transform and tileset visibility.
+
+`FPVManager.sceneStabilityObservation().layers.structures.nativeCpu` and
+`layerStats.structures.nativeCpu.*` in performance exports report staged,
+started, built, published, resident, pending, awaitingLoad, budgetDeferred,
+failed, cancelled, retainedBytes, accountedBytes, peakBytes and related caps.
+Counters belong to the current tileset owner; published is cumulative,
+resident is current (including cached native content), not visible selected
+coverage. A zero resident count with nonzero pending or deferred work is not
+proof of a clear path. CPU worker errors never approve or reject a render
+mesh. No RF material/feature metadata, LOD-selection/replacement qualification,
+header-corrected content extraction, or full local coverage assertion yet.
+The existing GPU-pick and RF decision paths remain unchanged. Production
+flags remain gated.

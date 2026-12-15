@@ -1056,3 +1056,23 @@ not GPU or mobile throughput. FPC1 creation is offline only; it is not called
 by the streaming factory, has no impact on the live collision configuration,
 and does not yet replace GPU picks. Feature-level identity, local residency
 and bounded worker-based build/admission are prerequisites for runtime use.
+
+
+### Native structure CPU shadow performance (build 153)
+
+For the experimental nationwide structures path, inspect
+`FPVManager.sceneStabilityObservation().layers.structures.nativeCpu` or the
+`layerStats.structures.nativeCpu.*` fields in an ordinary performance recording.
+The worker creates a validated BVH from the corrected render bytes, including
+cache hits, after factory acceptance; CPU residency requires native tileLoad.
+One worker per owner; 48 MiB desktop / 24 MiB mobile accounted payload caps,
+4 / 2 pending jobs. `peakBytes` is reservation accounting including inputs and
+maximum output, not peak JS heap or GPU memory. `retainedBytes` counts the
+currently stored FPC bytes. `copyTotalMs`/`copyMaxMs` measure main-thread source copies;
+`workerTotalMs`/`workerMaxMs` measure successful worker wall time including startup
+and transfer (not CPU time). `budgetDeferred` is expected under pressure and
+is not a native mesh failure. Workers are terminated on completion/cancellation.
+The shadow path does not yet replace depth picks or change RF results; expect
+some extra copy/worker cost, not a measured FPS improvement. Compare actual
+resident counts, failure reasons and frame timing on the same route before
+connecting these records to active collision queries.

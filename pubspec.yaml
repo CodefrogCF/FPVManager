@@ -3,7 +3,7 @@ description: "Open-source FPV flight planning and situational awareness app with
 
 publish_to: 'none'
 
-version: 0.21.18+152
+version: 0.21.18+153
 
 environment:
   sdk: ^3.13.0
@@ -153,6 +153,10 @@ flutter:
     - web/features/vegetation/vegetation_shader_seed.js
     - web/features/vegetation/forest_composition.js
     - web/assets/vegetation/
+    - web/features/scene/structure_cpu_registry.js
+    - web/features/scene/structure_cpu_extract.js
+    - web/features/scene/structure_cpu_bvh.js
+    - web/features/scene/structure_cpu_worker.js
     - web/features/scene/scene_tile_loading.js
     - web/features/infrastructure/bridge_supports.js
     - web/features/infrastructure/bridge_offline_index.js

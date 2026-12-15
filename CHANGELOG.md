@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native structure CPU worker and residency shadow pilot (+153)
+
+- Extract the exact final corrected b3dm render bytes (including cached outputs) in a dedicated local worker, apply the captured source/RTC/node/axis and local ENU frames, build the shared deterministic FPC1 BVH and validate before transfer. No second height conversion or Draco decode, no change to rendering or existing collision/RF decisions.
+- Register CPU geometry only for marked vertex-corrected structure contents, after native import and tileLoad. Bound source/output payload accounting to 48 MiB desktop / 24 MiB mobile, at most four/two pending jobs, one active worker. Defer CPU admission without rejecting render content; cancel on unload, failure, replacement or disposal. These are payload budgets, not total JS heap or GPU budgets. Native affine/header-corrected contents remain outside this shadow pilot.
+- Expose per-layer nativeCpu counters in scene stability and performance exports, and require matching native tile identity and transform before any internal CPU access. Validate real worker transfer and cancellation using a Node worker thread, compare worker extraction with all eight existing offline captures, and extend the mandatory native browser regression. No coverage or production approval.
+
 ### Native structure CPU geometry pilot and build 151 live evidence (+152)
 
 - Capture the final render-encoded structure vertices and indices in an optional tile-local ENU CPU geometry output of the existing b3dm correction kernel. Preserve every triangle, require combined render/CPU precision within the existing 2 cm and 10 cm budgets, and leave the default render path unchanged.

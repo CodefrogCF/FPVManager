@@ -2,6 +2,7 @@
 <script>window.CESIUM_BASE_URL='/cesium/';</script>
 <script src="/cesium/Cesium.js"></script>
 <script src="/core/vertical_reference.js"></script>
+<script src="/features/scene/structure_cpu_registry.js"></script>
 <script src="/features/scene/scene_tile_loading.js"></script>
 <style>#scene{width:640px;height:480px}</style></head><body data-status="running"><div id="scene"></div><pre id="result"></pre>
 <script>
@@ -36,9 +37,10 @@ try{
   const raw=await(await fetch(dir+entry.file)).arrayBuffer(),original=parse(raw);let start=performance.now(),result;
   const exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});
   const tilesetUrl=providerBase+'fixture-'+entry.file+'.json';
+  const pilot=FPVStructureCpuRegistry.create();
   const tileset=await loader.load(exp.rootResource(tilesetUrl),{maximumScreenSpaceError:4,dynamicScreenSpaceError:false,cullRequestsWhileMoving:false,foveatedScreenSpaceError:false},null,exp.rewrite,{
       prepareMesh:async(...args)=>{const corrected=await exp.prepareMesh(...args);result={...corrected,buffer:corrected.buffer.slice(0)};return corrected;},
-      finishMesh:exp.finishMesh
+      finishMesh:exp.finishMesh,cpuPilot:pilot
   });
   check(exp.stats.meshCandidates===1&&tileset.root._header.extras?.fpvStructureMeshCorrection===true,entry.file+' captured header requires mesh path');
   check(tileset._geometricError>0&&tileset.root.geometricError===0,entry.file+' nonzero tileset traversal error / zero leaf error');
@@ -53,6 +55,9 @@ try{
   check(loaded.contentReady,entry.file+' native content ready');
   check(result?.dracoPrimitives===entry.primitives&&result.vertices===entry.correctedVertices&&result.maxBoundM<=.10,entry.file+' real browser Draco/warp');
   check(exp.stats.meshDecoded===1&&exp.stats.meshTransformed===1&&exp.stats.meshAccepted===1&&exp.stats.meshReady===1&&exp.stats.meshResident===1,entry.file+' native correction lifecycle');
+  await wait(()=>pilot.status().resident===1||pilot.status().failed>0,entry.file+' native CPU worker timeout',()=>pilot.status());
+  const cpu=loader.nativeCpuForTile(tileset,loaded);
+  check(!!cpu&&cpu.mesh.vertices.length/3===result.vertices&&cpu.mesh.triangleCount===result.triangles&&cpu.maxCollisionEncodingM+result.maxEncodingM<=.02,entry.file+' validated resident CPU geometry');
   const corrected=parse(result.buffer);
   check(loaded.content.featuresLength===entry.batchLength,entry.file+' batch count');
   for(let i=0;i<entry.batchLength;i++)check(loaded.content.getFeature(i).getProperty('UUID')===original.bt.UUID[i],entry.file+' feature UUID '+i);
@@ -67,8 +72,9 @@ try{
   const origin=P.add(best.point,P.multiplyByScalar(best.normal,2,new P()),new P()),ray=new C.Ray(origin,P.negate(best.normal,new P()));
   const hit=await viewer.scene.pickFromRayMostDetailed(ray,[],.05);check(!!hit?.position&&P.distance(hit.position,best.point)<3,entry.file+' native ray hit');
   check(hit.object?.getProperty?.('UUID')===original.bt.UUID[best.batch],entry.file+' native ray feature UUID');
-  metrics.push({file:entry.file,vertices:result.vertices,triangles:result.triangles,maxBoundM:result.maxBoundM,wallMs:performance.now()-start});
+  metrics.push({file:entry.file,vertices:result.vertices,triangles:result.triangles,maxBoundM:result.maxBoundM,wallMs:performance.now()-start,cpuBytes:cpu.mesh.byteLength,cpuEncodingM:cpu.maxCollisionEncodingM});
   viewer.scene.primitives.remove(tileset);
+  check(pilot.status().disposed&&pilot.status().accountedBytes===0,entry.file+' native CPU resources released');
  }
  finish('pass');
 }catch(error){finish('fail',String(error?.stack??error));}finally{viewer?.destroy();loader?.dispose();C.Resource._Implementations.loadWithXhr=originalXhr;}

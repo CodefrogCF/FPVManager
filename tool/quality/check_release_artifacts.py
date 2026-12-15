@@ -69,7 +69,8 @@ def draco_renderer_files(root=ROOT):
 
 
 def renderer_files(root=ROOT):
-    paths = ['NOTICE', *DECODERS, *draco_renderer_files(root), 'web/data/bridges/ch_bridges_v1.json', 'web/data/bridges/ODBL_NOTICE.txt']
+    paths = ['NOTICE', *DECODERS, *draco_renderer_files(root),
+             'web/features/scene/structure_cpu_worker.js', 'web/features/scene/structure_cpu_extract.js', 'web/features/scene/structure_cpu_bvh.js', 'web/data/bridges/ch_bridges_v1.json', 'web/data/bridges/ODBL_NOTICE.txt']
     for page in ('web/globe.html', 'web/offline_preparation.html'):
         scripts = RendererScripts()
         scripts.feed((root / page).read_text(encoding='utf-8'))

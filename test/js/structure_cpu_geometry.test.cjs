@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('../../web/cesium/index.cjs'),V=require('../../web/core/vertical_reference.js'),S=require('../../web/features/scenery/scenery_collision.js');
+const {extract}=require('../../web/features/scene/structure_cpu_extract.js');
 const {build}=require('../../tool/data/structure_cpu_bvh.cjs'),{inventory}=require('./support/structure_draco_fixture.cjs');
 const dir=path.resolve(__dirname,'../fixtures/vertical_reference/meshes'),gridBytes=fs.readFileSync('assets/geo/chgeo2004_ln02.bin');
 const grid=V.swissHeightGrid(gridBytes.buffer.slice(gridBytes.byteOffset,gridBytes.byteOffset+gridBytes.byteLength));
@@ -41,6 +42,13 @@ for(const entry of entries)test('native CPU pilot matches final render bytes, sw
     assert.equal(renderOnly.geometry,undefined);assert.equal(digest(result.buffer),digest(renderOnly.buffer));
     assert.equal(result.geometry.anchor.reference,'wgs84Ellipsoid');const maxError=verifyRender(result,header);
     assert.ok(result.maxEncodingM+result.geometry.maxCollisionEncodingM<=.02);assert.ok(result.maxBoundM+result.geometry.maxCollisionEncodingM<=.1);
+    const sourceMeta={sourceToEcef:header.sourceToEcef,upAxis:header.gltfUpAxis,enuToEcef:result.geometry.enuToEcef,ecefToEnu:M.pack(M.inverseTransformation(M.unpack(result.geometry.enuToEcef),new M()),[]),vertices:result.vertices,triangles:result.triangles,maxEncodingM:result.maxEncodingM,maxBoundM:result.maxBoundM};
+    const runtime=extract(renderOnly.buffer,sourceMeta);
+    assert.deepEqual(runtime.indices,result.geometry.indices);
+    let workerDifference=0;for(let i=0;i<runtime.positions.length;i+=3)workerDifference=Math.max(workerDifference,Math.hypot(...[0,1,2].map(j=>runtime.positions[i+j]-result.geometry.positions[i+j])));
+    assert.ok(workerDifference<=.001, 'Worker extraction agrees with offline capture: '+workerDifference);
+    assert.ok(runtime.maxCollisionEncodingM+result.maxEncodingM<=.02);
+    assert.ok(runtime.maxCollisionEncodingM+result.maxBoundM<=.1);
     const t0=performance.now(),bvh=build(result.geometry),mesh=S.parse(bvh.buffer),buildMs=performance.now()-t0;
     assert.equal(mesh.triangleCount,result.triangles);assert.equal(mesh.vertices.length/3,result.vertices);assert.deepEqual(mesh.vertices,result.geometry.positions);
     assert.equal(new Set(bvh.sourceTriangleOrder).size,result.triangles);
@@ -52,7 +60,7 @@ for(const entry of entries)test('native CPU pilot matches final render bytes, sw
         const a=S.rfTrace(mesh,p,q,1,f,.6,{nodes:1e6,triangles:1e6}),b=S.rfTrace(flat,p,q,1,f,.6,{nodes:1e6,triangles:1e6});
         assert.equal(a.complete,true);assert.equal(b.complete,true);assert.ok(a.hits.length>0);assert.equal(a.fresnel,b.fresnel);assert.deepEqual(a.hits.map(h=>h.fraction),b.hits.map(h=>h.fraction));
     }
-    console.log('CPU_PILOT '+JSON.stringify({file:entry.file,sourceSha256:digest(source),renderSha256:digest(result.buffer),collisionSha256:digest(bvh.buffer),vertices:result.vertices,triangles:result.triangles,nodes:bvh.nodes,bytes:bvh.buffer.byteLength,maxRenderToCollisionM:maxError,maxCombinedChordBoundM:result.maxBoundM+result.geometry.maxCollisionEncodingM,maxCombinedPositionEncodingM:result.maxEncodingM+result.geometry.maxCollisionEncodingM,captureMs,buildMs,productionApproved:false}));
+    console.log('CPU_PILOT '+JSON.stringify({file:entry.file,sourceSha256:digest(source),renderSha256:digest(result.buffer),collisionSha256:digest(bvh.buffer),vertices:result.vertices,triangles:result.triangles,nodes:bvh.nodes,bytes:bvh.buffer.byteLength,maxRenderToCollisionM:maxError,workerDifference,maxCombinedChordBoundM:result.maxBoundM+result.geometry.maxCollisionEncodingM,maxCombinedPositionEncodingM:result.maxEncodingM+result.geometry.maxCollisionEncodingM,captureMs,buildMs,productionApproved:false}));
 });
 test('native CPU BVH rejects malformed and over-budget geometry',()=>{
     const ok={positions:new Float32Array([0,0,0,1,0,0,0,1,0]),indices:new Uint32Array([0,1,2])};
