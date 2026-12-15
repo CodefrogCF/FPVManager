@@ -664,8 +664,15 @@
                 // Cesium's tileset estimate excludes terrain, imagery, weather,
                 // application geometry and other GPU allocations.
                 const layerStats=diagnostics?Object.fromEntries(Object.entries(layers).map(([key,l])=>{
-                    const d=diagnostics[key]??{},t=l.tileset,s=t?.statistics??t?._statistics;
+                    const d=diagnostics[key]??{},t=l.tileset,s=t?.statistics??t?._statistics,experiment=t?.fpvVerticalExperiment;
+                    // National qualification and current renderer residency are
+                    // different. Keep bounded counters, not the manifest/URI inventory.
+                    const verticalQualification=experiment?{...Object.fromEntries(
+                        ['corrected','skipped','quarantined','meshCandidates','meshAttempts','meshDecoded','meshTransformed','meshAccepted','meshReady','meshResident','meshFailed','meshLargeTiles','meshMaxVertices','meshMaxOutputBytes','meshMaxBoundM','meshCacheHits','meshQueueRejected']
+                            .map(name=>[name,Number.isFinite(experiment[name])?experiment[name]:null])),
+                        failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
                     return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,
+                        layerFailed:!!l.failed,verticalQualification,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,
                         activeMs:d.since==null?null:performance.now()-d.since,lastBusyMs:d.lastBusyMs??null,
                         estimatedBytes:t?.totalMemoryUsageInBytes??null,

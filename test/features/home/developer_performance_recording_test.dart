@@ -74,6 +74,45 @@ void main() {
     expect(csv, contains('infrastructure.modelCollision.enabled'));
   });
 
+  test('renderer RF and vertical qualification metrics stay separate', () {
+    final recording = DeveloperPerformanceRecording()..start();
+    recording.add(
+      {
+        'rf': {'quality': 'valid'},
+        'radioRenderer': {
+          'monitorEnabled': true,
+          'diagnosticsEnabled': false,
+          'observationQuality': 'unknown',
+          'flightActive': null,
+          'sceneryContinuation': {'started': 3, 'pending': true},
+          'scenery': null,
+        },
+        'layerStats': {
+          'structures': {
+            'state': 'partial',
+            'layerFailed': false,
+            'verticalQualification': {'meshResident': 2, 'meshFailed': 0},
+          },
+        },
+      },
+      {'applicationBuildNumber': 150},
+    );
+    final json = jsonDecode(utf8.decode(recording.encode(csv: false))) as Map;
+    final sample = (json['samples'] as List).single as Map;
+    expect(sample['rf.quality'], 'valid');
+    expect(sample['radioRenderer.observationQuality'], 'unknown');
+    expect(sample['radioRenderer.monitorEnabled'], true);
+    expect(sample['radioRenderer.diagnosticsEnabled'], false);
+    expect(sample['radioRenderer.sceneryContinuation.started'], 3);
+    expect(sample.containsKey('radioRenderer.scenery'), true);
+    expect(sample['radioRenderer.scenery'], isNull);
+    expect(
+      sample['layerStats.structures.verticalQualification.meshResident'],
+      2,
+    );
+    expect(sample['applicationBuildNumber'], 150);
+  });
+
   test('benchmark limit is independent of manual recording', () {
     final recording = DeveloperPerformanceRecording(
       sampleLimit: DeveloperPerformanceRecording.maxBenchmarkSamples,

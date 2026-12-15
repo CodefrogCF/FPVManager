@@ -673,3 +673,37 @@ test('captured moving flight observations complete real bundled FPC paths under 
         assert.equal(firstSlices,6);assert.ok(continuations>0);assert.equal(p.api.diagnostics().sceneryContinuation.completed,3);
     }finally{p.api.dispose();}
 });
+
+
+test('renderer RF diagnostics distinguish monitor, optional diagnostics, current observation and cumulative work',()=>{
+    let complete=true;
+    const p=setup({sceneryPath:()=>({complete,obstructions:0,lossDb:0,nodes:3,triangles:2,
+        pendingTraversals:0,reason:'private URL',position:{latitude:46,longitude:8}})});
+    try{
+        assert.equal(p.api.rendererDiagnostics().monitorEnabled,false);
+        assert.equal(p.api.rendererDiagnostics().flightActive,null);
+        p.api.monitor({enabled:true,revision:1});
+        assert.equal(p.api.rendererDiagnostics().monitorPoseKnown,false);
+        p.api.observe({active:true,paused:false,flightId:1});
+        let d=p.api.diagnostics();assert.equal(d.enabled,false);assert.equal(d.diagnosticsEnabled,false);
+        assert.equal(d.monitorEnabled,true);assert.equal(d.flightActive,true);
+        assert.equal(d.scenery,null);assert.equal(d.sceneryEvaluations,0);
+        const send=revision=>p.api.set({revision,flightId:1,expiresAtMs:105000,state:'noSampledObstruction',distanceMeters:48,
+            observation:{quality:'valid',id:revision,ageMs:0},pilot:{latitude:47,longitude:8,height:502},
+            rays:[{latitude:47,longitude:8,height:550,state:'noSampledObstruction'}],assessment:{visibility:'clear',
+                source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',sampleCount:2,
+                minimumClearanceMeters:2,minimumFresnelMarginMeters:2}});
+        send(2);let r=p.api.rendererDiagnostics();assert.equal(r.observationQuality,'valid');assert.equal(r.sceneryEvaluations,1);
+        assert.equal(r.sceneryIncompleteEvaluations,0);assert.equal(r.scenery.control.complete,true);
+        assert.equal(r.scenery.control.nodes,3);assert.equal(r.scenery.control.reason,undefined);
+        assert.equal(r.scenery.control.position,undefined);assert.equal(p.api.diagnostics().observationId,2);
+        complete=false;send(3);r=p.api.rendererDiagnostics();assert.equal(r.sceneryEvaluations,2);
+        assert.equal(r.sceneryIncompleteEvaluations,1);assert.equal(r.scenery.control.complete,false);
+        assert.equal(r.observationQuality,'unknown');assert.equal(p.api.diagnostics().observationErrorCategory,'SCENERY_INCOMPLETE');
+        p.api.setTrainingRc(.5);assert.equal(p.api.rendererDiagnostics().trainingOverride,true);
+        assert.equal(p.api.rendererDiagnostics().observationQuality,'unknown','training quality is not live renderer evidence');
+        p.api.setTrainingRc(null);p.api.monitor({enabled:false,revision:4});
+        r=p.api.rendererDiagnostics();assert.equal(r.monitorEnabled,false);assert.equal(r.flightActive,null);
+        assert.equal(r.scenery,null);assert.equal(r.sceneryEvaluations,2);
+    }finally{p.api.dispose();}
+});

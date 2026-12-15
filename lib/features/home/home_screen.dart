@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/models/application_version.dart' show applicationBuildNumber;
 
 import 'dart:async';
 import 'dart:convert';
@@ -1512,6 +1513,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                     .name,
             'physicsHz': _simulationSettings.physicsStepHz,
             'applicationVersion': sceneryApplicationVersion,
+            'applicationBuildNumber': applicationBuildNumber,
           });
           if (!_performanceRecording.active) _syncPerformanceSampling();
         }

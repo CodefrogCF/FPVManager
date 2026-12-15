@@ -18,6 +18,7 @@
         // are additional slices of the SAME observation, not new measurements.
         const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
         let continuation=null,currentPose=null;
+        let sceneryEvaluations=0,sceneryIncompleteEvaluations=0;
         const continuationStats={started:0,slices:0,completed:0,cancelled:0,budgetExhausted:0,driftRejected:0};
         function cancelContinuation(){if(!continuation)return;timers.clearTimeout(continuation.timer);continuation=null;continuationStats.cancelled++;}
         function poseMatches(ray){
@@ -150,12 +151,31 @@
             if(/unavailable|Incomplete/i.test(value?.message??''))return 'TERRAIN_UNAVAILABLE';
             return 'SAMPLING_ERROR';
         }
+        // A small renderer-owned snapshot, independent of the optional HUD/remote
+        // diagnostics stream. No coordinates, raw provider errors or URL data.
+        function rendererDiagnostics(){
+            const age=lastValidAt===-Infinity?null:Math.max(0,clock()-lastValidAt);
+            const band=report=>report?Object.fromEntries(
+                ['complete','pendingTraversals','reusedTraversals','nodes','triangles','durationMs','obstructions','lossDb','fresnelIntrusion']
+                    .filter(key=>typeof report[key]==='boolean'||Number.isFinite(report[key])).map(key=>[key,report[key]])):null;
+            const monitorPoseKnown=enabled&&!quiescent&&lastMode!==null;
+            return {monitorEnabled:enabled,diagnosticsEnabled,monitorPoseKnown,
+                flightActive:monitorPoseKnown?active:null,flightPaused:monitorPoseKnown?paused:null,
+                quiescent,trainingOverride:trainingRc!==null,
+                observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
+                observationAgeMs:age,los:badge.dataset.state??'unknown',
+                sceneryEvaluations,sceneryIncompleteEvaluations,
+                sceneryContinuation:{...continuationStats,pending:!!continuation},
+                scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};
+        }
         function diagnostics(){
             const sorted=[...latencies].sort((a,b)=>a-b),percentile=p=>sorted.length?sorted[Math.ceil(sorted.length*p)-1]:null;
             const observation=assessment().observation;
             const p50=remoteDiagnostics.p50Ms??remoteDiagnostics.latencyP50Ms??percentile(.5);
             const p95=remoteDiagnostics.p95Ms??remoteDiagnostics.latencyP95Ms??percentile(.95);
             return {...lastSample,...tileCache.diagnostics(),...remoteDiagnostics,enabled:diagnosticsEnabled,
+                ...rendererDiagnostics(),observationId:observation.id,observationReason:observation.reason,
+                observationErrorCategory:observation.errorCategory,
                 observationQuality:observation.quality,quality:observation.quality,los:badge.dataset.state??'unknown',
                 ageMs:observation.ageMs,lastValidAgeMs:observation.ageMs,distanceMeters:lastDistance??remoteDiagnostics.distanceMeters??null,
                 generation:remoteDiagnostics.generation??lastSample?.generation??epoch,
@@ -328,6 +348,8 @@
                     videoLink:currentAssessment.videoLink==='unknown'?estimated.videoLink:currentAssessment.videoLink});
             }
             if(scenery){
+                sceneryEvaluations++;
+                if(!scenery.control.complete||!scenery.video.complete)sceneryIncompleteEvaluations++;
                 const terrainVisibility=currentAssessment.visibility;
                 if(scenery.control.obstructions||scenery.video.obstructions)displayState='obstructed';
                 else if(displayState==='noSampledObstruction'&&(scenery.control.fresnelIntrusion||scenery.video.fresnelIntrusion))displayState='fresnelIntrusion';
@@ -414,7 +436,7 @@
         const settings=()=>emit('flight-radio-settings-request');
         badge.addEventListener('click',settings);doc.getElementById('configure-flight-radio').addEventListener('click',settings);
         toggle.addEventListener('change',()=>emit('flight-radio-toggle',{enabled:toggle.checked}));
-        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set:c=>set(c),station,assessment,setTrainingRc,diagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
+        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set:c=>set(c),station,assessment,setTrainingRc,diagnostics,rendererDiagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
     }
     return {create};
 });

@@ -55,7 +55,11 @@ class DeveloperPerformanceRecording {
           (prefix.startsWith('infrastructure.') ||
               prefix.startsWith('bridgeSupports.') ||
               prefix.startsWith('adaptiveRendering.') ||
-              prefix.startsWith('deviceResources.'))) {
+              prefix.startsWith('deviceResources.') ||
+              prefix == 'radioRenderer' ||
+              prefix.startsWith('radioRenderer.') ||
+              prefix.endsWith('.verticalQualification') ||
+              prefix.contains('.verticalQualification.'))) {
         // Explicitly unavailable; null in JSON and blank in CSV.
         row[prefix] = null;
       } else if (value is num && value.isFinite || value is bool) {
@@ -81,6 +85,8 @@ class DeveloperPerformanceRecording {
             'rf.provider',
             'rf.error',
             'rf.lastAttemptError',
+            'radioRenderer.observationQuality',
+            'radioRenderer.los',
             'layerStats.buildings.state',
             'layerStats.vegetation.state',
             'layerStats.structures.state',
@@ -129,6 +135,7 @@ class DeveloperPerformanceRecording {
       'tilesets',
       'scenery',
       'rf',
+      'radioRenderer',
       'over33Ms',
       'over100Ms',
     ]) {

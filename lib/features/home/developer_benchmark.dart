@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
+import '../../core/models/application_version.dart' show applicationBuildNumber;
 import '../../core/models/flight_route.dart';
 import '../../core/models/signal_settings.dart';
 import '../../core/models/scene_time.dart';
@@ -889,6 +890,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       'runs': runs,
       'platform': platform,
       'applicationVersion': sceneryApplicationVersion,
+      'applicationBuildNumber': applicationBuildNumber,
       'graphicsProfile': fixed.graphicsProfile.name,
       'physicsHz': fixed.physicsStepHz,
       if (physicsTuning) 'simulationConfiguration': fixed.toJson(),
@@ -1403,6 +1405,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               physicsPhases: variant.physicsPhases,
             );
             check();
+            if (physicsTuning) {
+              result['radioRendererStart'] = initialRevisit['radioRenderer'];
+              final layers = initialRevisit['layerStats'];
+              final structures = layers is Map ? layers['structures'] : null;
+              result['structureQualificationStart'] = structures is Map
+                  ? structures['verticalQualification']
+                  : null;
+            }
             result['status'] = 'measuring';
             status = '${variant.id}: measuring';
             progress = 0;
@@ -1984,6 +1994,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     {
                       'platform': platform,
                       'applicationVersion': sceneryApplicationVersion,
+                      'applicationBuildNumber': applicationBuildNumber,
                       'graphicsProfile': fixed.graphicsProfile.name,
                       'physicsHz': fixed.physicsStepHz,
                       'renderScale': fixed.renderScale,
@@ -2038,6 +2049,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               final finalScene = await globe.scenePerformance(
                 protectedObstacleIds: acroPhysics,
               );
+              result['radioRendererEnd'] = finalScene['radioRenderer'];
+              final layers = finalScene['layerStats'];
+              final structures = layers is Map ? layers['structures'] : null;
+              result['structureQualificationEnd'] = structures is Map
+                  ? structures['verticalQualification']
+                  : null;
               final endpoint = finalScene['activeFlightBenchmark'];
               final physics = finalScene['flightPhysics'];
               final steps = finalScene['physicsStep'];

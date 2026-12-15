@@ -557,3 +557,20 @@ test('stationary high-occupancy load/unload churn allows bounded desktop growth 
     for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,256*mb);
     q.manager.dispose();
 });
+
+
+test('layer profiler exposes only bounded numeric vertical qualification and distinct failure state',async()=>{
+    const f=fixture();f.set({structures:true});await flush();f.manager.setDiagnosticsEnabled(true);
+    try{
+        const t=f.manager.structuresTileset();let d=f.manager.resourceStats().layerStats.structures;
+        assert.equal(d.verticalQualification,null);assert.equal(d.layerFailed,false);
+        t.fpvVerticalExperiment={corrected:2463,quarantined:568,meshCandidates:570,meshAttempts:2,meshReady:2,
+            meshResident:1,meshFailed:0,failedManifests:[],meshErrors:[{uri:'private URL'}]};
+        d=f.manager.resourceStats().layerStats.structures;
+        assert.equal(d.verticalQualification.corrected,2463);assert.equal(d.verticalQualification.meshReady,2);
+        assert.equal(d.verticalQualification.meshResident,1);assert.equal(d.verticalQualification.meshFailed,0);
+        assert.equal(d.verticalQualification.meshMaxBoundM,null);assert.equal(d.verticalQualification.meshErrors,undefined);
+        t.tileFailed.fire({});d=f.manager.resourceStats().layerStats.structures;
+        assert.equal(d.layerFailed,true);assert.equal(d.state,'partial');
+    }finally{f.manager.dispose();}
+});

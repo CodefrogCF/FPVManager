@@ -952,3 +952,45 @@ changes do not construct a CPU BVH for native b3dm, certify missing surfaces as
 clear, or change the approximate top-surface collision into a wall/triangle
 collision. Native triangle extraction, residency ownership, material semantics
 and combined RF/physical admission remain separate release requirements.
+
+
+### Renderer RF evidence and vertical residency attribution (+150)
+
+The legacy `FPVManager.liveRadioObservation().enabled` field describes the optional
+HUD diagnostics stream, not whether live RF monitoring is enabled. Use
+`monitorEnabled`, `diagnosticsEnabled`, `monitorPoseKnown`, `flightActive`, and
+`flightPaused` to distinguish these states. A terrain sampling success alone is
+not a valid final renderer RF observation. Inspect `observationQuality`,
+`observationId`, `observationErrorCategory`, `observationReason`, and `scenery`.
+A null scenery report means no report is currently retained; it does not prove
+that no scenery work ever happened. The `sceneryEvaluations`,
+`sceneryIncompleteEvaluations`, and `sceneryContinuation` counters are cumulative
+for the renderer lifetime, including additional continuation slices.
+
+Performance recordings now contain two independent RF views: `rf` remains the
+Dart controller/terrain-profile metrics; `radioRenderer` is the renderer-owned
+snapshot of final RF quality, monitor state, training override, cumulative work,
+and bounded per-band diagnostics. Active physics benchmarks retain
+`radioRendererStart` and `radioRendererEnd` as endpoint snapshots, so cumulative
+counters can be compared within a run. Never subtract counters across a renderer
+reload. Full console observations retain the original detailed reports; the
+performance export does not copy their arbitrary strings or coordinates. Export
+metadata and raw rows include `applicationBuildNumber` as well as semantic version.
+
+`layerStats.<layer>.verticalQualification` contains bounded header and mesh
+counters, including requested work, successful correction, ever-ready tiles and
+current residency; `layerFailed` distinguishes an observed tile failure from a
+partial layer. A null value means no experimental counter set exists. The
+separate `structureQualificationStart` and `structureQualificationEnd` fields in
+active physics runs retain those endpoint counters. These metrics do not establish
+local coverage for the entire flight and do not override existing verification.
+
+The derived reference `tool/benchmarks/reference/desktop_live_rf_acro_2026-12-15_summary.json`
+records the three supplied Windows RTX 2070 matrices (51 runs, 1255 raw rows),
+including SHA-256 of each original export. The original exports report 0.21.18
+without a build number. All runs technically completed, but every measured
+structures sample is partial. Of 27 continuous RF runs, 11 pass the recorded
+continuity gate; none of the three 10 km runs do. Longitudinal terrain sampling
+and reproducible obstructed checkpoints are not complete scenery RF or live
+failsafe evidence. The thermal data are unavailable on this desktop. These
+measurements are a diagnostic baseline, not a production or mobile approval.

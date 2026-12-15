@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Renderer RF and benchmark evidence attribution (+150)
+
+- Separate optional HUD diagnostics from the actual renderer RF monitor state; expose pose availability, observation identity/reason, manual training override, and cumulative scenery evaluations and continuation counters. Keep legacy diagnostic `enabled` semantics for compatibility.
+- Export a bounded renderer-owned `radioRenderer` snapshot separately from the Dart terrain/profile `rf` diagnostics. Include per-band completion and work counters; distinguish absent observations from zero work. Record start/end snapshots for active physics benchmarks and include application build number in exports.
+- Include bounded per-layer vertical transformation and residency counters, with a separate observed tile failure flag. Preserve the existing conservative partial-layer verification and production gates. Archive a derived desktop benchmark summary with source hashes; no raw routes, URLs or full logs added. No changes to RF decisions, collision geometry or cache budgets.
+
 ### Moving live RF snapshots and native depth residency (+149)
 
 - Resume pending scenery RF work between live terrain publications, retaining the exact captured ray, ID, original age and expiry. Allow at most eight additional timer slices, 16 ms apart, within 160 ms, with 2 ms BVH deadlines per band. Account for work in the infrastructure scheduler and do not rebuild unchanged Fresnel overlays. Cancel on newer results, flight/mode/station/provider/catalog changes, missing datum conversion or more than 10 m of live pose drift; never reuse an old ray as a new position or promote incomplete clear coverage. Keep the existing RF model and failsafe thresholds.
