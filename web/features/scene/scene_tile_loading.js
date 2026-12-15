@@ -145,6 +145,7 @@
     }
     function create(C,{headerBudgetBytes=64*1024*1024}={}){
         const factory=C.Cesium3DTileContentFactory,resourcePrototype=C.Resource?.prototype;
+        const tilePrototype=C.Cesium3DTile?.prototype;
         const legacy={load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){},status:()=>({supported:false})};
         if(!factory||typeof factory.externalTileset!=='function'||!resourcePrototype?.getUrlComponent||
             !resourcePrototype?.fetchArrayBuffer||!C.RequestState||!globalThis.TextEncoder)return legacy;
@@ -154,6 +155,35 @@
             const binaryFactories=new Map(Object.entries(factory).filter(([name,fn])=>name!=='externalTileset'&&typeof fn==='function'));
             const meshWrappers=new Map();
             const fetchBuffer=resourcePrototype.fetchArrayBuffer;
+            // Pinned Cesium 1.145: requestContent() may return undefined before
+            // changing the tile state (normal RequestScheduler backpressure).
+            // Reserve before any source fetch, and release after the native
+            // content factory settles. Four max-size sources fit the existing
+            // 64 MiB input queue budget; the converter remains serial.
+            const requestContent=C.VERSION==='1.145.0'&&typeof tilePrototype?.requestContent==='function'?tilePrototype.requestContent:null;
+            const meshRequestLimit=4,activeMeshTiles=new WeakSet(),deferredMeshTiles=new WeakSet();
+            let meshRequestsActive=0,meshRequestsPeak=0,meshRequestsAdmitted=0,meshRequestsDeferred=0,meshRequestsSchedulerDeferred=0;
+            function requestMeshContent(...args){
+                const owner=owners.get(this._tileset);
+                if(!owner?.prepareMesh||this._header?.extras?.fpvStructureMeshCorrection!==true)return requestContent.apply(this,args);
+                if(owner.abort.signal.aborted||activeMeshTiles.has(this))return undefined;
+                if(meshRequestsActive>=meshRequestLimit){
+                    // Count each wait episode, not every frame of the same tile.
+                    if(!deferredMeshTiles.has(this)){deferredMeshTiles.add(this);meshRequestsDeferred++;}
+                    // Match Cesium's scheduler-declined accounting.
+                    this._tileset.statistics.numberOfAttemptedRequests++;
+                    return undefined;
+                }
+                deferredMeshTiles.delete(this);activeMeshTiles.add(this);meshRequestsActive++;
+                const tile=this;
+                const releaseSlot=()=>{if(activeMeshTiles.delete(tile))meshRequestsActive--;};
+                try{
+                    const pending=requestContent.apply(tile,args);
+                    if(!pending){releaseSlot();meshRequestsSchedulerDeferred++;return pending;}
+                    meshRequestsAdmitted++;meshRequestsPeak=Math.max(meshRequestsPeak,meshRequestsActive);
+                    return Promise.resolve(pending).finally(releaseSlot);
+                }catch(error){releaseSlot();throw error;}
+            }
             const owners=new WeakMap(),localFragments=new Map(),queue=[];
             const encoder=new TextEncoder(),prefix='fpv-scene-fragment://local/';
             let references=0,timer=null,prepared=0,fragments=0,liveBytes=0,expandedBounds=0,maxConstructionMs=0,preparation=Promise.resolve();
@@ -260,15 +290,17 @@
             registry={
                 acquire(){if(references++===0){factory.externalTileset=slicedExternal;resourcePrototype.getUrlComponent=urlComponent;
                     resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;
+                    if(requestContent)tilePrototype.requestContent=requestMeshContent;
                     for(const [kind,fn] of meshWrappers)factory[kind]=fn;}},
                 release(){if(--references===0){
                     if(factory.externalTileset===slicedExternal)factory.externalTileset=external;
                     if(resourcePrototype.getUrlComponent===urlComponent)resourcePrototype.getUrlComponent=getUrl;
                     if(resourcePrototype.fetchArrayBuffer===fetchArrayBuffer)resourcePrototype.fetchArrayBuffer=fetchBuffer;
+                    if(requestContent&&tilePrototype.requestContent===requestMeshContent)tilePrototype.requestContent=requestContent;
                     for(const [kind,fn] of meshWrappers)if(factory[kind]===fn)factory[kind]=binaryFactories.get(kind);
                 }},
                 owners,releaseOwner:release,prepare,
-                status:()=>({supported:true,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
+                status:()=>({supported:true,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
             };
             registries.set(factory,registry);
         }

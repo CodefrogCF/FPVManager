@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native structure request backpressure (+151)
+
+- Reserve four marked structure-content requests before fetching in the pinned Cesium 1.145 request path; defer via native scheduler semantics instead of marking queue saturation as terminal geometry failure. Keep the existing serial converter, 16 MiB source cap, 64 MiB queue guard and all transform budgets. Release reservations on settlement or scheduler decline; leave ordinary content unchanged.
+- Expose bounded mesh admission counters in performance exports and scene stability diagnostics. Archive a derived, source-hashed build 150 desktop summary (24 Acro runs and a separate free-flight recording); no raw coordinates or full logs added. All CPU evidence and production gates remain unchanged.
+- Add actual pinned Cesium request-path regression with simulated transport/factory completion, cancellation, scheduler refusal and failure. GPU and device acceptance remain separate.
+
 ### Renderer RF and benchmark evidence attribution (+150)
 
 - Separate optional HUD diagnostics from the actual renderer RF monitor state; expose pose availability, observation identity/reason, manual training override, and cumulative scenery evaluations and continuation counters. Keep legacy diagnostic `enabled` semantics for compatibility.

@@ -152,3 +152,60 @@ test('bounded desktop header groups preserve content metadata and avoid unbounde
         assert.ok(nodes(result.json.root)<=512);assert.ok(loader.ownerStats(tile).headerFragments>0);assert.equal(loader.ownerStats(tile).maxHeaderNodes,512);
     }finally{tile.destroy();loader.dispose();}
 });
+
+test('pinned Cesium defers corrected mesh requests before fetching; capacity recovers after completion, cancellation and failure',async()=>{
+    const fetch=C.Resource.prototype.fetchArrayBuffer,request=C.Cesium3DTile.prototype.requestContent;
+    const factory=C.Cesium3DTileContentFactory,original=factory.b3dm;
+    const fs=require('node:fs');
+    const dir='test/fixtures/vertical_reference/meshes/';
+    const raw=fs.readFileSync(dir+'3-3-2.b3dm');
+    const bytes=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+    const requests=new Map(),factories=[];let decline=false,prepared=0,finished=0;
+    const parsed=new URL(base);parsed.search='';
+    C.Resource.prototype.fetchArrayBuffer=function(){
+        if(decline){decline=false;return undefined;}
+        const uri=new URL(this.url).pathname;
+        let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
+        requests.set(uri,{resource:this,resolve,reject});return promise;
+    };
+    let enteredFactory,releaseFactory;
+    const factoryEntered=new Promise(resolve=>{enteredFactory=resolve;});
+    const factoryHold=new Promise(resolve=>{releaseFactory=resolve;});
+    factory.b3dm=async(...args)=>{
+        factories.push(args);
+        if(new URL(args[2].url).pathname==='/test/0.b3dm'){enteredFactory();await factoryHold;}
+        return {destroy(){},isDestroyed(){return false;}};
+    };
+    const native=new C.Cesium3DTileset({});native._modelUpAxis=C.Axis.Y;native._modelForwardAxis=C.Axis.X;const runtime={...C,Cesium3DTileset:{async fromUrl(){return native;}}};
+    const loader=create(runtime);
+    const load=()=>loader.load(base,{},null,null,{prepareMesh:async()=>{prepared++;return {buffer:bytes};},finishMesh:(_r,result,error)=>{if(result&&!error)finished++;}});
+    const pathFor=i=>'/test/'+i+'.b3dm';
+    const complete=i=>{const x=requests.get(pathFor(i));x.resource.request.state=C.RequestState.RECEIVED;x.resolve(bytes);};
+    try{
+        const tileset=await load();assert.equal(loader.status().meshCorrectionSupported,true);
+        const root=tileset.loadTileset(new C.Resource(parsed.href),{asset:{version:'1.0'},root:{boundingVolume:{region:[.1,.8,.2,.9,0,100]},geometricError:100,children:Array.from({length:8},(_,i)=>({boundingVolume:{region:[.1,.8,.2,.9,0,100]},geometricError:0,content:{uri:`${i}.b3dm`},...(i===7?{}:{extras:{fpvStructureMeshCorrection:true}})}))}});
+        tileset._root=root;const t=root.children;const state=t[0]._contentState;
+        decline=true;assert.equal(t[0].requestContent(),undefined);assert.equal(loader.status().meshRequestsActive,0);assert.equal(loader.status().meshRequestsSchedulerDeferred,1);
+        const active=t.slice(0,4).map(tile=>tile.requestContent());
+        assert.equal(loader.status().meshRequestsActive,4);assert.equal(loader.status().meshRequestsPeak,4);assert.equal(requests.size,4);
+        const before=tileset.statistics.numberOfAttemptedRequests;
+        for(let i=0;i<2;i++)assert.equal(t[4].requestContent(),undefined);
+        assert.equal(t[5].requestContent(),undefined);assert.equal(t[4]._contentState,state);assert.equal(t[5]._contentState,state);assert.equal(requests.size,4);
+        assert.equal(loader.status().meshRequestsDeferred,2);assert.equal(tileset.statistics.numberOfAttemptedRequests,before+3);
+        // Unmarked content retains native behavior even under mesh pressure.
+        const plain=t[7].requestContent();assert.equal(requests.size,5);complete(7);await plain;assert.equal(prepared,0);
+        complete(0);await factoryEntered;
+        assert.equal(prepared,1);assert.equal(finished,0);assert.equal(loader.status().meshRequestsActive,4,'Fetching bytes alone must not release the transform slot');
+        assert.equal(t[4].requestContent(),undefined);assert.equal(loader.status().meshRequestsDeferred,2);
+        releaseFactory();await active[0];assert.equal(finished,1);assert.equal(loader.status().meshRequestsActive,3);
+        const retry=t[4].requestContent();assert.ok(retry);assert.equal(loader.status().meshRequestsActive,4);
+        // Actual native cancellation restores UNLOADED without invoking the factory.
+        requests.get(pathFor(1)).resource.request.cancel();complete(1);assert.equal(await active[1],undefined);assert.equal(t[1]._contentState,state);assert.equal(loader.status().meshRequestsActive,3);
+        const retry2=t[5].requestContent();assert.ok(retry2);
+        requests.get(pathFor(2)).reject(Error('fixture transport failure'));await assert.rejects(active[2],/fixture transport failure/);assert.equal(loader.status().meshRequestsActive,3);
+        const retry3=t[6].requestContent();assert.ok(retry3);
+        for(const i of [3,4,5,6])complete(i);await Promise.all([active[3],retry,retry2,retry3]);
+        assert.equal(loader.status().meshRequestsActive,0);assert.equal(loader.status().meshRequestsAdmitted,7);assert.equal(prepared,5);assert.equal(finished,5);assert.equal(factories.length,6);
+    }finally{if(!native.isDestroyed())native.destroy();loader.dispose();factory.b3dm=original;C.Resource.prototype.fetchArrayBuffer=fetch;}
+    assert.equal(C.Cesium3DTile.prototype.requestContent,request,'Restore the native request hook after last owner');
+});

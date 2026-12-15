@@ -586,7 +586,18 @@ holds at most 16 MiB / 8 entries, keyed by source URL, exact source SHA-256 and
 up axis, with the grid/algorithm fixed for its lifetime. Cache hits return
 separate byte copies; no persistent cache or new network dependency. The source
 queue is bounded to 16 jobs and 64 MiB (`meshQueueRejected`); exceeding it
-leaves incomplete coverage. `skipped` remains the count of header approximation skips;
+leaves incomplete coverage. Since build 151, the pinned Cesium 1.145.0
+`Cesium3DTile.requestContent` path reserves at most four marked mesh requests
+across owned scene layers before fetching. Each admitted source is capped at
+16 MiB by the existing converter. A full admission window returns `undefined`
+with Cesium's attempted-request accounting, leaving the tile eligible for
+normal traversal retry instead of failing its content. Reservations last
+through fetch and native content-factory completion, and are released on
+scheduler decline, cancellation, rejection and success. Ordinary unmarked
+content is unaffected. The defensive transform-queue limit and actual failure
+quarantine remain unchanged. Mesh correction is unavailable if the pinned
+request hook is missing; the existing conservative header-only path applies.
+This bounds admitted source jobs, not total browser or GPU memory. `skipped` remains the count of header approximation skips;
 `quarantined` includes pending and rejected mesh jobs and falls on successful
 conversion. This does not prove the mesh is still resident, visible, or that RF
 has complete collision coverage. Source-region checks retain conservative

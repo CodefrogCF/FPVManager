@@ -1,0 +1,597 @@
+{
+  "schemaVersion": 1,
+  "kind": "derived-user-device-benchmark-summary",
+  "productionApproved": false,
+  "notes": [
+    "Both exports explicitly identify application build 150. Source hashes bind derived summaries to original raw logs; no coordinates, URLs or raw logs included.",
+    "Snapshot counts are not duration-weighted RF continuity. Run-level medians are not pooled frame percentiles. Cumulative renderer and tile counters are not unique URI counts; do not subtract across reloads.",
+    "All recorded active imported scenery collision triangles are zero. Model approach contacts identify generated obstacle models, not native provider triangle collision.",
+    "Queue rejections coincide with failed-job counters in both recordings; source review identifies permanent failure on queue saturation. Runtime backpressure fix requires fresh-session acceptance."
+  ],
+  "sources": [
+    {
+      "source": "fpv-performance-1797333957767.json",
+      "sha256": "d87a1b548f8e144d958d3541f59d29efcb610d414a2ca0b1a069bb92964ec2bc",
+      "startedUtc": "2026-12-15T11:25:57.767514Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 150,
+      "matrix": "active-acro-physics-v4",
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 654,
+      "elapsedMs": 2136913,
+      "activeUnpausedSamples": 654,
+      "rendererQualityCounts": {
+        "valid": 653,
+        "stale": 1
+      },
+      "activeRendererQualityCounts": {
+        "valid": 653,
+        "stale": 1
+      },
+      "activeControllerErrorCounts": {
+        "absent": 653,
+        "STALE": 1
+      },
+      "structuresStateCounts": {
+        "partial": 654
+      },
+      "structuresLayerFailedSamples": 654,
+      "activeMetrics": {
+        "renderFps": {
+          "count": 654,
+          "median": 61.889977405786006,
+          "p95NearestRank": 79.56240676280457,
+          "maximum": 94.92919864650989
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 654,
+          "median": 878.75,
+          "p95NearestRank": 1167.7000007629395,
+          "maximum": 1715.6999998092651
+        },
+        "rf.durationMs": {
+          "count": 654,
+          "median": 27.626499999983935,
+          "p95NearestRank": 71.79700000002049,
+          "maximum": 607.8770000000368
+        },
+        "rf.terrainWallMs": {
+          "count": 654,
+          "median": 11.788499999999999,
+          "p95NearestRank": 39.188,
+          "maximum": 190.411
+        },
+        "rf.publicationWallMs": {
+          "count": 654,
+          "median": 14.6695,
+          "p95NearestRank": 38.143,
+          "maximum": 101.567
+        },
+        "rf.poseWaitMs": {
+          "count": 654,
+          "median": 318.321,
+          "p95NearestRank": 706.06,
+          "maximum": 802.496
+        }
+      },
+      "counters": {
+        "radioRenderer.sceneryEvaluations": {
+          "first": 68,
+          "last": 2709,
+          "maximum": 2709
+        },
+        "radioRenderer.sceneryIncompleteEvaluations": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.started": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.control.nodes": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.video.nodes": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.control.triangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.video.triangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "scenery.activeCollisionTriangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "adaptiveRendering.satelliteFallback.wmtsRequests": {
+          "first": 715,
+          "last": 20673,
+          "maximum": 20673
+        },
+        "adaptiveRendering.satelliteFallback.wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "infrastructure.modelCollision.pickAttempts": {
+          "first": 10,
+          "last": 0,
+          "maximum": 348
+        },
+        "infrastructure.modelCollision.pickMs": {
+          "first": 239,
+          "last": 0,
+          "maximum": 6323.300018310547
+        },
+        "layerStats.structures.verticalQualification.meshCandidates": {
+          "first": 570,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.meshAttempts": {
+          "first": 4,
+          "last": 209,
+          "maximum": 209
+        },
+        "layerStats.structures.verticalQualification.meshDecoded": {
+          "first": 4,
+          "last": 30,
+          "maximum": 30
+        },
+        "layerStats.structures.verticalQualification.meshTransformed": {
+          "first": 3,
+          "last": 30,
+          "maximum": 30
+        },
+        "layerStats.structures.verticalQualification.meshAccepted": {
+          "first": 1,
+          "last": 19,
+          "maximum": 19
+        },
+        "layerStats.structures.verticalQualification.meshReady": {
+          "first": 3,
+          "last": 30,
+          "maximum": 30
+        },
+        "layerStats.structures.verticalQualification.meshResident": {
+          "first": 0,
+          "last": 1,
+          "maximum": 8
+        },
+        "layerStats.structures.verticalQualification.meshFailed": {
+          "first": 94,
+          "last": 139,
+          "maximum": 139
+        },
+        "layerStats.structures.verticalQualification.meshQueueRejected": {
+          "first": 94,
+          "last": 139,
+          "maximum": 139
+        },
+        "layerStats.structures.verticalQualification.meshCacheHits": {
+          "first": 0,
+          "last": 36,
+          "maximum": 36
+        },
+        "layerStats.structures.verticalQualification.meshMaxBoundM": {
+          "first": 0.06219657906478015,
+          "last": 0.06532259534666679,
+          "maximum": 0.06532259534666679
+        },
+        "layerStats.structures.verticalQualification.quarantined": {
+          "first": 569,
+          "last": 551,
+          "maximum": 569
+        }
+      },
+      "runs": 24,
+      "runStatusCounts": {
+        "completed-layers-unverified": 21,
+        "completed-infrastructure-unverified": 3
+      },
+      "technicalCompletions": 24,
+      "simulatedSeconds": 1023.5999999999568,
+      "cases": [
+        {
+          "case": "physics-detailed",
+          "runs": 3,
+          "medianOfRunMedianFps": 51.19554624464069,
+          "medianOfRunFrameP95Ms": 42.0,
+          "modelCollisionPicks": [
+            313,
+            340,
+            311
+          ],
+          "modelCollisionPickMs": [
+            5343.100006103516,
+            5993.899984359741,
+            5960.199996948242
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "physics-coarse",
+          "runs": 3,
+          "medianOfRunMedianFps": 52.75395269127107,
+          "medianOfRunFrameP95Ms": 40.45,
+          "modelCollisionPicks": [
+            291,
+            313,
+            348
+          ],
+          "modelCollisionPickMs": [
+            5541.800006866455,
+            6162.0000104904175,
+            6323.300018310547
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "physics-detailed-no-model-collisions",
+          "runs": 3,
+          "medianOfRunMedianFps": 64.0387333735738,
+          "medianOfRunFrameP95Ms": 27.95,
+          "modelCollisionPicks": [
+            0,
+            0,
+            0
+          ],
+          "modelCollisionPickMs": [
+            0,
+            0,
+            0
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "physics-coarse-no-model-collisions",
+          "runs": 3,
+          "medianOfRunMedianFps": 62.32202907771615,
+          "medianOfRunFrameP95Ms": 26.15,
+          "modelCollisionPicks": [
+            0,
+            0,
+            0
+          ],
+          "modelCollisionPickMs": [
+            0,
+            0,
+            0
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "acro-terrain-drop",
+          "runs": 3,
+          "medianOfRunMedianFps": null,
+          "medianOfRunFrameP95Ms": null,
+          "modelCollisionPicks": [
+            48,
+            45,
+            53
+          ],
+          "modelCollisionPickMs": [
+            1085.9999961853027,
+            1035.0000009536743,
+            1114.9999990463257
+          ],
+          "terrainContactSteps": 3,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "acro-model-approach",
+          "runs": 3,
+          "medianOfRunMedianFps": null,
+          "medianOfRunFrameP95Ms": null,
+          "modelCollisionPicks": [
+            251,
+            247,
+            266
+          ],
+          "modelCollisionPickMs": [
+            2016.7999963760376,
+            2040.399995803833,
+            2202.900007247925
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 3,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "acro-ridge-passage",
+          "runs": 3,
+          "medianOfRunMedianFps": 62.025306137127174,
+          "medianOfRunFrameP95Ms": 35.349999999999994,
+          "modelCollisionPicks": [
+            305,
+            337,
+            326
+          ],
+          "modelCollisionPickMs": [
+            5497.999991416931,
+            5938.500008583069,
+            5431.400012016296
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 0,
+          "controlledRfVerified": 0,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        },
+        {
+          "case": "acro-rf-regression",
+          "runs": 3,
+          "medianOfRunMedianFps": 73.33964311204942,
+          "medianOfRunFrameP95Ms": 15.1,
+          "modelCollisionPicks": [
+            125,
+            124,
+            124
+          ],
+          "modelCollisionPickMs": [
+            2888.0000019073486,
+            2894.699993133545,
+            2860.0999965667725
+          ],
+          "terrainContactSteps": 0,
+          "modelContactSteps": 0,
+          "failsafeSteps": 1440,
+          "controlledRfVerified": 3,
+          "liveFailsafeHoldVerified": 0,
+          "liveRescueActivationVerified": 0,
+          "scenarioObserved": 3
+        }
+      ]
+    },
+    {
+      "source": "fpv-performance-1797336131182.json",
+      "sha256": "0ef7c88aabb1c6c84c350ccbbd5f5c3a7af33223c63fc53aa275a27cc03d96e7",
+      "startedUtc": "2026-12-15T12:02:11.182098Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 150,
+      "matrix": null,
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 363,
+      "elapsedMs": 362026,
+      "activeUnpausedSamples": 331,
+      "rendererQualityCounts": {
+        "unknown": 32,
+        "pending": 8,
+        "error": 5,
+        "valid": 300,
+        "stale": 18
+      },
+      "activeRendererQualityCounts": {
+        "pending": 8,
+        "error": 5,
+        "valid": 300,
+        "stale": 18
+      },
+      "activeControllerErrorCounts": {
+        "INVALID_RESULT": 7,
+        "absent": 300,
+        "PENDING": 6,
+        "STALE": 18
+      },
+      "structuresStateCounts": {
+        "ready": 6,
+        "loading": 12,
+        "partial": 345
+      },
+      "structuresLayerFailedSamples": 341,
+      "activeMetrics": {
+        "renderFps": {
+          "count": 331,
+          "median": 72.26086170662612,
+          "p95NearestRank": 121.05926860025221,
+          "maximum": 137.38622706074113
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 324,
+          "median": 345.15000009536743,
+          "p95NearestRank": 921.5999994277954,
+          "maximum": 2334.5
+        },
+        "rf.durationMs": {
+          "count": 331,
+          "median": 41.16800000006333,
+          "p95NearestRank": 333.4590000002645,
+          "maximum": 721.4360000002198
+        },
+        "rf.terrainWallMs": {
+          "count": 331,
+          "median": 19.506,
+          "p95NearestRank": 171.944,
+          "maximum": 397.826
+        },
+        "rf.publicationWallMs": {
+          "count": 331,
+          "median": 12.408,
+          "p95NearestRank": 34.561,
+          "maximum": 81.312
+        },
+        "rf.poseWaitMs": {
+          "count": 331,
+          "median": 61.799,
+          "p95NearestRank": 201.51,
+          "maximum": 288.872
+        }
+      },
+      "counters": {
+        "radioRenderer.sceneryEvaluations": {
+          "first": 2710,
+          "last": 3696,
+          "maximum": 3696
+        },
+        "radioRenderer.sceneryIncompleteEvaluations": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.started": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.control.nodes": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.video.nodes": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.control.triangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.video.triangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "scenery.activeCollisionTriangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "adaptiveRendering.satelliteFallback.wmtsRequests": {
+          "first": 20697,
+          "last": 23499,
+          "maximum": 23499
+        },
+        "adaptiveRendering.satelliteFallback.wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "infrastructure.modelCollision.pickAttempts": {
+          "first": 0,
+          "last": 2679,
+          "maximum": 2679
+        },
+        "infrastructure.modelCollision.pickMs": {
+          "first": 0,
+          "last": 20027.400024414062,
+          "maximum": 20027.400024414062
+        },
+        "layerStats.structures.verticalQualification.meshCandidates": {
+          "first": 0,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.meshAttempts": {
+          "first": 0,
+          "last": 34,
+          "maximum": 34
+        },
+        "layerStats.structures.verticalQualification.meshDecoded": {
+          "first": 0,
+          "last": 28,
+          "maximum": 28
+        },
+        "layerStats.structures.verticalQualification.meshTransformed": {
+          "first": 0,
+          "last": 27,
+          "maximum": 27
+        },
+        "layerStats.structures.verticalQualification.meshAccepted": {
+          "first": 0,
+          "last": 13,
+          "maximum": 16
+        },
+        "layerStats.structures.verticalQualification.meshReady": {
+          "first": 0,
+          "last": 27,
+          "maximum": 27
+        },
+        "layerStats.structures.verticalQualification.meshResident": {
+          "first": 0,
+          "last": 1,
+          "maximum": 5
+        },
+        "layerStats.structures.verticalQualification.meshFailed": {
+          "first": 0,
+          "last": 204,
+          "maximum": 204
+        },
+        "layerStats.structures.verticalQualification.meshQueueRejected": {
+          "first": 0,
+          "last": 204,
+          "maximum": 204
+        },
+        "layerStats.structures.verticalQualification.meshCacheHits": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.meshMaxBoundM": {
+          "first": 0,
+          "last": 0.06688233395391653,
+          "maximum": 0.06688233395391653
+        },
+        "layerStats.structures.verticalQualification.quarantined": {
+          "first": 0,
+          "last": 557,
+          "maximum": 570
+        }
+      }
+    }
+  ]
+}

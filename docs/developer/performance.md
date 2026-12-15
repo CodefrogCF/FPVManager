@@ -994,3 +994,36 @@ continuity gate; none of the three 10 km runs do. Longitudinal terrain sampling
 and reproducible obstructed checkpoints are not complete scenery RF or live
 failsafe evidence. The thermal data are unavailable on this desktop. These
 measurements are a diagnostic baseline, not a production or mobile approval.
+
+
+### Build 150 desktop observations and build 151 admission backpressure
+
+The derived `tool/benchmarks/reference/desktop_build150_2026-12-15_summary.json`
+binds two original Windows RTX 2070 recordings to source hashes. The Acro
+matrix completed 24 runs / 654 snapshots; a separate 363-row recording has
+331 active, unpaused samples. All are build 150. Active Acro snapshots are
+653/654 valid RF, but all 654 have zero active imported collision triangles;
+no scenery RF BVH nodes or triangles were observed. The active free recording
+contains 300/331 valid renderer RF snapshots (18 stale, 8 pending, 5 error).
+These are snapshots, not duration-weighted continuity or 10 km acceptance.
+The model-approach cases now record a targeted obstacle model contact in all
+three repetitions; this does not establish native b3dm triangle collision.
+
+At the Acro endpoint, meshFailed and meshQueueRejected are both 139; in the
+free recording both end at 204. The old loader throws on a full correction
+queue, Cesium marks the tile failed, and the experiment permanently rejects
+that URI. Build 151 defers marked tile admission before download instead;
+ordinary Cesium traversal can request the tile again when capacity is free.
+No CPU qualification, cache capacity, geometry or RF decision was changed.
+
+`sceneTileLoading` exports the following bounded counters and
+`FPVManager.sceneStabilityObservation().tileLoading` exposes the same snapshot:
+`meshRequestLimit` (4), `meshRequestsActive`, `meshRequestsPeak`,
+`meshRequestsAdmitted`, `meshRequestsDeferred` (one per tile until its next
+admission attempt), and `meshRequestsSchedulerDeferred` (native scheduler
+returned no promise). The counters are registry-lifetime diagnostics, not
+unique national URI counts. Deferred admission is not a permanent tile error.
+In a fresh session the existing `meshQueueRejected` counter should remain zero
+under ordinary operation. A genuine failure or unexpected guard breach still
+fails closed. A locally unrequested or nonresident tile is not qualified for
+collision by this change; native GPU acceptance and mobile budgets remain open.
