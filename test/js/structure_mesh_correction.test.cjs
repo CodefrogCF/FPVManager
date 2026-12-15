@@ -34,7 +34,7 @@ const job={sourceToEcef:matrix,region};
 
 test('b3dm correction transforms exact source vertices, normals and accessor bounds; preserves batch tables, indices and attributes',async()=>{
     const f=fixture(),before=Buffer.from(f.buffer).toString('hex');
-    const result=await V.correctStructureB3dm(C,grid,f.buffer,0,job,{upAxis:'Y'}),out=decoded(result.buffer),original=decoded(f.buffer);
+    const result=await V.correctStructureB3dm(C,grid,f.buffer,0,job,{upAxis:'Y',captureGeometry:true}),out=decoded(result.buffer),original=decoded(f.buffer);
     assert.equal(Buffer.from(f.buffer).toString('hex'),before,'Source bytes must not change');
     assert.deepEqual(out.prefix.subarray(12),original.prefix.subarray(12),'Exact original feature and batch tables');
     assert.deepEqual(out.binary.subarray(0,f.binary.length),f.binary,'All original attributes and indices are preserved');
@@ -47,6 +47,8 @@ test('b3dm correction transforms exact source vertices, normals and accessor bou
         const next=new C.Cartesian3(...[0,1,2].map(j=>out.binary.readFloatLE(v.byteOffset+i*12+j*4)));
         const world=C.Matrix4.multiplyByPoint(expectedMatrix,next,new C.Cartesian3()),expected=C.Cartesian3.fromRadians(g.longitude,g.latitude,g.height+grid.offset(g.longitude*180/Math.PI,g.latitude*180/Math.PI));
         assert.ok(C.Cartesian3.distance(world,expected)<.002);
+        const cpu=C.Matrix4.multiplyByPoint(C.Matrix4.unpack(result.geometry.enuToEcef),new C.Cartesian3(...result.geometry.positions.subarray(3*i,3*i+3)),new C.Cartesian3());
+        assert.ok(C.Cartesian3.distance(cpu,world)<=result.geometry.maxCollisionEncodingM+1e-8);
         assert.ok(Math.abs(Math.hypot(...[0,1,2].map(j=>out.binary.readFloatLE(nv.byteOffset+i*12+j*4)))-1)<1e-6);
         assert.ok([next.x,next.y,next.z].every((x,j)=>x>=a.min[j]&&x<=a.max[j]));
     }
@@ -108,12 +110,12 @@ test('offline replay CLI uses same vertex kernel and records byte hashes without
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fpv-mesh-replay-'));
     try{
         const input=path.join(dir,'source.b3dm'),header=path.join(dir,'header.json'),output=path.join(dir,'out.b3dm'),report=path.join(dir,'report.json');
-        const raw=Buffer.from(fixture().buffer);fs.writeFileSync(input,raw);
+        const raw=Buffer.from(fixture().buffer),collision=path.join(dir,'out.fpc');fs.writeFileSync(input,raw);
         fs.writeFileSync(header,JSON.stringify({...job,manifest:'https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json',uri:'6/1/0.b3dm'}));
-        const args=['tool/data/correct_swiss_structure_mesh.cjs','--header',header,'--input',input,'--up-axis','Y','--output',output,'--report',report];
+        const args=['tool/data/correct_swiss_structure_mesh.cjs','--header',header,'--input',input,'--up-axis','Y','--output',output,'--report',report,'--collision-output',collision];
         const run=spawnSync(process.execPath,args,{encoding:'utf8'});assert.equal(run.status,0,run.stderr);
         const meta=JSON.parse(fs.readFileSync(report));const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
-        assert.equal(meta.sourceSha256,digest(raw));assert.equal(meta.outputSha256,digest(fs.readFileSync(output)));assert.equal(meta.productionApproved,false);
+        assert.equal(meta.sourceSha256,digest(raw));assert.equal(meta.outputSha256,digest(fs.readFileSync(output)));assert.equal(meta.productionApproved,false);assert.equal(meta.collision.productionApproved,false);assert.equal(meta.collision.sha256,digest(fs.readFileSync(collision)));assert.equal(meta.collision.frame,'tile-local-ENU');assert.equal(meta.collision.triangles,1);
         const result=await V.correctStructureB3dm(C,grid,raw.buffer,raw.byteOffset,job,{upAxis:'Y'});assert.deepEqual(fs.readFileSync(output),Buffer.from(result.buffer));assert.deepEqual(fs.readFileSync(input),raw);
         assert.equal(spawnSync(process.execPath,args,{encoding:'utf8'}).status,2,'Do not overwrite evidence');
     }finally{fs.rmSync(dir,{recursive:true,force:true});}

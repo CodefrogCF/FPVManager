@@ -2,6 +2,12 @@
 
 ## [0.21.18] - 2026-12-11
 
+### Native structure CPU geometry pilot and build 151 live evidence (+152)
+
+- Capture the final render-encoded structure vertices and indices in an optional tile-local ENU CPU geometry output of the existing b3dm correction kernel. Preserve every triangle, require combined render/CPU precision within the existing 2 cm and 10 cm budgets, and leave the default render path unchanged.
+- Extend the offline structure replay CLI with `--collision-output` to build a deterministic FPC1 BVH, validate it with the existing scenery parser, and record its local frame, source/output hashes and error bounds. Eight real provider fixtures match the byte-identical render-only output and independent vertex/triangle reconstruction; CPU sweeps and both RF frequencies agree with flat all-triangle reference queries. No runtime collision or RF registration yet.
+- Preserve source-hashed build 151 benchmark summaries: both consecutive Windows recordings report zero mesh queue rejections and mesh failures with four-slot admission; active imported scenery is exercised in the second recording without incomplete traversal. No production, mobile, native triangle collision or full flight continuity approval.
+
 ### Native structure request backpressure (+151)
 
 - Reserve four marked structure-content requests before fetching in the pinned Cesium 1.145 request path; defer via native scheduler semantics instead of marking queue saturation as terminal geometry failure. Keep the existing serial converter, 16 MiB source cap, 64 MiB queue guard and all transform budgets. Release reservations on settlement or scheduler decline; leave ordinary content unchanged.

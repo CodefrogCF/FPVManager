@@ -1,0 +1,633 @@
+{
+  "schemaVersion": 1,
+  "kind": "derived-user-device-benchmark-summary",
+  "productionApproved": false,
+  "notes": [
+    "Two consecutive build 151 desktop recordings. Source hashes bind derived summaries to original raw logs; no coordinates, URLs or full logs included.",
+    "Active samples use renderer flightActive=true and flightPaused=false. Counts are snapshots, not duration-weighted RF continuity or unique request failures.",
+    "Streaming admission counters persist across the two recordings; endpoint counters must not be added together. Per-experiment counters may reset on layer reload.",
+    "Zero queue rejections and zero mesh failures in both recordings confirm the queue-saturation regression did not recur in these sessions. No nationwide runtime, mobile or full coverage approval.",
+    "The second recording contains 10032 active imported collision triangles during all active samples; all published valid per-band scenery observations are complete, but no continuation was required.",
+    "No claim that idle periods or different scenes are directly comparable. P95 values are nearest rank over exported snapshots, not pooled frame percentiles."
+  ],
+  "sources": [
+    {
+      "source": "fpv-performance-1797338717086.json",
+      "sha256": "e837346549a4baf8acfe6ddae7b9fd6a17b09e455dd39cb7df1079cbcee9e0a5",
+      "startedUtc": "2026-12-15T12:45:17.086194Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 151,
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 150,
+      "elapsedMs": 149006,
+      "activeUnpausedSamples": 117,
+      "activeRendererQualityCounts": {
+        "error": 5,
+        "valid": 108,
+        "stale": 2,
+        "pending": 2
+      },
+      "activeControllerErrorCounts": {
+        "INVALID_RESULT": 5,
+        "absent": 109,
+        "STALE": 2,
+        "PENDING": 1
+      },
+      "activeLosCounts": {
+        "unknown": 9,
+        "noSampledObstruction": 108
+      },
+      "activeSceneryControlCompleteCounts": {
+        "absent": 9,
+        "True": 108
+      },
+      "activeSceneryVideoCompleteCounts": {
+        "absent": 9,
+        "True": 108
+      },
+      "activeMetrics": {
+        "renderFps": {
+          "count": 117,
+          "median": 40.50701277267493,
+          "p95NearestRank": 122.31792464876378,
+          "maximum": 135.34088992457956
+        },
+        "framePacingMs.p95": {
+          "count": 117,
+          "median": 47.3,
+          "p95NearestRank": 102.8,
+          "maximum": 116.1
+        },
+        "physicsStep.p95Ms": {
+          "count": 117,
+          "median": 0.3,
+          "p95NearestRank": 0.4,
+          "maximum": 0.5
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 112,
+          "median": 340.9500002861023,
+          "p95NearestRank": 1012.4000005722046,
+          "maximum": 1340.1999998092651
+        },
+        "rf.durationMs": {
+          "count": 117,
+          "median": 56.395999999993364,
+          "p95NearestRank": 225.92699999999604,
+          "maximum": 726.5040000000008
+        },
+        "rf.terrainWallMs": {
+          "count": 117,
+          "median": 23.64,
+          "p95NearestRank": 175.559,
+          "maximum": 474.305
+        },
+        "rf.publicationWallMs": {
+          "count": 117,
+          "median": 20.759,
+          "p95NearestRank": 52.44,
+          "maximum": 147.861
+        },
+        "rf.poseWaitMs": {
+          "count": 117,
+          "median": 72.416,
+          "p95NearestRank": 418.549,
+          "maximum": 581.188
+        },
+        "radioRenderer.scenery.control.durationMs": {
+          "count": 108,
+          "median": 0.0,
+          "p95NearestRank": 0.10000038146972656,
+          "maximum": 0.5
+        },
+        "radioRenderer.scenery.video.durationMs": {
+          "count": 108,
+          "median": 0.0,
+          "p95NearestRank": 0,
+          "maximum": 0.10000038146972656
+        },
+        "radioRenderer.scenery.control.nodes": {
+          "count": 108,
+          "median": 0.0,
+          "p95NearestRank": 0,
+          "maximum": 0
+        },
+        "radioRenderer.scenery.control.triangles": {
+          "count": 108,
+          "median": 0.0,
+          "p95NearestRank": 0,
+          "maximum": 0
+        }
+      },
+      "counters": {
+        "adaptiveRendering.satelliteFallback.wmtsRequests": {
+          "first": 44,
+          "last": 1386,
+          "maximum": 1386
+        },
+        "adaptiveRendering.satelliteFallback.wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "mainThreadLongTasks.count": {
+          "first": 0,
+          "last": 165,
+          "maximum": 165
+        },
+        "mainThreadLongTasks.totalMs": {
+          "first": 0,
+          "last": 20880,
+          "maximum": 20880
+        },
+        "mainThreadLongTasks.maxMs": {
+          "first": 0,
+          "last": 777,
+          "maximum": 777
+        },
+        "sceneTileLoading.meshRequestLimit": {
+          "first": 4,
+          "last": 4,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsActive": {
+          "first": 0,
+          "last": 1,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsPeak": {
+          "first": 0,
+          "last": 4,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsAdmitted": {
+          "first": 0,
+          "last": 59,
+          "maximum": 59
+        },
+        "sceneTileLoading.meshRequestsDeferred": {
+          "first": 0,
+          "last": 279,
+          "maximum": 279
+        },
+        "sceneTileLoading.meshRequestsSchedulerDeferred": {
+          "first": 0,
+          "last": 323,
+          "maximum": 323
+        },
+        "infrastructure.modelCollision.queries": {
+          "first": 0,
+          "last": 14028,
+          "maximum": 14028
+        },
+        "infrastructure.modelCollision.pickAttempts": {
+          "first": 0,
+          "last": 662,
+          "maximum": 662
+        },
+        "infrastructure.modelCollision.pickFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "infrastructure.modelCollision.pickMs": {
+          "first": 0,
+          "last": 6616.20000743866,
+          "maximum": 6616.20000743866
+        },
+        "infrastructure.modelCollision.residencyInvalidations": {
+          "first": 0,
+          "last": 637,
+          "maximum": 637
+        },
+        "layerStats.structures.verticalQualification.corrected": {
+          "first": 0,
+          "last": 2463,
+          "maximum": 2463
+        },
+        "layerStats.structures.verticalQualification.skipped": {
+          "first": 0,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.quarantined": {
+          "first": 0,
+          "last": 564,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.meshCandidates": {
+          "first": 0,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.meshAttempts": {
+          "first": 0,
+          "last": 8,
+          "maximum": 8
+        },
+        "layerStats.structures.verticalQualification.meshDecoded": {
+          "first": 0,
+          "last": 7,
+          "maximum": 7
+        },
+        "layerStats.structures.verticalQualification.meshTransformed": {
+          "first": 0,
+          "last": 6,
+          "maximum": 6
+        },
+        "layerStats.structures.verticalQualification.meshAccepted": {
+          "first": 0,
+          "last": 6,
+          "maximum": 6
+        },
+        "layerStats.structures.verticalQualification.meshReady": {
+          "first": 0,
+          "last": 6,
+          "maximum": 6
+        },
+        "layerStats.structures.verticalQualification.meshResident": {
+          "first": 0,
+          "last": 3,
+          "maximum": 3
+        },
+        "layerStats.structures.verticalQualification.meshFailed": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.meshLargeTiles": {
+          "first": 0,
+          "last": 1,
+          "maximum": 1
+        },
+        "layerStats.structures.verticalQualification.meshMaxVertices": {
+          "first": 0,
+          "last": 152792,
+          "maximum": 152792
+        },
+        "layerStats.structures.verticalQualification.meshMaxOutputBytes": {
+          "first": 0,
+          "last": 8378624,
+          "maximum": 8378624
+        },
+        "layerStats.structures.verticalQualification.meshMaxBoundM": {
+          "first": 0,
+          "last": 0.06816931181775844,
+          "maximum": 0.06816931181775844
+        },
+        "layerStats.structures.verticalQualification.meshCacheHits": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.meshQueueRejected": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.failedManifestSamples": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "scenery.activeCollisionTriangles": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryEvaluations": {
+          "first": 0,
+          "last": 336,
+          "maximum": 336
+        },
+        "radioRenderer.sceneryIncompleteEvaluations": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.started": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.completed": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        }
+      }
+    },
+    {
+      "source": "fpv-performance-1797338872865.json",
+      "sha256": "cf3346625f85ac30b08b5cb29ffe700195d516a52c35f0efc0e03ddf59ab482c",
+      "startedUtc": "2026-12-15T12:47:52.865043Z",
+      "platform": "windows",
+      "applicationVersion": "0.21.18",
+      "applicationBuildNumber": 151,
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rawSamples": 94,
+      "elapsedMs": 93005,
+      "activeUnpausedSamples": 38,
+      "activeRendererQualityCounts": {
+        "pending": 1,
+        "valid": 35,
+        "error": 1,
+        "stale": 1
+      },
+      "activeControllerErrorCounts": {
+        "absent": 36,
+        "INVALID_RESULT": 1,
+        "STALE": 1
+      },
+      "activeLosCounts": {
+        "unknown": 3,
+        "noSampledObstruction": 15,
+        "obstructed": 20
+      },
+      "activeSceneryControlCompleteCounts": {
+        "absent": 3,
+        "True": 35
+      },
+      "activeSceneryVideoCompleteCounts": {
+        "absent": 3,
+        "True": 35
+      },
+      "activeMetrics": {
+        "renderFps": {
+          "count": 38,
+          "median": 76.31103659917872,
+          "p95NearestRank": 129.93340916807347,
+          "maximum": 141.65978044328855
+        },
+        "framePacingMs.p95": {
+          "count": 38,
+          "median": 31.15,
+          "p95NearestRank": 45.6,
+          "maximum": 45.6
+        },
+        "physicsStep.p95Ms": {
+          "count": 38,
+          "median": 0.2,
+          "p95NearestRank": 0.4,
+          "maximum": 0.4
+        },
+        "radioRenderer.observationAgeMs": {
+          "count": 37,
+          "median": 486.3999996185303,
+          "p95NearestRank": 1196.1999998092651,
+          "maximum": 1436.6999998092651
+        },
+        "rf.durationMs": {
+          "count": 38,
+          "median": 25.485000000000582,
+          "p95NearestRank": 403.29199999998673,
+          "maximum": 466.0359999999928
+        },
+        "rf.terrainWallMs": {
+          "count": 38,
+          "median": 12.2485,
+          "p95NearestRank": 231.856,
+          "maximum": 457.005
+        },
+        "rf.publicationWallMs": {
+          "count": 38,
+          "median": 5.8485,
+          "p95NearestRank": 56.109,
+          "maximum": 172.301
+        },
+        "rf.poseWaitMs": {
+          "count": 38,
+          "median": 160.25349999999997,
+          "p95NearestRank": 399.706,
+          "maximum": 405.075
+        },
+        "radioRenderer.scenery.control.durationMs": {
+          "count": 35,
+          "median": 0.3000001907348633,
+          "p95NearestRank": 0.6999998092651367,
+          "maximum": 0.8999996185302734
+        },
+        "radioRenderer.scenery.video.durationMs": {
+          "count": 35,
+          "median": 0.19999980926513672,
+          "p95NearestRank": 0.40000057220458984,
+          "maximum": 0.5
+        },
+        "radioRenderer.scenery.control.nodes": {
+          "count": 35,
+          "median": 109,
+          "p95NearestRank": 203,
+          "maximum": 211
+        },
+        "radioRenderer.scenery.control.triangles": {
+          "count": 35,
+          "median": 177,
+          "p95NearestRank": 336,
+          "maximum": 365
+        }
+      },
+      "counters": {
+        "adaptiveRendering.satelliteFallback.wmtsRequests": {
+          "first": 1386,
+          "last": 2405,
+          "maximum": 2405
+        },
+        "adaptiveRendering.satelliteFallback.wmtsFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "mainThreadLongTasks.count": {
+          "first": 0,
+          "last": 38,
+          "maximum": 38
+        },
+        "mainThreadLongTasks.totalMs": {
+          "first": 0,
+          "last": 9963,
+          "maximum": 9963
+        },
+        "mainThreadLongTasks.maxMs": {
+          "first": 0,
+          "last": 900,
+          "maximum": 900
+        },
+        "sceneTileLoading.meshRequestLimit": {
+          "first": 4,
+          "last": 4,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsActive": {
+          "first": 0,
+          "last": 4,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsPeak": {
+          "first": 4,
+          "last": 4,
+          "maximum": 4
+        },
+        "sceneTileLoading.meshRequestsAdmitted": {
+          "first": 59,
+          "last": 71,
+          "maximum": 71
+        },
+        "sceneTileLoading.meshRequestsDeferred": {
+          "first": 279,
+          "last": 290,
+          "maximum": 290
+        },
+        "sceneTileLoading.meshRequestsSchedulerDeferred": {
+          "first": 323,
+          "last": 1710,
+          "maximum": 1710
+        },
+        "infrastructure.modelCollision.queries": {
+          "first": 0,
+          "last": 4912,
+          "maximum": 4912
+        },
+        "infrastructure.modelCollision.pickAttempts": {
+          "first": 0,
+          "last": 294,
+          "maximum": 294
+        },
+        "infrastructure.modelCollision.pickFailures": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "infrastructure.modelCollision.pickMs": {
+          "first": 0,
+          "last": 2747.900004386902,
+          "maximum": 2747.900004386902
+        },
+        "infrastructure.modelCollision.residencyInvalidations": {
+          "first": 0,
+          "last": 262,
+          "maximum": 262
+        },
+        "layerStats.structures.verticalQualification.corrected": {
+          "first": 2463,
+          "last": 2463,
+          "maximum": 2463
+        },
+        "layerStats.structures.verticalQualification.skipped": {
+          "first": 570,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.quarantined": {
+          "first": 563,
+          "last": 560,
+          "maximum": 563
+        },
+        "layerStats.structures.verticalQualification.meshCandidates": {
+          "first": 570,
+          "last": 570,
+          "maximum": 570
+        },
+        "layerStats.structures.verticalQualification.meshAttempts": {
+          "first": 8,
+          "last": 16,
+          "maximum": 16
+        },
+        "layerStats.structures.verticalQualification.meshDecoded": {
+          "first": 7,
+          "last": 10,
+          "maximum": 10
+        },
+        "layerStats.structures.verticalQualification.meshTransformed": {
+          "first": 7,
+          "last": 10,
+          "maximum": 10
+        },
+        "layerStats.structures.verticalQualification.meshAccepted": {
+          "first": 7,
+          "last": 10,
+          "maximum": 10
+        },
+        "layerStats.structures.verticalQualification.meshReady": {
+          "first": 7,
+          "last": 10,
+          "maximum": 10
+        },
+        "layerStats.structures.verticalQualification.meshResident": {
+          "first": 4,
+          "last": 0,
+          "maximum": 4
+        },
+        "layerStats.structures.verticalQualification.meshFailed": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.meshLargeTiles": {
+          "first": 1,
+          "last": 1,
+          "maximum": 1
+        },
+        "layerStats.structures.verticalQualification.meshMaxVertices": {
+          "first": 152792,
+          "last": 152792,
+          "maximum": 152792
+        },
+        "layerStats.structures.verticalQualification.meshMaxOutputBytes": {
+          "first": 8378624,
+          "last": 8378624,
+          "maximum": 8378624
+        },
+        "layerStats.structures.verticalQualification.meshMaxBoundM": {
+          "first": 0.06816931181775844,
+          "last": 0.06816931181775844,
+          "maximum": 0.06816931181775844
+        },
+        "layerStats.structures.verticalQualification.meshCacheHits": {
+          "first": 0,
+          "last": 4,
+          "maximum": 4
+        },
+        "layerStats.structures.verticalQualification.meshQueueRejected": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "layerStats.structures.verticalQualification.failedManifestSamples": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "scenery.activeCollisionTriangles": {
+          "first": 0,
+          "last": 10032,
+          "maximum": 10032
+        },
+        "radioRenderer.sceneryEvaluations": {
+          "first": 336,
+          "last": 406,
+          "maximum": 406
+        },
+        "radioRenderer.sceneryIncompleteEvaluations": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.started": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        },
+        "radioRenderer.sceneryContinuation.completed": {
+          "first": 0,
+          "last": 0,
+          "maximum": 0
+        }
+      }
+    }
+  ]
+}

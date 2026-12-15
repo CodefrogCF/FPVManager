@@ -274,7 +274,7 @@
     // Keep the source batch tables and feature IDs, nodes, index buffers and
     // all non-geometric attributes byte-for-byte. Changed accessors are appended
     // instead of editing potentially shared/interleaved buffers in place.
-    async function correctStructureB3dm(C,grid,buffer,byteOffset,job,{signal,yieldTask=()=>new Promise(r=>setTimeout(r,0)),upAxis='Y',onDecoded,dracoDecoder=decodeDracoPrimitive}={}){
+    async function correctStructureB3dm(C,grid,buffer,byteOffset,job,{signal,yieldTask=()=>new Promise(r=>setTimeout(r,0)),upAxis='Y',onDecoded,dracoDecoder=decodeDracoPrimitive,captureGeometry=false}={}){
         const fail=message=>{throw Error(message);},require=(value,message)=>{if(!value)fail(message);};
         require(C.VERSION==='1.145.0'&&grid?.reference==='ln02'&&Number.isFinite(grid.meshSlopeBound),'Unsupported vertex correction environment');
         require(['Y','Z'].includes(upAxis),'Unsupported glTF up axis');
@@ -315,6 +315,13 @@
         const deg=180/Math.PI,margin=.002; // covers chord interior for <=100m triangles
         require(grid.covers([region[0]*deg-margin,region[1]*deg-margin,region[2]*deg+margin,region[3]*deg+margin]),'Mesh grid margin not covered');
         const base=M.multiply(M.multiply(raw,M.fromTranslation(new P(...rtc)),new M()),upAxis==='Y'?C.Axis.Y_UP_TO_Z_UP:M.IDENTITY,new M());
+        // Optional offline CPU geometry capture. Use the same encoded vertices
+        // that are written to the render asset, not the pre-encoding warp.
+        // A tile-local ENU frame avoids Float32 cancellation at ECEF magnitudes.
+        const anchor=captureGeometry?[(region[0]+region[2])/2,(region[1]+region[3])/2,(region[4]+region[5])/2]:null;
+        const enuToEcef=anchor?C.Transforms.eastNorthUpToFixedFrame(P.fromRadians(...anchor)):null;
+        const ecefToEnu=enuToEcef?M.inverseTransformation(enuToEcef,new M()):null;
+        const geometryParts=[];let maxCollisionEncodingM=0;
         const binView=new DataView(bin.buffer,bin.byteOffset,bin.byteLength),parts=[],seenNodes=new Set(),seenMeshes=new Set(),used=new Set();
         let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0,maxSourceHeightOverrunM=0;
         const tick=async()=>{signal?.throwIfAborted();if(++work%256===0){await yieldTask();signal?.throwIfAborted();}};
@@ -363,6 +370,7 @@
                     const sourceAttr=(semantic,type,k)=>subdiv?{a:{count:subdiv.vertices},read:(i,j=0)=>subdiv.attrs[semantic][i*k+j]}:readAccessor(attrs[semantic],type,k,true);
                     const pos=sourceAttr('POSITION','VEC3',3),n=pos.a.count;vertices+=n;require(vertices<=vertexLimit,'Vertex budget');
                     const fixed=new Float32Array(n*3),sourceWorld=new Float64Array(n*3);
+                    const collisionPositions=captureGeometry?new Float32Array(n*3):null;
                     const normal=attrs.NORMAL===undefined?null:sourceAttr('NORMAL','VEC3',3),tangent=attrs.TANGENT===undefined?null:sourceAttr('TANGENT','VEC4',4);
                     require((!normal||normal.a.count===n)&&(!tangent||tangent.a.count===n),'Normal or tangent count mismatch');
                     const normals=normal?new Float32Array(n*3):null,tangents=tangent?new Float32Array(n*4):null;
@@ -383,6 +391,12 @@
                         const encoded=apply(world,vec(fixed,i)),err=P.distance(encoded,corrected);require(Number.isFinite(err)&&err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound)<=.02,'Float32 error exceeds 2 cm; rebase required');maxEncoding=Math.max(maxEncoding,err+(subdiv?.sourceError??0)*(1+grid.meshSlopeBound));
                         const encodedGeo=geo(encoded),angularReserve=.1e-6;
                         require(encodedGeo.longitude>=region[0]-1e-6+angularReserve&&encodedGeo.longitude<=region[2]+1e-6-angularReserve&&encodedGeo.latitude>=region[1]-1e-6+angularReserve&&encodedGeo.latitude<=region[3]+1e-6-angularReserve&&encodedGeo.height>=region[4]-1+.05&&encodedGeo.height<=region[5]+61-.05,'Corrected vertex outside reserved deferred header envelope');
+                        if(collisionPositions){
+                            const enu=apply(ecefToEnu,encoded);collisionPositions.set([enu.x,enu.y,enu.z],i*3);
+                            const encodedEnu=vec(collisionPositions,i),collisionError=P.distance(enu,encodedEnu);
+                            require(Number.isFinite(collisionError)&&collisionError<=.02&&Math.max(Math.abs(encodedEnu.x),Math.abs(encodedEnu.y),Math.abs(encodedEnu.z))<=1e5,'CPU geometry local encoding budget');
+                            maxCollisionEncodingM=Math.max(maxCollisionEncodingM,collisionError);
+                        }
                         sourceWorld.set([p.x,p.y,p.z],i*3);
                         if(normal||tangent){
                             const cols=[];for(let k=0;k<3;k++){const v=Q.getColumn(basis,k,new P()),step=.25/P.magnitude(v),d=P.multiplyByScalar(v,step,new P());
@@ -395,8 +409,10 @@
                         await tick();
                     }
                     const indices=subdiv?{a:{count:subdiv.indices.length},read:i=>subdiv.indices[i]}:primitive.indices===undefined?null:readAccessor(primitive.indices,'SCALAR',1,false),count=indices?.a.count??n;require(count%3===0,'Invalid triangle count');triangles+=count/3;require(triangles<=triangleLimit,'Triangle budget');
+                    const collisionIndices=captureGeometry?new Uint32Array(count):null;
                     for(let i=0;i<count;i+=3){
                         const ids=[0,1,2].map(j=>indices?indices.read(i+j):i+j);require(ids.every(id=>id>=0&&id<n),'Invalid triangle index');
+                        if(collisionIndices)collisionIndices.set(ids.map(id=>id+vertices-n),i);
                         const [a,b,c]=ids.map(id=>vec(sourceWorld,id)),diam=Math.max(P.distance(a,b),P.distance(a,c),P.distance(b,c));
                         // Convex interpolation of the displacement field: for any
                         // point inside a triangle, error <= L * diameter + max
@@ -407,6 +423,7 @@
                         require(diam<=100&&bound<=.1,'Triangle chord bound exceeds budget; subdivide mesh');maxBound=Math.max(maxBound,bound);
                         await tick();
                     }
+                    if(collisionPositions)geometryParts.push({positions:collisionPositions,indices:collisionIndices});
                     writeAccessor(attrs.POSITION,fixed,3);if(normal)writeAccessor(attrs.NORMAL,normals,3);if(tangent)writeAccessor(attrs.TANGENT,tangents,4);
                     if(subdiv){for(const [key,data] of Object.entries(subdiv.attrs))if(!['POSITION','NORMAL','TANGENT'].includes(key))writeTypedAccessor(attrs[key],data,subdiv.components[key]);
                         doc.accessors[primitive.indices].componentType=subdiv.indices instanceof Uint32Array?5125:5123;writeTypedAccessor(primitive.indices,subdiv.indices,1,34963);}
@@ -428,7 +445,16 @@
         out.fill(32,start+20,start+20+padded);out.set(text,start+20);
         const header=start+20+padded;dv.setUint32(header,newBytes,true);dv.setUint32(header+4,0x004e4942,true);out.set(bin,header+8);
         let offset=header+8+binLength;for(const part of parts){out.set(part,offset);offset+=part.byteLength;}
-        return {buffer:out.buffer,vertices,triangles,vertexLimit,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,maxBatchIdStep:draco?.maxBatchIdStep??0,batchIdRecovered:draco?.batchIdRecovered??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
+        let geometry;
+        if(captureGeometry){
+            // Return geometry only after the full render correction has passed.
+            const positions=new Float32Array(vertices*3),indices=new Uint32Array(triangles*3);let v=0,t=0;
+            for(const part of geometryParts){positions.set(part.positions,v);indices.set(part.indices,t);v+=part.positions.length;t+=part.indices.length;}
+            require(v===positions.length&&t===indices.length,'Incomplete CPU geometry');
+            require(maxEncoding+maxCollisionEncodingM<=.02&&maxBound+maxCollisionEncodingM<=.1,'Combined CPU geometry error budget');
+            geometry={positions,indices,enuToEcef:M.pack(enuToEcef,[]),anchor:{longitude:anchor[0]*deg,latitude:anchor[1]*deg,heightM:anchor[2],reference:canonical},maxCollisionEncodingM};
+        }
+        return {...(geometry?{geometry}:{}),buffer:out.buffer,vertices,triangles,vertexLimit,maxEncodingM:maxEncoding,maxBoundM:maxBound,dracoPrimitives:draco?.primitives??0,maxBatchIdError:draco?.maxBatchIdError??0,maxBatchIdStep:draco?.maxBatchIdStep??0,batchIdRecovered:draco?.batchIdRecovered??0,subdivisionVertices,subdivisionTriangles,maxSubdivisionErrorM:maxSubdivisionError,maxSourceHeightOverrunM};
     }
 
     const providers=Object.freeze(Object.fromEntries(Object.entries({

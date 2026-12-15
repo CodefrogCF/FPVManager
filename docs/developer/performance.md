@@ -1027,3 +1027,32 @@ In a fresh session the existing `meshQueueRejected` counter should remain zero
 under ordinary operation. A genuine failure or unexpected guard breach still
 fails closed. A locally unrequested or nonresident tile is not qualified for
 collision by this change; native GPU acceptance and mobile budgets remain open.
+
+
+### Build 151 live backpressure and native CPU geometry pilot (build 152)
+
+`tool/benchmarks/reference/desktop_build151_2026-12-15_summary.json` records
+two consecutive Windows build 151 recordings (150 + 94 snapshots). Both
+report zero mesh queue rejections and zero mesh failures. The shared admission
+counters reach a peak of four active requests, 71 admissions, 290 own-budget
+deferrals and 1710 scheduler deferrals; do not sum cumulative counters across
+recordings or equate them to unique tiles. Four requests remain active at the
+end of the second recording; a bounded recording cannot establish complete
+queue drainage or nationwide coverage. The largest observed mesh has 152792
+vertices and a computed chord bound of 0.06817 m.
+
+Active renderer samples are 108/117 valid in the first recording and 35/38
+in the second (143/155 combined, not a duration-weighted continuity metric).
+The second recording has 10032 active imported collision triangles for all 38
+active samples; all 35 published valid per-band scenery observations are
+complete, with no pending continuations. This exercises the live BVH queries,
+not the budget-exhaustion continuation case. Terrain latency and publication
+spikes remain visible. Idle FPS must not be compared with active-flight FPS.
+
+The build 152 offline pilot measures eight captured native b3dm meshes in
+`tool/benchmarks/reference/native_structure_cpu_pilot_build152.json`. It
+validates identical render bytes, preserved geometry and BVH query agreement,
+not GPU or mobile throughput. FPC1 creation is offline only; it is not called
+by the streaming factory, has no impact on the live collision configuration,
+and does not yet replace GPU picks. Feature-level identity, local residency
+and bounded worker-based build/admission are prerequisites for runtime use.

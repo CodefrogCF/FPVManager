@@ -781,3 +781,34 @@ meshes; no runtime cache population, renderer, collision or source datum
 approval follows. In a new browser session, candidates remain quarantined
 until their actual runtime admission events; zero mesh attempts means no
 candidate was requested at that observation, not a new CPU failure.
+
+
+### Native structure CPU geometry pilot (build 152)
+
+The existing offline replay CLI accepts `--collision-output <file.fpc>` in
+addition to its normal corrected b3dm and JSON report outputs. It captures
+only successfully validated corrected structure meshes, using the exact
+Float32 positions written to the render asset (including the original
+accumulated tile matrix, RTC_CENTER, declared up axis and glTF node transforms).
+The positions are re-encoded in a tile-local ENU coordinate frame, anchored at
+the captured source region midpoint interpreted in the WGS84 ellipsoid frame.
+This arbitrary numerical origin is not a measured surface control. The report
+includes `collision.anchor`, `collision.enuToEcef` (column-major), the collider
+SHA-256 and separate/combined encoding and interpolation error bounds. The
+combined errors must remain within the existing 2 cm and 10 cm budgets.
+
+The deterministic offline BVH builder preserves every vertex and triangle;
+leaf order changes but no welding, simplification or surface filling occurs.
+FPC1 output is validated by the existing scenery collision parser. Its raw
+coordinates are local ENU, not automatically a scenery model's glTF axis
+convention. The asset must be interpreted using its accompanying frame.
+
+Eight original captured-header provider meshes pass the pilot. This is not
+runtime integration: only the vertex-correction path is exercised, not the
+2,463 header-corrected contents or other providers. No feature/triangle
+identity mapping is persisted, no RF material classification is inferred, and
+no residency, replacement, LOD, coverage, lifecycle or memory scheduling is
+implemented for these colliders. Existing GPU/depth collisions and RF decisions
+remain unchanged. Do not treat the pilot as production qualification or import
+the FPC1 files without the correct geographic frame. See
+`tool/benchmarks/reference/native_structure_cpu_pilot_build152.json`.

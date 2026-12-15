@@ -1,0 +1,63 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const C=require('../../web/cesium/index.cjs'),V=require('../../web/core/vertical_reference.js'),S=require('../../web/features/scenery/scenery_collision.js');
+const {build}=require('../../tool/data/structure_cpu_bvh.cjs'),{inventory}=require('./support/structure_draco_fixture.cjs');
+const dir=path.resolve(__dirname,'../fixtures/vertical_reference/meshes'),gridBytes=fs.readFileSync('assets/geo/chgeo2004_ln02.bin');
+const grid=V.swissHeightGrid(gridBytes.buffer.slice(gridBytes.byteOffset,gridBytes.byteOffset+gridBytes.byteLength));
+const digest=b=>crypto.createHash('sha256').update(Buffer.from(b)).digest('hex'),P=C.Cartesian3,M=C.Matrix4;
+const entries=['manifest','batch-id-recovery-manifest','large-draco-manifest'].flatMap(name=>require(path.join(dir,name+'.json')).files);
+const opts={yieldTask:()=>Promise.resolve()};
+// Independently read the final render bytes (including its original RTC,
+// accumulated source transform, glTF up axis, and nested node matrices).
+function verifyRender(result,header){
+    const b=Buffer.from(result.buffer),g=result.geometry,start=28+[12,16,20,24].reduce((n,i)=>n+b.readUInt32LE(i),0),ft=JSON.parse(b.subarray(28,28+b.readUInt32LE(12))),j=b.readUInt32LE(start+12),doc=JSON.parse(b.subarray(start+20,start+20+j)),binary=b.subarray(start+28+j);
+    const base=M.multiply(M.multiply(M.unpack(header.sourceToEcef),M.fromTranslation(new P(...ft.RTC_CENTER)),new M()),header.gltfUpAxis==='Y'?C.Axis.Y_UP_TO_Z_UP:M.IDENTITY,new M()),frame=M.unpack(g.enuToEcef);
+    let vertex=0,triangle=0,maxError=0;
+    function read(i,k,c=0){const a=doc.accessors[i],v=doc.bufferViews[a.bufferView],size={5121:1,5123:2,5125:4,5126:4}[a.componentType],width=a.type==='VEC3'?3:1,offset=(v.byteOffset??0)+(a.byteOffset??0)+k*(v.byteStride??size*width)+c*size;return a.componentType===5126?binary.readFloatLE(offset):size===1?binary.readUInt8(offset):size===2?binary.readUInt16LE(offset):binary.readUInt32LE(offset);}
+    function walk(i,parent){const n=doc.nodes[i],local=n.matrix?M.unpack(n.matrix):M.fromTranslationQuaternionRotationScale(new P(...(n.translation??[0,0,0])),new C.Quaternion(...(n.rotation??[0,0,0,1])),new P(...(n.scale??[1,1,1]))),world=M.multiply(parent,local,new M());
+        if(n.mesh!==undefined)for(const p of doc.meshes[n.mesh].primitives){const a=p.attributes.POSITION,count=doc.accessors[a].count;
+            for(let k=0;k<count;k++){const xyz=M.multiplyByPoint(world,new P(read(a,k,0),read(a,k,1),read(a,k,2)),new P()),cpu=M.multiplyByPoint(frame,new P(...g.positions.subarray((vertex+k)*3,(vertex+k)*3+3)),new P());maxError=Math.max(maxError,P.distance(xyz,cpu));}
+            const length=p.indices===undefined?count:doc.accessors[p.indices].count;
+            for(let k=0;k<length;k++)assert.equal(g.indices[triangle++],vertex+(p.indices===undefined?k:read(p.indices,k)));
+            vertex+=count;
+        }for(const c of n.children??[])walk(c,world);
+    }
+    for(const n of doc.scenes[0].nodes)walk(n,base);
+    assert.equal(vertex,result.vertices);assert.equal(triangle,result.triangles*3);assert.ok(maxError<=g.maxCollisionEncodingM+1e-8);return maxError;
+}
+function rayThroughFace(mesh){
+    for(let i=0;i<mesh.triangleCount;i++){
+        const [a,b,c]=[0,1,2].map(j=>new P(...mesh.vertices.subarray(mesh.indices[3*i+j]*3,mesh.indices[3*i+j]*3+3)));
+        const normal=P.cross(P.subtract(b,a,new P()),P.subtract(c,a,new P()),new P());if(P.magnitude(normal)<.01)continue;
+        P.normalize(normal,normal);const mid=P.divideByScalar(P.add(P.add(a,b,new P()),c,new P()),3,new P()),offset=P.multiplyByScalar(normal,.1,new P());
+        return [P.pack(P.add(mid,offset,new P()),[]),P.pack(P.subtract(mid,offset,new P()),[])];
+    }throw Error('Missing non-degenerate face');
+}
+for(const entry of entries)test('native CPU pilot matches final render bytes, sweep and RF: '+entry.file,{timeout:60000},async()=>{
+    const source=fs.readFileSync(path.join(dir,entry.file)),uri=entry.sourceUrl??new URL(entry.uri,entry.manifest).href,header=inventory.files.find(x=>x.uri===uri);
+    assert.ok(header);assert.equal(digest(source),entry.sourceSha256??entry.sha256);
+    const start=performance.now(),result=await V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,header,{...opts,upAxis:header.gltfUpAxis,captureGeometry:true}),captureMs=performance.now()-start;
+    const renderOnly=await V.correctStructureB3dm(C,grid,source.buffer,source.byteOffset,header,{...opts,upAxis:header.gltfUpAxis});
+    assert.equal(renderOnly.geometry,undefined);assert.equal(digest(result.buffer),digest(renderOnly.buffer));
+    assert.equal(result.geometry.anchor.reference,'wgs84Ellipsoid');const maxError=verifyRender(result,header);
+    assert.ok(result.maxEncodingM+result.geometry.maxCollisionEncodingM<=.02);assert.ok(result.maxBoundM+result.geometry.maxCollisionEncodingM<=.1);
+    const t0=performance.now(),bvh=build(result.geometry),mesh=S.parse(bvh.buffer),buildMs=performance.now()-t0;
+    assert.equal(mesh.triangleCount,result.triangles);assert.equal(mesh.vertices.length/3,result.vertices);assert.deepEqual(mesh.vertices,result.geometry.positions);
+    assert.equal(new Set(bvh.sourceTriangleOrder).size,result.triangles);
+    for(let i=0;i<bvh.sourceTriangleOrder.length;i++)for(let j=0;j<3;j++)assert.equal(mesh.indices[3*i+j],result.geometry.indices[3*bvh.sourceTriangleOrder[i]+j]);
+    assert.equal(digest(build(result.geometry).buffer),digest(bvh.buffer));
+    const [p,q]=rayThroughFace(mesh),flat={...mesh,bounds:mesh.bounds.subarray(0,6),children:new Int32Array([-1,mesh.triangleCount])};
+    const sweep=S.sweep(mesh,p,q,.001),flatSweep=S.sweep(flat,p,q,.001);assert.ok(sweep&&flatSweep);assert.ok(Math.abs(sweep.fraction-flatSweep.fraction)<=2/65536);
+    for(const f of [868,5800]){
+        const a=S.rfTrace(mesh,p,q,1,f,.6,{nodes:1e6,triangles:1e6}),b=S.rfTrace(flat,p,q,1,f,.6,{nodes:1e6,triangles:1e6});
+        assert.equal(a.complete,true);assert.equal(b.complete,true);assert.ok(a.hits.length>0);assert.equal(a.fresnel,b.fresnel);assert.deepEqual(a.hits.map(h=>h.fraction),b.hits.map(h=>h.fraction));
+    }
+    console.log('CPU_PILOT '+JSON.stringify({file:entry.file,sourceSha256:digest(source),renderSha256:digest(result.buffer),collisionSha256:digest(bvh.buffer),vertices:result.vertices,triangles:result.triangles,nodes:bvh.nodes,bytes:bvh.buffer.byteLength,maxRenderToCollisionM:maxError,maxCombinedChordBoundM:result.maxBoundM+result.geometry.maxCollisionEncodingM,maxCombinedPositionEncodingM:result.maxEncodingM+result.geometry.maxCollisionEncodingM,captureMs,buildMs,productionApproved:false}));
+});
+test('native CPU BVH rejects malformed and over-budget geometry',()=>{
+    const ok={positions:new Float32Array([0,0,0,1,0,0,0,1,0]),indices:new Uint32Array([0,1,2])};
+    assert.equal(S.parse(build(ok).buffer).triangleCount,1);
+    assert.throws(()=>build({...ok,indices:new Uint32Array([0,1,3])}),/index/);
+    assert.throws(()=>build({...ok,positions:new Float32Array([NaN,0,0,1,0,0,0,1,0])}),/vertex/);
+    assert.throws(()=>build({...ok,indices:new Uint32Array(600003)}),/budget/);
+});
