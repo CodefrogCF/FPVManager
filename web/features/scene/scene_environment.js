@@ -5176,7 +5176,7 @@
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
-        let rayCached=null,nextRayAt=-Infinity;
+        let rayCached=null,heldRay=null,nextRayAt=-Infinity,repeatedRayContact=false;
         const raySupported=()=>!!nativeRaySource&&nativeRayAvailable()&&typeof scene.pickFromRay==='function'&&!!C.Ray&&typeof C.Cartesian3?.fromDegrees==='function';
         const ecef=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
         const xyz=p=>[p.x,p.y,p.z];
@@ -5184,9 +5184,10 @@
         const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
         function sampleRay(target){
             if(!raySupported()||!target.from||!target.to||now()<nextRayAt)return;
-            const start=now(),d=metrics;nextRayAt=start+MIN_INTERVAL_MS;
+            const start=now(),d=metrics;
             const p=xyz(ecef(target.from)),q=xyz(ecef(target.to)),delta=sub(q,p),length=Math.hypot(...delta);
-            if(!Number.isFinite(length)||length<.002||length>15)return;
+            if(!Number.isFinite(length)||length<.00001||length>15)return;
+            nextRayAt=start+MIN_INTERVAL_MS;
             const dir=delta.map(v=>v/length),reach=Math.min(15,Math.max(3,length*120));
             const revision=nativeRayRevision();let accepted=false;
             if(d)d.rayAttempts++;
@@ -5196,7 +5197,7 @@
                 const source=pos?.every(Number.isFinite)&&along>=0&&along<=reach&&nativeRayRevision()===revision?nativeRaySource(hit.object,false):false;
                 if(source){
                     const matrix=hit.object?.content?.tile?.computedTransform;
-                    rayCached={point:pos,dir,feature:hit.object,source,matrix:matrix?Array.from({length:16},(_,i)=>matrix[i]):null,revision,at:now()};
+                    rayCached={point:pos,dir,feature:hit.object,content:hit.object?.content,tile:hit.object?.content?.tile,source,matrix:matrix?Array.from({length:16},(_,i)=>matrix[i]):null,revision,at:now()};
                     accepted=true;if(d){d.rayHits++;if(source==='buildings')d.rayBuildingHits++;if(source==='structures')d.rayStructureHits++;}
                 }else if(d)d.rayMisses++;
             }catch(_){if(d)d.rayFailures++;}
@@ -5204,29 +5205,67 @@
             // Avoid a redundant height read after a positive or expensive ray.
             return accepted||now()-start>12;
         }
+        // A confirmed contact is not a one-shot braking impulse. Retain the
+        // actual picked point locally while the source remains resident. Do
+        // not extend an unconsumed ray's lifetime or infer a whole surface.
+        function validRay(r,selected,time){
+            try{const matrix=r.feature?.content?.tile?.computedTransform;
+                return (!selected||time-r.at<=MAX_CACHE_AGE_MS)&&nativeRayRevision()===r.revision&&
+                    nativeRayAvailable()&&r.feature?.content===r.content&&r.content?.tile===r.tile&&nativeRaySource(r.feature,selected)===r.source&&
+                    (!r.matrix||!!matrix&&r.matrix.every((v,i)=>Number.isFinite(v)&&Math.abs(v-matrix[i])<=1e-6));
+            }catch(_){return false;}
+        }
+        function releaseHeld(reason){
+            if(!heldRay)return;
+            heldRay=null;if(metrics){metrics.rayHoldReleases++;if(reason==='source')metrics.rayHoldInvalidations++;}
+        }
         function rayContact(from,to,radius,time){
+            if(!rayCached&&!heldRay)return false;
+            const p=xyz(ecef(from)),q=xyz(ecef(to)),v=sub(q,p),len2=dot(v,v);
+            function touches(r){
+                // Only inward motion near this point is stopped. Reverse and
+                // tangential escape remain possible; no infinite roof plane.
+                if(!(len2>1e-16)||dot(v,r.dir)<=1e-8)return false;
+                const w=sub(r.point,p),toward=dot(w,v);if(dot(w,r.dir)<-.05||toward<=0)return false;
+                const f=Math.min(1,toward/len2);
+                return Math.hypot(...w.map((x,i)=>x-f*v[i]))<=radius+.05;
+            }
+            function report(r,repeated){
+                repeatedRayContact=repeated;
+                // A hard stop will reject this entire physics step. Don't
+                // replace a confirmed point with the next speculative GPU
+                // miss or enqueue more GPU work for sustained inward thrust.
+                requested=null;cached=null;
+                if(metrics){metrics.rayContacts++;if(repeated)metrics.rayHeldContacts++;else metrics.rayLatches++;
+                    if(r.source==='buildings')metrics.rayBuildingContacts++;if(r.source==='structures')metrics.rayStructureContacts++;}
+                return true;
+            }
+            if(heldRay){
+                // Selection alone is camera-dependent. After actual contact,
+                // allow the *same* visible ready resident feature to outlive
+                // selection/500 ms, but only in a bounded local neighbourhood.
+                if(!validRay(heldRay,false,time))releaseHeld('source');
+                else if(Math.hypot(...sub(heldRay.point,p))>heldRay.holdDistance||dot(sub(heldRay.point,p),heldRay.dir)<-.05)releaseHeld('distance');
+                else if(touches(heldRay))return report(heldRay,true);
+            }
             if(!rayCached)return false;
             const r=rayCached;
-            let valid=false;try{const matrix=r.feature?.content?.tile?.computedTransform;
-                valid=time-r.at<=MAX_CACHE_AGE_MS&&nativeRayRevision()===r.revision&&nativeRaySource(r.feature,true)===r.source&&
-                    (!r.matrix||!!matrix&&r.matrix.every((v,i)=>Number.isFinite(v)&&Math.abs(v-matrix[i])<=1e-6));
-            }catch(_){/* unloaded feature */}
-            if(!valid){rayCached=null;if(metrics)metrics.rayInvalidations++;return false;}
-            const p=xyz(ecef(from)),q=xyz(ecef(to)),v=sub(q,p),len2=dot(v,v);
-            if(!(len2>0)||dot(v,r.dir)<=0)return false;
-            const w=sub(r.point,p);if(dot(w,r.dir)<-.05)return false;
-            const f=Math.max(0,Math.min(1,dot(w,v)/len2));
-            if(Math.hypot(...w.map((x,i)=>x-f*v[i]))>radius+.05)return false;
-            rayCached=null;if(metrics){metrics.rayContacts++;if(r.source==='buildings')metrics.rayBuildingContacts++;if(r.source==='structures')metrics.rayStructureContacts++;}return true;
+            if(!validRay(r,true,time)){rayCached=null;if(metrics)metrics.rayInvalidations++;return false;}
+            if(!touches(r))return false;
+            // Include the original pre-contact position (hard stop rejects
+            // the whole substep), bounded by the accepted swept segment plus the contact radius.
+            releaseHeld('replacement');
+            heldRay={...r,holdDistance:Math.max(radius+.35,Math.hypot(...sub(r.point,p))+.15)};
+            rayCached=null;return report(heldRay,false);
         }
         const shadowMetrics=()=>({samples:0,unavailable:0,partial:0,budget:0,sampled:0,errors:0,cpuHits:0,testedMisses:0,gpuContacts:0,bothContacts:0,cpuHitWithoutGpuContact:0,gpuContactWithoutCpuHit:0,neitherContact:0,nodes:0,triangles:0,headerTested:0,headerTriangles:0,headerCpuHits:0,totalMs:0,maxMs:0,last:null,completeCoverage:false,intervalMs:shadowIntervalMs});
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=undefined;}
-        function setDiagnosticsEnabled(value){if(value)metrics??={rayAttempts:0,rayHits:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={rayAttempts:0,rayHits:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
-        function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached,probe:probeObservation(),rayCached:!!rayCached,rayProbe:rayCached?{source:rayCached.source,ageMs:Math.max(0,now()-rayCached.at)}:null}:null;}
+        function diagnostics(){return metrics?{...metrics,enabled,supported:!!supported(),pending:!!requested||timer!==null,cached:!!cached,probe:probeObservation(),rayCached:!!rayCached,rayHeld:!!heldRay,rayHeldSource:heldRay?.source??null,rayProbe:rayCached?{source:rayCached.source,ageMs:Math.max(0,now()-rayCached.at)}:null}:null;}
         const horizontalDistance=(a,b)=>Math.hypot((a.longitude-b.longitude)*111320*
             Math.cos((a.latitude+b.latitude)*Math.PI/360),(a.latitude-b.latitude)*111320);
         function supported(){
@@ -5291,31 +5330,39 @@
             scheduler?.anticipateCritical();timer=setTimer(sample,0);
         }
         const removePost=scene.postRender?.addEventListener?.(schedule);
+        function resetContacts(){
+            endPhysicsFrame();releaseHeld('reset');requested=cached=rayCached=null;
+            nextSampleAt=nextShadowAt=nextRayAt=-Infinity;
+            if(timer!==null){clearTimer(timer);timer=null;}
+        }
         function setEnabled(value){
             if(typeof value!=='boolean')throw Error('Invalid 3D collision preference');
-            if(!disposed){
-                endPhysicsFrame();enabled=value;nextSampleAt=nextShadowAt=-Infinity;requested=cached=rayCached=null;nextRayAt=-Infinity;
-                if(timer!==null){clearTimer(timer);timer=null;}
+            if(!disposed&&enabled!==value){
+                enabled=value;resetContacts();
             }
             return {enabled};
         }
         function collisionCore(from,to,radius=.25){
+            repeatedRayContact=false;
             if(metrics)metrics.queries++;
             const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){if(cached&&metrics)metrics.exclusionInvalidations++;lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
             if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
                 !from||!to||![from.latitude,from.longitude,from.height,
-                    to.latitude,to.longitude,to.height].every(Number.isFinite))return false;
+                    to.latitude,to.longitude,to.height].every(Number.isFinite)){releaseHeld('source');return false;}
             const distance=Math.hypot((to.longitude-from.longitude)*75000,
                 (to.latitude-from.latitude)*111000,to.height-from.height);
-            if(distance>15)return false;
+            if(distance>15){releaseHeld('distance');rayCached=null;return false;}
             const time=now();
+            if(rayContact(from,to,radius,time))return 'model';
             if(time>=nextSampleAt){
                 requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                 // Headless/minimal consumers without a Cesium event still get
                 // a deferred probe; never fall back to a synchronous query.
                 if(!removePost)schedule();
             }
-            if(rayContact(from,to,radius,time))return 'model';
+            // While escaping a confirmed local contact, do not let an
+            // uncertain top-height approximation brake the reverse move.
+            if(heldRay)return false;
             // Never spread one sampled roof/deck across a valley or reuse it
             // after its bounded lifetime. This remains an approximate top
             // surface test; the open volume below a bridge is not solid.
@@ -5349,7 +5396,7 @@
             const contact=collisionCore(from,to,radius),m=metrics?.nativeCpuShadow;
             if(!m||!nativeShadow||!(physicsFrame?frameSupported:supported())||!from||!to||
                 ![from.latitude,from.longitude,from.height,to.latitude,to.longitude,to.height,radius].every(Number.isFinite)||radius<=0||radius>1)return contact;
-            const start=now();if(start<nextShadowAt&&contact!=='model')return contact;
+            const start=now();if(start<nextShadowAt&&(contact!=='model'||repeatedRayContact))return contact;
             nextShadowAt=start+shadowIntervalMs;
             let attempted=false;
             try{
@@ -5372,9 +5419,8 @@
             finally{if(attempted){const cost=Math.max(0,now()-start);m.totalMs+=cost;m.maxMs=Math.max(m.maxMs,cost);scheduler?.critical(cost);}}
             return contact;
         }
-        return {setEnabled,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
-            enabled=false;disposed=true;requested=cached=rayCached=null;removePost?.();
-            if(timer!==null){clearTimer(timer);timer=null;}
+        return {setEnabled,resetContacts,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
+            enabled=false;disposed=true;resetContacts();removePost?.();
         },
             status(){return {enabled,samples,lastSampleMs,approximate:true,method:nativeRaySource?'rendered-depth-and-directional-ray':'rendered-top-surface-depth',
                 completeGeometryCoverage:false,pending:!!requested||timer!==null,probe:probeObservation(),diagnostics:diagnostics()};}};

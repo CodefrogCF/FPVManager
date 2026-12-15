@@ -92,6 +92,15 @@ try{
    const near=P.add(direct.position,P.multiplyByScalar(best.normal,.4,new P()),new P());
    const past=P.subtract(direct.position,P.multiplyByScalar(best.normal,.2,new P()),new P());
    check(probe.collision(geo(near),geo(past))==='model'&&probe.diagnostics().rayContacts===1,entry.file+' deferred native collision contact');
+   for(let i=0;i<600;i++){
+    clock+=1000/120;
+    if(probe.collision(geo(near),geo(past))!=='model')throw Error(entry.file+' held native contact escaped at step '+i);
+   }
+   check(probe.diagnostics().rayLatches===1&&probe.diagnostics().rayHeldContacts===600&&probe.diagnostics().rayAttempts===1,entry.file+' sustained native collision contact');
+   const escape=P.add(near,P.multiplyByScalar(best.normal,.2,new P()),new P());
+   check(probe.collision(geo(near),geo(escape))===false,entry.file+' native contact reverse escape');
+   probe.resetContacts();
+   check(probe.diagnostics().rayHeld===false,entry.file+' native contact reset');
   }finally{probe.dispose();}
   // Correctness replay at the same corrected triangle, not a mobile timing test.
   const end=P.subtract(best.point,P.multiplyByScalar(best.normal,2,new P()),new P());

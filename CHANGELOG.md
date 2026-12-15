@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.21] - 2026-12-15
+
+### Sustained native model contact response (+157)
+
+- Preserve the source-hashed build 156 Windows evidence: 11 accepted native directional hits, eight contacts, and confirmed pier/facade stops. Record roof and deck penetration under sustained input as a remaining live defect.
+- Keep an actually consumed directional contact as a source-validated local point across subsequent fixed physics steps. Retain the positive point through age/selection changes while the same visible, ready content and transform remain resident; release on source invalidation, retreat beyond local range, flight reset or disable. Block only inward sweeps within the collision radius plus 5 cm; allow retreat and tangential movement. Do not fabricate a plane or a bridge volume.
+- Avoid new GPU reads during repeated inward contact, preserve the bounded fresh-ray acquisition and one-shot uncertain height fallback elsewhere, and rate-limit repeated CPU-shadow comparisons. Admit small nonzero approach sweeps so acceleration after a stop can still request a ray. Expose held-contact and release counters separately from new contact acquisition.
+- Add sustained thrust, source lifecycle, escape and real Advanced 60/120/240 Hz physics regressions; extend actual Cesium fixture checks. Initial ray acquisition, native CPU authority, exact LOD coverage and device acceptance remain open. No changes to the confirmed pier/obstacle collision algorithms, datum gates, RF or build flags.
+
+
 ## [0.21.20] - 2026-12-15
 
 ### Native model and bridge pier collision recovery (+156)

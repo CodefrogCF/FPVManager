@@ -202,16 +202,25 @@ test('native CPU shadow is rate limited, diagnostic only and never changes the r
     }finally{f.probe.dispose();}
 });
 
-function directionalFixture({hitDistance=2,rayCost=0}={}){
+function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null}={}){
     const C=require('../../web/cesium/index.cjs');let time=1000,job=0,rays=0,depths=0,revision=0,selected=true,source=true,otherRevision=0;
     const timers=new Map(),listeners=new Set(),feature={content:{tile:{computedTransform:Array.from({length:16},(_,i)=>i%5===0?1:0)}}},excluded={};
     const a={longitude:8.2,latitude:46.8,height:130},origin=C.Cartesian3.fromDegrees(a.longitude,a.latitude,a.height),enu=C.Transforms.eastNorthUpToFixedFrame(origin);
     function pos(x,y=0,z=0){const c=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(x,y,z),new C.Cartesian3()));return {longitude:C.Math.toDegrees(c.longitude),latitude:C.Math.toDegrees(c.latitude),height:c.height};}
     const viewer={scene:{mode:C.SceneMode.SCENE3D,sampleHeightSupported:true,globe:{getHeight:()=>100},sampleHeight:()=>{depths++;return 100;},
-        pickFromRay(ray,exclusions,width){rays++;time+=rayCost;assert.ok(exclusions.includes(excluded));assert.equal(width,.1);return {object:feature,position:C.Ray.getPoint(ray,hitDistance)};},
+        pickFromRay(ray,exclusions,width){rays++;time+=rayCost;assert.ok(exclusions.includes(excluded));assert.equal(width,.1);
+            let distance=hitDistance;
+            if(rayPlaneZ!==null){
+                const inv=C.Matrix4.inverseTransformation(enu,new C.Matrix4());
+                const local=C.Matrix4.multiplyByPoint(inv,ray.origin,new C.Cartesian3());
+                const dir=C.Matrix4.multiplyByPointAsVector(inv,ray.direction,new C.Cartesian3());
+                distance=(rayPlaneZ-local.z)/dir.z;
+                if(!Number.isFinite(distance)||distance<0)return undefined;
+            }
+            return {object:feature,position:C.Ray.getPoint(ray,distance)};},
         postRender:{addEventListener:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}}}};
     const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,now:()=>time,exclusionRevision:()=>otherRevision,residencySignature:()=>String(otherRevision),
-        nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?'buildings':false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
+        nativeShadow,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     probe.setEnabled(true);probe.setDiagnosticsEnabled(true);
     return {probe,pos,viewer,flush(){for(const f of listeners)f();for(const [id,f] of [...timers]){timers.delete(id);f();}},rays:()=>rays,depths:()=>depths,
@@ -226,8 +235,9 @@ test('directional native ray is deferred and positive contact is independent of 
         assert.equal(f.probe.collision(f.pos(1.9,1),f.pos(2.1,1)),false,'parallel flight beside hit is clear');
         assert.equal(f.probe.collision(f.pos(2.4),f.pos(2.1)),false,'reverse direction cannot borrow previous ray');
         f.unrelatedChange();assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model');
-        assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),false,'one contact per ray');
-        assert.equal(f.probe.diagnostics().rayContacts,1);assert.equal(f.probe.diagnostics().rayHits,1);assert.equal(f.probe.diagnostics().rayBuildingContacts,1);
+        assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model','confirmed contact blocks subsequent inward steps');
+        assert.equal(f.probe.diagnostics().rayContacts,2);assert.equal(f.probe.diagnostics().rayHits,1);assert.equal(f.probe.diagnostics().rayBuildingContacts,2);
+        assert.equal(f.probe.diagnostics().rayLatches,1);assert.equal(f.probe.diagnostics().rayHeldContacts,1);
     }finally{f.probe.dispose();}
 });
 
@@ -245,5 +255,100 @@ test('far directional result is not collidable; slow reads do not trigger immedi
             f.probe.collision(f.pos(0),f.pos(.1));f.flush();assert.equal(f.rays(),1);assert.equal(f.depths(),rayCost?0:1);
             assert.equal(f.probe.diagnostics().rayMisses,1);assert.equal(f.probe.collision(f.pos(29.8),f.pos(30)),false);
         }finally{f.probe.dispose();}
+    }
+});
+
+
+for(const {sourceName,sign,label} of [
+    {sourceName:'buildings',sign:-1,label:'roof from above'},
+    {sourceName:'structures',sign:-1,label:'deck from above'},
+    {sourceName:'structures',sign:1,label:'deck from below'}]){
+    test(`confirmed ${label} contact persists under sustained thrust without additional GPU reads`,()=>{
+        let shadowCalls=0;
+        const f=directionalFixture({sourceName,rayPlaneZ:sign*2,nativeShadow:()=>{shadowCalls++;return {state:'unavailable',nodes:0,triangles:0};}});
+        try{
+            f.probe.collision(f.pos(0),f.pos(0,0,sign*.1));f.flush();
+            // A new physics substep from the safe pose would enter the sphere.
+            const from=f.pos(0,0,sign*1.699),to=f.pos(0,0,sign*1.701);
+            assert.equal(f.probe.collision(from,to),'model');
+            f.deselect(); // same ready content, camera selection changes
+            for(let i=0;i<1200;i++){
+                f.advance(1000/120);
+                if(i===600)f.probe.setEnabled(true); // unrelated scene preference republish
+                assert.equal(f.probe.collision(from,to),'model',`substep ${i}`);f.flush();
+            }
+            const d=f.probe.diagnostics();assert.equal(d.rayLatches,1);assert.equal(d.rayHeldContacts,1200);
+            assert.equal(f.rays(),1);assert.equal(f.depths(),0);assert.ok(shadowCalls<=105,`shadow calls ${shadowCalls}`);
+            assert.equal(f.probe.collision(from,f.pos(0,0,sign*1.5)),false,'reverse escape');
+            assert.equal(f.probe.collision(from,f.pos(.1,0,sign*1.699)),false,'tangential escape');
+            assert.equal(f.probe.collision(f.pos(1,0,sign*1.7),f.pos(1,0,sign*2.1)),false,'clear outside the point neighbourhood');
+            assert.equal(f.probe.diagnostics().rayHeld,false);
+        }finally{f.probe.dispose();}
+    });
+}
+
+test('held contact releases on source unload, transform, replacement, disable or flight reset',()=>{
+    for(const invalidate of [f=>f.unload(),f=>f.replace(),f=>f.transform(),f=>f.probe.setEnabled(false),f=>f.probe.resetContacts()]){
+        const f=directionalFixture();try{
+            f.probe.collision(f.pos(0),f.pos(.1));f.flush();
+            assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model');f.advance(600);invalidate(f);
+            assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),false);
+            assert.equal(f.probe.diagnostics().rayHeld,false);
+        }finally{f.probe.dispose();}
+    }
+});
+
+test('positive directional contact is not erased by a later speculative miss during escape',()=>{
+    const f=directionalFixture({rayPlaneZ:-2});try{
+        f.probe.collision(f.pos(0),f.pos(0,0,-.1));f.flush();
+        const from=f.pos(0,0,-1.7),into=f.pos(0,0,-1.71);
+        assert.equal(f.probe.collision(from,into),'model');
+        f.advance(600);assert.equal(f.probe.collision(from,f.pos(0,0,-1.6)),false);f.flush();
+        assert.equal(f.probe.diagnostics().rayMisses,1);
+        assert.equal(f.probe.collision(from,into),'model');
+    }finally{f.probe.dispose();}
+});
+
+test('advanced fixed-step simulator cannot force through a previously confirmed roof or deck',async()=>{
+    const {createSimulator}=require('../../web/features/flight/free_flight.js');
+    for(const sign of [-1,1])for(const hz of [60,120,240]){
+        const f=directionalFixture({sourceName:'structures',rayPlaneZ:sign*.31});
+        const origin=f.pos(0),safe=f.pos(0,0,sign*.02);
+        // Preconfirm a physical point as if the preceding deferred pick
+        // completed while approaching it. Then run the real physics loop.
+        f.probe.collision(origin,f.pos(0,0,sign*.1));f.flush();
+        assert.equal(f.probe.collision(origin,safe),'model');
+        const sim=createSimulator({sampleHeight:async()=>100,renderedHeight:()=>100,
+            captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{},
+            modeledCollision:(a,b)=>f.probe.collision(a,b),beginPhysicsFrame:()=>f.probe.beginPhysicsFrame(),endPhysicsFrame:()=>f.probe.endPhysicsFrame()});
+        try{
+            await sim.start({...origin,agl:30,physicsModel:'advanced',physicsStepHz:hz,flightMode:'gps'},new AbortController().signal);
+            sim.vertical(sign);
+            for(let i=0;i<360;i++){f.advance(1000/60);sim.tick(1/60);f.flush();}
+            assert.ok(sign*(sim.status().height-130)<=.025,`penetration ${sign} ${hz}: ${sim.status().height}`);
+            assert.ok(f.probe.diagnostics().rayHeldContacts>50);
+            sim.vertical(-sign);
+            for(let i=0;i<60;i++){f.advance(1000/60);sim.tick(1/60);f.flush();}
+            assert.ok(sign*(sim.status().height-130)<-.2,`escape ${sign} ${hz}: ${sim.status().height}`);
+        }finally{sim.stop();f.probe.dispose();}
+    }
+});
+
+
+test('deferred roof and deck hits acquired during a real fixed-step approach remain solid under held input',async()=>{
+    const {createSimulator}=require('../../web/features/flight/free_flight.js');
+    for(const sign of [-1,1]){
+        const f=directionalFixture({sourceName:'structures',rayPlaneZ:sign*2});
+        const origin=f.pos(0);
+        const sim=createSimulator({sampleHeight:async()=>100,renderedHeight:()=>100,
+            captureCamera:()=>({heading:0}),restoreCamera:()=>{},applyPose:()=>{},isTerrainReady:()=>true,onState:()=>{},
+            modeledCollision:(a,b)=>f.probe.collision(a,b),beginPhysicsFrame:()=>f.probe.beginPhysicsFrame(),endPhysicsFrame:()=>f.probe.endPhysicsFrame()});
+        try{
+            await sim.start({...origin,agl:30,physicsModel:'advanced',physicsStepHz:120,flightMode:'gps'},new AbortController().signal);
+            sim.vertical(sign);
+            for(let i=0;i<600;i++){f.advance(1000/60);sim.tick(1/60);f.flush();}
+            assert.ok(sign*(sim.status().height-130)<=1.701,`penetration ${sign}: ${sim.status().height}`);
+            assert.ok(f.probe.diagnostics().rayHeldContacts>50);
+        }finally{sim.stop();f.probe.dispose();}
     }
 });

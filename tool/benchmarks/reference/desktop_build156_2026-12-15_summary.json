@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "kind": "derived-user-device-benchmark-summary",
+  "productionApproved": false,
+  "source": "fpv-performance-1797358776135.json",
+  "sha256": "23e6555c267e73884589258aef30fabdd5b3a99644d720ae743128fd1049b023",
+  "startedUtc": "2026-12-15T18:19:36.135510Z",
+  "platform": "windows",
+  "applicationVersion": "0.21.20",
+  "applicationBuildNumber": 156,
+  "graphicsProfile": "balanced",
+  "physicsHz": 120,
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "rawSamples": 123,
+  "elapsedMs": 122006,
+  "activeSamples": 87,
+  "activeRendererQualityCounts": {
+    "pending": 1,
+    "valid": 85,
+    "stale": 1
+  },
+  "activeValidFraction": 0.9770114942528736,
+  "activeRfQualityCounts": {
+    "pending": 1,
+    "valid": 84,
+    "stale": 2
+  },
+  "activeMedianFps": 49.36443292414013,
+  "activeMinFps": 22.361151229383985,
+  "activeMedianFrameP95Ms": 41.4,
+  "activeNativeDepthSupportedSnapshots": 87,
+  "activeNativeDepthCachedSnapshots": 5,
+  "activeNativeRayCachedSnapshots": 4,
+  "nativeDepthCounterDeltas": {
+    "queries": 9958,
+    "pickAttempts": 581,
+    "pickFailures": 0,
+    "pickMs": 3757.900008201599,
+    "coherentProbeReuses": 0,
+    "residencyInvalidations": 524,
+    "exclusionInvalidations": 33,
+    "unknownResidencySamples": 20,
+    "targetResidencyInvalidations": 0,
+    "unknownSpatialReuseRejected": 0
+  },
+  "nativeRayCounterDeltas": {
+    "rayAttempts": 141,
+    "rayHits": 11,
+    "rayBuildingHits": 3,
+    "rayStructureHits": 8,
+    "rayBuildingContacts": 2,
+    "rayStructureContacts": 6,
+    "rayMisses": 130,
+    "rayFailures": 0,
+    "rayMs": 2103.100001335144,
+    "rayContacts": 8,
+    "rayInvalidations": 1
+  },
+  "nativeCpuShadowCounterDeltas": {
+    "samples": 706,
+    "unavailable": 446,
+    "partial": 259,
+    "budget": 1,
+    "sampled": 0,
+    "errors": 0,
+    "nodes": 432,
+    "triangles": 0,
+    "headerTested": 190,
+    "headerTriangles": 0,
+    "headerCpuHits": 0,
+    "cpuHits": 0,
+    "gpuContacts": 8,
+    "testedMisses": 259,
+    "totalMs": 40.49999809265137
+  },
+  "bridgePhysicalCounterDeltas": {
+    "physicalQueries": 9996,
+    "physicalContacts": 37
+  },
+  "obstaclePhysicalCounterDeltas": {
+    "queries": 9959,
+    "queryMs": 102.39998435974121,
+    "candidates": 3852,
+    "triangleTests": 2371,
+    "contacts": 1
+  },
+  "headerWorkerCounterDeltas": {
+    "headerStarted": 45,
+    "headerBuilt": 28,
+    "headerPublished": 28,
+    "headerFailed": 0,
+    "headerCancelled": 18,
+    "headerDeferred": 1559,
+    "headerWorkerTotalMs": 39682.199999809265,
+    "headerDecodeTotalMs": 3006.7999954223633
+  },
+  "nativeCpuPeakAccountedBytes": 15567132,
+  "nativeCpuMaxResident": 7,
+  "mainThreadLongTaskCount": 102,
+  "mainThreadLongTaskMaxMs": 921,
+  "mainThreadLongTaskCountDeltaBetweenFirstAndLastActiveSnapshot": 20,
+  "notes": [
+    "Manual recordings are not identical benchmark routes; startup included in whole-recording long-task counters.",
+    "User verified facade, pier, mast and crane stops and free passage under/between bridges. Roof and deck surfaces partially stop but sustained thrust permits penetration.",
+    "Contact counters are sweep queries, not distinct crashes. CPU shadow still tested no triangles; no production approval."
+  ]
+}

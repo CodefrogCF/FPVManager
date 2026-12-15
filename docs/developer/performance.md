@@ -1197,3 +1197,46 @@ cannot collide. Compare `bridgeSupports.physicalQueries` and
 Verify roof, facade, deck top, deck underside, open space under decks and the
 working obstacle models separately; repeat with recording disabled. Do not
 promote the native CPU shadow to authority on the basis of these counters.
+
+
+### Build 157: sustained directional native contacts
+
+Build 156's Windows run (`desktop_build156_2026-12-15_summary.json`) recorded
+141 directional picks, 11 accepted hits and eight contact queries (two
+buildings, six structures). The 581 top-height reads still produced 524
+residency invalidations. The user confirmed stopping against facades, piers,
+masts and cranes, but reported gradual penetration through roofs and deck tops
+and undersides under sustained input. The original directional contact was
+consumed on its first hard stop; subsequent fixed steps could move again
+before a new GPU read. The existing top-height fallback remains observationally
+weak and is not promoted to a persistent geometry claim.
+
+Build 157 retains a consumed, positive directional contact separately from
+unconsumed ray observations. Each subsequent inward sweep must still approach
+and pass within the aircraft radius plus 5 cm of the original picked point.
+The held point is released on retreat beyond its local retention distance
+(at least radius + 35 cm, or the pre-contact distance + 15 cm), passage behind
+the point, source unload/hide/replacement, changed transform, replacement
+revision, disabling collision or flight reset. Republishing the same enabled
+preference does not discard the held contact. Reverse and tangential escape
+are permitted; no infinite roof plane or filled bridge volume is inferred.
+The held point can outlive the 500 ms fresh-ray window and camera selection
+changes, but only while the identical feature/content/tile is ready and its
+source remains visible. This is a conservative local approximation: a retained
+LOD may not match the currently selected surface exactly. Unconsumed rays still
+require current selection and the 500 ms age check. The uncertain height fallback
+is suppressed while escaping the held contact, and retains its previous
+single-contact semantics elsewhere.
+
+Repeated inward contacts require no new GPU query. `rayLatches` counts newly
+held contact points; `rayHeldContacts` counts subsequent blocked sweep queries;
+`rayHoldReleases` and `rayHoldInvalidations` describe release events and source
+invalidation respectively; `rayHeld` and `rayHeldSource` expose held state.
+`rayContacts` and source-specific contact counters now include repeated queries,
+not separate impacts. Rate-limit repeated-contact CPU shadow observations to the
+existing 100 ms cadence. Retain the native CPU shadow and all precision gates.
+Tests cover six seconds of sustained real Advanced simulator steps at
+60/120/240 Hz, both directions, plus deferred acquisition and ten seconds of
+local contact hold. This does not guarantee initial hit acquisition or exact
+collision coverage; repeat the roof, deck, gap and obstacle live checks with
+recording enabled and disabled.

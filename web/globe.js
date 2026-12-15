@@ -1768,6 +1768,7 @@ function postToFlutter(message) {
             if(mode==='flight')liveRadio.observe(state,true);
             const entering=state.active&&!lastModes[mode];lastModes[mode]=state.active;
             if(mode==='flight'){
+                if(!state.active||entering)modelCollisions?.resetContacts();
                 if(!state.active&&!state.pending&&routePlayback?.active)routePlayback.interrupt('Flight simulator stopped');
                 if(!state.active&&!state.pending&&tunnelVolumes?.flight)tunnelVolumes.stop();
                 if(entering)applyFlightTime(requestedFlightTime??undefined);
