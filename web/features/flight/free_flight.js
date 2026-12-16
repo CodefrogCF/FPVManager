@@ -155,7 +155,7 @@
         }
         let runtime=null,benchmarkScript=null,benchmarkSteps=0,benchmarkContacts=0,benchmarkBlocked=0,benchmarkFailsafe=0,benchmarkTerrainContacts=0,benchmarkModelContacts=0;
         let benchmarkV2=null,benchmarkGuidance=null;
-        const rfPlanCache=new Map(),nativePlanCache=new Map();
+        const rfPlanCache=new Map(),nativePlanCache=new Map(),coursePlanCache=new Map();
         let rfPlanProvider=null,portableHints=[];
         // Portable packages deliberately contain candidate coordinates/indices only,
         // never provider elevations, raw profiles, tiles or credentials.
@@ -168,7 +168,7 @@
                 return {schema:1,source:h.source,configuration:h.configuration,center:h.center,heading:h.heading,transition:h.transition,point:coordinate(h.point),clearPoint:coordinate(h.clearPoint),pilot:coordinate(h.pilot)};
             });portableHints=checked;return {count:checked.length};
         }
-        function clearBenchmarkPlans(){rfPlanCache.clear();nativePlanCache.clear();rfPlanProvider=null;}
+        function clearBenchmarkPlans(){rfPlanCache.clear();nativePlanCache.clear();coursePlanCache.clear();rfPlanProvider=null;}
         const targetedBenchmark=()=>benchmarkScript?.script==='acro-targeted-v2';
         const speedBenchmark=()=>targetedBenchmark()&&['speed-course','speed-terrain-course','native-slow-contact','native-fast-contact','native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact'].includes(benchmarkScript.scenario);
         const courseBenchmark=()=>speedBenchmark()&&benchmarkScript.scenario.startsWith('speed-');
@@ -248,7 +248,14 @@
                                 const relief=Math.max(...floors)-Math.min(...floors),variation=floors.reduce((sum,v,i)=>sum+(i?Math.abs(v-floors[i-1]):0),0);
                                 plans.push({cruise:startHeight,heading:path.course,sampleCount:path.points.length,terrainFollowing:true,probes:path.points.map((p,i)=>({...p,height:values[i]})),planningScore:localRise*2+relief+variation*.1});
                             }
-                            plans.sort((a,b)=>a.planningScore-b.planningScore);b.speedPlan=plans[0]??null;b.speedTest.terrainCourseCandidates=paths.length;b.speedTest.terrainCourseFeasible=plans.length;
+                            plans.sort((a,b)=>a.planningScore-b.planningScore);
+                            const key=JSON.stringify([spawn.latitude,spawn.longitude,benchmarkScript.heading,height,ground,config.physicsStepHz,config.propulsionProfile,config.batteryProfile,config.aerodynamics]);
+                            const saved=coursePlanCache.get(key),provider=benchmarkTerrainIdentity();
+                            // Re-sample current terrain before reusing a course; never fly stale cached heights.
+                            const reusable=saved&&saved.provider===provider&&plans.find(p=>p.heading===saved.plan.heading&&p.cruise===saved.plan.cruise&&p.probes.every((v,i)=>v.height===saved.plan.probes[i]?.height));
+                            b.speedPlan=reusable||plans[0]||null;b.speedTest.terrainCoursePlanReused=!!reusable;
+                            if(b.speedPlan){coursePlanCache.set(key,{provider,plan:b.speedPlan});while(coursePlanCache.size>16)coursePlanCache.delete(coursePlanCache.keys().next().value);}
+                            b.speedTest.terrainCourseCandidates=paths.length;b.speedTest.terrainCourseFeasible=plans.length;
                         }
                     }else{
                         // Fixed radial terrain probes cover the elevated course.
@@ -1752,13 +1759,21 @@
             if(!active||!spawn)return {};
             return start({...spawn,...config},signal??new AbortController().signal);
         }
+        function compactSpeedPlan(plan){
+            if(!plan?.terrainFollowing)return plan??null;
+            // Coordinates are defined by the versioned heading, origin and fixed
+            // course generator. Preserve exact provider heights in order without
+            // transferring 138 repeated coordinate objects per endpoint.
+            const {probes,...summary}=plan;
+            return {...summary,probeSchema:1,origin:{latitude:spawn.latitude,longitude:spawn.longitude},probeHeights:probes.map(p=>p.height)};
+        }
         return {start,stop,reset,tick,status,isSpeedBenchmark:speedBenchmark,benchmarkStatus:(detail=false)=>benchmarkScript?{script:benchmarkScript.script??'gps-stick-six-phases-v1',scenario:benchmarkScript.scenario??'maneuvers',steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,terrainContactSteps:benchmarkTerrainContacts,modelContactSteps:benchmarkModelContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null,...(benchmarkV2?{
                 ...(detail?{initial:benchmarkV2.initial,simulationConfiguration:benchmarkV2.configuration,events:benchmarkV2.events}:{}),stage:benchmarkV2.stage,
                 ...(detail?{target:benchmarkV2.target,targetContactEvidence:benchmarkV2.targetContactEvidence??null,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
                 measurementKind:['terrain-drop','model-approach'].includes(benchmarkScript.scenario)||nativeContactBenchmark()?'collision-event':courseBenchmark()?'speed-course':benchmarkScript.rfFailsafe?'rf-event':benchmarkScript.scenario==='rf-continuous'?'rf-continuous':'sustained-flight',
                 portableRfHint:benchmarkV2.portableRfHint??null,rfActivationAttempt:benchmarkV2.rfActivationAttempt??null,rfPublicationEvidence:benchmarkV2.rfEvidence??[],rfActivationEvidence:benchmarkV2.rfActivationEvidence??null,rfContinuity:benchmarkV2.rfContinuity?{...benchmarkV2.rfContinuity,maxInvalidWallMs:Math.max(benchmarkV2.rfContinuity.maxInvalidWallMs,benchmarkV2.rfContinuity.invalidSinceWallMs===null?0:performance.now()-benchmarkV2.rfContinuity.invalidSinceWallMs)}:null,
                 geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,altitudeEnvelopeFingerprint:benchmarkV2.geographicRfPlan.altitudeEnvelope?.reduce((h,v)=>Math.imul(h^Math.round(v*100),16777619)>>>0,2166136261)??null,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
-                ...(detail?{approachPlan:benchmarkV2.approachPlan,speedPlan:benchmarkV2.speedPlan??null}:{}),speedTest:benchmarkV2.speedTest?{...benchmarkV2.speedTest,rfEvidence:detail?benchmarkV2.speedTest.rfEvidence:undefined}:null,
+                ...(detail?{approachPlan:benchmarkV2.approachPlan,speedPlan:compactSpeedPlan(benchmarkV2.speedPlan)}:{}),speedTest:benchmarkV2.speedTest?{...benchmarkV2.speedTest,rfEvidence:detail?benchmarkV2.speedTest.rfEvidence:undefined}:null,
                 speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?benchmarkV2.terminalReason==='speed-course-completed'&&benchmarkV2.speedTest.peakHorizontalMs>=49&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-curve'&&t.maxChangeRadians>=Math.PI/3)&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,

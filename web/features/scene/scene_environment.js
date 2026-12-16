@@ -24,6 +24,8 @@
     });
     // Opt-in experimental budgets; mobile and compatibility retain conservative limits.
     const stableBudgets=Object.freeze({quality:[192,96,64,32],balanced:[96,48,32,16],performance:[48,24,24,8],compatibility:[24,12,16,4],navigation:[48,24,24,8]});
+    // Visual tileset memory is independent of the native CPU mesh budget.
+    const urbanBuildingBudgets=Object.freeze({quality:[384,768,128],balanced:[192,384,64],performance:[48,96,16],compatibility:[16,24,4],navigation:[192,384,64]});
     const buildingAppearances=new Set(['source','legacy','materials','detail']);
     const benchmarkSse=new Set([24,32,40,48,64]),benchmarkCache=new Set([16,24,32,48]);
     function validateStructureTuning(value){
@@ -202,7 +204,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
+        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,urbanBuildingStreaming=stableSceneRendering,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -238,8 +240,22 @@
             if(forestNeeded!==forestCredited){forestCredited=forestNeeded;
                 if(forestNeeded)creditApi.retainStaticCredit(creditDisplay,forestCredit);else creditApi.releaseStaticCredit(creditDisplay,forestCredit);}
         }
+        function urbanBuildingPolicy(key){
+            if(key!=='buildings'||!urbanBuildingStreaming||mobile||(urls[key]??sources[key])!==sources[key])return null;
+            // Low-memory desktop devices retain the conservative policy. On
+            // WebView2 deviceMemory may not be exposed; use bounded mid-tier growth.
+            if(Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB<8)return null;
+            const [initial,maximum,overflow]=urbanBuildingBudgets[profile];
+            return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum:Math.ceil((initial+maximum)/2),overflow};
+        }
         function options(key){
             const mode=navigating?'navigation':profile,b=budgets[mode],trees=key==='vegetation',structures=key==='structures',mb=1024*1024;
+            const urban=urbanBuildingPolicy(key);
+            if(urban)return {show:false,maximumScreenSpaceError:budgets[profile][0],
+                cacheBytes:Math.min(urban.maximum,Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
+                maximumCacheOverflowBytes:urban.overflow*mb,shadows:C.ShadowMode.DISABLED,
+                preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:false,
+                cullRequestsWhileMoving:false,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
             const stable=stableSceneRendering&&!mobile&&!tuning&&(urls[key]??sources[key])===sources[key],extra=stableBudgets[mode];
@@ -394,10 +410,12 @@
             return changed;
         }
         function adaptCache(){
-            if(!stableSceneRendering||mobile||benchmarkStructureTuning||now()-lastBudgetCheck<1000)return;
+            if((!stableSceneRendering&&!urbanBuildingStreaming)||mobile||now()-lastBudgetCheck<1000)return;
             lastBudgetCheck=now();const mode=navigating?'navigation':profile,mb=1024*1024;
             for(const [key,l] of Object.entries(layers)){
                 const t=l.tileset;if(!t?.show||(urls[key]??sources[key])!==sources[key])continue;
+                const urban=urbanBuildingPolicy(key);
+                if(!urban&&(!stableSceneRendering||benchmarkStructureTuning))continue;
                 const nominalCap=stableBudgets[mode][key==='structures'?2:key==='vegetation'?1:0];
                 const camera=viewer.camera.positionCartographic;
                 const point=[camera.longitude,camera.latitude,camera.height,viewer.camera.heading,viewer.camera.pitch,viewer.camera.roll];
@@ -407,6 +425,18 @@
                 const dt=previous?Math.max(1,(lastBudgetCheck-previous.at)/1000):1;
                 const churn=stationary&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
                 const occupancy=(t.totalMemoryUsageInBytes??0)/Math.max(1,t.cacheBytes);
+                if(urban){
+                    const cycling=!!previous&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
+                    const ssePressure=Number.isFinite(t.memoryAdjustedScreenSpaceError)&&t.memoryAdjustedScreenSpaceError>t.maximumScreenSpaceError*1.05;
+                    l.churnPressure=cycling&&occupancy>=.85?(l.churnPressure??0)+1:0;
+                    l.cachePressure=ssePressure||l.churnPressure>0?(l.cachePressure??0)+1:0;
+                    l.cacheOccupancy=occupancy;l.loadRate=previous?(loads-previous.loads)/dt:0;l.unloadRate=previous?(unloads-previous.unloads)/dt:0;
+                    if(l.cachePressure>=3&&t.cacheBytes/mb<urban.maximum){
+                        l.adaptiveCacheMiB=Math.min(urban.maximum,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;l.cacheGrowths=(l.cacheGrowths??0)+1;
+                        t.cacheBytes=l.adaptiveCacheMiB*mb;scene.requestRender();
+                    }
+                    continue;
+                }
                 const headroom=Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB>=8;
                 const urbanPressure=key==='buildings'&&!navigating&&['balanced','quality'].includes(mode)&&headroom&&churn&&occupancy>=.9;
                 l.churnPressure=urbanPressure?(l.churnPressure??0)+1:0;
@@ -485,7 +515,7 @@
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
                 if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;tileset.fpvStructureMeshInventory=experiment.meshInventory;}
-                l.residency={loads:0,unloads:0,visibleEvents:0};
+                l.residency={loads:0,unloads:0,visibleEvents:0};l.tileFailureCount=0;l.cacheGrowths=0;l.budgetSample=null;
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
                     if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;experiment?.meshResidency?.(tile,event==='tileLoad');}}));
@@ -493,7 +523,7 @@
                 l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
                 l.phase=isOnline()?(experiment?.stats.quarantined?'partial':'ready'):'offline';publish(key);
-                l.removers.push(tileset.tileFailed.addEventListener(event=>{if(!current())return;experiment?.meshContentFailed?.(event);l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
+                l.removers.push(tileset.tileFailed.addEventListener(event=>{if(!current())return;experiment?.meshContentFailed?.(event);l.tileFailureCount++;l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
                 l.removers.push(tileset.loadProgress.addEventListener((pending,processing)=>{
                     if(!current()||l.failed)return;
                     if(diagnostics){const d=diagnostics[key]??={peak:0,events:0};d.pending=pending;d.processing=processing;d.peak=Math.max(d.peak,pending+processing);d.events++;const t=performance.now();if(pending+processing>0)d.since??=t;else if(d.since!=null){d.lastBusyMs=t-d.since;delete d.since;}}
@@ -770,7 +800,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.budgetSample=null;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -800,7 +830,11 @@
                             .map(name=>[name,Number.isFinite(experiment[name])?experiment[name]:null])),
                         failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
                     return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,
-                        layerFailed:!!l.failed,verticalQualification,
+                        layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
+                        tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,
+                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,
+                        cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
+                        urbanBuildingCacheCapMiB:urbanBuildingPolicy(key)?.maximum??null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,
                         activeMs:d.since==null?null:performance.now()-d.since,lastBusyMs:d.lastBusyMs??null,
                         estimatedBytes:t?.totalMemoryUsageInBytes??null,

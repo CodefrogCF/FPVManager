@@ -41,6 +41,37 @@ double? _percentile(List<double> values, double p) {
 }
 
 void main() {
+  test('load-aware scheduling coalesces only while a valid observation remains fresh', () {
+    const urgent = Duration(milliseconds: 120);
+    const normal = Duration(milliseconds: 200);
+    expect(
+      LiveSamplingPolicy.loadAwareInterval(
+        urgent,
+        normal,
+        600,
+        previousFresh: true,
+      ),
+      normal,
+    );
+    expect(
+      LiveSamplingPolicy.loadAwareInterval(
+        urgent,
+        normal,
+        600,
+        previousFresh: false,
+      ),
+      urgent,
+    );
+    expect(
+      LiveSamplingPolicy.loadAwareInterval(
+        urgent,
+        normal,
+        100,
+        previousFresh: true,
+      ),
+      urgent,
+    );
+  });
   test('motion scheduling remains bounded and preserves long-range policy', () {
     final urgent = LiveSamplingPolicy.motionInterval(65, 900, 250);
     expect(urgent.inMilliseconds, greaterThanOrEqualTo(120));

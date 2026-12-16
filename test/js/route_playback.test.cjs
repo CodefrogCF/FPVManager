@@ -634,13 +634,23 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
         replay.control({action:'resume'});
         for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
-        assert.equal(replay.status().phase,'finished');const report=sim.benchmarkStatus(true);replay.control({action:'stop'});return report;
+        assert.equal(replay.status().phase,'finished');const report=sim.benchmarkStatus(true);replay.control({action:'stop'});
+        if(scenario==='speed-terrain-course'){
+            await replay.start(route,signal());
+            const reused=sim.benchmarkStatus(true);
+            assert.equal(reused.speedTest.terrainCoursePlanReused,true);
+            assert.deepEqual(reused.speedPlan,report.speedPlan);
+            replay.control({action:'stop'});
+        }
+        return report;
     }
     const course=await run('speed-course',60);assert.equal(course.terminalReason,'speed-course-completed');assert.ok(course.speedTest.peakHorizontalMs>=49,JSON.stringify(course.speedTest));assert.equal(course.speedScenarioVerified,true,JSON.stringify(course.speedTest));
     const repeat=await run('speed-course',30);assert.deepEqual(course,repeat);
     const slow=await run('native-slow-contact',60);assert.equal(slow.terminalReason,'native-target-contact');assert.equal(slow.speedScenarioVerified,true,JSON.stringify(slow.speedTest));
     const fast=await run('native-fast-contact',60);assert.equal(fast.terminalReason,'native-target-contact',JSON.stringify({stage:fast.stage,steps:fast.steps,events:fast.events,speed:fast.speedTest}));assert.equal(fast.speedScenarioVerified,true,JSON.stringify(fast.speedTest));
     const terrain=await run('speed-terrain-course',60);assert.equal(terrain.speedScenarioVerified,true,JSON.stringify(terrain.speedTest));assert.ok(terrain.speedTest.maximumCourseAglM<=180);assert.equal(terrain.speedTest.terrainCourseCandidates,6);assert.equal(terrain.speedTest.rfEndpointOnlyPublications,1);
+    assert.equal(terrain.speedPlan.probeHeights.length,138);assert.equal(terrain.speedPlan.probes,undefined);assert.equal(terrain.speedPlan.probeSchema,1);
+    assert.ok(JSON.stringify(terrain.speedPlan).length<2500);
     for(const scenario of ['native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact']){const result=await run(scenario,60);assert.equal(result.speedScenarioVerified,true,JSON.stringify({scenario,reason:result.terminalReason,stats:result.speedTest,events:result.events}));assert.equal(result.targetContactEvidence.actual.source,scenario==='bridge-pier-contact'?'generated-bridge-support':'native-cpu');}
     const wrong=await run('native-slow-contact',60,true,true);assert.equal(wrong.terminalReason,'unexpected-contact');assert.equal(wrong.speedScenarioVerified,false);assert.equal(wrong.targetContactEvidence.sameTile,true);assert.equal(wrong.targetContactEvidence.sameTriangle,false);
     const missing=await run('native-fast-contact',60,false);assert.equal(missing.terminalReason,'no-target');assert.equal(missing.speedScenarioVerified,false);assert.equal(missing.contacts,0);

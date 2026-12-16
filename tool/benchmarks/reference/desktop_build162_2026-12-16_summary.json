@@ -1,0 +1,252 @@
+{
+  "applicationVersion": "0.21.26",
+  "applicationBuildNumber": 162,
+  "referenceSites": {
+    "Wassen": "Automated alpine tests; build 161 and first two build 162 recordings.",
+    "Göschenen": "Manual flights including build 160; not the automated alpine matrix.",
+    "Bern Altstadt": "Third build 162 recording, urban reference."
+  },
+  "recordings": [
+    {
+      "source": "fpv-performance-1797423449548.json",
+      "sha256": "c64236f8624ec4d2b93a0135e91d6a61a561dded5c5944fb09c3955741342b70",
+      "siteReportedByPilot": "Wassen",
+      "referenceOrigin": {
+        "latitude": 46.70620996,
+        "longitude": 8.5992555
+      },
+      "routeSha256": "014ae2f393154c04e8288c6a9a4267cced63b5342753ac3c68ce8fd2da526bf1",
+      "sampleCount": 89,
+      "matrix": "acro-speed-native-v2",
+      "status": "failed",
+      "failureStage": "acro-speed-terrain-course: measuring",
+      "cleanupErrors": [],
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "status": "completed",
+          "sampleCount": 60,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed"
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "status": "failed",
+          "sampleCount": 29,
+          "speedPlanReproduced": false,
+          "scenarioValidation": null
+        }
+      ],
+      "buildings": {
+        "cacheBytesCounts": {
+          "33554432": 89
+        },
+        "peakSelectedTiles": 66,
+        "peakReadyTiles": 150,
+        "peakEstimatedBytes": 18979224,
+        "peakMemoryAdjustedSse": 24,
+        "adjustedSseAboveRequestedSamples": 0
+      },
+      "structures": {
+        "stateCounts": {
+          "loading": 89
+        },
+        "layerFailedCounts": {
+          "False": 89
+        },
+        "quarantineCounts": {
+          "562": 1,
+          "561": 20,
+          "560": 1,
+          "559": 11,
+          "558": 27,
+          "555": 29
+        },
+        "qualificationEndFirstRun": {
+          "corrected": 2463,
+          "skipped": 570,
+          "quarantined": 558,
+          "meshCandidates": 570,
+          "meshAttempts": 17,
+          "meshDecoded": 13,
+          "meshTransformed": 12,
+          "meshAccepted": 12,
+          "meshReady": 12,
+          "meshResident": 1,
+          "meshFailed": 0,
+          "meshLargeTiles": 0,
+          "meshMaxVertices": 87696,
+          "meshMaxOutputBytes": 4553112,
+          "meshMaxBoundM": 0.06532259534666679,
+          "meshCacheHits": 4,
+          "meshQueueRejected": 0,
+          "failedManifestSamples": 0
+        }
+      }
+    },
+    {
+      "source": "fpv-performance-1797424076860.json",
+      "sha256": "91501db3c228e969deac14ebd01dee3360ceb6cf95104c8251a19a82c2b3967e",
+      "siteReportedByPilot": "Wassen",
+      "referenceOrigin": {
+        "latitude": 46.70620996,
+        "longitude": 8.5992555
+      },
+      "routeSha256": "014ae2f393154c04e8288c6a9a4267cced63b5342753ac3c68ce8fd2da526bf1",
+      "sampleCount": 90,
+      "matrix": "acro-speed-native-v2",
+      "status": "failed",
+      "failureStage": "acro-speed-terrain-course: measuring",
+      "cleanupErrors": [],
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "status": "completed",
+          "sampleCount": 61,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed"
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "status": "failed",
+          "sampleCount": 29,
+          "speedPlanReproduced": true,
+          "scenarioValidation": null
+        }
+      ],
+      "buildings": {
+        "cacheBytesCounts": {
+          "33554432": 90
+        },
+        "peakSelectedTiles": 66,
+        "peakReadyTiles": 194,
+        "peakEstimatedBytes": 32374568,
+        "peakMemoryAdjustedSse": 24,
+        "adjustedSseAboveRequestedSamples": 0
+      },
+      "structures": {
+        "stateCounts": {
+          "loading": 90
+        },
+        "layerFailedCounts": {
+          "False": 90
+        },
+        "quarantineCounts": {
+          "562": 5,
+          "561": 4,
+          "560": 2,
+          "559": 20,
+          "558": 12,
+          "556": 18,
+          "553": 1,
+          "552": 28
+        },
+        "qualificationEndFirstRun": {
+          "corrected": 2463,
+          "skipped": 570,
+          "quarantined": 556,
+          "meshCandidates": 570,
+          "meshAttempts": 18,
+          "meshDecoded": 15,
+          "meshTransformed": 14,
+          "meshAccepted": 14,
+          "meshReady": 14,
+          "meshResident": 0,
+          "meshFailed": 0,
+          "meshLargeTiles": 0,
+          "meshMaxVertices": 87696,
+          "meshMaxOutputBytes": 4553112,
+          "meshMaxBoundM": 0.06532259534666679,
+          "meshCacheHits": 3,
+          "meshQueueRejected": 0,
+          "failedManifestSamples": 0
+        }
+      }
+    },
+    {
+      "source": "fpv-performance-1797424625571.json",
+      "sha256": "87d2bafed30c0718bdedb8ed91314adc7875f4c87027ff592b7347ec7c673a8c",
+      "siteReportedByPilot": "Bern Altstadt",
+      "referenceOrigin": {
+        "latitude": 46.94756522,
+        "longitude": 7.44766831
+      },
+      "routeSha256": "97793becf4529adb0d81b0d25da3a9f9180a19563abff2bd633137aeca59153b",
+      "sampleCount": 60,
+      "matrix": "acro-speed-native-v2",
+      "status": "failed",
+      "failureStage": "acro-speed-terrain-course: measuring",
+      "cleanupErrors": [],
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "status": "completed-layers-unverified",
+          "sampleCount": 31,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed"
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "status": "failed",
+          "sampleCount": 29,
+          "speedPlanReproduced": true,
+          "scenarioValidation": null
+        }
+      ],
+      "buildings": {
+        "cacheBytesCounts": {
+          "33554432": 60
+        },
+        "peakSelectedTiles": 107,
+        "peakReadyTiles": 107,
+        "peakEstimatedBytes": 38252920,
+        "peakMemoryAdjustedSse": 137.09649656990663,
+        "adjustedSseAboveRequestedSamples": 42
+      },
+      "structures": {
+        "stateCounts": {
+          "loading": 50,
+          "partial": 10
+        },
+        "layerFailedCounts": {
+          "False": 60
+        },
+        "quarantineCounts": {
+          "565": 5,
+          "563": 1,
+          "562": 17,
+          "561": 8,
+          "549": 2,
+          "548": 14,
+          "547": 13
+        },
+        "qualificationEndFirstRun": {
+          "corrected": 2463,
+          "skipped": 570,
+          "quarantined": 561,
+          "meshCandidates": 570,
+          "meshAttempts": 16,
+          "meshDecoded": 9,
+          "meshTransformed": 9,
+          "meshAccepted": 9,
+          "meshReady": 9,
+          "meshResident": 8,
+          "meshFailed": 0,
+          "meshLargeTiles": 0,
+          "meshMaxVertices": 87696,
+          "meshMaxOutputBytes": 4810512,
+          "meshMaxBoundM": 0.06631374570380227,
+          "meshCacheHits": 7,
+          "meshQueueRejected": 0,
+          "failedManifestSamples": 0
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "No collision case executed in any build 162 recording.",
+    "Failure category was not exported in build 162. Oversized combined replies are a plausible transport risk, not a proven original exception.",
+    "Structure quarantine count is global to the streamed experiment, not evidence of local missing bridge triangles.",
+    "Cesium estimated tileset bytes are not total VRAM or system memory."
+  ]
+}

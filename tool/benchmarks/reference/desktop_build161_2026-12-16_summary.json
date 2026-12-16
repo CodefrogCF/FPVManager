@@ -613,5 +613,6 @@
       }
     }
   ],
-  "interpretation": "Three reproducible elevated speed courses; no verified target contact. Recorded RF publication evidence excluded two-sample paths in build 161, so zero climb publications is not proof of no actual RF updates. Device and native bridge qualification remain open."
+  "interpretation": "Three reproducible elevated speed courses; no verified target contact. Recorded RF publication evidence excluded two-sample paths in build 161, so zero climb publications is not proof of no actual RF updates. Device and native bridge qualification remain open.",
+  "locationReportedByPilot": "Wassen"
 }

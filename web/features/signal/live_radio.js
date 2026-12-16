@@ -13,7 +13,7 @@
         let detailMessage='Aus',rfSettings=rfEstimation.configuration();
         let stationKey='',quiescent=false;
         let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
-        let lastSampleLatency=100;
+        let lastSampleLatency=100,telemetrySent=0,telemetryCoalesced=0;
         // Finish a captured ray between incoming position publications. These
         // are additional slices of the SAME observation, not new measurements.
         const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
@@ -128,6 +128,11 @@
             const mode=`${!!s.active}/${!!s.paused}/${s.flightId}`;
             const speed=Number.isFinite(s.speed)?Math.max(0,s.speed):0;
             const interval=speed>=12?200:750;
+            // Faster telemetry helps only while the bridge/terrain pipeline can
+            // process it. Backpressure coalesces intermediate poses; it does
+            // not increase the 5 s or spatial validity limits.
+            const motionFloor=Math.min(350,Math.max(120,Math.round(lastSampleLatency*.6)));
+            const motionInterval=Math.min(interval,motionFloor);
             // Physics poses arrive more often than bridge publications. Track
             // actual drift even when the publication throttle suppresses a send.
             const pose=s.active&&!s.paused&&[s.position?.longitude,s.position?.latitude,s.height].every(Number.isFinite)?
@@ -136,14 +141,15 @@
             if(continuation&&!poseMatches(continuation.command.rays[0])){continuationStats.driftRejected++;cancelContinuation();}
             const age=clock()-last;
             const drift=pose&&latestPose?Math.hypot((pose.latitude-latestPose.latitude)*111195,((pose.longitude-latestPose.longitude+540)%360-180)*111195*Math.cos(pose.latitude*Math.PI/180),pose.height-latestPose.height):0;
-            const moved=age>=120&&Number.isFinite(drift)&&(drift>=6||Math.abs((pose?.height??0)-(latestPose?.height??0))>=3);
-            if(mode===lastMode&&age<interval&&!moved)return;
+            const moved=age>=motionInterval&&Number.isFinite(drift)&&(drift>=6||Math.abs((pose?.height??0)-(latestPose?.height??0))>=3);
+            const ordinaryInterval=Math.max(interval,Math.min(350,motionFloor));
+            if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;return;}
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
             currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
                 previousPose=latestPose;latestPose={...s.position,height:s.height,speed,at:clock()};
             }
-            emit('flight-radio-position',{capturedAtMs:wallClock(),active:!!s.active,paused:!!s.paused,flightId:s.flightId,
+            telemetrySent++;emit('flight-radio-position',{capturedAtMs:wallClock(),active:!!s.active,paused:!!s.paused,flightId:s.flightId,
                 latitude:s.position?.latitude,longitude:s.position?.longitude,height:s.height,speed,verticalSpeed:Number.isFinite(s.verticalSpeed)?s.verticalSpeed:0,homeLatitude:s.home?.latitude,homeLongitude:s.home?.longitude});
         }
         function error(category,message){const value=Error(`${category}: ${message}`);value.category=category;return value;}
@@ -167,7 +173,7 @@
                 quiescent,trainingOverride:trainingRc!==null,
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
-                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfEvidence,
+                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfEvidence,telemetrySent,telemetryCoalesced,telemetryLatencyEstimateMs:lastSampleLatency,
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};
         }
@@ -201,7 +207,7 @@
         function resetSampling(){
             resetPrediction();++epoch;const previous=busy;busy=null;
             previous?.controller.abort(error('SUPERSEDED','Live terrain changed'));
-            cache.clear();tileCache.reset();sampledProvider=null;
+            cache.clear();tileCache.reset();sampledProvider=null;lastSampleLatency=100;
         }
         async function sample(c,signal){
             cancelPrefetch();

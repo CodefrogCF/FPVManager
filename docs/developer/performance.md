@@ -1420,3 +1420,75 @@ decoder/GPU memory. Compare the same route, source geometry plan and device
 configuration. Native CPU/RF remains experimental. Node tests use synthetic
 terrain/RF observations and real/fixture BVHs; browser, mobile and geographic
 acceptance require device tests.
+
+### Acro matrix recovery, split evidence and urban cache (build 163)
+
+The pilot clarified that the automated alpine runs were in Wassen, the manual
+build 160 contacts/passages in Göschenen, and the third build 162 recording in
+Bern Altstadt. The derived reference
+[`desktop_build162_2026-12-16_summary.json`](../../tool/benchmarks/reference/desktop_build162_2026-12-16_summary.json)
+records all three source hashes and observed origins. All three stopped at the
+terrain-following course measurement; no subsequent contact case ran. The
+original exception is not available. The final profiler reply previously
+combined detailed flight events, RF publications, terrain probes, obstacle
+identity and infrastructure counters into a single 128 Ki-character frame.
+This is a plausible transport failure mode, not a confirmed diagnosis.
+
+Matrix `acro-speed-native-v3` sends profiler, flight and coverage evidence in
+three separate requests at the paused start and completed endpoint. Oversize
+command replies return a correlated `Globe response exceeds frame limit`
+error instead of silently exceeding the receiver limit. The limit itself is
+unchanged. Terrain course reports encode ordered exact probe elevations,
+origin, heading and probe schema rather than repeated coordinate objects. The
+session retains up to 16 terrain-course plans and resamples the current
+provider before reuse; if the selected course changes, plan reproduction
+remains unverified. No provider data is persisted by the runtime plan cache.
+Each Acro case is isolated after successful cleanup; failed cases retain their
+last sampled endpoint, physics step, RF observation, failure stage and a
+sanitized failure category. Cancellation, renderer or terrain changes and
+failed cleanup still stop the session. Use the existing full matrix option or
+one of the nine single-case Acro options, initially with one repetition.
+
+The Bern build 162 samples show a 32 MiB building cache throughout, peak
+memory-adjusted building SSE 137.10 versus the requested 24, and 42 of 60
+samples with an increased SSE. The old structure benchmark tuning disabled the
+independent adaptive building budget. In addition, navigation used its own
+building budget rather than preserving the selected flight graphics profile.
+The new desktop policy is independent of structure tuning, uses the selected
+profile during navigation and in the map, and is enabled for the official
+Swiss building tileset unless the existing legacy scene-rendering override is
+set. Mobile and reported desktop memory below 8 GiB retain previous policies.
+
+| Profile | Initial MiB | Max MiB (reported >=8 GiB) | Max MiB (unknown memory) | Overflow MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Quality | 384 | 768 | 576 | 128 |
+| Balanced | 192 | 384 | 288 | 64 |
+| Performance | 48 | 96 | 72 | 16 |
+| Compatibility | 16 | 24 | 20 | 4 |
+
+Three consecutive one-second checks of memory-adjusted SSE >105% of requested
+SSE, or >=85% occupancy with >=2 loads and >=2 unloads per second, grow the
+cache by 1.5x within its profile ceiling, including while moving. No automatic
+shrink on transient recovery. The renderer disables foveated/dynamic SSE and
+movement request culling for this official desktop building layer, without
+forcing sibling preloading. Cesium still owns selected-tile residency and may
+relax SSE at its memory limit. There is no fixed promised number of buildings,
+no arbitrary pinning of all tiles, and no claim that these estimated budgets
+are total GPU allocations. CPU collision mesh budgets, other layer budgets,
+source transforms, portal gates and collision authority are unchanged.
+
+New layer metrics include tile load/unload counts and rates, cache occupancy,
+growths, cap, pressure, tile failure count and partial reason. Bern recorded
+10 partial structure snapshots with no tile-failure flag; the global vertical
+quarantine counter was nonzero. This explains the reported layer state but
+does not identify local bridge coverage. Do not mark unqualified geometry clear.
+
+RF telemetry uses measured terrain turnaround to coalesce intermediate poses
+under pressure. Flutter preserves a single latest-pose slot and uses a bounded
+latency-dependent interval only while the previous observation is still fresh.
+The existing urgent retry and 5 s/spatial validity criteria remain unchanged;
+no obsolete pose is promoted to valid reception. Native RF remains shadow-only.
+Measure the same Wassen flight to establish whether the regression is resolved;
+use Bern with both balanced and quality profiles to check selected/ready tiles,
+SSE, churn, FPS, memory and visible gaps. No real-device memory or RF
+qualification follows from synthetic regression tests alone.

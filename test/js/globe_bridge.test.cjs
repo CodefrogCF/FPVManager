@@ -34,6 +34,20 @@ test('correlates concurrent success/error responses and rejects duplicate execut
     } finally { p.bridge.dispose(); }
 });
 
+test('oversized renderer result returns a correlated bounded error and the next request succeeds', async () => {
+    const p = peer(async command => command.type === 'large' ? { data: 'x'.repeat(4096) } : { value: 1 });
+    try {
+        p.bridge.setDiagnosticsEnabled(true);
+        p.send(1, 'large'); await tick();
+        assert.equal(p.events[0].requestId, '1');assert.equal(p.events[0].ok, false);
+        assert.equal(p.events[0].error, 'Globe response exceeds frame limit');
+        assert.ok(JSON.stringify(p.events[0]).length < 2048);
+        p.send(2, 'small'); await tick();
+        assert.equal(p.events[1].ok, true);assert.deepEqual(p.events[1].result, {value:1});
+        assert.equal(p.bridge.diagnostics().failed,1);
+    } finally { p.bridge.dispose(); }
+});
+
 test('validates envelopes and never executes malformed or wrong-session commands', async () => {
     let calls = 0;
     const p = peer(async () => { calls++; });

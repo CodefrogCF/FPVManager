@@ -71,8 +71,20 @@
                 version: VERSION, sessionId: session, eventSequence: ++sequence, type }));
         }
         function result(id, type, ok, value) {
-            emit("command-result", { requestId: id, commandType: type, ok,
+            if (disposed) return false;
+            const envelope = { requestId: id, commandType: type, ok,
+                source: "fpvmanager-globe", version: VERSION, sessionId: session,
+                eventSequence: ++sequence, type: "command-result" };
+            let raw = JSON.stringify({ ...envelope,
                 ...(ok ? { result: value ?? {} } : { error: String(value).slice(0, 2000) }) });
+            // Flutter/WebView rejects oversized frames. Return a bounded error
+            // on the same request instead of a silent lost acknowledgment.
+            if (raw.length > limits.frame) {
+                ok = false;
+                raw = JSON.stringify({ ...envelope, ok: false, error: 'Globe response exceeds frame limit' });
+            }
+            send(raw);
+            return ok;
         }
         function remember(id) {
             completed.add(id);
@@ -126,7 +138,7 @@
             if(d)d.active++;
             try {
                 const value = await execute(command, controller.signal);
-                if (!controller.signal.aborted) result(id, command.type, true, value);
+                if (!controller.signal.aborted) failed = !result(id, command.type, true, value);
             } catch (error) {
                 failed=true;
                 if (!controller.signal.aborted) result(id, command.type, false, error.message || error);

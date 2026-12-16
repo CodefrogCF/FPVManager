@@ -2795,14 +2795,26 @@ class GlobeController extends ChangeNotifier {
     final response = await _request({
       'type': 'scene-performance',
       'action': action,
-      if (action == 'snapshot' && protectedObstacleIds)
-        'protectedObstacleIds': true,
       if (action == 'start' && !gpuTiming) 'gpuTiming': false,
       if (action == 'start' && !physicsPhases) 'physicsPhases': false,
       if (action == 'start' && benchmarkWarmup) 'benchmarkWarmup': true,
     });
     if (action == 'start' && response['running'] == true) {
       obstacles.setDiagnosticsEnabled(true);
+    }
+    if (action == 'snapshot' && protectedObstacleIds) {
+      final flight = await _request({
+        'type': 'scene-performance',
+        'action': 'snapshot',
+        'benchmarkEvidence': 'flight',
+      });
+      final coverage = await _request({
+        'type': 'scene-performance',
+        'action': 'snapshot',
+        'benchmarkEvidence': 'coverage',
+      });
+      response.addAll(flight);
+      response.addAll(coverage);
     }
     if (protectedObstacleIds && response['protectedObstacleIds'] is Map) {
       final report = Map<String, dynamic>.from(

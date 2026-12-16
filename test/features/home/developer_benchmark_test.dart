@@ -7,6 +7,31 @@ import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
   test(
+    'individual Acro case selection and sanitized benchmark failure categories',
+    () {
+      for (final c in BenchmarkCase.speedAcroMatrix) {
+        expect(
+          BenchmarkCase.order(
+            3,
+            speedAcro: true,
+            speedScenario: c.physicsScenario,
+          ),
+          [c],
+        );
+      }
+      expect(
+        benchmarkFailureCategory(StateError('Replay timeout')),
+        'replay-watchdog',
+      );
+      expect(
+        benchmarkFailureCategory(StateError('private provider URL')),
+        'state-error',
+      );
+      expect(benchmarkReferenceSite(46.70620996, 8.5992555), 'Wassen');
+      expect(benchmarkReferenceSite(46.94756522, 7.44766831), 'Bern Altstadt');
+    },
+  );
+  test(
     'speed acro matrix keeps all nine physics cases and compares exact targets',
     () {
       final cases = BenchmarkCase.speedAcroMatrix;

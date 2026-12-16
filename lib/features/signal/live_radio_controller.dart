@@ -117,6 +117,7 @@ class LiveRadioController extends ChangeNotifier {
   double _profileComputeMs = 0;
   int _capturedPoseExpired = 0;
   int _motionStarts = 0, _exactProfileReuses = 0;
+  int _loadAwareIntervalMs = 0, _coalescedPoses = 0;
   Map<String, Object?> get diagnostics => {
     'terrainWallMs': _terrainWallMs,
     'publicationWallMs': _publicationWallMs,
@@ -128,6 +129,8 @@ class LiveRadioController extends ChangeNotifier {
     'transientRetries': _transientRetries,
     'lastAttemptError': _lastAttemptError,
     'motionStarts': _motionStarts,
+    'loadAwareIntervalMs': _loadAwareIntervalMs,
+    'coalescedPoses': _coalescedPoses,
     'exactProfileReuses': _exactProfileReuses,
     'terrainLatencyEstimateMs': _terrainLatencyEstimateMs,
     'turnaroundEstimateMs': _turnaroundEstimateMs,
@@ -279,6 +282,7 @@ class LiveRadioController extends ChangeNotifier {
     ++_revision;
     ++_terrainGeneration;
     _terrainLatencyEstimateMs = _turnaroundEstimateMs = 100;
+    _loadAwareIntervalMs = 0;
     _unsupportedTerrainGeneration = null;
     _wake?.cancel();
     _wake = null;
@@ -598,6 +602,7 @@ class LiveRadioController extends ChangeNotifier {
       return;
     }
     if (_pending != null || _activeRequest != null) {
+      if (_retryLatestPose) _coalescedPoses++;
       _retryLatestPose = true;
       return;
     }
@@ -628,9 +633,16 @@ class LiveRadioController extends ChangeNotifier {
       _turnaroundEstimateMs,
       verticalSpeed: _verticalSpeedMetersPerSecond,
     );
-    final interval = _urgentFollowup
+    final requestedInterval = _urgentFollowup
         ? LiveSamplingPolicy.urgentInterval(distance)
         : motionInterval;
+    final interval = LiveSamplingPolicy.loadAwareInterval(
+      requestedInterval,
+      normalInterval,
+      _turnaroundEstimateMs,
+      previousFresh: _previousObservationFresh(),
+    );
+    _loadAwareIntervalMs = interval.inMilliseconds;
     final motionDriven = interval < normalInterval && !_urgentFollowup;
     if (_lastAttempt != null) {
       final remaining = interval - (elapsed() - _lastAttempt!);

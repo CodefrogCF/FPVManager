@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.27] - 2026-12-16
+
+### Urban building residency, resilient Acro diagnostics and RF backpressure (+163)
+
+- Preserve the pilot-reported benchmark sites and source-hashed build 162 results. Wassen is the automated alpine reference; Göschenen is the manual contact reference; Bern Altstadt is the urban reference. All three build 162 matrices stopped during the terrain-following course before any contact case ran.
+- Split detailed benchmark evidence across bounded renderer replies, retain exact ordered terrain probe heights in a compact versioned report, revalidate cached course plans, and return a correlated error for oversized replies without increasing the bridge frame limit. Export partial measurements and sanitized failure categories; continue individual Acro scenarios after successful cleanup, but stop on renderer/terrain change, cancellation or cleanup failure. Add a single-case selector alongside the nine-case matrix.
+- Increase independent official Swiss desktop building visual-cache budgets, retain the chosen quality/SSE during flight, and adapt to sustained memory/SSE pressure or moving tile churn. Keep mobile and low-memory policies conservative, use a reduced cap when device memory is unknown, and preserve the existing legacy comparison flag. Do not alter native CPU mesh budgets, provider qualification or other layer tuning.
+- Export tile load/unload rates, cache occupancy/growth/caps, and distinguish global vertical quarantine from tile failure. Bern's build 162 building SSE reached 137.10 at a requested 24 with a 32 MiB cache; partial structure status did not establish a local bridge defect.
+- Coalesce intermediate RF poses using measured latency and limit accelerated query scheduling only while a previous verified observation remains fresh. Keep existing urgent recovery, spatial/age validity and native RF shadow authority. Live desktop/mobile, geographic collision and RF qualification remain open.
+
+
 ## [0.21.26] - 2026-12-16
 
 ### Reproducible contact evidence, terrain-following Acro and motion RF (+162)

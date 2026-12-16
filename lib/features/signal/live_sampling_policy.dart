@@ -143,6 +143,25 @@ class LiveSamplingPolicy {
     );
   }
 
+  /// Coalesce acceleration requests under measured turnaround pressure while
+  /// a verified result is still fresh. Urgent recovery of an unknown/stale
+  /// observation must not be delayed by this policy.
+  static Duration loadAwareInterval(
+    Duration requested,
+    Duration normal,
+    double turnaroundMs, {
+    required bool previousFresh,
+  }) {
+    if (!previousFresh || !turnaroundMs.isFinite || turnaroundMs < 250) {
+      return requested;
+    }
+    final floor = math.min(
+      normal.inMilliseconds,
+      math.min(350, (turnaroundMs * .6).round()),
+    );
+    return Duration(milliseconds: math.max(requested.inMilliseconds, floor));
+  }
+
   /// Only the regular route planner creates candidate positions. Their actual
   /// terrain heights can be sampled much more sparsely, within a fixed budget.
   static double spacing(double distanceMeters) => distanceMeters <= 6000

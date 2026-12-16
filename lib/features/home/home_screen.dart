@@ -777,6 +777,21 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      for (
+                        var i = 0;
+                        i < BenchmarkCase.speedAcroMatrix.length;
+                        i++
+                      )
+                        DropdownMenuItem(
+                          value: 13 + i,
+                          child: Text(
+                            (german ? 'Acro einzeln: ' : 'Acro single: ') +
+                                BenchmarkCase
+                                    .speedAcroMatrix[i]
+                                    .physicsScenario,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       DropdownMenuItem(
                         value: 11,
                         child: Text(
@@ -806,10 +821,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 12
+                    matrixSelection >= 12
                         ? (german
-                              ? 'Drei echte Physikflüge: Schnellflug mit Kurven und Richtungswechsel, langsamer und schneller nativer Zielkontakt. Bis 150 s pro Flug. Zielsuche anhand verfügbarer Meshes; RF aktiv, automatische Rettung aus.'
-                              : 'Three actual physics flights: high-speed turns and reversals, slow and fast native target contacts. Up to 150 s each. Resident mesh target search; RF active, automatic rescue off.')
+                              ? 'Neun Physikszenarien oder eine ausgewählte Variante: Schnellflug, Geländeflug und native Zielkontakte. Bis 150 s pro Flug. Zielsuche anhand verfügbarer Meshes; RF aktiv, automatische Rettung aus.'
+                              : 'Nine physics scenarios or one selected case: high-speed, terrain-following and native target contacts. Up to 150 s each. Resident mesh target search; RF active, automatic rescue off.')
                         : matrixSelection == 11
                         ? (german
                               ? 'Fünf identische 3-km-Physikflüge: fest, adaptiv 30/60/90/120 FPS. Abkühlphasen automatisch aktiv. Lange Laufzeit.'
@@ -1093,7 +1108,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         rfRescue: choice.$3 == 9,
         rfContinuous: choice.$3 == 10,
         thermalAdaptive: choice.$3 == 11,
-        speedAcro: choice.$3 == 12,
+        speedAcro: choice.$3 >= 12,
+        speedScenario: choice.$3 >= 13
+            ? BenchmarkCase.speedAcroMatrix[choice.$3 - 13].physicsScenario
+            : null,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

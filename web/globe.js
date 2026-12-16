@@ -867,6 +867,14 @@ function postToFlutter(message) {
                 }
                 else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false};}
                 else if(command.action!=='snapshot')throw Error('Invalid scene diagnostics action');
+                // Keep bulk profiler, flight evidence and obstacle identity in
+                // separate replies below the fixed WebView frame limit.
+                if(command.benchmarkEvidence!==undefined){
+                    if(!benchmarkSession||command.action!=='snapshot')throw Error('Benchmark evidence requires benchmark snapshot');
+                    if(command.benchmarkEvidence==='flight')return {activeFlightBenchmark:flyer.benchmarkStatus(true),benchmarkWindConfiguration:windLayer?.benchmarkConfiguration()};
+                    if(command.benchmarkEvidence==='coverage')return {bridgeCoverage:bridgeSupports?.benchmarkCoverage?.()??null,protectedObstacleIds:{ids:obstacleVectors.protectedFeatureIds(),flightId:flyer.flightId,position:flyer.position,...obstacleVectors.nearStatus()}};
+                    throw Error('Invalid benchmark evidence');
+                }
                 const snapshot=scenePerformance.snapshot();
                 if(command.protectedObstacleIds===true){
                     if(!benchmarkSession||command.action!=='snapshot')throw Error('Obstacle IDs require benchmark snapshot');
@@ -1448,6 +1456,7 @@ function postToFlutter(message) {
             structuresDatumExperiment:new URLSearchParams(window.location.search).get("swissStructuresDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
             mobile:mobileBridgeBudget||(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4),
             wideSceneHeaders:new URLSearchParams(window.location.search).get('fpvWideSceneHeadersTest')==='1',
+            urbanBuildingStreaming:new URLSearchParams(window.location.search).get('fpvLegacySceneRendering')!=='1',
             stableSceneRendering:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'&&new URLSearchParams(window.location.search).get('fpvLegacySceneRendering')!=='1',
             loadBuildingHeightGrid:()=>FPVTerrain.loadSwissHeightGrid(),
             cachedOnly:offline||new URLSearchParams(window.location.search).get('cachedMaps')==='1',bridgeSupports,

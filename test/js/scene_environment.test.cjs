@@ -507,16 +507,16 @@ test('enhanced building appearance leaves third-party shaders alone and falls ba
 
 test('experimental desktop urban cache grows with sustained pressure and does not thrash under transient SSE changes',async()=>{
     let clock=0;const p=fixture(null,{stableSceneRendering:true,now:()=>clock});p.set({buildings:true});await flush();
-    const m=p.primitives[0],mb=1024*1024;assert.equal(m.cacheBytes,48*mb);assert.equal(m.maximumCacheOverflowBytes,16*mb);
-    assert.equal(m.foveatedScreenSpaceError,false);assert.equal(m.cullRequestsWhileMoving,false);assert.equal(m.loadSiblings,true);
+    const m=p.primitives[0],mb=1024*1024;assert.equal(m.cacheBytes,192*mb);assert.equal(m.maximumCacheOverflowBytes,64*mb);
+    assert.equal(m.foveatedScreenSpaceError,false);assert.equal(m.cullRequestsWhileMoving,false);assert.equal(m.loadSiblings,false);
     m.memoryAdjustedScreenSpaceError=40;
     for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(m.cacheBytes,72*mb);
+    assert.equal(m.cacheBytes,288*mb);
     for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(m.cacheBytes,96*mb);
+    assert.equal(m.cacheBytes,288*mb);
     m.memoryAdjustedScreenSpaceError=24;for(let i=0;i<6;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(m.cacheBytes,96*mb,'No automatic eviction pressure oscillation');
-    assert.equal(p.manager.sceneStabilityObservation().layers.buildings.cacheBytes,96*mb);
+    assert.equal(m.cacheBytes,288*mb,'No automatic eviction pressure oscillation');
+    assert.equal(p.manager.sceneStabilityObservation().layers.buildings.cacheBytes,288*mb);
     p.manager.performance('compatibility');assert.equal(m.cacheBytes,16*mb);p.manager.dispose();
     const mobile=fixture(null,{stableSceneRendering:true,mobile:true});mobile.set({buildings:true});await flush();assert.equal(mobile.primitives[0].cacheBytes,32*mb);mobile.manager.dispose();
 });
@@ -534,28 +534,26 @@ test('quarantined structures invalidate local depth reuse without declaring empt
     assert.equal(p.manager.structureMeshInventory(),null);t.fpvStructureMeshInventory=()=>({total:1});assert.deepEqual(p.manager.structureMeshInventory(),{total:1});p.manager.dispose();
 });
 
-test('stationary high-occupancy load/unload churn allows bounded desktop growth beyond nominal budget; quiet or moving scenes do not',async()=>{
-    let clock=0;const p=fixture(null,{stableSceneRendering:true,deviceMemoryGiB:8,now:()=>clock});
-    Object.assign(p.viewer.camera,{heading:0,pitch:-1,roll:0});Object.assign(p.viewer.camera.positionCartographic,{longitude:.14,latitude:.82});
-    p.set({buildings:true});await flush();const t=p.primitives[0],mb=1048576;
-    t.memoryAdjustedScreenSpaceError=40;
-    for(let i=0;i<6;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(t.cacheBytes,96*mb);t.memoryAdjustedScreenSpaceError=24;
-    // No new load/unload events -> high occupancy alone cannot grow it.
-    t.totalMemoryUsageInBytes=t.cacheBytes*.99;
-    for(let i=0;i<5;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(t.cacheBytes,96*mb);
-    p.manager.dispose();
-    // Real event counters are captured on content load/unload.
-    let q; q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{stableSceneRendering:true,deviceMemoryGiB:8,now:()=>clock});
-    Object.assign(q.viewer.camera,{heading:0,pitch:-1,roll:0});Object.assign(q.viewer.camera.positionCartographic,{longitude:.14,latitude:.82});
-    q.set({buildings:true});await flush();const b=q.primitives[0];b.memoryAdjustedScreenSpaceError=40;
-    for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,96*mb);b.memoryAdjustedScreenSpaceError=24;
-    const tick=moving=>{b.totalMemoryUsageInBytes=b.cacheBytes*.99;for(let j=0;j<3;j++){b.tileLoad.fire();b.tileUnload.fire();}if(moving)q.viewer.camera.heading+=.01;clock+=1000;q.viewer.scene.preUpdate.fire();};
-    for(let i=0;i<5;i++)tick(true);assert.equal(b.cacheBytes,96*mb);
-    for(let i=0;i<10;i++)tick(false);assert.equal(b.cacheBytes,256*mb);
-    for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,256*mb);
-    q.manager.dispose();
+test('desktop urban quality keeps the building budget during flight and grows under moving churn',async()=>{
+    let clock=0,q;const mb=1048576;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({buildings:true});await flush();const b=q.primitives[0];
+    q.manager.performance('quality');assert.equal(b.cacheBytes,384*mb);assert.equal(b.maximumCacheOverflowBytes,128*mb);assert.equal(b.maximumScreenSpaceError,12);
+    q.manager.navigationActive(true);assert.equal(b.cacheBytes,384*mb);assert.equal(b.maximumScreenSpaceError,12);
+    b.totalMemoryUsageInBytes=b.cacheBytes*.99;b.memoryAdjustedScreenSpaceError=12;
+    for(let i=0;i<5;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}assert.equal(b.cacheBytes,384*mb,'Quiet high occupancy alone is insufficient');
+    for(let i=0;i<9;i++){
+        b.totalMemoryUsageInBytes=b.cacheBytes*.99;
+        for(let j=0;j<3;j++){b.tileLoad.fire();b.tileUnload.fire();}
+        q.viewer.camera.heading=i*.01;clock+=1000;q.viewer.scene.preUpdate.fire();
+    }
+    assert.equal(b.cacheBytes,768*mb);assert.equal(b.maximumScreenSpaceError,12);
+    q.manager.navigationActive(false);assert.equal(b.cacheBytes,768*mb);
+    q.manager.setDiagnosticsEnabled(true);const d=q.manager.resourceStats().layerStats.buildings;
+    assert.equal(d.cacheGrowths,2);assert.equal(d.urbanBuildingCacheCapMiB,768);assert.equal(d.tileLoads,27);assert.equal(d.tileUnloads,27);
+    b.tileFailed.fire({message:'private source'});assert.equal(q.manager.resourceStats().layerStats.buildings.tileFailureCount,1);
+    q.manager.performance('performance');assert.equal(b.cacheBytes,48*mb);q.manager.dispose();
+    const low=fixture(null,{urbanBuildingStreaming:true,deviceMemoryGiB:4});low.manager.performance('quality');low.set({buildings:true});await flush();assert.equal(low.primitives[0].cacheBytes,48*mb);low.manager.dispose();
 });
 
 

@@ -562,9 +562,14 @@ class BenchmarkCase {
     bool rfContinuous = false,
     bool thermalAdaptive = false,
     bool speedAcro = false,
+    String? speedScenario,
   }) {
     final cases = speedAcro
-        ? speedAcroMatrix
+        ? (speedScenario == null
+              ? speedAcroMatrix
+              : speedAcroMatrix
+                    .where((c) => c.physicsScenario == speedScenario)
+                    .toList())
         : thermalAdaptive
         ? thermalAdaptiveMatrix
         : rfContinuous
@@ -847,6 +852,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool rfContinuous = false,
     bool thermalAdaptive = false,
     bool speedAcro = false,
+    String? speedScenario,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -856,6 +862,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
+    if (speedScenario != null &&
+        (!speedAcro ||
+            !BenchmarkCase.speedAcroMatrix.any(
+              (c) => c.physicsScenario == speedScenario,
+            ))) {
+      throw ArgumentError('Invalid Acro scenario');
+    }
     if (speedAcro) {
       if (thermalAdaptive ||
           rfDistances ||
@@ -887,6 +900,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       thermalControl = true;
     }
     if (active ||
+        route.waypoints.isEmpty ||
         repetitions < 1 ||
         repetitions > 3 ||
         (acroPhysics && !physicsTuning) ||
@@ -964,7 +978,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     runIndex = 0;
     runCount =
         (speedAcro
-            ? BenchmarkCase.speedAcroMatrix.length
+            ? (speedScenario == null ? BenchmarkCase.speedAcroMatrix.length : 1)
             : thermalAdaptive
             ? BenchmarkCase.thermalAdaptiveMatrix.length
             : rfContinuous
@@ -1007,6 +1021,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           ? 'active-flight-physics-benchmark'
           : 'route-playback-benchmark',
       'routeSha256': routeHash,
+      'referenceOrigin': {
+        'latitude': route.waypoints.first.position.latitude,
+        'longitude': route.waypoints.first.position.longitude,
+        'site': benchmarkReferenceSite(
+          route.waypoints.first.position.latitude,
+          route.waypoints.first.position.longitude,
+        ),
+      },
+      'selectedSpeedScenario': ?speedScenario,
       'cachePolicy':
           structureTuning ||
               infrastructureTuning ||
@@ -1018,7 +1041,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': speedAcro
-          ? 'acro-speed-native-v2'
+          ? 'acro-speed-native-v3'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -1143,6 +1166,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           rfContinuous: rfContinuous,
           thermalAdaptive: thermalAdaptive,
           speedAcro: speedAcro,
+          speedScenario: speedScenario,
         )) {
           check();
           runIndex++;
@@ -1690,6 +1714,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               sample: () async {
                 final scene = await globe.scenePerformance();
                 check();
+                if (speedAcro) {
+                  result['lastMeasuredFlight'] = scene['activeFlightBenchmark'];
+                  result['lastMeasuredPhysicsStep'] = scene['physicsStep'];
+                  result['lastMeasuredRadio'] = scene['radioRenderer'];
+                }
                 final infrastructure = scene['infrastructure'];
                 measuredInfrastructure = infrastructure;
                 if (infrastructure is Map) {
@@ -2222,6 +2251,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               },
             );
             if (physicsTuning) {
+              status = '${variant.id}: final evidence';
+              _notify();
               final finalScene = await globe.scenePerformance(
                 protectedObstacleIds: acroPhysics,
               );
@@ -2696,9 +2727,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             rethrow;
           } catch (failure) {
             check();
-            if (variant.rfDistance == null) rethrow;
+            if (variant.rfDistance == null && !speedAcro) rethrow;
             result['failureStage'] = status;
             result['failureType'] = failure.runtimeType.toString();
+            result['failureCategory'] = benchmarkFailureCategory(failure);
             result['flightStartFailureStage'] = benchmarkStartFailureStage(
               failure,
             );
@@ -2728,6 +2760,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       status = 'cancelled';
     } catch (failure) {
       metadata['failureStage'] = status;
+      metadata['failureCategory'] = benchmarkFailureCategory(failure);
       status = _cancelled ? 'cancelled' : 'failed';
       // Only retain exact, predefined messages. Raw provider/bridge errors
       // may contain source URLs; never display or export them here.
@@ -2951,6 +2984,39 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     recording.clear();
     super.dispose();
   }
+}
+
+// Only predefined categories are exported. Raw exception strings may contain
+// source URLs, credentials or provider data.
+String benchmarkFailureCategory(Object failure) {
+  final start = benchmarkStartFailureStage(failure);
+  if (start != null) return 'flight-start-$start';
+  if (failure is TimeoutException) {
+    if (failure.message == 'Globe command timed out: scene-performance')
+      return 'scene-performance-timeout';
+    return 'timeout';
+  }
+  if (failure is FormatException) return 'invalid-format';
+  if (failure is StateError) {
+    if (failure.message == 'Globe response exceeds frame limit')
+      return 'response-frame-limit';
+    if (failure.message == 'Replay timeout') return 'replay-watchdog';
+    if (failure.message.toString().startsWith('Replay interrupted:'))
+      return 'replay-interrupted';
+    return 'state-error';
+  }
+  if (failure is ArgumentError) return 'invalid-argument';
+  return 'unexpected-error';
+}
+
+String benchmarkReferenceSite(double lat, double lon) {
+  if ((lat - 46.70621).abs() < .008 && (lon - 8.59926).abs() < .012)
+    return 'Wassen';
+  if ((lat - 46.94757).abs() < .008 && (lon - 7.44767).abs() < .012)
+    return 'Bern Altstadt';
+  if ((lat - 46.668).abs() < .008 && (lon - 8.588).abs() < .012)
+    return 'Göschenen';
+  return 'custom';
 }
 
 String? benchmarkStartFailureStage(Object failure) {
