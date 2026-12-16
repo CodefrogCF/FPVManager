@@ -1594,7 +1594,7 @@ function postToFlutter(message) {
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
             canPrefetch:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canPrefetchRadio()===true,
             sceneryRevision:()=>sceneryManager?.rfRevision?.()??null,
-            nativeRfShadow:(from,to)=>benchmarkSession&&['speed-course','native-slow-contact','native-fast-contact'].includes(flyer?.benchmarkStatus()?.scenario)&&!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.nativeRfShadow(from,to)??null:null,
+            nativeRfShadow:(from,to)=>benchmarkSession&&flyer?.isSpeedBenchmark?.()&&!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.nativeRfShadow(from,to)??null:null,
             sceneryPose:point=>regionalTerrain?bkgRfHeight.point(point,1):point,
             recordSceneryWork:cost=>infrastructureScheduler?.critical(cost),
             sceneryPath:(from,to,...args)=>sceneryManager?.radioPath(regionalTerrain?bkgRfHeight.point(from,-1):from,regionalTerrain?bkgRfHeight.point(to,-1):to,...args)??{complete:false,obstructions:0,lossDb:0},
@@ -1826,12 +1826,23 @@ function postToFlutter(message) {
                         (point.height-2).toFixed(1),(point.pitch*180/Math.PI).toFixed(0))+
                     (deviceMessage?` | ${translate(deviceMessage)}`:'');
             },onState:state=>modeState('ground',state)});
+        const benchmarkCollisionEvidence=(hit,source,evidence=null)=>hit&&benchmarkSession&&flyer?.isSpeedBenchmark?.()?{...(typeof hit==='object'?hit:{kind:typeof hit==='string'?hit:'model'}),contactEvidence:evidence??{source}}:hit;
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
             benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
-            benchmarkNativeTargets:point=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeTargets(point)??[]:[],
+            benchmarkNativeFocus:plan=>sceneEnvironment?.setNativeBenchmarkFocus(plan),
+            benchmarkNativeTargets:async(point,options,signal)=>{
+                if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
+                let targets=[];
+                for(let attempt=0;attempt<6;attempt++){
+                    signal?.throwIfAborted();if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
+                    targets=options.kind==='bridge'?bridgeSupports?.benchmarkTargets(point)??[]:sceneEnvironment?.benchmarkNativeTargets(point,options)??[];
+                    if(targets.length>=4||attempt===5)return targets;
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                }return targets;
+            },
             benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.25)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.25)?.hit===true),
-            benchmarkNativeContact:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeContact(from,to,target)??null:null,
+            benchmarkNativeContact:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?(target?.kind==='bridge'?bridgeSupports?.benchmarkContact(from,to,target):sceneEnvironment?.benchmarkNativeContact(from,to,target))??null:null,
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
             benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||
@@ -1846,15 +1857,15 @@ function postToFlutter(message) {
             beginPhysicsFrame:()=>{flightRenderer.beginPhysicsFrame();sceneryManager?.beginPhysicsFrame();sceneEnvironment?.beginNativeBuildingCollisionFrame();modelCollisions?.beginPhysicsFrame();},
             endPhysicsFrame:()=>{modelCollisions?.endPhysicsFrame();sceneEnvironment?.endNativeBuildingCollisionFrame();sceneryManager?.endPhysicsFrame();flightRenderer.endPhysicsFrame();},
             collisionAvailability:(from,to)=>sceneryManager?.collisionAvailability(from,to)??{ready:true},
-            modeledCollision:(from,to)=>tunnelVolumes?.intersects(from,to)===true ? 'tunnel' :
+            modeledCollision:(from,to)=>tunnelVolumes?.intersects(from,to)===true ? benchmarkCollisionEvidence('tunnel','tunnel-mesh') :
                 // A surface-height approximation must not fill the interior of
                 // an explicitly modeled synthetic tube. Its geometric walls,
                 // floor and ceiling are still tested by intersects() above.
-                tunnelVolumes?.segmentInside(from,to)===true ? (!tunnelVolumes?.flight&&sceneryManager?.collision(from,to)||false) :
-                infrastructureClearance?.collision(from,to)===true ? 'bridge' :
-                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && bridgeSupports?.collision(from,to) ? 'bridge' : false) ||
-                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && obstacleVectors?.collision(from,to) ? 'obstacle' : false) ||
-                (!tunnelVolumes?.flight && modelCollisions?.collision(from,to)) || sceneryManager?.collision(from,to) || false,
+                tunnelVolumes?.segmentInside(from,to)===true ? (!tunnelVolumes?.flight&&benchmarkCollisionEvidence(sceneryManager?.collision(from,to),'imported-scenery')||false) :
+                infrastructureClearance?.collision(from,to)===true ? benchmarkCollisionEvidence('bridge','infrastructure-clearance') :
+                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && bridgeSupports?.collision(from,to) ? benchmarkCollisionEvidence('bridge','generated-bridge-support',bridgeSupports?.lastContactEvidence()) : false) ||
+                (!tunnelVolumes?.flight && modelCollisions?.enabled===true && obstacleVectors?.collision(from,to) ? benchmarkCollisionEvidence('obstacle','obstacle-mesh') : false) ||
+                (!tunnelVolumes?.flight && (()=>{const hit=modelCollisions?.collision(from,to);return benchmarkCollisionEvidence(hit,'native-model',modelCollisions?.lastContactEvidence());})()) || benchmarkCollisionEvidence(sceneryManager?.collision(from,to),'imported-scenery') || false,
             terrainCollision:flightRenderer.terrainCollision,
             applyPose:point=>{
                 applyCamera(point);

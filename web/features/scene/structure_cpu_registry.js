@@ -51,12 +51,13 @@
         function dropDeferred(r,dropped=true){if(deferred.get(r.tile)!==r)return;deferred.delete(r.tile);deferredBytes-=r.size;if(dropped)counters.deferredDropped++;}
         function makeDeferredRoom(tile,size){
             if(!deferredBudgetBytes||size>deferredBudgetBytes)return false;
+            if(deferredBytes+size<=deferredBudgetBytes&&deferred.size<64)return true;
             const score=priority(tile);
-            while(deferredBytes+size>deferredBudgetBytes||deferred.size>=64){
-                const far=[...deferred.values()].sort((a,b)=>priority(b.tile)-priority(a.tile))[0];
-                if(!far||!(priority(far.tile)>score))return false;dropDeferred(far);
-            }
-            return true;
+            let remaining=deferredBytes,count=deferred.size;const victims=[];
+            const farther=[...deferred.values()].filter(r=>priority(r.tile)>score).sort((a,b)=>priority(b.tile)-priority(a.tile));
+            for(const far of farther){if(remaining+size<=deferredBudgetBytes&&count<64)break;victims.push(far);remaining-=far.size;count--;}
+            if(remaining+size>deferredBudgetBytes||count>=64)return false;
+            for(const far of victims)dropDeferred(far);return true;
         }
         function storeDeferred(r){deferred.set(r.tile,r);deferredBytes+=r.size;counters.deferredRetained++;counters.deferredPeakBytes=Math.max(counters.deferredPeakBytes,deferredBytes);return r;}
         function rememberDeferred(tile,url,s,b,offset){
@@ -75,11 +76,18 @@
             for(const r of [...deferred.values()])if(r.loaded?(r.tile.content!==r.content||r.tile.contentReady===false||!matchesTransform(r)):now-r.created>loadTimeoutMs)dropDeferred(r);
             if(pending()>=maxPending)return;
             const list=[...deferred.values()].filter(r=>r.committed&&r.loaded&&r.tile.contentReady===true).sort((a,b)=>priority(a.tile)-priority(b.tile));
-            for(const r of list.slice(0,4)){
+            for(const r of list.slice(0,12)){
                 if(r.parked){
                     const headerBytes=[...records.values()].filter(x=>x.source.headerCorrected).reduce((sum,x)=>sum+x.bytes,0);
-                    if(records.has(r.tile)||bytes+r.size>budgetBytes||!building&&r.source.headerCorrected&&headerBytes+r.size>budgetBytes/2)continue;
-                    dropDeferred(r,false);records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null});account(r.size);counters.deferredRestored++;break;
+                    if(records.has(r.tile))continue;
+                    let total=bytes+r.size,header=headerBytes+(r.source.headerCorrected?r.size:0);const victims=[];
+                    const fits=()=>total<=budgetBytes&&(building||!r.source.headerCorrected||header<=budgetBytes/2);
+                    // A decoded near mesh can displace only meaningfully more
+                    // distant published meshes; never cancel an active job.
+                    for(const far of [...records.values()].filter(x=>x.published&&x.mesh&&(building||x.source.headerCorrected)&&priority(x.tile)>priority(r.tile)+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){if(fits())break;victims.push(far);total-=far.bytes;if(far.source.headerCorrected)header-=far.bytes;}
+                    if(!fits())continue;
+                    dropDeferred(r,false);for(const far of victims){park(far);remove(far);counters.evictedForNear++;}
+                    records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null});account(r.size);counters.deferredRestored++;break;
                 }
                 const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
                 if(!admitted)continue;dropDeferred(r,false);admitted.loaded=true;admitted.content=r.content;counters.deferredReadmitted++;commit(admitted);break;
@@ -100,6 +108,9 @@
             if(reserve>budgetBytes||prioritized&&!building&&header&&reserve>budgetBytes/2){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
             // Preserve a pending slot and half of the payload budget for the
             // already qualified vertex-corrected pilot. Header work is best effort.
+            if(!building&&header&&prioritized&&[...records.values()].filter(r=>r.source.headerCorrected&&!r.mesh).length>=Math.max(1,Math.min(2,maxPending-1))){
+                if(!retry){counters.budgetDeferred++;counters.headerDeferred++;return rememberDeferred(tile,url,s,b,offset);}return null;
+            }
             if(building||prioritized&&header){
                 const distance=priority(tile);
                 // Never preempt an active worker; evict only meaningfully more
@@ -140,10 +151,10 @@
     // from a cached CPU subset.
     function shadowSweep(tiles,get,from,to,radius,{now=()=>performance.now(),budgetMs=2,maxNodes=1024,maxTriangles=256,maxTiles=512,allowInitialEscape=false,positiveOnly=false}={}){
         const start=now(),deadline=start+budgetMs,stats={nodes:0,triangles:0};
-        let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,found=false,limited=false,headerTested=0,headerTriangles=0,headerHit=false;
+        let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,found=false,limited=false,headerTested=0,headerTriangles=0,headerHit=false,contact=null;
         const result=()=>({state:limited?'budget':!tested&&!found?'unavailable':missing||unknownBounds?'partial':'sampled',
             candidates,tested,missing,unknownBounds,nodes:stats.nodes,triangles:stats.triangles,headerTested,headerTriangles,headerHit,
-            hit:found?true:tested>0&&!limited?false:null,fraction:best,completeCoverage:false,durationMs:Math.max(0,now()-start)});
+            hit:found?true:tested>0&&!limited?false:null,fraction:best,...(contact?{contact}:{}),completeCoverage:false,durationMs:Math.max(0,now()-start)});
         if(!Array.isArray(tiles)||!tiles.length||!from||!to||![from.x,from.y,from.z,to.x,to.y,to.z,radius].every(Number.isFinite)||radius<=0||radius>1)return result();
         if(tiles.length>maxTiles){limited=true;return result();}
         const Collision=typeof module==='object'&&module.exports?require('../scenery/scenery_collision.js'):globalThis.FPVSceneryCollision;
@@ -167,7 +178,7 @@
             const before=stats.triangles,hit=Collision.sweep(entry.mesh,local(p),local(q),radius,'double',stats,{now,deadline,nodes:maxNodes,triangles:maxTriangles,allowInitialEscape,positiveOnly});
             if(entry.headerCorrected){headerTriangles+=stats.triangles-before;if(hit)headerHit=true;}
             if(hit){found=true;if(!positiveOnly)best=best===null?hit.fraction:Math.min(best,hit.fraction);}
-            if(hit&&positiveOnly){tested++;if(entry.headerCorrected)headerTested++;return result();}
+            if(hit&&positiveOnly){const tri=triangleAt(entry.mesh,hit.triangle);contact={key:tileKey(tile),triangle:hit.triangle,signature:JSON.stringify(tri.map(p=>p.map(x=>Math.round(x*1000)))),world:worldPoint(m,tri[0].map((x,k)=>(x+tri[1][k]+tri[2][k])/3))};tested++;if(entry.headerCorrected)headerTested++;return result();}
             if(stats.incomplete){limited=true;break;}
             tested++;if(entry.headerCorrected)headerTested++;
         }
@@ -180,24 +191,28 @@
     const triangleAt=(mesh,i)=>[0,1,2].map(j=>Array.from(mesh.vertices.subarray(3*mesh.indices[3*i+j],3*mesh.indices[3*i+j]+3)));
     function tileKey(tile){try{const u=new URL(tile._contentResource?.url??tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}}
     const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-    function targetCandidates(tiles,get,origin,{maxTiles=24,maxTrianglesPerTile=512,maxDistance=420}={}){
+    function targetCandidates(tiles,get,origin,{maxTiles=32,maxTrianglesPerTile=768,maxDistance=420,orientation="wall",maxFacesPerTile=4,maxTargets=48}={}){
         const candidates=[...new Set(tiles)].map(tile=>({tile,key:tileKey(tile),sphere:tile.boundingSphere??tile.boundingVolume?.boundingSphere}))
             .filter(x=>x.key&&x.sphere?.center&&Number.isFinite(x.sphere.radius)&&gap(x.sphere.center,origin)<=maxDistance+x.sphere.radius)
-            .sort((a,b)=>Math.max(0,gap(a.sphere.center,origin)-a.sphere.radius)-Math.max(0,gap(b.sphere.center,origin)-b.sphere.radius)||a.key.localeCompare(b.key)).slice(0,maxTiles);
-        const output=[];
-        for(const {tile,key} of candidates){const entry=get(tile),mesh=entry?.mesh,m=entry?.enuToEcef;if(!mesh||!m)continue;let best=null;
+            .sort((a,b)=>Math.max(0,gap(a.sphere.center,origin)-a.sphere.radius)-Math.max(0,gap(b.sphere.center,origin)-b.sphere.radius)||a.key.localeCompare(b.key)).slice(0,256);
+        const output=[];let readyTiles=0;
+        for(const {tile,key} of candidates){const entry=get(tile),mesh=entry?.mesh,m=entry?.enuToEcef;if(!mesh||!m)continue;if(++readyTiles>maxTiles)break;const buckets=new Map();
             const stride=Math.max(1,Math.ceil(mesh.triangleCount/maxTrianglesPerTile));
             for(let i=0;i<mesh.triangleCount;i+=stride){const t=triangleAt(mesh,i),u=t[1].map((v,k)=>v-t[0][k]),v=t[2].map((x,k)=>x-t[0][k]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n);
                 // A substantial wall triangle, rather than a bounding box or a
                 // narrow edge: reject horizontal and degenerate surfaces.
-                if(length<.5||Math.abs(n[2])/length>.35)continue;
+                if(length<.5||(orientation==="horizontal"?Math.abs(n[2])/length<.85:Math.abs(n[2])/length>.35))continue;
                 const center=t[0].map((x,k)=>(x+t[1][k]+t[2][k])/3),world=worldPoint(m,center),distance=gap(world,origin);
                 if(distance<10||distance>maxDistance)continue;
-                const score=distance;if(!best||score<best.score)best={key,triangle:i,world,normal:worldPoint(m,n.map(x=>x/length)),score,signature:JSON.stringify(t.map(p=>p.map(x=>Math.round(x*1000))))};
+                const margin=length/(3*Math.max(Math.hypot(...u),Math.hypot(...v),Math.hypot(...u.map((x,k)=>x-v[k]))));
+                // Prefer a face whose centroid is sufficiently far from its edges.
+                // Narrow facets remain possible, but rank behind robust targets.
+                const score=distance+Math.max(0,.7-margin)*100, bucket=center.map(x=>Math.floor(x/8)).join(":")+":"+Math.floor(Math.atan2(n[1],n[0])*4/Math.PI);
+                const best=buckets.get(bucket);if(!best||score<best.score)buckets.set(bucket,{key,triangle:i,world,marginMeters:margin,normal:{x:m[0]*n[0]/length+m[4]*n[1]/length+m[8]*n[2]/length,y:m[1]*n[0]/length+m[5]*n[1]/length+m[9]*n[2]/length,z:m[2]*n[0]/length+m[6]*n[1]/length+m[10]*n[2]/length},score,signature:JSON.stringify(t.map(p=>p.map(x=>Math.round(x*1000))))});
             }
-            if(best){best.normal={x:best.normal.x-m[12],y:best.normal.y-m[13],z:best.normal.z-m[14]};output.push(best);}
+            output.push(...[...buckets.values()].sort((a,b)=>a.score-b.score||a.triangle-b.triangle).slice(0,maxFacesPerTile).map((face,rank)=>({...face,rank})));
         }
-        return output.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,8);
+        return output.sort((a,b)=>a.rank-b.rank||a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,maxTargets);
     }
     function targetContact(tiles,get,from,to,target,radius=.25){
         if(!target||!Number.isInteger(target.triangle)||target.triangle<0)return false;

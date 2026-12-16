@@ -452,6 +452,18 @@ class BenchmarkCase {
       ),
     ),
     BenchmarkCase(
+      'acro-speed-terrain-course',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'speed-terrain-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
       'acro-native-slow-contact',
       sse: 24,
       cacheMiB: 16,
@@ -468,6 +480,66 @@ class BenchmarkCase {
       sse: 24,
       cacheMiB: 16,
       physicsScenario: 'native-fast-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-structure-slow-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-structure-slow-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-structure-fast-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-structure-fast-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-roof-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-roof-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-deck-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-deck-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-bridge-pier-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'bridge-pier-contact',
       infrastructure: (
         tunnels: true,
         vectors: true,
@@ -527,7 +599,10 @@ class BenchmarkCase {
 /// Compare selected source geometry and runway, not timing or worker order.
 Map<String, Object?>? benchmarkSpeedPlan(Object? endpoint) {
   if (endpoint is! Map) return null;
-  if (endpoint['scenario'] == 'speed-course') {
+  if (const [
+    'speed-course',
+    'speed-terrain-course',
+  ].contains(endpoint['scenario'])) {
     final plan = endpoint['speedPlan'];
     return plan is Map ? {'course': plan} : null;
   }
@@ -943,7 +1018,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': speedAcro
-          ? 'acro-speed-native-v1'
+          ? 'acro-speed-native-v2'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -2335,8 +2410,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   ),
                   'rf-regression' => endpoint['controlledRfVerified'] == true,
                   'speed-course' ||
+                  'speed-terrain-course' ||
                   'native-slow-contact' ||
-                  'native-fast-contact' =>
+                  'native-fast-contact' ||
+                  'native-structure-slow-contact' ||
+                  'native-structure-fast-contact' ||
+                  'native-roof-contact' ||
+                  'native-deck-contact' ||
+                  'bridge-pier-contact' =>
                     endpoint['speedScenarioVerified'] == true &&
                         result['speedPlanReproduced'] == true,
                   _ => endpoint['maneuversVerified'] == true,

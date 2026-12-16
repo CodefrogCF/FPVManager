@@ -134,14 +134,17 @@
                 {...s.position,height:s.height,at:clock()}:null;
             currentPose=pose;
             if(continuation&&!poseMatches(continuation.command.rays[0])){continuationStats.driftRejected++;cancelContinuation();}
-            if(mode===lastMode&&clock()-last<interval)return;
+            const age=clock()-last;
+            const drift=pose&&latestPose?Math.hypot((pose.latitude-latestPose.latitude)*111195,((pose.longitude-latestPose.longitude+540)%360-180)*111195*Math.cos(pose.latitude*Math.PI/180),pose.height-latestPose.height):0;
+            const moved=age>=120&&Number.isFinite(drift)&&(drift>=6||Math.abs((pose?.height??0)-(latestPose?.height??0))>=3);
+            if(mode===lastMode&&age<interval&&!moved)return;
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
             currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
-                previousPose=latestPose;latestPose={...s.position,speed,at:clock()};
+                previousPose=latestPose;latestPose={...s.position,height:s.height,speed,at:clock()};
             }
             emit('flight-radio-position',{capturedAtMs:wallClock(),active:!!s.active,paused:!!s.paused,flightId:s.flightId,
-                latitude:s.position?.latitude,longitude:s.position?.longitude,height:s.height,speed,homeLatitude:s.home?.latitude,homeLongitude:s.home?.longitude});
+                latitude:s.position?.latitude,longitude:s.position?.longitude,height:s.height,speed,verticalSpeed:Number.isFinite(s.verticalSpeed)?s.verticalSpeed:0,homeLatitude:s.home?.latitude,homeLongitude:s.home?.longitude});
         }
         function error(category,message){const value=Error(`${category}: ${message}`);value.category=category;return value;}
         function failureCategory(value){

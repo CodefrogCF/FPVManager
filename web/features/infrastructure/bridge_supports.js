@@ -1307,18 +1307,36 @@
             freezeContaminated=detailedActive>0||[...desired].some(([key,items])=>!same(groups.get(key)?.active,items));
             for(const g of groups.values())if(g.pending){removeBatch(g.pending);g.pending=null;}dirty=false;frozen=true;++revision;controller?.abort();pending=null;pendingCenter=null;
         }
+        let lastPhysicalSupport=null;
         function collision(a,b,radius=.25){
+            lastPhysicalSupport=null;
             if(disposed||!enabled||hidden()||!a||!b)return false;
             if(metrics)metrics.physicalQueries++;
             for(const g of groups.values()){
                 const batch=g.active;if(!batch?.ready||batch.failed)continue;
                 for(const p of batch.items){if(batch.hidden.has(p.id))continue;
-                    if(supportIntersects(p,a,b,radius)){if(metrics)metrics.physicalContacts++;return true;}
+                    if(supportIntersects(p,a,b,radius)){lastPhysicalSupport=p;if(metrics)metrics.physicalContacts++;return true;}
                 }
             }
             return false;
         }
-        return {collision,setQuiescent,benchmarkCoverage(){
+        const lastContactEvidence=()=>lastPhysicalSupport?{source:'generated-bridge-support',kind:'bridge',key:lastPhysicalSupport.id,signature:signature(lastPhysicalSupport),sourceId:lastPhysicalSupport.sourceId??null}:null;
+        function physicalSupports(){if(disposed||!enabled||hidden())return [];return [...groups.values()].flatMap(g=>g.active?.ready&&!g.active.failed?g.active.items.filter(p=>!g.active.hidden.has(p.id)):[]);}
+        function benchmarkTargets(origin){
+            const out=[];
+            for(const p of physicalSupports()){
+                if(p.top-p.bottom<5||distance(p,origin)>420)continue;
+                const height=(p.top+p.bottom)/2,center=C.Cartesian3.fromDegrees(p.longitude,p.latitude,height),frame=C.Transforms.eastNorthUpToFixedFrame(center),r=p.radius*Math.cos(Math.PI/12);
+                for(const side of [0,3,6,9]){
+                    const angle=(side+.5)*Math.PI/6,x=Math.cos(angle),y=Math.sin(angle),world=C.Matrix4.multiplyByPoint(frame,new C.Cartesian3(r*x,r*y,0),new C.Cartesian3()),normal=C.Matrix4.multiplyByPointAsVector(frame,new C.Cartesian3(x,y,0),new C.Cartesian3()),geo=C.Cartographic.fromCartesian(world);
+                    if(!geo)continue;const target={kind:'bridge',key:p.id,triangle:null,side,signature:signature(p),world:{x:world.x,y:world.y,z:world.z},normal:{x:normal.x,y:normal.y,z:normal.z},latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height,source:'generated-bridge-support',sourceId:p.sourceId??null};
+                    const gap=Math.hypot(distance(origin,target),origin.height-target.height);if(gap>=10&&gap<=420)out.push({...target,score:gap});
+                }
+            }
+            return out.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.side-b.side).slice(0,48);
+        }
+        function benchmarkContact(from,to,target){return {verified:physicalSupports().some(p=>p.id===target?.key&&signature(p)===target.signature&&supportIntersects(p,from,to))};}
+        return {collision,lastContactEvidence,benchmarkTargets,benchmarkContact,setQuiescent,benchmarkCoverage(){
                 const describe=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,source:p.source,sourceId:p.sourceId,longitude:p.longitude,latitude:p.latitude,top:p.top,bottom:p.bottom,radius:p.radius}));
                 return {computed:describe(supports),published:describe(published())};
             },hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,

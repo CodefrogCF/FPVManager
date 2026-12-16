@@ -89,7 +89,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeCorridorBlocked=null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeCorridorBlocked=null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -170,8 +170,11 @@
         }
         function clearBenchmarkPlans(){rfPlanCache.clear();nativePlanCache.clear();rfPlanProvider=null;}
         const targetedBenchmark=()=>benchmarkScript?.script==='acro-targeted-v2';
-        const speedBenchmark=()=>targetedBenchmark()&&['speed-course','native-slow-contact','native-fast-contact'].includes(benchmarkScript.scenario);
-        const nativeContactBenchmark=()=>speedBenchmark()&&benchmarkScript.scenario!=='speed-course';
+        const speedBenchmark=()=>targetedBenchmark()&&['speed-course','speed-terrain-course','native-slow-contact','native-fast-contact','native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact'].includes(benchmarkScript.scenario);
+        const courseBenchmark=()=>speedBenchmark()&&benchmarkScript.scenario.startsWith('speed-');
+        const nativeContactBenchmark=()=>speedBenchmark()&&!courseBenchmark();
+        const fastContactBenchmark=()=>nativeContactBenchmark()&&benchmarkScript.scenario.includes('fast');
+        const verticalContactBenchmark=()=>nativeContactBenchmark()&&['native-roof-contact','native-deck-contact'].includes(benchmarkScript.scenario);
         function event(type,detail={}){
             if(!benchmarkV2||benchmarkV2.events.length>=128)return;
             benchmarkV2.events.push({step:benchmarkSteps,type,position:{...position},height,heading,pitch,roll,...detail});
@@ -214,51 +217,102 @@
                 }
             };
             if(speedBenchmark()){
-                const b=benchmarkV2,fast=scenario==='native-fast-contact';
-                b.speedTest={requestedSpeedMs:scenario==='native-slow-contact'?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:1};
-                if(scenario==='speed-course'){
-                    // Fixed radial terrain probes cover the planned velocity
-                    // course. They are planning evidence, not clearance proof.
-                    const points=[spawn,...Array.from({length:16},(_,i)=>Array.from({length:12},(_,j)=>move(spawn,Math.cos(i*Math.PI/8)*100*(j+1),Math.sin(i*Math.PI/8)*100*(j+1)))).flat()];
-                    const heights=await profile(points);
-                    if(heights){b.speedPlan={cruise:Math.max(height,Math.max(...heights)+90),heading:benchmarkScript.heading,sampleCount:points.length};}
+                const b=benchmarkV2,fast=fastContactBenchmark(),vertical=verticalContactBenchmark(),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
+                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:2};
+                if(courseBenchmark()){
+                    if(scenario==='speed-terrain-course'){
+                        // Plan six deterministic orientations of the same speed
+                        // schedule. A nominal kinematic corridor selects the
+                        // lowest-relief candidate, NOT a teleported trajectory.
+                        const headings=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI].map(h=>wrap(benchmarkScript.heading+h));
+                        const phases=[ [10,0,50],[6,Math.PI/2,50],[6,Math.PI/2,50],[10,-Math.PI/2,50],[5,-Math.PI/2,50],[8,-Math.PI/2,0] ];
+                        const paths=headings.map(course=>{
+                            let p={...spawn},vn=0,ve=0;const points=[p];
+                            for(const [index,[seconds,angle,speed]] of phases.entries())for(let j=0;j<seconds;j++){
+                                const h=course+(index===1?angle*(j+.5)/seconds:angle),dn=Math.cos(h)*speed-vn,de=Math.sin(h)*speed-ve,scale=Math.min(1,6.4/Math.max(.001,Math.hypot(dn,de)));
+                                const nextN=vn+dn*scale,nextE=ve+de*scale;p=move(p,(vn+nextN)/2,(ve+nextE)/2);vn=nextN;ve=nextE;
+                                points.push(p);
+                            }
+                            // Cross-track probes cover some trajectory tracking
+                            // error. The actual flight still checks terrain and
+                            // collision at its own position in every step.
+                            return {course,points:points.flatMap((p,i)=>{const h=i+1<points.length?bearing(p,points[i+1]):course;return [p,move(p,Math.cos(h+Math.PI/2)*45,Math.sin(h+Math.PI/2)*45),move(p,Math.cos(h-Math.PI/2)*45,Math.sin(h-Math.PI/2)*45)];})};
+                        });
+                        const points=paths.flatMap(p=>p.points),heights=await profile(points);
+                        if(heights){let offset=0;const plans=[];
+                            for(const path of paths){const values=heights.slice(offset,offset+path.points.length);offset+=values.length;
+                                const floors=Array.from({length:values.length/3},(_,i)=>Math.max(...values.slice(i*3,i*3+3)));
+                                const localRise=Math.max(...floors.map((v,i)=>Math.max(...floors.slice(i,i+5))-v));
+                                const startHeight=Math.max(height,Math.max(...floors.slice(0,5))+55);
+                                if(startHeight-ground>180||localRise>125)continue;
+                                const relief=Math.max(...floors)-Math.min(...floors),variation=floors.reduce((sum,v,i)=>sum+(i?Math.abs(v-floors[i-1]):0),0);
+                                plans.push({cruise:startHeight,heading:path.course,sampleCount:path.points.length,terrainFollowing:true,probes:path.points.map((p,i)=>({...p,height:values[i]})),planningScore:localRise*2+relief+variation*.1});
+                            }
+                            plans.sort((a,b)=>a.planningScore-b.planningScore);b.speedPlan=plans[0]??null;b.speedTest.terrainCourseCandidates=paths.length;b.speedTest.terrainCourseFeasible=plans.length;
+                        }
+                    }else{
+                        // Fixed radial terrain probes cover the elevated course.
+                        const points=[spawn,...Array.from({length:16},(_,i)=>Array.from({length:12},(_,j)=>move(spawn,Math.cos(i*Math.PI/8)*100*(j+1),Math.sin(i*Math.PI/8)*100*(j+1)))).flat()];
+                        const heights=await profile(points);
+                        if(heights)b.speedPlan={cruise:Math.max(height,Math.max(...heights)+90),heading:benchmarkScript.heading,sampleCount:points.length};
+                    }
                     benchmarkStage(b.speedPlan?'speed-climb':'no-safe-course');return;
                 }
-                const cacheKey=JSON.stringify([scenario,spawn.latitude,spawn.longitude,benchmarkScript.heading]);
+                const cacheKey=JSON.stringify([scenario,spawn.latitude,spawn.longitude,benchmarkScript.heading,config.propulsionProfile,config.batteryProfile,config.aerodynamics,config.acceleration,config.climbSpeed]);
                 const saved=nativePlanCache.get(cacheKey);
-                const list=(benchmarkNativeTargets({...position,height})??[]).filter(t=>valid(t)&&Number.isFinite(t.height)&&t.normal&&[t.normal.x,t.normal.y,t.normal.z].every(Number.isFinite)).slice(0,8);
-                // Warm and measured passes prefer the exact prior face and runway,
-                // but always revalidate resident geometry and terrain.
+                if(saved&&saved.provider===benchmarkTerrainIdentity())benchmarkNativeFocus(saved);
+                const list=(await benchmarkNativeTargets({...position,height},{kind,orientation:vertical?'horizontal':'wall'},signal)??[]).filter(t=>t.kind===kind&&valid(t)&&Number.isFinite(t.height)&&t.normal&&[t.normal.x,t.normal.y,t.normal.z].every(Number.isFinite)).slice(0,48);
+                // Prefer the prior validated plan, but never invent a target
+                // when its exact geometry identity is no longer available.
                 if(saved&&saved.provider===benchmarkTerrainIdentity()&&benchmarkNativeContact(saved.target,saved.target,saved.target)?.verified){
-                    const i=list.findIndex(t=>t.key===saved.target.key&&t.triangle===saved.target.triangle&&t.signature===saved.target.signature);if(i>=0)list.splice(i,1);list.unshift(saved.target);list.length=Math.min(8,list.length);
+                    const i=list.findIndex(t=>t.key===saved.target.key&&t.triangle===saved.target.triangle&&t.signature===saved.target.signature);if(i>=0)list.splice(i,1);list.unshift(saved.target);list.length=Math.min(48,list.length);
                 }
-                b.speedTest.candidateCount=list.length;b.speedTest.rejected=0;
+                b.speedTest.candidateCount=list.length;b.speedTest.rejected=0;b.speedTest.rejectionReasons={};
+                const reject=reason=>{b.speedTest.rejected++;b.speedTest.rejectionReasons[reason]=(b.speedTest.rejectionReasons[reason]??0)+1;};
                 const path=(a,z,spacing=5)=>{const length=distance(a,z),direction=bearing(a,z),n=Math.max(1,Math.ceil(length/spacing));return Array.from({length:n+1},(_,i)=>i===n?{latitude:z.latitude,longitude:z.longitude}:move(a,Math.cos(direction)*length*i/n,Math.sin(direction)*length*i/n));};
                 const clear=(a,z)=>{const length=Math.hypot(distance(a,z),z.height-a.height),n=Math.max(1,Math.ceil(length/10));let last=a;
                     for(let i=1;i<=n;i++){const f=i/n,d=distance(a,z)*f,h=bearing(a,z),next={...move(a,Math.cos(h)*d,Math.sin(h)*d),height:a.height+(z.height-a.height)*f};
                         if(benchmarkCorridorBlocked?.(last,next,null)||benchmarkNativeCorridorBlocked?.(last,next))return false;last=next;}return true;};
-                // Deterministic two-sided face-normal runways. No random
-                // selection, no invented target geometry, no teleportation.
-                for(const t of list){
-                    signal?.throwIfAborted();
+                // Nominal physics acceleration limit, reduced for attitude,
+                // drag and thrust settling. Actual speed remains the acceptance
+                // criterion, not this estimated distance or the requested speed.
+                const maxThrust=availableThrust().maximum,nominalHorizontal=Math.min(config.acceleration,g,Math.sqrt(Math.max(0,maxThrust**2-g**2)));
+                const estimatedAcceleration=Math.max(1,nominalHorizontal*.65),minimumRunway=Math.ceil(49**2/(2*estimatedAcceleration)+50);
+                const runways=vertical?[12]:fast?[minimumRunway,Math.ceil(minimumRunway*1.25),Math.ceil(minimumRunway*1.5)].filter(v=>v<=600):[12,20];
+                b.speedTest.runwayEstimate={maxThrustMs2:maxThrust,accelerationMs2:estimatedAcceleration,minimumRunwayMeters:minimumRunway,runways};
+                // Bound expensive provider work, interleave candidate faces
+                // before trying longer/oblique alternatives. Distinct outcomes
+                // for missing geometry, unsafe terrain and search exhaustion.
+                const variants=[];
+                for(const runway of runways)for(const offset of vertical?[0]:[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3])for(const t of list){
                     const lon=t.longitude*rad,lat=t.latitude*rad,n=t.normal;
                     const east=-Math.sin(lon)*n.x+Math.cos(lon)*n.y,north=-Math.sin(lat)*Math.cos(lon)*n.x-Math.sin(lat)*Math.sin(lon)*n.y+Math.cos(lat)*n.z;
-                    if(Math.hypot(north,east)<.5)continue;
-                    const face=Math.atan2(east,north),runway=fast?320:12;
-                    const sides=[face,face+Math.PI].map(h=>({...move(t,Math.cos(h)*runway,Math.sin(h)*runway),height:t.height})).sort((a,z)=>distance(spawn,a)-distance(spawn,z)||a.latitude-z.latitude||a.longitude-z.longitude);
-                    if(saved&&t===saved.target)sides.sort((a,z)=>distance(a,saved.standOff)-distance(z,saved.standOff));
-                    for(const standOff of sides){
-                        const p1=path(spawn,standOff),p2=path(standOff,t),heights=await profile([...p1,...p2]);
-                        if(!heights||t.height<Math.max(...heights.slice(p1.length))+2){b.speedTest.rejected++;continue;}
-                        const cruise=Math.max(height,t.height+25,Math.max(...heights)+25),direction=bearing(standOff,t);
-                        const approachEnd={...move(t,-Math.cos(direction)*1.5,-Math.sin(direction)*1.5),height:t.height};
-                        if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){b.speedTest.rejected++;continue;}
-                        b.target=t;b.approachPlan={cruise,standOff,runway,direction,sampleCount:heights.length,maximumTerrain:Math.max(...heights),knownPhysicalCorridorChecked:true,terrainSampleSpacingMeters:5};break;
-                    }
-                    if(b.approachPlan)break;
+                    if(!vertical&&Math.hypot(north,east)<.5)continue;
+                    const face=Math.atan2(east,north);
+                    const sides=vertical?[{latitude:t.latitude,longitude:t.longitude,height:t.height+runway}]:[face+offset,face+Math.PI+offset].map(h=>({...move(t,Math.cos(h)*runway,Math.sin(h)*runway),height:t.height})).sort((a,z)=>distance(spawn,a)-distance(spawn,z)||a.latitude-z.latitude||a.longitude-z.longitude);
+                    for(const standOff of sides)variants.push({t,standOff,runway,offset,order:list.indexOf(t)+3*(runways.indexOf(runway)*5+[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3].indexOf(offset))});
                 }
-                if(b.approachPlan){nativePlanCache.set(cacheKey,{provider:benchmarkTerrainIdentity(),target:b.target,standOff:b.approachPlan.standOff});while(nativePlanCache.size>16)nativePlanCache.delete(nativePlanCache.keys().next().value);}
-                benchmarkStage(b.approachPlan?'native-climb':list.length?'no-safe-approach':'no-target');return;
+                variants.sort((a,b)=>a.order-b.order);
+                // Try cached exact approach first, even if its ranking changed.
+                if(saved&&list[0]===saved.target)variants.unshift({t:saved.target,standOff:saved.standOff,runway:saved.runway,offset:saved.offset});
+                const limit=96, planningStart=performance.now();
+                b.speedTest.variantCount=variants.length;b.speedTest.attempted=0;
+                for(const {t,standOff,runway,offset} of variants.slice(0,limit)){
+                    signal?.throwIfAborted();if(performance.now()-planningStart>45000){b.speedTest.searchLimited=true;break;}b.speedTest.attempted++;
+                    const p1=path(spawn,standOff),p2=path(standOff,t),heights=await profile([...p1,...p2]);
+                    if(!heights){reject('terrain-unavailable');continue;}
+                    if(t.height<Math.max(...heights.slice(p1.length))+2){reject('terrain-clearance');continue;}
+                    const cruise=Math.max(height,t.height+25,standOff.height+8,Math.max(...heights)+25),direction=vertical?benchmarkScript.heading:bearing(standOff,t);
+                    const approachEnd=vertical?{...t,height:t.height+1.5}:{...move(t,-Math.cos(direction)*1.5,-Math.sin(direction)*1.5),height:t.height};
+                    if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){reject('known-geometry');continue;}
+                    // Provider/LOD may have changed during async terrain sampling.
+                    if(!benchmarkNativeContact(t,t,t)?.verified){reject('target-not-resident');continue;}
+                    b.target=t;b.approachPlan={cruise,standOff,runway,direction,offset,vertical,sampleCount:heights.length,maximumTerrain:Math.max(...heights),knownPhysicalCorridorChecked:true,terrainSampleSpacingMeters:5};break;
+                }
+                if(!b.approachPlan){benchmarkNativeFocus(null);if(variants.length>limit)b.speedTest.searchLimited=true;}
+                if(fast&&!runways.length)b.speedTest.rejectionReasons['runway-exceeds-limit']=1;
+                if(b.approachPlan){benchmarkNativeFocus({target:b.target,standOff:b.approachPlan.standOff});nativePlanCache.set(cacheKey,{provider:benchmarkTerrainIdentity(),target:b.target,standOff:b.approachPlan.standOff,runway:b.approachPlan.runway,offset:b.approachPlan.offset});while(nativePlanCache.size>16)nativePlanCache.delete(nativePlanCache.keys().next().value);}
+                benchmarkStage(b.approachPlan?'native-climb':!list.length?'no-target':!runways.length?'no-feasible-runway':b.speedTest.searchLimited?'no-search-budget':'no-safe-approach');return;
             }
             if(scenario==='model-approach'&&target){
                 const paths=targets.filter(t=>valid(t)&&Number.isFinite(t.height)&&distance(spawn,t)>=8&&distance(spawn,t)<=180).map(t=>{
@@ -607,19 +661,29 @@
                 else{stats.rfInvalidSteps++;stats.rfInvalidStreak++;stats.rfMaxInvalidSteps=Math.max(stats.rfMaxInvalidSteps,stats.rfInvalidStreak);}
                 const stageStats=stats.rfStages[b.stage]??={validSteps:0,invalidSteps:0,publications:0};stageStats[validRf?'validSteps':'invalidSteps']++;
                 if(b.stage.startsWith('no-')){finish(b.stage);return;}
-                if(benchmarkScript.scenario==='speed-course'){
+                if(courseBenchmark()){
                     const plan=b.speedPlan;
                     if(b.stage==='speed-climb'){
                         guidanceAt(spawn,plan.cruise,10);
                         if(height>=plan.cruise-2&&Math.abs(velocity.up)<2&&horizontal<3)benchmarkStage('speed-straight');return;
                     }
                     if(agl===null||agl<30){finish('insufficient-terrain-clearance');return;}
+                    if(plan.terrainFollowing){stats.minimumCourseAglM=Math.min(stats.minimumCourseAglM??Infinity,agl);stats.maximumCourseAglM=Math.max(stats.maximumCourseAglM??0,agl);if(agl>180){finish('terrain-course-altitude-limit');return;}}
                     const phases=[['speed-straight',10,0],['speed-curve',6,Math.PI/2],['speed-east',6,Math.PI/2],['speed-reverse',10,-Math.PI/2],['speed-west',5,-Math.PI/2],['speed-brake',8,-Math.PI/2]];
                     const index=phases.findIndex(p=>p[0]===b.stage),phase=phases[index];
                     if(!phase){finish('invalid-speed-stage');return;}
                     if(elapsed>=phase[1]){b.completed.push(b.stage);if(index===phases.length-1){finish('speed-course-completed');return;}benchmarkStage(phases[index+1][0]);return;}
                     const direction=plan.heading+(b.stage==='speed-curve'?phase[2]*clamp(elapsed/phase[1],0,1):phase[2]),speed=b.stage==='speed-brake'?0:50;
-                    benchmarkGuidance={north:Math.cos(direction)*speed,east:Math.sin(direction)*speed,up:clamp((plan.cruise-height)*.85,-config.climbSpeed,config.climbSpeed),heading:direction};
+                    let desiredHeight=plan.cruise;
+                    if(plan.terrainFollowing&&(!Number.isFinite(b.terrainDesiredHeight)||benchmarkSteps%Math.max(1,Math.floor(config.physicsStepHz/4))===0)){
+                        const look=move(position,Math.cos(direction)*Math.max(100,horizontal*4),Math.sin(direction)*Math.max(100,horizontal*4));
+                        // Only the pre-sampled terrain and current rendered floor
+                        // are used here; no asynchronous provider queries in physics.
+                        const local=plan.probes.filter(p=>distance(p,look)<=150||distance(p,position)<=100);
+                        b.terrainDesiredHeight=Math.max(ground+55,...local.map(p=>p.height+55));
+                    }
+                    if(plan.terrainFollowing){desiredHeight=Math.max(ground+55,b.terrainDesiredHeight??plan.cruise);if(desiredHeight-ground>180){finish('terrain-course-envelope-unreachable');return;}}
+                    benchmarkGuidance={north:Math.cos(direction)*speed,east:Math.sin(direction)*speed,up:clamp((desiredHeight-height)*.85,-config.climbSpeed,config.climbSpeed),heading:direction};
                     if(horizontal>=15){const entry=stats.turns.find(x=>x.stage===b.stage);if(!entry)stats.turns.push({stage:b.stage,startCourse:course,maxChangeRadians:0,peakSpeedMs:horizontal});else{entry.maxChangeRadians=Math.max(entry.maxChangeRadians,Math.abs(Math.atan2(Math.sin(course-entry.startCourse),Math.cos(course-entry.startCourse))));entry.peakSpeedMs=Math.max(entry.peakSpeedMs,horizontal);}}
                     return;
                 }
@@ -630,8 +694,9 @@
                 }else if(b.stage==='native-transit'){
                     guidanceAt(plan.standOff,Math.max(plan.cruise,ground+8),20);if(distance(position,plan.standOff)<2&&horizontal<2)benchmarkStage('native-descend');
                 }else if(b.stage==='native-descend'){
-                    guidanceAt(plan.standOff,target.height,4);if(Math.abs(height-target.height)<.3&&Math.abs(velocity.up)<.8&&distance(position,plan.standOff)<1&&horizontal<1)benchmarkStage('native-final');
+                    guidanceAt(plan.standOff,plan.standOff.height,4);if(Math.abs(height-plan.standOff.height)<.3&&Math.abs(velocity.up)<.8&&distance(position,plan.standOff)<1&&horizontal<1)benchmarkStage('native-final');
                 }else if(b.stage==='native-final'){
+                    if(plan.vertical){if(height<target.height-1){finish('target-missed');return;}guidanceAt(target,target.height-2,2);benchmarkGuidance.up=-3;stats.peakApproachMs=Math.max(stats.peakApproachMs,Math.abs(velocity.up));return;}
                     const gap=distance(position,target),direction=bearing(position,target),along=gap*Math.cos(direction-plan.direction),cross=gap*Math.sin(direction-plan.direction);
                     if(along< -2||gap<.05){finish('target-missed');return;}
                     // Steer gently back to the planned line, but do not slow
@@ -758,11 +823,11 @@
             const b=benchmarkV2,p=b?.geographicRfPlan,o=value?.observation;
             if(active&&speedBenchmark()&&b?.speedTest&&publication&&o?.quality==='valid'&&!o.manual&&o.id!=null&&Number.isFinite(o.ageMs)&&o.ageMs>=0&&o.ageMs<5000){
                 const ray=publication.rays?.[0],pilot=publication.pilot,a=publication.assessment,stats=b.speedTest;
-                if(valid(ray)&&valid(pilot)&&Number.isFinite(ray.height)&&Number.isFinite(pilot.height)&&a?.source==='sampledTerrain'&&a.sampleCount>=3&&stats.rfLastId!==o.id){
-                    const range=distance(pilot,ray);stats.rfLastId=o.id;stats.rfPublications++;stats.rfMaxAgeMs=Math.max(stats.rfMaxAgeMs,o.ageMs);stats.rfMaxRangeMeters=Math.max(stats.rfMaxRangeMeters,range);
+                if(valid(ray)&&valid(pilot)&&Number.isFinite(ray.height)&&Number.isFinite(pilot.height)&&a?.source==='sampledTerrain'&&a.sampleCount>=2&&stats.rfLastId!==o.id){
+                    const horizontalRange=distance(pilot,ray),range=Math.hypot(horizontalRange,ray.height-pilot.height);stats.rfMaxHorizontalRangeMeters=Math.max(stats.rfMaxHorizontalRangeMeters??0,horizontalRange);stats.rfMaxHeightDeltaMeters=Math.max(stats.rfMaxHeightDeltaMeters??0,Math.abs(ray.height-pilot.height));stats.rfLastId=o.id;stats.rfPublications++;if(a.sampleCount===2)stats.rfEndpointOnlyPublications=(stats.rfEndpointOnlyPublications??0)+1;stats.rfMaxAgeMs=Math.max(stats.rfMaxAgeMs,o.ageMs);stats.rfMaxRangeMeters=Math.max(stats.rfMaxRangeMeters,range);
                     const visibility=['clear','obstructed','unknown'].includes(a.visibility)?a.visibility:'other';stats.rfVisibility[visibility]=(stats.rfVisibility[visibility]??0)+1;
-                    const stage=stats.rfStages[b.stage]??={validSteps:0,invalidSteps:0,publications:0};stage.publications++;
-                    if(stats.rfEvidence.length<128)stats.rfEvidence.push({step:benchmarkSteps,stage:b.stage,id:o.id,visibility,rangeMeters:range,ageMs:o.ageMs,controlQuality:value.controlLink?.quality??null,videoQuality:value.videoLink?.quality??null,clearanceMeters:a.minimumClearanceMeters??null});
+                    const stage=stats.rfStages[b.stage]??={validSteps:0,invalidSteps:0,publications:0};stage.publications++;if(a.sampleCount===2)stage.endpointOnlyPublications=(stage.endpointOnlyPublications??0)+1;
+                    if(stats.rfEvidence.length<128)stats.rfEvidence.push({step:benchmarkSteps,stage:b.stage,id:o.id,visibility,rangeMeters:range,horizontalRangeMeters:horizontalRange,sampleCount:a.sampleCount,height:ray.height,ageMs:o.ageMs,controlQuality:value.controlLink?.quality??null,videoQuality:value.videoLink?.quality??null,clearanceMeters:a.minimumClearanceMeters??null});
                 }
                 return;
             }
@@ -805,6 +870,7 @@
             integrate:measurePhysicsStep?dt=>measurePhysicsStep(stepCore,dt):stepCore,snapshot:physicsSnapshot,present:renderPhysics,isActive:()=>active});}
         function stop(message=null){
             const running=active||pending;
+            if(benchmarkScript)benchmarkNativeFocus(null);
             ++operation;abort?.abort();abort=null;benchmarkScript=null;benchmarkV2=null;benchmarkGuidance=null;benchmarkSteps=benchmarkContacts=benchmarkBlocked=benchmarkFailsafe=benchmarkTerrainContacts=benchmarkModelContacts=0;clearKeys();brake();motorThrust=0;runtime?.reset();active=pending=paused=playback=false;reason=message;
             windInfo=null;wind={north:0,east:0,up:0};flightElapsedSeconds=0;battery=null;propulsion=null;propulsionState=null;propulsionElectrical=null;propulsionHoverCommand=0;lastReplaySeconds=null;failsafe.reset();linkAssessment=null;wasFailsafeControlled=false;flightControl=null;aeroFloor=null;descentEffects=null;lastCollision=null;groundContact=false;
             terrainVerification={state:'complete',samples:0,missingSamples:0,unverifiedDistanceMeters:0};
@@ -1319,7 +1385,7 @@
                     samples,missingSamples,unverifiedDistanceMeters:terrainVerification.unverifiedDistanceMeters+unverifiedMeters};
                 return {contact,message};
             }
-            function stopAt(message,kind=null){groundContact=false;brake();lastCollision={mode:'hard-stop',reason:message};return {...result(true,message),contactKind:kind};}
+            function stopAt(message,kind=null,evidence=null){groundContact=false;brake();lastCollision={mode:'hard-stop',reason:message};return {...result(true,message),contactKind:kind,contactEvidence:evidence};}
             function applyImpact(normal,kind,fraction,contactHeight){
                 const resolved=collisionResponse.resolve(velocity,normal,config.collisionResponse,
                     {allowRest:kind==='terrain'});
@@ -1395,7 +1461,7 @@
                 const knownNormal=collisionResponse.unitNormal(hitModel?.normal);
                 if(!knownNormal||config.collisionResponse.mode==='hard-stop')
                     return stopAt(kind==='model'?'Approximate rendered 3D surface contact: movement stopped (not surveyed)':
-                        `Simulated ${kind} surface contact: movement stopped`,kind);
+                        `Simulated ${kind} surface contact: movement stopped`,kind,hitModel?.contactEvidence);
                 // Optional future geometric contact provider can supply a
                 // trustworthy first-hit fraction. Otherwise conservatively
                 // bisect existing swept collision to a safe pre-contact pose.
@@ -1573,10 +1639,17 @@
                         if(speedBenchmark()){
                             const stats=benchmarkV2.speedTest;
                             stats.impactSpeedMs=preImpactSpeed;stats.impactHorizontalMs=preImpactHorizontal;
-                            const evidence=nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target&&testOrigin&&kind===target.kind?benchmarkNativeContact(testOrigin,testDestination,target):null;
+                            const actual=outcome.contactEvidence??{source:kind??'unknown'};
+                            const evidence={actual,verified:false};
+                            if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target&&testOrigin&&kind===target.kind&&actual.source==='native-cpu'){
+                                evidence.sameTile=actual.key===target.key;evidence.sameTriangle=evidence.sameTile&&actual.triangle===target.triangle&&actual.signature===target.signature;
+                                evidence.verified=!!(evidence.sameTriangle&&actual.world&&target.world&&Math.hypot(actual.world.x-target.world.x,actual.world.y-target.world.y,actual.world.z-target.world.z)<=.02);
+                            }else if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target?.kind==='bridge'&&kind==='bridge'&&actual.source==='generated-bridge-support'){
+                                evidence.sameSupport=actual.key===target.key&&actual.signature===target.signature;evidence.verified=evidence.sameSupport;
+                            }
                             benchmarkV2.targetContactEvidence=evidence??null;if(evidence?.verified)benchmarkV2.targetContactSteps++;
                             benchmarkV2.terminalStep=benchmarkSteps;benchmarkV2.terminalReason=evidence?.verified?'native-target-contact':'unexpected-contact';
-                            event('speed-test-contact',{kind,impactSpeedMs:preImpactSpeed,impactHorizontalMs:preImpactHorizontal,verified:evidence?.verified===true});
+                            event('speed-test-contact',{kind,impactSpeedMs:preImpactSpeed,impactHorizontalMs:preImpactHorizontal,verified:evidence?.verified===true,actual});
                         }
                         if(['terrain-drop','model-approach'].includes(benchmarkScript.scenario)){
                             benchmarkV2.terminalStep=benchmarkSteps;
@@ -1679,14 +1752,14 @@
             if(!active||!spawn)return {};
             return start({...spawn,...config},signal??new AbortController().signal);
         }
-        return {start,stop,reset,tick,status,benchmarkStatus:(detail=false)=>benchmarkScript?{script:benchmarkScript.script??'gps-stick-six-phases-v1',scenario:benchmarkScript.scenario??'maneuvers',steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,terrainContactSteps:benchmarkTerrainContacts,modelContactSteps:benchmarkModelContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null,...(benchmarkV2?{
+        return {start,stop,reset,tick,status,isSpeedBenchmark:speedBenchmark,benchmarkStatus:(detail=false)=>benchmarkScript?{script:benchmarkScript.script??'gps-stick-six-phases-v1',scenario:benchmarkScript.scenario??'maneuvers',steps:benchmarkSteps,targetSteps:benchmarkScript.steps,contacts:benchmarkContacts,terrainContactSteps:benchmarkTerrainContacts,modelContactSteps:benchmarkModelContacts,blockedSteps:benchmarkBlocked,failsafeSteps:benchmarkFailsafe,position:position&&{...position},height,heading,speed:Math.hypot(velocity.north,velocity.east,velocity.up),collision:lastCollision?.type??null,...(benchmarkV2?{
                 ...(detail?{initial:benchmarkV2.initial,simulationConfiguration:benchmarkV2.configuration,events:benchmarkV2.events}:{}),stage:benchmarkV2.stage,
                 ...(detail?{target:benchmarkV2.target,targetContactEvidence:benchmarkV2.targetContactEvidence??null,rfFixture:benchmarkV2.rfFixture??null}:{}),targetContactSteps:benchmarkV2.targetContactSteps,terminalStep:benchmarkV2.terminalStep,terminalReason:benchmarkV2.terminalReason,
-                measurementKind:['terrain-drop','model-approach','native-slow-contact','native-fast-contact'].includes(benchmarkScript.scenario)?'collision-event':benchmarkScript.scenario==='speed-course'?'speed-course':benchmarkScript.rfFailsafe?'rf-event':benchmarkScript.scenario==='rf-continuous'?'rf-continuous':'sustained-flight',
+                measurementKind:['terrain-drop','model-approach'].includes(benchmarkScript.scenario)||nativeContactBenchmark()?'collision-event':courseBenchmark()?'speed-course':benchmarkScript.rfFailsafe?'rf-event':benchmarkScript.scenario==='rf-continuous'?'rf-continuous':'sustained-flight',
                 portableRfHint:benchmarkV2.portableRfHint??null,rfActivationAttempt:benchmarkV2.rfActivationAttempt??null,rfPublicationEvidence:benchmarkV2.rfEvidence??[],rfActivationEvidence:benchmarkV2.rfActivationEvidence??null,rfContinuity:benchmarkV2.rfContinuity?{...benchmarkV2.rfContinuity,maxInvalidWallMs:Math.max(benchmarkV2.rfContinuity.maxInvalidWallMs,benchmarkV2.rfContinuity.invalidSinceWallMs===null?0:performance.now()-benchmarkV2.rfContinuity.invalidSinceWallMs)}:null,
                 geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,altitudeEnvelopeFingerprint:benchmarkV2.geographicRfPlan.altitudeEnvelope?.reduce((h,v)=>Math.imul(h^Math.round(v*100),16777619)>>>0,2166136261)??null,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
                 ...(detail?{approachPlan:benchmarkV2.approachPlan,speedPlan:benchmarkV2.speedPlan??null}:{}),speedTest:benchmarkV2.speedTest?{...benchmarkV2.speedTest,rfEvidence:detail?benchmarkV2.speedTest.rfEvidence:undefined}:null,
-                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(benchmarkScript.scenario==='speed-course'?benchmarkV2.terminalReason==='speed-course-completed'&&benchmarkV2.speedTest.peakHorizontalMs>=49&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-curve'&&t.maxChangeRadians>=Math.PI/3)&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(benchmarkScript.scenario==='native-fast-contact'?benchmarkV2.speedTest.impactHorizontalMs>=49:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
+                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?benchmarkV2.terminalReason==='speed-course-completed'&&benchmarkV2.speedTest.peakHorizontalMs>=49&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-curve'&&t.maxChangeRadians>=Math.PI/3)&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,
                 liveFailsafeHoldVerified:benchmarkScript.rfFailsafe===true&&!benchmarkScript.rfRescue&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkContacts===0&&benchmarkBlocked===0,

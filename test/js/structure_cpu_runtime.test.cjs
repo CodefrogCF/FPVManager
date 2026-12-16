@@ -348,3 +348,14 @@ test('priority eviction parks a validated resident mesh and restores it without 
         far.computedTransform[12]=1;r.pump(performance.now()+2000);assert.equal(r.get(far),null);assert.equal(r.status().deferredBytes,0);
     }finally{r.dispose();}
 });
+
+test('native target diversity and actual positive sweep identity distinguish wall from horizontal faces',()=>{
+    const mesh=S.parse(build({positions:new Float32Array([0,-3,0,0,3,0,0,0,6, 0,17,0,0,23,0,0,20,6, -3,-3,8,3,-3,8,0,3,8]),indices:new Uint32Array([0,1,2,3,4,5,6,7,8])}).buffer);
+    const t={contentReady:true,_contentResource:{url:'https://test/target.b3dm'},boundingSphere:{center:{x:0,y:8,z:4},radius:30}};
+    const get=()=>({mesh,enuToEcef:identity}),p={x:-12,y:0,z:2},a={x:-2,y:0,z:2},b={x:2,y:0,z:2};
+    const walls=Registry.targetCandidates([t],get,p);assert.equal(walls.length,2);assert.notEqual(walls[0].triangle,walls[1].triangle);
+    const decks=Registry.targetCandidates([t],get,p,{orientation:'horizontal'});assert.equal(decks.length,1);
+    const hit=Registry.shadowSweep([t],get,a,b,.25,{positiveOnly:true,now:()=>0});assert.equal(hit.hit,true);
+    assert.equal(hit.contact.key,walls[0].key);assert.equal(hit.contact.triangle,walls[0].triangle);assert.equal(hit.contact.signature,walls[0].signature);assert.deepEqual(hit.contact.world,walls[0].world);
+    assert.notEqual(hit.contact.triangle,decks[0].triangle);
+});

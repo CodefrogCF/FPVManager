@@ -618,15 +618,20 @@ test('thermal comparison explicitly permits adaptive rendering only for continuo
 });
 
 test('speed Acro matrix executes physical turns and native contact runs; no target is explicitly not exercised',async()=>{
-    const target={latitude:a.latitude+80/6378137*180/Math.PI,longitude:a.longitude,height:1015,kind:'building',key:'https://test/wall.b3dm',triangle:0,signature:'fixture',world:{x:1,y:2,z:3},normal:{x:-Math.sin(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:-Math.sin(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.cos(a.latitude*Math.PI/180)}};
-    async function run(scenario,fps,available=true){
+    const wallTarget={latitude:a.latitude+80/6378137*180/Math.PI,longitude:a.longitude,height:1015,kind:'building',key:'https://test/wall.b3dm',triangle:0,signature:'fixture',world:{x:1,y:2,z:3},normal:{x:-Math.sin(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:-Math.sin(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.cos(a.latitude*Math.PI/180)}};
+    async function run(scenario,fps,available=true,wrongTriangle=false){
+        const vertical=['native-roof-contact','native-deck-contact'].includes(scenario),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
+        const target={...wallTarget,kind};
+        if(vertical)target.normal={x:Math.cos(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:Math.cos(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.sin(a.latitude*Math.PI/180)};
         const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:60,benchmark:true,activePhysics:true,activeAcroBenchmark:true,physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced'}});
-        const wall=(from,to)=>scenario!=='speed-course'&&available&&Math.min(from.latitude,to.latitude)<=target.latitude+.25/6378137*180/Math.PI&&Math.max(from.latitude,to.latitude)>=target.latitude-.25/6378137*180/Math.PI&&Math.abs(to.height-target.height)<2&&Math.abs(to.longitude-target.longitude)<.00015;
-        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,benchmarkTerrainProfile:async points=>points.map(()=>1000),benchmarkNativeTargets:()=>available?[target]:[],benchmarkNativeContact:(from,to)=>({verified:wall(from,to)}),modeledCollision:(from,to)=>wall(from,to)?'building':false,terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera(){},applyPose(){},isTerrainReady:()=>true,onState(){}});
+        const wall=(from,to)=>!scenario.startsWith('speed-')&&available&&!vertical&&Math.min(from.latitude,to.latitude)<=target.latitude+.25/6378137*180/Math.PI&&Math.max(from.latitude,to.latitude)>=target.latitude-.25/6378137*180/Math.PI&&Math.abs(to.height-target.height)<2&&Math.abs(to.longitude-target.longitude)<.00015;
+        const horizontalSurface=(from,to)=>vertical&&available&&Math.min(from.height,to.height)<=target.height+.25&&Math.max(from.height,to.height)>=target.height-.25&&Math.abs(to.latitude-target.latitude)<.000015&&Math.abs(to.longitude-target.longitude)<.00002;
+        const contact=(from,to)=>wall(from,to)||horizontalSurface(from,to);
+        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,benchmarkTerrainProfile:async points=>points.map(()=>1000),benchmarkNativeTargets:(_p,options)=>{assert.equal(options.kind,kind);assert.equal(options.orientation,vertical?'horizontal':'wall');return available?[target]:[];},benchmarkNativeContact:(from,to)=>({verified:contact(from,to)}),modeledCollision:(from,to)=>contact(from,to)?{kind,contactEvidence:{...target,triangle:wrongTriangle?1:target.triangle,source:kind==='bridge'?'generated-bridge-support':'native-cpu'}}:false,terrainCollision:()=>false,captureCamera:()=>({heading:0}),restoreCamera(){},applyPose(){},isTerrainReady:()=>true,onState(){}});
         sim.playbackPose=()=>{throw Error('Speed test must not teleport');};
         const replay=create({simulator:sim,sampleGround:async points=>points.map(()=>1000)});
         await replay.prepareBenchmark(route,signal());await replay.start(route,signal());assert.equal(replay.status().duration,150);
-        sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:3,visibility:'clear'}});
+        sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
         replay.control({action:'resume'});
         for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
         assert.equal(replay.status().phase,'finished');const report=sim.benchmarkStatus(true);replay.control({action:'stop'});return report;
@@ -635,5 +640,8 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     const repeat=await run('speed-course',30);assert.deepEqual(course,repeat);
     const slow=await run('native-slow-contact',60);assert.equal(slow.terminalReason,'native-target-contact');assert.equal(slow.speedScenarioVerified,true,JSON.stringify(slow.speedTest));
     const fast=await run('native-fast-contact',60);assert.equal(fast.terminalReason,'native-target-contact',JSON.stringify({stage:fast.stage,steps:fast.steps,events:fast.events,speed:fast.speedTest}));assert.equal(fast.speedScenarioVerified,true,JSON.stringify(fast.speedTest));
+    const terrain=await run('speed-terrain-course',60);assert.equal(terrain.speedScenarioVerified,true,JSON.stringify(terrain.speedTest));assert.ok(terrain.speedTest.maximumCourseAglM<=180);assert.equal(terrain.speedTest.terrainCourseCandidates,6);assert.equal(terrain.speedTest.rfEndpointOnlyPublications,1);
+    for(const scenario of ['native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact']){const result=await run(scenario,60);assert.equal(result.speedScenarioVerified,true,JSON.stringify({scenario,reason:result.terminalReason,stats:result.speedTest,events:result.events}));assert.equal(result.targetContactEvidence.actual.source,scenario==='bridge-pier-contact'?'generated-bridge-support':'native-cpu');}
+    const wrong=await run('native-slow-contact',60,true,true);assert.equal(wrong.terminalReason,'unexpected-contact');assert.equal(wrong.speedScenarioVerified,false);assert.equal(wrong.targetContactEvidence.sameTile,true);assert.equal(wrong.targetContactEvidence.sameTriangle,false);
     const missing=await run('native-fast-contact',60,false);assert.equal(missing.terminalReason,'no-target');assert.equal(missing.speedScenarioVerified,false);assert.equal(missing.contacts,0);
 });

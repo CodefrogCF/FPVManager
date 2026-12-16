@@ -472,6 +472,7 @@
                     // Near-contact tiles remain first; look-ahead is a bounded
                     // tie-breaker, not a claim about actual aircraft velocity.
                     const ahead=d?Math.max(0,(c.x-p.x)*d.x+(c.y-p.y)*d.y+(c.z-p.z)*d.z):0;
+                    const f=nativeBenchmarkFocus;if(f){const a=f.standOff,b=f.target,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy+(c.z-a.z)*dz)/l)):0;const gap=Math.max(0,Math.hypot(c.x-a.x-t*dx,c.y-a.y-t*dy,c.z-a.z-t*dz)-sphere.radius);if(gap<=20)return Math.min(distance,gap+5);}
                     return distance-Math.min(60,ahead*.15,distance*.25);
                 }})??null:null}),
                 replaceTrees&&forestComposition?.load(),
@@ -552,28 +553,32 @@
             updatePortalEyeOrigins();
         });
         const unavailable=reason=>({state:'unavailable',reason,hit:null,nodes:0,triangles:0,durationMs:0,completeCoverage:false});
-        function nativeGeometryLayer(key){
+        function nativeGeometryLayer(key,includeResidentLeaves=false){
             const l=layers[key],t=l.tileset;
             if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!tileLoader.nativeCpuForTile)return null;
             if(t.style||t.customShader&&t.customShader!==l.detailShader||l.detailShader&&l.shaderMode?.endsWith(':true')&&l.portalSignature!==portalSignature||t.clippingPolygons?.length&&t.clippingPolygons.enabled!==false||t.clippingPlanes?.length&&t.clippingPlanes.enabled!==false)return null;
             // Selected geometry only for benchmark/RF: never mix parent and
             // child LODs from a different render selection.
-            return {tiles:(t._selectedTiles??[]).filter(tile=>tile.contentReady===true),get:tile=>tileLoader.nativeCpuForTile(t,tile)};
+            const selected=new Set(t._selectedTiles??[]),tiles=[...selected].filter(tile=>tile.contentReady===true);
+            if(includeResidentLeaves)for(const tile of tileLoader.nativeCpuResidentTiles?.(t)??[]){if(selected.has(tile)||tile.contentReady!==true||!Array.isArray(tile.children)||tile.children.length)continue;let parent=tile.parent,covered=false;while(parent){if(selected.has(parent)&&parent.contentReady){covered=true;break;}parent=parent.parent;}if(!covered)tiles.push(tile);}
+            return {tiles,get:tile=>tileLoader.nativeCpuForTile(t,tile)};
         }
         const nativePoint=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
-        function benchmarkNativeTargets(point){
+        let nativeBenchmarkFocus=null;
+        function setNativeBenchmarkFocus(plan){nativeBenchmarkFocus=plan?.target&&plan?.standOff?{target:nativePoint(plan.target),standOff:nativePoint(plan.standOff)}:null;}
+        function benchmarkNativeTargets(point,{kind=null,orientation="wall"}={}){
             const registry=globalThis.FPVStructureCpuRegistry,origin=nativePoint(point),targets=[];
-            for(const key of ['buildings','structures']){const l=nativeGeometryLayer(key);if(!l||!registry?.targetCandidates)continue;
-                for(const target of registry.targetCandidates(l.tiles,l.get,origin)){
+            for(const key of ['buildings','structures']){if(kind&&kind!==(key==='buildings'?'building':'structure'))continue;const l=nativeGeometryLayer(key,true);if(!l||!registry?.targetCandidates)continue;
+                for(const target of registry.targetCandidates(l.tiles,l.get,origin,{orientation})){
                     const geo=C.Cartographic.fromCartesian(new C.Cartesian3(target.world.x,target.world.y,target.world.z));if(!geo)continue;
                     if(portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,target.world,target.world,.25))continue;
                     targets.push({...target,kind:key==='buildings'?'building':'structure',latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height});
                 }
             }
-            return targets.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,8);
+            return targets.sort((a,b)=>a.rank-b.rank||a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,48);
         }
         function benchmarkNativeContact(from,to,target){
-            const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures'),p=nativePoint(from),q=nativePoint(to);
+            const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures',true),p=nativePoint(from),q=nativePoint(to);
             if(!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.25))return {verified:false};
             return {verified:globalThis.FPVStructureCpuRegistry?.targetContact(l.tiles,l.get,p,q,target)===true,kind:target.kind,key:target.key,triangle:target.triangle};
         }
@@ -822,7 +827,7 @@
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,tileLoading:tileLoader.status?.()??null,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
-            benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,
+            benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,setNativeBenchmarkFocus,
             nativeBuildingCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('buildings',from,to,radius);},
             nativeStructureCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('structures',from,to,radius);},
             nativeStructureShadowSweep(from,to,radius){
@@ -5289,7 +5294,7 @@
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,frameBuildingAllowed,frameStructureAllowed,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
-        let rayCached=null,heldRay=null,nextRayAt=-Infinity,repeatedRayContact=false;
+        let rayCached=null,heldRay=null,nextRayAt=-Infinity,repeatedRayContact=false,lastContactEvidence=null;
         const raySupported=()=>!!nativeRaySource&&nativeRayAvailable()&&typeof scene.pickFromRay==='function'&&!!C.Ray&&typeof C.Cartesian3?.fromDegrees==='function';
         const ecef=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
         const xyz=p=>[p.x,p.y,p.z];
@@ -5469,7 +5474,7 @@
             return {enabled};
         }
         function collisionCore(from,to,radius=.25){
-            repeatedRayContact=false;
+            repeatedRayContact=false;lastContactEvidence=null;
             if(metrics)metrics.queries++;
             const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){if(cached&&metrics)metrics.exclusionInvalidations++;lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
             if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
@@ -5492,13 +5497,13 @@
                             d[prefix+'Unavailable'+reason]++;
                         }else if(r.state==='partial')d[prefix+'Partial']++;else if(r.state==='budget')d[prefix+'Budget']++;
                     }
-                    if(r?.hit===true){if(d)d[prefix+'Hits']++;requested=null;return true;}
+                    if(r?.hit===true){if(d)d[prefix+'Hits']++;requested=null;lastContactEvidence={source:'native-cpu',kind:prefix==='buildingCpu'?'building':'structure',...r.contact};return true;}
                 }catch(_){if(d)d[prefix+'Errors']++;}
                 return false;
             }
             if(cpuContact(nativeBuildingSweep,physicsFrame?frameBuildingAllowed:nativeBuildingAllowed(),'buildingCpu'))return 'building';
             if(cpuContact(nativeStructureSweep,physicsFrame?frameStructureAllowed:nativeStructureAllowed(),'structureCpu'))return 'structure';
-            if(rayContact(from,to,radius,time))return 'model';
+            if(rayContact(from,to,radius,time)){lastContactEvidence={source:'native-ray',kind:heldRay?.source,point:heldRay?.point};return 'model';}
             if(depthSupported()&&time>=nextSampleAt){
                 requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                 // Headless/minimal consumers without a Cesium event still get
@@ -5532,7 +5537,7 @@
                         cached=null;nextSampleAt=-Infinity;requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                         if(!removePost)schedule();return false;
                     }
-                    cached.contactReported=true;return 'model';
+                    cached.contactReported=true;lastContactEvidence={source:'rendered-depth',point:{latitude:cached.latitude,longitude:cached.longitude,height:cached.top}};return 'model';
                 }
             }
             return false;
@@ -5564,7 +5569,7 @@
             finally{if(attempted){const cost=Math.max(0,now()-start);m.totalMs+=cost;m.maxMs=Math.max(m.maxMs,cost);scheduler?.critical(cost);}}
             return contact;
         }
-        return {setEnabled,resetContacts,collision,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
+        return {setEnabled,resetContacts,collision,lastContactEvidence:()=>lastContactEvidence,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;resetContacts();removePost?.();
         },
             status(){return {enabled,samples,lastSampleMs,approximate:true,method:nativeRaySource?'rendered-depth-and-directional-ray':'rendered-top-surface-depth',

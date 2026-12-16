@@ -718,3 +718,14 @@ test('native RF shadow crossing remains separate from valid terrain link authori
         p.api.set({revision:3,state:'unknown',rays:[],observation:{quality:'unknown',ageMs:0},assessment:{visibility:'unknown',source:'unavailable',confidence:'unavailable',controlLink:'unknown',videoLink:'unknown'}});assert.equal(p.api.rendererDiagnostics().nativeRfEvidence,null);
     }finally{p.api.dispose();}
 });
+
+test('actual 3D pose movement can accelerate telemetry but never exceed the 120 ms floor',()=>{
+    const p=setup();p.api.monitor({enabled:true,revision:1});
+    const state={active:true,paused:false,flightId:1,position:{latitude:47,longitude:8},home:{latitude:47,longitude:8},height:1100,speed:50,verticalSpeed:0};
+    p.api.observe(state);p.clock(100);p.api.observe({...state,position:{latitude:47.0001,longitude:8}});assert.equal(p.events.length,1);
+    p.clock(120);p.api.observe({...state,position:{latitude:47.0001,longitude:8}});assert.equal(p.events.length,2);
+    // Rapid reversal is a new physical position, not a stale extrapolated ray.
+    p.clock(240);p.api.observe(state);assert.equal(p.events.length,3);
+    p.clock(360);p.api.observe({...state,speed:8,verticalSpeed:8,height:1104});assert.equal(p.events.length,4);assert.equal(p.events.at(-1).verticalSpeed,8);
+    p.api.dispose();
+});

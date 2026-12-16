@@ -57,6 +57,23 @@ void main() {
       LiveSamplingPolicy.interval(0, 900),
     );
   });
+  test(
+    'vertical motion schedules within the existing height freshness bound',
+    () {
+      expect(
+        LiveSamplingPolicy.motionInterval(0, 0, 700, verticalSpeed: 15),
+        const Duration(milliseconds: 120),
+      );
+      expect(
+        LiveSamplingPolicy.motionInterval(0, 0, 700, verticalSpeed: -15),
+        const Duration(milliseconds: 120),
+      );
+      expect(
+        LiveSamplingPolicy.motionInterval(0, 0, 700, verticalSpeed: 0),
+        LiveSamplingPolicy.interval(0, 0),
+      );
+    },
+  );
   final results = <Map<String, Object?>>[];
   for (final distance in [1000.0, 3000.0, 5000.0, 5990.0]) {
     for (final speedKmh in [100.0, 140.0]) {

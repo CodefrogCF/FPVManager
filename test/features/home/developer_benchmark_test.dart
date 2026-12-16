@@ -6,39 +6,48 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
-  test('speed acro matrix keeps all three physics cases and compares exact targets', () {
-    final cases = BenchmarkCase.speedAcroMatrix;
-    expect(cases.map((c) => c.physicsScenario), [
-      'speed-course',
-      'native-slow-contact',
-      'native-fast-contact',
-    ]);
-    expect(
-      cases.every((c) => c.rf && c.infrastructure?.collisions == true),
-      isTrue,
-    );
-    expect(BenchmarkCase.order(2, speedAcro: true), cases.reversed.toList());
-    final endpoint = {
-      'scenario': 'native-fast-contact',
-      'target': {
-        'key': 'tile',
-        'triangle': 1,
-        'signature': 'face',
-        'kind': 'structure',
-        'world': {'x': 1},
-      },
-      'approachPlan': {'runway': 320},
-    };
-    expect(benchmarkSpeedPlan(endpoint), isNotNull);
-    expect(benchmarkSpeedPlan({'scenario': 'native-fast-contact'}), isNull);
-    expect(
-      benchmarkSpeedPlan({
-        ...endpoint,
-        'target': {'triangle': 2},
-      }),
-      isNot(benchmarkSpeedPlan(endpoint)),
-    );
-  });
+  test(
+    'speed acro matrix keeps all nine physics cases and compares exact targets',
+    () {
+      final cases = BenchmarkCase.speedAcroMatrix;
+      expect(cases.map((c) => c.physicsScenario), [
+        'speed-course',
+        'speed-terrain-course',
+        'native-slow-contact',
+        'native-fast-contact',
+        'native-structure-slow-contact',
+        'native-structure-fast-contact',
+        'native-roof-contact',
+        'native-deck-contact',
+        'bridge-pier-contact',
+      ]);
+      expect(
+        cases.every((c) => c.rf && c.infrastructure?.collisions == true),
+        isTrue,
+      );
+      expect(BenchmarkCase.order(2, speedAcro: true), cases.reversed.toList());
+      final endpoint = {
+        'scenario': 'native-fast-contact',
+        'target': {
+          'key': 'tile',
+          'triangle': 1,
+          'signature': 'face',
+          'kind': 'structure',
+          'world': {'x': 1},
+        },
+        'approachPlan': {'runway': 320},
+      };
+      expect(benchmarkSpeedPlan(endpoint), isNotNull);
+      expect(benchmarkSpeedPlan({'scenario': 'native-fast-contact'}), isNull);
+      expect(
+        benchmarkSpeedPlan({
+          ...endpoint,
+          'target': {'triangle': 2},
+        }),
+        isNot(benchmarkSpeedPlan(endpoint)),
+      );
+    },
+  );
   test('thermal adaptive matrix compares the same 3 km RF flight at four targets and fixed baseline', () {
     final cases = BenchmarkCase.thermalAdaptiveMatrix;
     expect(cases.map((c) => c.adaptiveTargetFps), [null, 30, 60, 90, 120]);

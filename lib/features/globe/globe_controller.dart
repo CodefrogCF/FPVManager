@@ -1509,8 +1509,14 @@ class GlobeController extends ChangeNotifier {
           rfDistance != null ||
               const [
                 'speed-course',
+                'speed-terrain-course',
                 'native-slow-contact',
                 'native-fast-contact',
+                'native-structure-slow-contact',
+                'native-structure-fast-contact',
+                'native-roof-contact',
+                'native-deck-contact',
+                'bridge-pier-contact',
               ].contains(physicsScenario)
           ? const Duration(seconds: 120)
           : _bridge.options.terrainTimeout,

@@ -115,19 +115,26 @@ class LiveSamplingPolicy {
   static Duration motionInterval(
     double speed,
     double distance,
-    double latencyMs,
-  ) {
+    double latencyMs, {
+    double verticalSpeed = 0,
+  }) {
     final normal = interval(speed, distance);
     if (!speed.isFinite ||
-        speed < 12 ||
+        (speed < 12 && verticalSpeed.abs() < 3) ||
         !distance.isFinite ||
-        distance < 1 ||
+        distance < 0 ||
         distance > maximumPathMeters ||
-        !latencyMs.isFinite) {
+        !latencyMs.isFinite ||
+        !verticalSpeed.isFinite) {
       return normal;
     }
-    final available =
-        maximumStaleness(speed, distance) / speed * 1000 - latencyMs;
+    final horizontalBudget = speed >= 12
+        ? maximumStaleness(speed, distance) / speed * 1000
+        : double.infinity;
+    final verticalBudget = verticalSpeed.abs() >= 3
+        ? 12 / verticalSpeed.abs() * 1000
+        : double.infinity;
+    final available = math.min(horizontalBudget, verticalBudget) - latencyMs;
     return Duration(
       milliseconds: available
           .round()

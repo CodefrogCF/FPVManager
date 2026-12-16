@@ -354,13 +354,13 @@ test('deferred roof and deck hits acquired during a real fixed-step approach rem
 });
 
 test('native CPU building contact is authoritative without depth support, diagnostic mode, or additional GPU probes',()=>{
-    const C=require('../../web/cesium/index.cjs');let allowed=true,result={state:'partial',hit:true,nodes:3,triangles:2,durationMs:.1};
+    const C=require('../../web/cesium/index.cjs');let allowed=true,result={state:'partial',hit:true,nodes:3,triangles:2,durationMs:.1,contact:{key:'fixture-wall',triangle:4,signature:'vertices',world:{x:1,y:2,z:3}}};
     const viewer={scene:{mode:C.SceneMode.SCENE3D,sampleHeightSupported:false,globe:{},sampleHeight(){throw Error('GPU unavailable');}}};
     const p=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,nativeBuildingAllowed:()=>allowed,nativeBuildingSweep:()=>result});
     const a={longitude:8.2,latitude:46.8,height:130},b={...a,height:129.9};
     try{p.setEnabled(true);for(let n=0;n<100;n++)assert.equal(p.collision(a,b),'building');
-        p.setDiagnosticsEnabled(true);assert.equal(p.collision(a,b),'building');assert.equal(p.diagnostics().buildingCpuHits,1);assert.equal(p.diagnostics().buildingCpuTriangles,2);assert.equal(p.diagnostics().rayContacts,0);
-        result={state:'partial',hit:null,nodes:0,triangles:0};assert.equal(p.collision(a,b),false);assert.equal(p.diagnostics().buildingCpuPartial,2);
+        p.setDiagnosticsEnabled(true);assert.equal(p.collision(a,b),'building');assert.deepEqual(p.lastContactEvidence(),{source:'native-cpu',kind:'building',...result.contact});assert.equal(p.diagnostics().buildingCpuHits,1);assert.equal(p.diagnostics().buildingCpuTriangles,2);assert.equal(p.diagnostics().rayContacts,0);
+        result={state:'partial',hit:null,nodes:0,triangles:0};assert.equal(p.collision(a,b),false);assert.equal(p.lastContactEvidence(),null);assert.equal(p.diagnostics().buildingCpuPartial,2);
         result={state:'budget',hit:true,nodes:1024,triangles:256};assert.equal(p.collision(a,b),'building','confirmed partial positive still blocks');
         allowed=false;p.beginPhysicsFrame();assert.equal(p.collision(a,b),false);p.endPhysicsFrame();
         allowed=true;p.setEnabled(false);assert.equal(p.collision(a,b),false);

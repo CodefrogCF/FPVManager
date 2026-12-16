@@ -67,7 +67,7 @@ class LiveRadioController extends ChangeNotifier {
   int _revision = 0, _flightId = -1, _terrainGeneration = 0;
   int? _unsupportedTerrainGeneration;
   bool _retryLatestPose = false;
-  double _speedMetersPerSecond = 0;
+  double _speedMetersPerSecond = 0, _verticalSpeedMetersPerSecond = 0;
   bool _monitorEnabled = false;
   ({Wgs84Coordinate position, Wgs84Coordinate home, double height})? _pose;
   // The pose a pending terrain profile is actually sampling. New telemetry
@@ -457,6 +457,13 @@ class LiveRadioController extends ChangeNotifier {
           speed is num && speed.isFinite && speed >= 0 && speed <= 200
           ? speed.toDouble()
           : 0;
+      final verticalSpeed = data['verticalSpeed'];
+      _verticalSpeedMetersPerSecond =
+          verticalSpeed is num &&
+              verticalSpeed.isFinite &&
+              verticalSpeed.abs() <= 200
+          ? verticalSpeed.toDouble()
+          : 0;
       _pose = (
         position: Wgs84Coordinate(
           latitude: read('latitude', -89.9, 89.9),
@@ -514,14 +521,23 @@ class LiveRadioController extends ChangeNotifier {
       }
       if (current &&
           result != null &&
-          _speedMetersPerSecond >= 12 &&
+          (_speedMetersPerSecond >= 12 ||
+              _verticalSpeedMetersPerSecond.abs() >= 3) &&
           _pending == null) {
         final range = routeDistance(station, _pose!.position);
         final movement = routeDistance(_pose!.position, result!.target);
         final predictedMovement =
             _speedMetersPerSecond * _turnaroundEstimateMs / 1000;
         if (movement + predictedMovement >=
-            LiveSamplingPolicy.maximumStaleness(_speedMetersPerSecond, range)) {
+                LiveSamplingPolicy.maximumStaleness(
+                  _speedMetersPerSecond,
+                  range,
+                ) ||
+            (_pose!.height - result!.altitude!).abs() +
+                    _verticalSpeedMetersPerSecond.abs() *
+                        _turnaroundEstimateMs /
+                        1000 >=
+                12) {
           _requestUrgentFollowup();
         }
       }
@@ -610,6 +626,7 @@ class LiveRadioController extends ChangeNotifier {
       _speedMetersPerSecond,
       distance,
       _turnaroundEstimateMs,
+      verticalSpeed: _verticalSpeedMetersPerSecond,
     );
     final interval = _urgentFollowup
         ? LiveSamplingPolicy.urgentInterval(distance)
@@ -901,15 +918,31 @@ class LiveRadioController extends ChangeNotifier {
               ) ||
           (_pose!.height - pose.height).abs() > 12) {
         final latest = _pose;
+        final sameHorizontal =
+            latest != null &&
+            latest.position.latitude == pose.position.latitude &&
+            latest.position.longitude == pose.position.longitude &&
+            !sampled.coverageLimited &&
+            sampled.path.profile.length >= 2;
         final rechecked = latest == null
             ? null
+            : sameHorizontal
+            ? calculateRadioLink(
+                settings: signal,
+                target: latest.position,
+                altitude: latest.height,
+                pilotHeight:
+                    sampled.path.profile.first.ground + signal.antennaHeight,
+                positions: [for (final p in sampled.path.profile) p.position],
+                heights: [for (final p in sampled.path.profile) p.ground],
+              )
             : _recheckObservedBlockage(
                 sampled,
                 signal,
                 latest.position,
                 latest.height,
               );
-        if (rechecked == null) {
+        if (rechecked == null || rechecked.state == RadioPathState.unknown) {
           ++_overtakenProfiles;
           _turnaroundEstimateMs = math
               .max(
@@ -935,11 +968,12 @@ class LiveRadioController extends ChangeNotifier {
           _notify();
           return;
         }
-        // Physical evidence for obstruction only. Incomplete recent sampling
-        // must never be promoted to a clear RF link.
+        // Exact horizontal profile reuse can recompute vertical motion. For a
+        // changed horizontal path, incomplete sampling remains obstruction-only.
         calculated = rechecked;
         publishedPose = latest!;
-        updatedFromExistingSamples = true;
+        updatedFromExistingSamples = !sameHorizontal;
+        if (sameHorizontal) ++_exactProfileReuses;
       }
       if (calculated.state == RadioPathState.unknown ||
           calculated.profile.isEmpty) {

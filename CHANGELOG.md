@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.26] - 2026-12-16
+
+### Reproducible contact evidence, terrain-following Acro and motion RF (+162)
+
+- Preserve build 161 source-hashed Acro results: three identical elevated speed courses at 50.0556 m/s, no verified native target contact, two unexpected slow contacts and three fast runs without a feasible approach.
+- Record actual production contact source, native tile/triangle/vertex signature and world position, or generated bridge support identity. Separate native CPU, native directional ray and rendered-depth evidence. Verify the chosen geometry at actual contact instead of an independent follow-up sweep; reject unrelated contact and insufficient measured impact speed. Keep manual collision decisions unchanged.
+- Expand the speed matrix to nine cases: elevated and terrain-following courses, slow/fast building and structure walls, horizontal building and structure faces, and generated bridge support. Diversify deterministic targets and oblique approaches; estimate runway from configured available thrust and acceleration, prioritize resident geometry along the selected corridor, and report bounded search failure reasons. Horizontal structure faces are not semantic bridge classifications; generated supports are not surveyed native piers.
+- Add terrain-following course planning with six heading candidates, sampled terrain envelopes and measured AGL limits. No guaranteed route in difficult terrain. Preserve actual Advanced flight dynamics and explicit not-exercised outcomes.
+- Record endpoint-only RF publication evidence, vertical pose/range and phase counters. Increase movement-driven pose telemetry cadence within the 120 ms floor, schedule for vertical drift and reuse complete identical horizontal terrain profiles with recomputed aircraft altitude; preserve freshness bounds and incomplete-path rejection. Native RF crossings remain diagnostic shadow evidence, not material attenuation or failsafe authority.
+- Improve deferred geometry eviction and restoration priority without increasing the 48/24 MiB managed per-layer budgets. Keep original provider gates and build flags. Live device and geographic qualification remain required.
+
+
 ## [0.21.25] - 2026-12-16
 
 ### Native geometry admission, speed Acro diagnostics and offline survey anchors (+161)
