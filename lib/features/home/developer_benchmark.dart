@@ -3049,17 +3049,20 @@ String benchmarkFailureCategory(Object failure) {
   final start = benchmarkStartFailureStage(failure);
   if (start != null) return 'flight-start-$start';
   if (failure is TimeoutException) {
-    if (failure.message == 'Globe command timed out: scene-performance')
+    if (failure.message == 'Globe command timed out: scene-performance') {
       return 'scene-performance-timeout';
+    }
     return 'timeout';
   }
   if (failure is FormatException) return 'invalid-format';
   if (failure is StateError) {
-    if (failure.message == 'Globe response exceeds frame limit')
+    if (failure.message == 'Globe response exceeds frame limit') {
       return 'response-frame-limit';
+    }
     if (failure.message == 'Replay timeout') return 'replay-watchdog';
-    if (failure.message.toString().startsWith('Replay interrupted:'))
+    if (failure.message.toString().startsWith('Replay interrupted:')) {
       return 'replay-interrupted';
+    }
     return 'state-error';
   }
   if (failure is ArgumentError) return 'invalid-argument';
@@ -3067,12 +3070,15 @@ String benchmarkFailureCategory(Object failure) {
 }
 
 String benchmarkReferenceSite(double lat, double lon) {
-  if ((lat - 46.70621).abs() < .008 && (lon - 8.59926).abs() < .012)
+  if ((lat - 46.70621).abs() < .008 && (lon - 8.59926).abs() < .012) {
     return 'Wassen';
-  if ((lat - 46.94757).abs() < .008 && (lon - 7.44767).abs() < .012)
+  }
+  if ((lat - 46.94757).abs() < .008 && (lon - 7.44767).abs() < .012) {
     return 'Bern Altstadt';
-  if ((lat - 46.668).abs() < .008 && (lon - 8.588).abs() < .012)
+  }
+  if ((lat - 46.668).abs() < .008 && (lon - 8.588).abs() < .012) {
     return 'Göschenen';
+  }
   return 'custom';
 }
 
