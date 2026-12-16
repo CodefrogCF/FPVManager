@@ -64,8 +64,7 @@ Use the [device template](../../tool/benchmarks/reference/advanced_physics_devic
 and [scenario definitions](../../tool/benchmarks/reference/scenarios.json).
 Save deliberate exports under `.local-performance/` (ignored by Git). Tools do not
 upload telemetry or automatically discover/profile other devices.
-Performance JSON and CSV exports are limited to 32 MiB on all platforms,
-including Android. Exports can contain geographic endpoints, obstacle geometry fingerprints and device details; inspect them before sharing.
+Performance CSV and plain JSON exports are limited to 32 MiB. On native builds, JSON automatically switches to lossless JSON.GZ when larger; explicit JSON.GZ is also available. Compressed files have a 32 MiB transport cap and a 128 MiB decoded cap. Web retains the plain JSON/CSV limit. Exports can contain geographic endpoints, obstacle geometry fingerprints and device details; inspect them before sharing.
 
 ## Physics trace comparison
 
@@ -1548,3 +1547,43 @@ publication gaps and overtaken profiles in Wassen before claiming recovery.
 
 Build 163 source hashes, per-run results and layer counters are archived in
 `tool/benchmarks/reference/desktop_build163_2026-12-16_summary.json`.
+
+
+### Build 165: benchmark recovery and comparison
+
+Use the entire `acro-speed-native-v5` matrix (nine cases) and
+`urban-streaming-profiles-v2` (four profiles), with three repetitions each.
+The profile caps and actual physics acceptance thresholds are unchanged;
+contact identity and streaming policy have changed, so report the matrix and
+configuration when comparing earlier builds. The developer menu can export
+plain JSON, automatically selected or explicit JSON.GZ, and CSV. On native
+platforms the latest completed-case snapshot is compressed into the private
+application support `benchmark-checkpoint` directory after each case; the
+previous complete file is not replaced until the new file is flushed and
+renamed. Final status is saved on graceful termination. After a crash, use
+**Export last checkpoint** in the developer benchmark dialog. This file may
+include geographic endpoints and device information, persists across app
+restarts until replaced or deleted, and is never uploaded by the app. Use
+**Delete checkpoint** to remove it. A checkpoint may describe an incomplete
+matrix; it is not evidence that missing runs completed. Checkpoint failures are
+counted and do not falsify measured results. Browser builds do not persist a
+native checkpoint or support gzip import/export.
+
+The comparison dialog and `tool/benchmarks/compare_device_exports.dart` accept
+both JSON and JSON.GZ. A matching tileset residency generation is required for
+`streamingDelta` counts; these include final evidence collection but exclude
+warmup. Rates use simulated seconds rather than wall time. Do not compare
+rates across different routes or unverified generations without qualification.
+
+Native collision target evidence distinguishes exact-index and equivalent
+geometry (canonical sorted quantized vertices, same source tile and centroid
+within 2 cm). The latter is not a GPU approximation. Native RF shadow results
+remain asynchronous, partial observations, never a clear-path authority.
+CPU reload reuse retains exact bytes only for protected desktop tiles up to
+256 KiB, under the existing resident/deferred budgets, and only republishes
+on new commit and load. Changed bytes or source transform require rebuilding.
+Quality-mode speculative building siblings are suppressed during motion or
+memory pressure; selected-tile SSE remains unchanged. Procedural facade masks
+are skipped beyond their existing 110 m fade, keeping derivatives outside the
+fragment branch. Real-device improvement
+must be verified, not inferred from synthetic tests.

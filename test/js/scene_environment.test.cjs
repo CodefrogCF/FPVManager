@@ -676,3 +676,8 @@ test('native structure cache follows desktop profiles during flight and grows un
     q.manager.performance('compatibility');assert.equal(t.cacheBytes,16*mb);
     q.manager.dispose();
 });
+
+test('quality facade shader skips zero-distance-weight masks while keeping derivatives outside the branch',()=>{
+    const source=require('../../web/features/scene/scene_environment.js').enhancedBuildingShaderSource({VaryingType:{FLOAT:1,VEC3:2},UniformType:{FLOAT:1}},'quality','detail').fragmentShaderText;
+    const branch=source.indexOf('if(detail>0.0)');assert.ok(branch>0);assert.ok(source.includes('smoothstep(45.0,110.0,dist)'));assert.ok(!source.slice(branch).includes('fwidth('));assert.ok(source.slice(branch).includes('fpvMaterialHash(floor(wallUv*8.0))'));
+});

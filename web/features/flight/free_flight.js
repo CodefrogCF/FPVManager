@@ -305,13 +305,17 @@
                     const sides=vertical?[{latitude:t.latitude,longitude:t.longitude,height:t.height+runway}]:[face+offset,face+Math.PI+offset].map(h=>({...move(t,Math.cos(h)*runway,Math.sin(h)*runway),height:t.height})).sort((a,z)=>distance(spawn,a)-distance(spawn,z)||a.latitude-z.latitude||a.longitude-z.longitude);
                     for(const standOff of sides)variants.push({t,standOff,runway,offset,order:list.indexOf(t)+3*(runways.indexOf(runway)*5+[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3].indexOf(offset))});
                 }
-                variants.sort((a,b)=>a.order-b.order);
+                variants.sort((a,b)=>kind==='structure'?(runways.indexOf(a.runway)-runways.indexOf(b.runway)||Math.abs(a.offset)-Math.abs(b.offset)||list.indexOf(a.t)-list.indexOf(b.t)):a.order-b.order);
                 // Try cached exact approach first, even if its ranking changed.
                 if(saved&&list[0]===saved.target)variants.unshift({t:saved.target,standOff:saved.standOff,runway:saved.runway,offset:saved.offset});
                 const limit=96, planningStart=performance.now();
+                const endpointProfiles=new Map();
+                if(kind==='structure'){const early=variants.slice(0,limit),heights=await profile(early.flatMap(v=>[v.t,v.standOff]));if(heights)for(let i=0;i<early.length;i++)endpointProfiles.set(early[i].standOff,[heights[2*i],heights[2*i+1]]);}
+
                 b.speedTest.variantCount=variants.length;b.speedTest.attempted=0;
                 for(const {t,standOff,runway,offset} of variants.slice(0,limit)){
                     signal?.throwIfAborted();if(performance.now()-planningStart>45000){b.speedTest.searchLimited=true;break;}b.speedTest.attempted++;
+                    const ends=endpointProfiles.get(standOff);if(ends&&(t.height<ends[0]+2||standOff.height<ends[1]+2)){reject('terrain-endpoint-clearance');continue;}
                     const p1=path(spawn,standOff),p2=path(standOff,t),heights=await profile([...p1,...p2]);
                     if(!heights){reject('terrain-unavailable');continue;}
                     if(t.height<Math.max(...heights.slice(p1.length))+2||standOff.height<heights[p1.length-1]+2){reject('terrain-clearance');continue;}
@@ -1667,8 +1671,12 @@
                                 evidence.gpuSameTile=actual.key!=null&&actual.key===target.key;
                             }
                             if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target&&testOrigin&&kind===target.kind&&actual.source==='native-cpu'){
-                                evidence.sameTile=actual.key===target.key;evidence.sameTriangle=evidence.sameTile&&actual.triangle===target.triangle&&actual.signature===target.signature;
-                                evidence.verified=!!(evidence.sameTriangle&&actual.world&&target.world&&Math.hypot(actual.world.x-target.world.x,actual.world.y-target.world.y,actual.world.z-target.world.z)<=.02);
+                                evidence.sameTile=typeof actual.key==='string'&&actual.key===target.key;
+                                evidence.sameTriangle=evidence.sameTile&&actual.triangle===target.triangle&&actual.signature===target.signature;
+                                evidence.centroidDistanceMeters=actual.world&&target.world?Math.hypot(actual.world.x-target.world.x,actual.world.y-target.world.y,actual.world.z-target.world.z):null;
+                                evidence.equivalentTriangle=!!(evidence.sameTile&&typeof actual.signature==='string'&&actual.signature.length>0&&actual.signature===target.signature&&Number.isFinite(evidence.centroidDistanceMeters)&&evidence.centroidDistanceMeters<=.02);
+                                evidence.verified=evidence.equivalentTriangle;
+                                evidence.identity=evidence.verified?(evidence.sameTriangle?'exact-index':'equivalent-geometry'):'different-geometry';
                             }else if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target?.kind==='bridge'&&kind==='bridge'&&actual.source==='generated-bridge-support'){
                                 evidence.sameSupport=actual.key===target.key&&actual.signature===target.signature;evidence.verified=evidence.sameSupport;
                             }

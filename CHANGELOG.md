@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.29] - 2026-12-16
+
+### Lossless benchmark recovery, geometry identity and streaming efficiency (+165)
+
+- Native diagnostic export automatically uses JSON.GZ above the 32 MiB raw-file limit; explicit compressed export and bounded decompression for app/CLI comparison are available. Keep all recorded samples and the existing schema, with a 128 MiB decoded ceiling and 32 MiB compressed ceiling. Save the latest completed-case checkpoint locally outside the measured interval; recover/delete through the developer menu. Web keeps its original limits.
+- Qualify exact-index and geometrically equivalent native CPU contacts separately using a canonical millimetre vertex signature, same tile and 2 cm centroid tolerance. GPU proximity remains unverified. Broaden native structure target sampling and cheaply reject infeasible terrain endpoints before full corridor planning. Keep both full matrices, three-repeat workflows and all physical acceptance thresholds; version the changed matrices.
+- Index resident native CPU geometry spatially, avoid unnecessary admission sorts, and permit bounded desktop near-tile decoded reload reuse only after exact source-byte/frame match and fresh commit/load. Preserve source/portal/LOD gates and positive-only authority. Distinguish source, declared geometry, BVH and reserve size failures.
+- Suppress speculative building sibling loading under quality-mode movement or memory pressure without lowering the requested SSE; skip procedural facade masks where the existing distance fade is exactly zero. Preserve profile memory ceilings. Move native RF shadow evaluation out of the authoritative publication path, cancel superseded/expired jobs, and publish urgent moved poses within the existing 120 ms floor. Retain all RF validity requirements.
+- Export matching-generation streaming deltas per measured flight and simulated second. Geographic collision, RF continuity, checkpoint behavior and actual frame-rate gains still require native device validation.
+
+
 ## [0.21.28] - 2026-12-16
 
 ### Protected flight corridors, urban streaming and contact qualification (+164)

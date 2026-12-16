@@ -708,13 +708,13 @@ test('renderer RF diagnostics distinguish monitor, optional diagnostics, current
     }finally{p.api.dispose();}
 });
 
-test('native RF shadow crossing remains separate from valid terrain link authority',()=>{
+test('native RF shadow crossing remains separate from valid terrain link authority',async()=>{
     let calls=0;const p=setup({nativeRfShadow:()=>{calls++;return {complete:false,crossing:true,buildings:{state:'crossing'}};}});
     try{
         p.api.monitor({enabled:true,revision:1,rfProfiles:{video:{eirpDbm:14},control:{eirpDbm:14}}});p.api.observe({active:true,paused:false,flightId:1});
         p.api.set({revision:2,flightId:1,expiresAtMs:105000,state:'noSampledObstruction',distanceMeters:48,observation:{quality:'valid',ageMs:0},pilot:{latitude:47,longitude:8,height:502},rays:[{latitude:47,longitude:8,height:550,state:'noSampledObstruction'}],assessment:{visibility:'clear',source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',sampleCount:3,minimumClearanceMeters:2,minimumFresnelMarginMeters:2}});
-        assert.equal(calls,1);assert.equal(p.api.assessment().visibility,'clear');assert.ok(p.api.assessment().controlLink.quality>0);
-        assert.equal(p.api.rendererDiagnostics().nativeRfCrossings,1);assert.equal(p.api.rendererDiagnostics().nativeRfEvidence.complete,false);
+        assert.equal(calls,0);assert.equal(p.api.assessment().visibility,'clear');assert.ok(p.api.assessment().controlLink.quality>0);
+        await new Promise(r=>setTimeout(r,5));assert.equal(calls,1);assert.equal(p.api.rendererDiagnostics().nativeRfCrossings,1);assert.equal(p.api.rendererDiagnostics().nativeRfEvidence.complete,false);
         p.api.set({revision:3,state:'unknown',rays:[],observation:{quality:'unknown',ageMs:0},assessment:{visibility:'unknown',source:'unavailable',confidence:'unavailable',controlLink:'unknown',videoLink:'unknown'}});assert.equal(p.api.rendererDiagnostics().nativeRfEvidence,null);
     }finally{p.api.dispose();}
 });

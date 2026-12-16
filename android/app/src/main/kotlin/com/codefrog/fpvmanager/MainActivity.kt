@@ -159,7 +159,7 @@ class MainActivity : FlutterActivity() {
                 (if (profile) mime != "application/json" || !name.endsWith(".fpvprofile")
                  else if (offlinePlan) mime != "application/json" || !name.endsWith(".fpvofflineplan")
                  else if (scenery) mime != "application/octet-stream" || !name.endsWith(".fpvscenery")
-                 else if (performance) !name.startsWith("fpv-performance-") || !((mime == "application/json" && name.endsWith(".json")) || (mime == "text/csv" && name.endsWith(".csv")))
+                 else if (performance) !name.startsWith("fpv-performance-") || !((mime == "application/json" && name.endsWith(".json")) || (mime == "text/csv" && name.endsWith(".csv")) || (mime == "application/gzip" && name.endsWith(".json.gz")))
                  else if (backup) mime != "application/octet-stream" || !name.endsWith(".fpvbackup")
                  else mime !in listOf("application/geo+json", "application/gpx+xml"))) {
                 result.error("invalid", "Invalid export file", null)

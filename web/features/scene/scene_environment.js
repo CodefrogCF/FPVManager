@@ -118,30 +118,35 @@
                     if(u_fpv_close>0.5){
                         float dist=length(fsInput.attributes.positionEC);
                         float detail=1.0-smoothstep(45.0,110.0,dist);
+                        // Derivatives must be evaluated before the per-fragment
+                        // branch. Beyond 110 m the old procedural contribution
+                        // was exactly zero; skip masks and hashes there.
                         float horizontal=mix(p.x,p.y,step(0.0,v_fpv_side));
                         vec2 uv=vec2(horizontal/2.8,p.z/3.1);
                         vec2 aa=clamp(fwidth(uv),vec2(0.002),vec2(0.25));
-                        vec2 f=abs(fract(uv)-0.5);
-                        vec2 windowMask=1.0-smoothstep(vec2(0.22,0.25)-aa,vec2(0.22,0.25)+aa,f);
-                        float windows=windowMask.x*windowMask.y*(1.0-roof)*(1.0-smoothstep(0.20,0.45,v_fpv_roof));
                         float roofUv=p.x/0.6;
                         float roofAA=clamp(fwidth(roofUv),0.002,0.25);
-                        float seam=1.0-smoothstep(0.04,0.10+roofAA,abs(fract(roofUv)-0.5));
-                        // Subtle decorative grain and joints; not a measured material.
                         vec2 wallUv=vec2(horizontal,p.z);
                         vec2 brickUv=wallUv/vec2(0.40,0.20);
+                        // The original stagger contributes to the derivative.
                         brickUv.x+=0.5*mod(floor(brickUv.y),2.0);
                         vec2 mortarAA=clamp(fwidth(brickUv),vec2(0.005),vec2(0.25));
-                        vec2 mortar=1.0-smoothstep(vec2(0.025),vec2(0.025)+mortarAA,abs(fract(brickUv)-0.5));
-                        float brickWeight=smoothstep(0.40,0.52,seed)*(1.0-smoothstep(0.57,0.65,seed));
-                        float woodWeight=smoothstep(0.25,0.36,seed)*(1.0-smoothstep(0.39,0.47,seed));
                         float woodUv=horizontal/0.18;
                         float woodAA=clamp(fwidth(woodUv),0.005,0.25);
-                        float board=1.0-smoothstep(0.025,0.025+woodAA,abs(fract(woodUv)-0.5));
-                        float grain=fpvMaterialHash(floor(wallUv*8.0));
                         float grainFade=1.0-smoothstep(0.04,0.18,max(fwidth(horizontal),fwidth(p.z)));
-                        float wallPattern=0.07*brickWeight*max(mortar.x,mortar.y)+0.06*woodWeight*board+0.035*grain*grainFade;
-                        shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
+                        if(detail>0.0){
+                            vec2 f=abs(fract(uv)-0.5);
+                            vec2 windowMask=1.0-smoothstep(vec2(0.22,0.25)-aa,vec2(0.22,0.25)+aa,f);
+                            float windows=windowMask.x*windowMask.y*(1.0-roof)*(1.0-smoothstep(0.20,0.45,v_fpv_roof));
+                            float seam=1.0-smoothstep(0.04,0.10+roofAA,abs(fract(roofUv)-0.5));
+                            vec2 mortar=1.0-smoothstep(vec2(0.025),vec2(0.025)+mortarAA,abs(fract(brickUv)-0.5));
+                            float brickWeight=smoothstep(0.40,0.52,seed)*(1.0-smoothstep(0.57,0.65,seed));
+                            float woodWeight=smoothstep(0.25,0.36,seed)*(1.0-smoothstep(0.39,0.47,seed));
+                            float board=1.0-smoothstep(0.025,0.025+woodAA,abs(fract(woodUv)-0.5));
+                            float grain=fpvMaterialHash(floor(wallUv*8.0));
+                            float wallPattern=0.07*brickWeight*max(mortar.x,mortar.y)+0.06*woodWeight*board+0.035*grain*grainFade;
+                            shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
+                        }
                     }
                     material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail);
                     #endif
@@ -277,7 +282,7 @@
             if(urban)return {show:false,maximumScreenSpaceError:structures?(adaptiveSse??structureBudgets[profile][0]):budgets[profile][0],
                 cacheBytes:Math.min(urban.maximum,Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
                 maximumCacheOverflowBytes:urban.overflow*mb,shadows:C.ShadowMode.DISABLED,
-                preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:key==='buildings'&&profile==='quality',
+                preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:key==='buildings'&&profile==='quality'&&layers[key].siblingPrefetch!==false,
                 cullRequestsWhileMoving:false,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
@@ -449,6 +454,12 @@
                 const churn=stationary&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
                 const occupancy=(t.totalMemoryUsageInBytes??0)/Math.max(1,t.cacheBytes);
                 if(urban){
+                    if(key==='buildings'&&profile==='quality'){
+                        const quiet=stationary&&occupancy<.8;
+                        l.siblingQuietWindows=quiet?(l.siblingQuietWindows??0)+1:0;
+                        const next=l.siblingPrefetch!==false?(!previous||quiet):l.siblingQuietWindows>=2;
+                        if(l.siblingPrefetch!==next){l.siblingPrefetch=next;if(t.loadSiblings!==next)t.loadSiblings=next;}
+                    }
                     const cycling=!!previous&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
                     const ssePressure=Number.isFinite(t.memoryAdjustedScreenSpaceError)&&t.memoryAdjustedScreenSpaceError>t.maximumScreenSpaceError*1.05;
                     l.churnPressure=cycling&&occupancy>=.85?(l.churnPressure??0)+1:0;
@@ -631,7 +642,7 @@
         function benchmarkNativeTargets(point,{kind=null,orientation="wall"}={}){
             const registry=globalThis.FPVStructureCpuRegistry,origin=nativePoint(point),targets=[];
             for(const key of ['buildings','structures']){if(kind&&kind!==(key==='buildings'?'building':'structure'))continue;const l=nativeGeometryLayer(key,true);if(!l||!registry?.targetCandidates)continue;
-                for(const target of registry.targetCandidates(l.tiles,l.get,origin,{orientation})){
+                for(const target of registry.targetCandidates(l.tiles,l.get,origin,{orientation,...(key==='structures'?{maxTiles:48,maxTrianglesPerTile:2048,maxFacesPerTile:12,maxDistance:600}: {})})){
                     const geo=C.Cartographic.fromCartesian(new C.Cartesian3(target.world.x,target.world.y,target.world.z));if(!geo)continue;
                     if(portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,target.world,target.world,.25))continue;
                     targets.push({...target,kind:key==='buildings'?'building':'structure',latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height});
@@ -658,13 +669,14 @@
             if(portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,radius))return unavailable('portal');
             let shortlist=buildingCandidates[key];
             if(!shortlist||shortlist.owner!==t||!buildingCollisionFrame||C.Cartesian3.distance(p,shortlist.center)>10){
-                const selected=new Set(t._selectedTiles??[]),distance=tile=>{
+                const selected=new Set(t._selectedTiles??[]),scores=new Map(),distance=tile=>{
+                    if(scores.has(tile))return scores.get(tile);
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere;
-                    return sphere?.center&&Number.isFinite(sphere.radius)?Math.max(0,C.Cartesian3.distance(p,sphere.center)-sphere.radius):0;
+                    const score=sphere?.center&&Number.isFinite(sphere.radius)?Math.max(0,C.Cartesian3.distance(p,sphere.center)-sphere.radius):0;scores.set(tile,score);return score;
                 };
                 const near=tile=>distance(tile)<=30;
                 const tiles=[...selected].filter(near);
-                for(const tile of tileLoader.nativeCpuResidentTiles?.(t)??[]){
+                for(const tile of (tileLoader.nativeCpuNearTiles?.(t,p,30)??tileLoader.nativeCpuResidentTiles?.(t)??[])){
                     if(selected.has(tile)||!Array.isArray(tile.children)||tile.children.length||!near(tile))continue;
                     // Do not mix a resident off-camera leaf with its displayed parent.
                     let ancestor=tile.parent,covered=false;
@@ -865,6 +877,7 @@
                     return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,
+                        residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
                         cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
                         urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,

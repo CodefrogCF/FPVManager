@@ -1,0 +1,3374 @@
+{
+  "schemaVersion": 1,
+  "build": 164,
+  "limitations": [
+    "CSV contains periodic samples only, not terminal scenario qualification.",
+    "Counts and rates are descriptive, not causal; route/profile/matrix and geometry must be checked before comparison."
+  ],
+  "exports": [
+    {
+      "source": "fpv-performance-1797441398643.csv",
+      "sha256": "c8d6b318a25535e8778f08dcba921bba4544345ff6001fe96b39d14e06c26f19",
+      "bytes": 4261821,
+      "format": "csv",
+      "site": "Wassen (route hash matches earlier Wassen reference)",
+      "sampleCount": 452,
+      "terminalEvidenceAvailable": false,
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 61,
+            "renderFps": {
+              "median": 40.421052631578945,
+              "max": 124.89592010380206
+            },
+            "framePacingMs.p95": {
+              "median": 45.0,
+              "max": 75.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 34.0,
+              "max": 66.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 141.0,
+              "max": 147.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 47458.0,
+              "max": 117004.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 118.0,
+              "max": 168.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2030600.0,
+              "max": 2118150.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 117.0,
+              "max": 123.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 30.0,
+              "max": 48.0
+            }
+          },
+          "lastObservedSteps": 11275.0,
+          "lastObservedRFValidSteps": 9849.0,
+          "lastObservedRFInvalidSteps": 1426.0
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 29,
+            "renderFps": {
+              "median": 36.611038230156204,
+              "max": 76.70672461818248
+            },
+            "framePacingMs.p95": {
+              "median": 68.5,
+              "max": 83.7
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 23.0,
+              "max": 62.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 178.0,
+              "max": 178.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 28352.0,
+              "max": 201998.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 3.0,
+              "max": 155.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 23820.0,
+              "max": 2080724.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 150.0,
+              "max": 150.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 21.0,
+              "max": 40.0
+            }
+          },
+          "lastObservedSteps": 5395.0,
+          "lastObservedRFValidSteps": 4615.0,
+          "lastObservedRFInvalidSteps": 780.0
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 8,
+            "renderFps": {
+              "median": 20.501063353228965,
+              "max": 22.541379531735135
+            },
+            "framePacingMs.p95": {
+              "median": 86.15,
+              "max": 92.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 51.0,
+              "max": 72.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 195.0,
+              "max": 195.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 84563.0,
+              "max": 198780.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 42.5,
+              "max": 105.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 742366.0,
+              "max": 1892576.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 167.0,
+              "max": 167.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 14.0,
+              "max": 18.0
+            }
+          },
+          "lastObservedSteps": 1485.0,
+          "lastObservedRFValidSteps": 1485.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 17,
+            "renderFps": {
+              "median": 29.578772368122543,
+              "max": 40.646275782355225
+            },
+            "framePacingMs.p95": {
+              "median": 71.4,
+              "max": 80.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 22.0,
+              "max": 76.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 200.0,
+              "max": 204.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 77076.0,
+              "max": 244710.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 66.0,
+              "max": 165.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1177992.0,
+              "max": 2159296.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 172.0,
+              "max": 176.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 17.0,
+              "max": 32.0
+            }
+          },
+          "lastObservedSteps": 3174.0,
+          "lastObservedRFValidSteps": 2949.0,
+          "lastObservedRFInvalidSteps": 225.0
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 18.68382811048865,
+              "max": 24.50354790954107
+            },
+            "framePacingMs.p95": {
+              "median": 92.5,
+              "max": 98.1
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 49.0,
+              "max": 50.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 204.0,
+              "max": 204.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 70484.0,
+              "max": 70580.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 151.0,
+              "max": 158.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1863618.0,
+              "max": 2097496.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 176.0,
+              "max": 176.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 27.0,
+              "max": 47.0
+            }
+          },
+          "lastObservedSteps": 1299.0,
+          "lastObservedRFValidSteps": 1299.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 36.433743717919455,
+              "max": 47.40178942290761
+            },
+            "framePacingMs.p95": {
+              "median": 63.9,
+              "max": 89.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 56.0,
+              "max": 68.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 211.0,
+              "max": 211.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 67914.0,
+              "max": 137356.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 81.0,
+              "max": 143.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1095560.0,
+              "max": 2081744.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 183.0,
+              "max": 183.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 25.0,
+              "max": 36.0
+            }
+          },
+          "lastObservedSteps": 2788.0,
+          "lastObservedRFValidSteps": 2771.0,
+          "lastObservedRFInvalidSteps": 17.0
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 35.82283977420756,
+              "max": 39.712494659252464
+            },
+            "framePacingMs.p95": {
+              "median": 62.6,
+              "max": 88.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 58.0,
+              "max": 70.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 59826.0,
+              "max": 72050.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 11.0,
+              "max": 112.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 138672.0,
+              "max": 1592944.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 19.0,
+              "max": 36.0
+            }
+          },
+          "lastObservedSteps": 2786.0,
+          "lastObservedRFValidSteps": 2786.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 37.940292267698254,
+              "max": 44.73415132379067
+            },
+            "framePacingMs.p95": {
+              "median": 51.9,
+              "max": 89.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 54.0,
+              "max": 69.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 59314.0,
+              "max": 70318.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 3.0,
+              "max": 111.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 21644.0,
+              "max": 1567728.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 17.0,
+              "max": 34.0
+            }
+          },
+          "lastObservedSteps": 2778.0,
+          "lastObservedRFValidSteps": 2778.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 39.98267417833576,
+              "max": 52.437366485402755
+            },
+            "framePacingMs.p95": {
+              "median": 56.9,
+              "max": 87.2
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 54.0,
+              "max": 68.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 67914.0,
+              "max": 132516.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 63.0,
+              "max": 143.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 806424.0,
+              "max": 2105504.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 24.0,
+              "max": 38.0
+            }
+          },
+          "lastObservedSteps": 2781.0,
+          "lastObservedRFValidSteps": 2771.0,
+          "lastObservedRFInvalidSteps": 10.0
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 21.86896525211065,
+              "max": 25.103027005671606
+            },
+            "framePacingMs.p95": {
+              "median": 86.0,
+              "max": 90.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 50.0,
+              "max": 50.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 70580.0,
+              "max": 70580.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 157.0,
+              "max": 158.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2041806.0,
+              "max": 2069520.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 25.0,
+              "max": 42.0
+            }
+          },
+          "lastObservedSteps": 1303.0,
+          "lastObservedRFValidSteps": 1303.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 17,
+            "renderFps": {
+              "median": 30.506794115793948,
+              "max": 36.84396821026078
+            },
+            "framePacingMs.p95": {
+              "median": 80.4,
+              "max": 84.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 22.0,
+              "max": 73.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 61358.0,
+              "max": 244710.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 44.0,
+              "max": 173.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 471972.0,
+              "max": 2207712.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 18.0,
+              "max": 39.0
+            }
+          },
+          "lastObservedSteps": 3155.0,
+          "lastObservedRFValidSteps": 2916.0,
+          "lastObservedRFInvalidSteps": 239.0
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 8,
+            "renderFps": {
+              "median": 21.496887609111297,
+              "max": 25.85141058546343
+            },
+            "framePacingMs.p95": {
+              "median": 89.0,
+              "max": 96.7
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 51.0,
+              "max": 83.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 84563.0,
+              "max": 299766.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 44.5,
+              "max": 110.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 682552.0,
+              "max": 2021656.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 11.0,
+              "max": 15.0
+            }
+          },
+          "lastObservedSteps": 1485.0,
+          "lastObservedRFValidSteps": 1485.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 28,
+            "renderFps": {
+              "median": 35.77247028224227,
+              "max": 79.12174858566866
+            },
+            "framePacingMs.p95": {
+              "median": 75.0,
+              "max": 111.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 24.0,
+              "max": 61.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 29040.0,
+              "max": 193310.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 2.0,
+              "max": 163.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 17628.0,
+              "max": 2146068.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 24.5,
+              "max": 43.0
+            }
+          },
+          "lastObservedSteps": 5232.0,
+          "lastObservedRFValidSteps": 4533.0,
+          "lastObservedRFInvalidSteps": 699.0
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "metrics": {
+            "sampleCount": 60,
+            "renderFps": {
+              "median": 36.51673164137389,
+              "max": 115.49566891241578
+            },
+            "framePacingMs.p95": {
+              "median": 49.9,
+              "max": 86.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 35.0,
+              "max": 66.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 47316.0,
+              "max": 122728.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 115.0,
+              "max": 165.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1977692.0,
+              "max": 2065894.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 33.0,
+              "max": 39.0
+            }
+          },
+          "lastObservedSteps": 11135.0,
+          "lastObservedRFValidSteps": 10556.0,
+          "lastObservedRFInvalidSteps": 579.0
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 20.218613763730584,
+              "max": 24.65432580594941
+            },
+            "framePacingMs.p95": {
+              "median": 89.3,
+              "max": 111.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 50.0,
+              "max": 50.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 70580.0,
+              "max": 70580.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 159.0,
+              "max": 161.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2107292.0,
+              "max": 2107566.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 30.0,
+              "max": 47.0
+            }
+          },
+          "lastObservedSteps": 1297.0,
+          "lastObservedRFValidSteps": 1297.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 36.19036129835854,
+              "max": 48.468398586187256
+            },
+            "framePacingMs.p95": {
+              "median": 58.6,
+              "max": 89.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 59.0,
+              "max": 68.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 67626.0,
+              "max": 159496.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 55.0,
+              "max": 143.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 819424.0,
+              "max": 2110528.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 26.0,
+              "max": 34.0
+            }
+          },
+          "lastObservedSteps": 2789.0,
+          "lastObservedRFValidSteps": 2789.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 15,
+            "renderFps": {
+              "median": 36.101083032490976,
+              "max": 44.18343488921336
+            },
+            "framePacingMs.p95": {
+              "median": 54.4,
+              "max": 88.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 58.0,
+              "max": 70.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 60202.0,
+              "max": 72046.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 14.0,
+              "max": 111.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 197532.0,
+              "max": 1567728.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 16.0,
+              "max": 34.0
+            }
+          },
+          "lastObservedSteps": 2780.0,
+          "lastObservedRFValidSteps": 2780.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 60,
+            "renderFps": {
+              "median": 35.96319612677787,
+              "max": 95.77015163607342
+            },
+            "framePacingMs.p95": {
+              "median": 51.05,
+              "max": 90.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 35.0,
+              "max": 66.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 47316.0,
+              "max": 124476.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 112.0,
+              "max": 165.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1975382.0,
+              "max": 2076554.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 31.0,
+              "max": 45.0
+            }
+          },
+          "lastObservedSteps": 11110.0,
+          "lastObservedRFValidSteps": 10048.0,
+          "lastObservedRFInvalidSteps": 1062.0
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 28,
+            "renderFps": {
+              "median": 33.78643251172018,
+              "max": 72.02448833015353
+            },
+            "framePacingMs.p95": {
+              "median": 69.4,
+              "max": 88.0
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 24.0,
+              "max": 62.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 30114.0,
+              "max": 209382.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 2.0,
+              "max": 158.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 12152.0,
+              "max": 2096178.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 20.0,
+              "max": 44.0
+            }
+          },
+          "lastObservedSteps": 5248.0,
+          "lastObservedRFValidSteps": 4270.0,
+          "lastObservedRFInvalidSteps": 978.0
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 8,
+            "renderFps": {
+              "median": 17.861538235379843,
+              "max": 20.791683326669332
+            },
+            "framePacingMs.p95": {
+              "median": 98.65,
+              "max": 102.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 52.5,
+              "max": 76.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 84563.0,
+              "max": 201154.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 31.0,
+              "max": 95.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 521210.0,
+              "max": 1763492.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 15.0,
+              "max": 18.0
+            }
+          },
+          "lastObservedSteps": 1496.0,
+          "lastObservedRFValidSteps": 1496.0,
+          "lastObservedRFInvalidSteps": 0.0
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "metrics": {
+            "sampleCount": 17,
+            "renderFps": {
+              "median": 29.55919845584618,
+              "max": 38.14003750205809
+            },
+            "framePacingMs.p95": {
+              "median": 78.3,
+              "max": 91.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 22.0,
+              "max": 74.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 212.0,
+              "max": 212.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 77076.0,
+              "max": 244710.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 201326592.0,
+              "max": 201326592.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 60.0,
+              "max": 171.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 762624.0,
+              "max": 2179632.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 184.0,
+              "max": 184.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 24.0,
+              "max": 38.0
+            }
+          },
+          "lastObservedSteps": 3176.0,
+          "lastObservedRFValidSteps": 2924.0,
+          "lastObservedRFInvalidSteps": 252.0
+        }
+      ]
+    },
+    {
+      "source": "fpv-performance-1797443382073.json",
+      "sha256": "509353324040c18bb35c60758aa11d01f912d39f52f019d302c1bd056e711108",
+      "bytes": 24868358,
+      "format": "json",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v1",
+      "status": "completed",
+      "sampleCount": 370,
+      "gzipBytes": 4458145,
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5258,
+          "rfInvalidSteps": 514,
+          "rfMaxInvalidSteps": 114,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 30,
+            "renderFps": {
+              "median": 27.317133164036626,
+              "max": 89.43543879262158
+            },
+            "framePacingMs.p95": {
+              "median": 92.15,
+              "max": 210.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 380.5,
+              "max": 1115.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2153.0,
+              "max": 3014.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1346811.0,
+              "max": 3759482.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 905969664.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 60.0,
+              "max": 168.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 614496.0,
+              "max": 2752100.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 134217728.0,
+              "max": 134217728.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 158.0,
+              "max": 179.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 71.5,
+              "max": 134.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5272,
+          "rfInvalidSteps": 500,
+          "rfMaxInvalidSteps": 59,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 36.13587087241256,
+              "max": 142.6109691118886
+            },
+            "framePacingMs.p95": {
+              "median": 55.6,
+              "max": 674.1
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 308.0,
+              "max": 695.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 1794.0,
+              "max": 1794.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1460892.0,
+              "max": 2967504.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 452984832.0,
+              "max": 452984832.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 58.0,
+              "max": 151.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 605692.0,
+              "max": 2179928.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 163.0,
+              "max": 166.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 64.0,
+              "max": 107.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5546,
+          "rfInvalidSteps": 226,
+          "rfMaxInvalidSteps": 200,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 46.306122058628254,
+              "max": 143.81591561155878
+            },
+            "framePacingMs.p95": {
+              "median": 38.6,
+              "max": 50.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 181.0,
+              "max": 410.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 289.0,
+              "max": 417.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1078232.0,
+              "max": 1807670.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 33.0,
+              "max": 67.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 347120.0,
+              "max": 1085532.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 50331648.0,
+              "max": 50331648.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 59.0,
+              "max": 123.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 50.0,
+              "max": 72.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5639,
+          "rfInvalidSteps": 133,
+          "rfMaxInvalidSteps": 77,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 30,
+            "renderFps": {
+              "median": 66.13931227272423,
+              "max": 142.4247819604155
+            },
+            "framePacingMs.p95": {
+              "median": 24.95,
+              "max": 54.0
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 39.0,
+              "max": 70.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 39.5,
+              "max": 71.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 421330.0,
+              "max": 486058.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 25165824.0,
+              "max": 25165824.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 19.0,
+              "max": 31.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 98500.0,
+              "max": 434580.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 16777216.0,
+              "max": 16777216.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 27.0,
+              "max": 46.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 31.0,
+              "max": 43.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5514,
+          "rfInvalidSteps": 258,
+          "rfMaxInvalidSteps": 77,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 62.56680310327885,
+              "max": 143.96256969892787
+            },
+            "framePacingMs.p95": {
+              "median": 27.2,
+              "max": 49.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 39.0,
+              "max": 68.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 40.0,
+              "max": 69.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 419112.0,
+              "max": 452606.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 25165824.0,
+              "max": 25165824.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 19.0,
+              "max": 32.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 98500.0,
+              "max": 430156.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 16777216.0,
+              "max": 16777216.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 30.0,
+              "max": 45.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 30.0,
+              "max": 42.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5425,
+          "rfInvalidSteps": 347,
+          "rfMaxInvalidSteps": 94,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 32,
+            "renderFps": {
+              "median": 46.60165490664839,
+              "max": 143.78145220909664
+            },
+            "framePacingMs.p95": {
+              "median": 41.650000000000006,
+              "max": 62.0
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 189.0,
+              "max": 410.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 286.0,
+              "max": 417.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1137564.0,
+              "max": 1792388.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 36.0,
+              "max": 68.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 400172.0,
+              "max": 1090124.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 50331648.0,
+              "max": 50331648.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 61.0,
+              "max": 106.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 51.0,
+              "max": 76.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5363,
+          "rfInvalidSteps": 409,
+          "rfMaxInvalidSteps": 90,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 32,
+            "renderFps": {
+              "median": 34.395890631641294,
+              "max": 143.7986818454164
+            },
+            "framePacingMs.p95": {
+              "median": 59.75,
+              "max": 82.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 343.5,
+              "max": 698.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 1596.0,
+              "max": 1650.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1533736.0,
+              "max": 2994020.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 452984832.0,
+              "max": 452984832.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 65.0,
+              "max": 150.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 672240.0,
+              "max": 2191188.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 205.5,
+              "max": 228.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 68.5,
+              "max": 121.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 4940,
+          "rfInvalidSteps": 832,
+          "rfMaxInvalidSteps": 190,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 20.5282605723891,
+              "max": 95.93092972328029
+            },
+            "framePacingMs.p95": {
+              "median": 95.0,
+              "max": 252.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 236.0,
+              "max": 1256.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2167.0,
+              "max": 3146.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 926698.0,
+              "max": 4353596.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 905969664.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 60.0,
+              "max": 173.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 614496.0,
+              "max": 2784120.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 134217728.0,
+              "max": 134217728.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 200.0,
+              "max": 244.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 69.0,
+              "max": 116.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5326,
+          "rfInvalidSteps": 446,
+          "rfMaxInvalidSteps": 71,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 30,
+            "renderFps": {
+              "median": 47.28593484612638,
+              "max": 135.74660633484163
+            },
+            "framePacingMs.p95": {
+              "median": 37.150000000000006,
+              "max": 61.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 144.0,
+              "max": 410.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 276.5,
+              "max": 417.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1016972.0,
+              "max": 1778780.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 31.5,
+              "max": 68.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 278692.0,
+              "max": 1048612.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 50331648.0,
+              "max": 50331648.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 67.0,
+              "max": 99.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 43.5,
+              "max": 73.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5431,
+          "rfInvalidSteps": 341,
+          "rfMaxInvalidSteps": 132,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 61.644363390502214,
+              "max": 143.3606116392762
+            },
+            "framePacingMs.p95": {
+              "median": 26.9,
+              "max": 51.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 39.0,
+              "max": 75.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 40.0,
+              "max": 77.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 419306.0,
+              "max": 453582.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 25165824.0,
+              "max": 25165824.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 19.0,
+              "max": 30.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 98500.0,
+              "max": 375016.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 16777216.0,
+              "max": 16777216.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 27.0,
+              "max": 42.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 31.0,
+              "max": 43.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 4742,
+          "rfInvalidSteps": 1030,
+          "rfMaxInvalidSteps": 340,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 25.73478163070771,
+              "max": 104.14406595790844
+            },
+            "framePacingMs.p95": {
+              "median": 91.5,
+              "max": 246.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 221.0,
+              "max": 1256.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2239.0,
+              "max": 3016.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 932398.0,
+              "max": 4326724.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 905969664.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 37.0,
+              "max": 176.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 243332.0,
+              "max": 2870276.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 134217728.0,
+              "max": 134217728.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 164.0,
+              "max": 188.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 82.0,
+              "max": 130.0
+            }
+          }
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5519,
+          "rfInvalidSteps": 253,
+          "rfMaxInvalidSteps": 101,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 30,
+            "renderFps": {
+              "median": 40.960512952674236,
+              "max": 135.5549279864445
+            },
+            "framePacingMs.p95": {
+              "median": 56.1,
+              "max": 73.2
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 95.0,
+              "max": 700.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 1763.0,
+              "max": 1816.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 995052.0,
+              "max": 3031482.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 6.0,
+              "max": 148.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 33634.0,
+              "max": 2107868.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 169.0,
+              "max": 171.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 66.0,
+              "max": 112.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "source": "fpv-performance-1797445308012.json",
+      "sha256": "5188b37928c660e260e44275c0a9246b09544057b0e3697b42ed5e5554d8a5f4",
+      "bytes": 27549625,
+      "format": "json",
+      "site": "Bern Altstadt",
+      "matrix": "acro-speed-native-v4",
+      "status": "completed",
+      "sampleCount": 340,
+      "gzipBytes": 5010267,
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 4953,
+          "rfInvalidSteps": 819,
+          "rfMaxInvalidSteps": 301,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 34.43723813444418,
+              "max": 130.53410200707341
+            },
+            "framePacingMs.p95": {
+              "median": 55.6,
+              "max": 684.7
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 301.0,
+              "max": 693.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 1846.0,
+              "max": 1876.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1471448.0,
+              "max": 2959100.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 63.0,
+              "max": 152.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 664684.0,
+              "max": 2183020.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 160.0,
+              "max": 161.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 67.0,
+              "max": 117.0
+            }
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5401,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5281,
+          "rfInvalidSteps": 120,
+          "rfMaxInvalidSteps": 102,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 29,
+            "renderFps": {
+              "median": 43.12823461611809,
+              "max": 125.60184214781418
+            },
+            "framePacingMs.p95": {
+              "median": 51.3,
+              "max": 694.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 231.0,
+              "max": 728.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2095.0,
+              "max": 2157.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1172858.0,
+              "max": 3670870.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 35.0,
+              "max": 162.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 306584.0,
+              "max": 2221644.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 171.0,
+              "max": 186.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 68.0,
+              "max": 123.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1437,
+          "impactSpeedMs": 2.999999241908877,
+          "rfValidSteps": 1437,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 17.111101014583646,
+              "max": 19.20290177149768
+            },
+            "framePacingMs.p95": {
+              "median": 95.5,
+              "max": 400.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 643.0,
+              "max": 750.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2112.0,
+              "max": 2113.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 3260770.0,
+              "max": 3898714.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 31.0,
+              "max": 77.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 216652.0,
+              "max": 565964.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 109.0,
+              "max": 111.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 41.0,
+              "max": 56.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 3118,
+          "impactSpeedMs": 50.0010623496752,
+          "rfValidSteps": 3069,
+          "rfInvalidSteps": 49,
+          "rfMaxInvalidSteps": 43,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 16,
+            "renderFps": {
+              "median": 40.731159560035714,
+              "max": 73.24442274665678
+            },
+            "framePacingMs.p95": {
+              "median": 59.4,
+              "max": 61.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 417.5,
+              "max": 494.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2131.0,
+              "max": 2131.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1794745.0,
+              "max": 2426260.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 58.0,
+              "max": 143.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 683092.0,
+              "max": 2019072.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 151.0,
+              "max": 156.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 43.5,
+              "max": 61.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-safe-approach",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-search-budget",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1326,
+          "impactSpeedMs": 3.0000585617856697,
+          "rfValidSteps": 1326,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-ray",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 25.49991123291628,
+              "max": 26.57307040812565
+            },
+            "framePacingMs.p95": {
+              "median": 55.0,
+              "max": 71.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 554.0,
+              "max": 649.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2122.0,
+              "max": 2122.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 2720816.0,
+              "max": 2805250.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 155.0,
+              "max": 159.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2158692.0,
+              "max": 2164508.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 167.0,
+              "max": 167.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 83.0,
+              "max": 97.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 2175,
+          "impactSpeedMs": 3.0000610026215977,
+          "rfValidSteps": 2171,
+          "rfInvalidSteps": 4,
+          "rfMaxInvalidSteps": 4,
+          "contactSource": "native-ray",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 11,
+            "renderFps": {
+              "median": 38.9339413656676,
+              "max": 59.56193161439802
+            },
+            "framePacingMs.p95": {
+              "median": 59.3,
+              "max": 68.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 401.0,
+              "max": 644.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2122.0,
+              "max": 2123.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1781592.0,
+              "max": 3309536.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 113.0,
+              "max": 137.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1819384.0,
+              "max": 2056388.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 175.0,
+              "max": 176.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 44.0,
+              "max": 55.0
+            }
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "native-target-contact",
+          "steps": 2431,
+          "impactSpeedMs": 2.9999998892597213,
+          "rfValidSteps": 2431,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "generated-bridge-support",
+          "contactVerified": true,
+          "metrics": {
+            "sampleCount": 12,
+            "renderFps": {
+              "median": 36.160968039998124,
+              "max": 46.95336677460017
+            },
+            "framePacingMs.p95": {
+              "median": 59.650000000000006,
+              "max": 74.5
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 416.5,
+              "max": 721.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2121.0,
+              "max": 2121.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1968088.0,
+              "max": 3104072.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 68.5,
+              "max": 134.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 896948.0,
+              "max": 2012344.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 174.0,
+              "max": 174.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 44.0,
+              "max": 57.0
+            }
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "native-target-contact",
+          "steps": 2431,
+          "impactSpeedMs": 2.9999998892597213,
+          "rfValidSteps": 2431,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "generated-bridge-support",
+          "contactVerified": true,
+          "metrics": {
+            "sampleCount": 12,
+            "renderFps": {
+              "median": 37.094924937328564,
+              "max": 57.12085234111085
+            },
+            "framePacingMs.p95": {
+              "median": 57.5,
+              "max": 79.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 416.5,
+              "max": 721.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2121.0,
+              "max": 2121.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1968088.0,
+              "max": 2956430.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 29.5,
+              "max": 126.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 384408.0,
+              "max": 1986320.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 174.0,
+              "max": 174.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 42.0,
+              "max": 47.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 2177,
+          "impactSpeedMs": 3.000059283610424,
+          "rfValidSteps": 2163,
+          "rfInvalidSteps": 14,
+          "rfMaxInvalidSteps": 10,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 11,
+            "renderFps": {
+              "median": 39.46414096003942,
+              "max": 58.501139212097655
+            },
+            "framePacingMs.p95": {
+              "median": 62.5,
+              "max": 66.1
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 401.0,
+              "max": 647.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2121.0,
+              "max": 2121.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1777388.0,
+              "max": 3307340.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 118.0,
+              "max": 141.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1938716.0,
+              "max": 2060492.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 174.0,
+              "max": 174.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 42.0,
+              "max": 55.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1328,
+          "impactSpeedMs": 3.0000801915033017,
+          "rfValidSteps": 1328,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 22.890303860723783,
+              "max": 25.243229029713383
+            },
+            "framePacingMs.p95": {
+              "median": 60.1,
+              "max": 69.8
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 554.0,
+              "max": 649.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2121.0,
+              "max": 2121.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 2720816.0,
+              "max": 2805250.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 160.0,
+              "max": 160.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2172896.0,
+              "max": 2172896.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 174.0,
+              "max": 174.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 75.0,
+              "max": 90.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-search-budget",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-safe-approach",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 3118,
+          "impactSpeedMs": 50.0010623496752,
+          "rfValidSteps": 3084,
+          "rfInvalidSteps": 34,
+          "rfMaxInvalidSteps": 24,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 16,
+            "renderFps": {
+              "median": 43.09907407602656,
+              "max": 86.19141677141317
+            },
+            "framePacingMs.p95": {
+              "median": 59.85,
+              "max": 68.1
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 428.5,
+              "max": 541.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2129.0,
+              "max": 2129.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1848359.0,
+              "max": 2447608.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 70.0,
+              "max": 138.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 832466.0,
+              "max": 1985612.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 187.0,
+              "max": 187.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 41.0,
+              "max": 53.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1437,
+          "impactSpeedMs": 2.999999241908877,
+          "rfValidSteps": 1437,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 19.726154558282424,
+              "max": 21.16518970340108
+            },
+            "framePacingMs.p95": {
+              "median": 122.5,
+              "max": 619.2
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 730.0,
+              "max": 752.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2120.0,
+              "max": 2121.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 3827432.0,
+              "max": 3907714.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 35.0,
+              "max": 77.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 249960.0,
+              "max": 565964.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 182.0,
+              "max": 183.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 42.0,
+              "max": 54.0
+            }
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5401,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5170,
+          "rfInvalidSteps": 231,
+          "rfMaxInvalidSteps": 48,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 29,
+            "renderFps": {
+              "median": 41.5296764146046,
+              "max": 110.97752708013587
+            },
+            "framePacingMs.p95": {
+              "median": 49.2,
+              "max": 84.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 296.0,
+              "max": 739.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2099.0,
+              "max": 2157.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1420064.0,
+              "max": 3719740.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 36.0,
+              "max": 160.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 321276.0,
+              "max": 2166748.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 166.0,
+              "max": 186.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 71.0,
+              "max": 121.0
+            }
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5156,
+          "rfInvalidSteps": 616,
+          "rfMaxInvalidSteps": 163,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 36.278275714895436,
+              "max": 140.86987147201316
+            },
+            "framePacingMs.p95": {
+              "median": 55.9,
+              "max": 83.6
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 95.0,
+              "max": 682.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2157.0,
+              "max": 2161.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 997898.0,
+              "max": 3244744.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 7.0,
+              "max": 155.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 84732.0,
+              "max": 2147944.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 192.0,
+              "max": 200.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 70.0,
+              "max": 115.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-safe-approach",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "terminalReason": "no-search-budget",
+          "steps": 1,
+          "impactSpeedMs": null,
+          "rfValidSteps": 1,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 0
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1326,
+          "impactSpeedMs": 3.0000585617856697,
+          "rfValidSteps": 1326,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-ray",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 23.28288707595696,
+              "max": 26.37884416753109
+            },
+            "framePacingMs.p95": {
+              "median": 62.9,
+              "max": 101.0
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 554.0,
+              "max": 554.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2156.0,
+              "max": 2156.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 2720816.0,
+              "max": 2720816.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 155.0,
+              "max": 155.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 2158692.0,
+              "max": 2158692.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 190.0,
+              "max": 190.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 82.0,
+              "max": 98.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 2175,
+          "impactSpeedMs": 3.0000610026215977,
+          "rfValidSteps": 2169,
+          "rfInvalidSteps": 6,
+          "rfMaxInvalidSteps": 6,
+          "contactSource": "native-ray",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 11,
+            "renderFps": {
+              "median": 36.585923568035554,
+              "max": 58.46115161481608
+            },
+            "framePacingMs.p95": {
+              "median": 63.4,
+              "max": 70.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 401.0,
+              "max": 573.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2158.0,
+              "max": 2158.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1777388.0,
+              "max": 2968306.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 113.0,
+              "max": 140.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 1770540.0,
+              "max": 2103996.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 190.0,
+              "max": 190.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 47.0,
+              "max": 52.0
+            }
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "native-target-contact",
+          "steps": 2431,
+          "impactSpeedMs": 2.9999998892597213,
+          "rfValidSteps": 2431,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "generated-bridge-support",
+          "contactVerified": true,
+          "metrics": {
+            "sampleCount": 13,
+            "renderFps": {
+              "median": 26.691578805754034,
+              "max": 57.30105589166193
+            },
+            "framePacingMs.p95": {
+              "median": 69.4,
+              "max": 75.4
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 420.0,
+              "max": 721.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2146.0,
+              "max": 2146.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1983188.0,
+              "max": 2956430.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 65.0,
+              "max": 141.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 807464.0,
+              "max": 2024644.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 187.0,
+              "max": 187.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 42.0,
+              "max": 61.0
+            }
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5772,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5059,
+          "rfInvalidSteps": 713,
+          "rfMaxInvalidSteps": 262,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 31,
+            "renderFps": {
+              "median": 36.702859764489986,
+              "max": 98.97315354767424
+            },
+            "framePacingMs.p95": {
+              "median": 55.3,
+              "max": 103.9
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 289.0,
+              "max": 689.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2158.0,
+              "max": 2164.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1404704.0,
+              "max": 2934088.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 10.0,
+              "max": 148.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 54272.0,
+              "max": 2078580.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 198.0,
+              "max": 208.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 67.0,
+              "max": 116.0
+            }
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "speed-course-completed",
+          "steps": 5401,
+          "impactSpeedMs": null,
+          "rfValidSteps": 5339,
+          "rfInvalidSteps": 62,
+          "rfMaxInvalidSteps": 15,
+          "contactSource": null,
+          "contactVerified": null,
+          "metrics": {
+            "sampleCount": 29,
+            "renderFps": {
+              "median": 39.03899019266491,
+              "max": 141.3427561837456
+            },
+            "framePacingMs.p95": {
+              "median": 47.8,
+              "max": 694.3
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 231.0,
+              "max": 742.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2098.0,
+              "max": 2157.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1186780.0,
+              "max": 3766468.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 19.0,
+              "max": 162.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 93284.0,
+              "max": 2156312.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 151.0,
+              "max": 162.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 76.0,
+              "max": 129.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 1437,
+          "impactSpeedMs": 2.999999241908877,
+          "rfValidSteps": 1437,
+          "rfInvalidSteps": 0,
+          "rfMaxInvalidSteps": 0,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 7,
+            "renderFps": {
+              "median": 21.225959994885528,
+              "max": 22.0823672305421
+            },
+            "framePacingMs.p95": {
+              "median": 84.2,
+              "max": 215.0
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 709.0,
+              "max": 752.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2108.0,
+              "max": 2111.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 3759628.0,
+              "max": 3907714.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 39.0,
+              "max": 77.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 292632.0,
+              "max": 565964.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 153.0,
+              "max": 156.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 40.0,
+              "max": 65.0
+            }
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "terminalReason": "unexpected-contact",
+          "steps": 3118,
+          "impactSpeedMs": 50.0010623496752,
+          "rfValidSteps": 3052,
+          "rfInvalidSteps": 66,
+          "rfMaxInvalidSteps": 48,
+          "contactSource": "native-cpu",
+          "contactVerified": false,
+          "metrics": {
+            "sampleCount": 16,
+            "renderFps": {
+              "median": 42.49269877909532,
+              "max": 67.87330316742081
+            },
+            "framePacingMs.p95": {
+              "median": 60.05,
+              "max": 72.1
+            },
+            "layerStats.buildings.selectedTiles": {
+              "median": 425.5,
+              "max": 601.0
+            },
+            "layerStats.buildings.readyTiles": {
+              "median": 2130.0,
+              "max": 2130.0
+            },
+            "layerStats.buildings.selectedTriangles": {
+              "median": 1848359.0,
+              "max": 2447608.0
+            },
+            "layerStats.buildings.cacheBytes": {
+              "median": 603979776.0,
+              "max": 603979776.0
+            },
+            "layerStats.structures.selectedTiles": {
+              "median": 55.5,
+              "max": 139.0
+            },
+            "layerStats.structures.selectedTriangles": {
+              "median": 650334.0,
+              "max": 2033252.0
+            },
+            "layerStats.structures.cacheBytes": {
+              "median": 100663296.0,
+              "max": 100663296.0
+            },
+            "layerStats.buildings.nativeCpu.resident": {
+              "median": 204.0,
+              "max": 221.0
+            },
+            "layerStats.structures.nativeCpu.resident": {
+              "median": 37.5,
+              "max": 60.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

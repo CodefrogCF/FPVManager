@@ -18,7 +18,18 @@
         // are additional slices of the SAME observation, not new measurements.
         const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
         let continuation=null,currentPose=null;
-        let sceneryEvaluations=0,sceneryIncompleteEvaluations=0,nativeRfEvidence=null,nativeRfEvaluations=0,nativeRfCrossings=0;
+        let sceneryEvaluations=0,sceneryIncompleteEvaluations=0,nativeRfEvidence=null,nativeRfEvaluations=0,nativeRfCrossings=0,nativeRfPending=null,nativeRfSkipped=0;
+        function cancelNativeRf(){if(nativeRfPending){timers.clearTimeout(nativeRfPending.timer);nativeRfPending=null;nativeRfSkipped++;}}
+        function scheduleNativeRf(c){
+            cancelNativeRf();nativeRfEvidence=null;
+            if(!nativeRfShadow||c.state==='unknown'||!c.pilot||!c.rays?.[0]||![c.pilot.height,c.rays[0].height].every(Number.isFinite))return;
+            const pending={revision:c.revision,flightId:c.flightId,expiresAtMs:c.expiresAtMs,from:{...c.pilot},to:{...c.rays[0]},epoch,geometry:sceneryRevision()};nativeRfPending=pending;
+            pending.timer=timers.setTimeout(()=>{
+                if(nativeRfPending!==pending)return;nativeRfPending=null;
+                if(disposed||quiescent||!enabled||!active||paused||revision!==pending.revision||flightId!==pending.flightId||epoch!==pending.epoch||sceneryRevision()!==pending.geometry||wallClock()>=pending.expiresAtMs){nativeRfSkipped++;return;}
+                try{const report=nativeRfShadow(pending.from,pending.to);if(report){nativeRfEvidence=report;nativeRfEvaluations++;if(report.crossing)nativeRfCrossings++;}}catch(_){nativeRfEvidence={complete:false,state:'error',crossing:false};}
+            },0);
+        }
         const continuationStats={started:0,slices:0,completed:0,cancelled:0,budgetExhausted:0,driftRejected:0};
         function cancelContinuation(){if(!continuation)return;timers.clearTimeout(continuation.timer);continuation=null;continuationStats.cancelled++;}
         function poseMatches(ray){
@@ -74,7 +85,7 @@
             void Promise.resolve().then(()=>terrain.sample(p=>tileCache.prefetch(p,points,ctrl.signal,()=>!busy&&!quiescent&&active&&!paused&&canPrefetch()),ctrl.signal))
                 .catch(()=>{}).finally(()=>{if(prefetchController===ctrl)prefetchController=null;});
         }
-        function setQuiescent(value){quiescent=value;if(value){resetPrediction();++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
+        function setQuiescent(value){quiescent=value;if(value){cancelNativeRf();resetPrediction();++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
         function drawStation(position){
             const key=position?`${position.latitude},${position.longitude}`:'';
             if(key===stationKey)return;
@@ -107,7 +118,7 @@
             details.textContent=translate(detailMessage);
         }
         const removeLanguage=language?.onChange(updateLabels);
-        function unknown(quality='unknown',errorCategory=null,reset=false){cancelContinuation();clearTimeout(expiry);expiry=null;resultAt=-Infinity;
+        function unknown(quality='unknown',errorCategory=null,reset=false){cancelNativeRf();cancelContinuation();clearTimeout(expiry);expiry=null;resultAt=-Infinity;
             nativeRfEvidence=null;observationQuality=quality;observationError=errorCategory;observationReason=null;if(reset){lastValidAt=-Infinity;observationId=null;}currentAssessment=unknownAssessment;layer.clear();badge.dataset.state='unknown';detailMessage='Unknown / awaiting a terrain profile';updateLabels();onAssessmentChange();}
         function monitor(c){
             if(disposed)throw Error('Live radio disposed');
@@ -141,7 +152,8 @@
             if(continuation&&!poseMatches(continuation.command.rays[0])){continuationStats.driftRejected++;cancelContinuation();}
             const age=clock()-last;
             const drift=pose&&latestPose?Math.hypot((pose.latitude-latestPose.latitude)*111195,((pose.longitude-latestPose.longitude+540)%360-180)*111195*Math.cos(pose.latitude*Math.PI/180),pose.height-latestPose.height):0;
-            const moved=age>=motionInterval&&Number.isFinite(drift)&&(drift>=6||Math.abs((pose?.height??0)-(latestPose?.height??0))>=3);
+            const verticalDrift=Math.abs((pose?.height??0)-(latestPose?.height??0));
+            const moved=Number.isFinite(drift)&&((age>=motionInterval&&(drift>=6||verticalDrift>=3))||(age>=120&&(drift>=9||verticalDrift>=6)));
             const ordinaryInterval=Math.max(interval,Math.min(350,motionFloor));
             if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;return;}
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
@@ -173,7 +185,7 @@
                 quiescent,trainingOverride:trainingRc!==null,
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
-                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfEvidence,telemetrySent,telemetryCoalesced,telemetryLatencyEstimateMs:lastSampleLatency,
+                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,telemetryLatencyEstimateMs:lastSampleLatency,
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};
         }
@@ -205,7 +217,7 @@
                 key.length<=80&&(v===null||typeof v==='boolean'||typeof v==='string'&&v.length<=200||typeof v==='number'&&Number.isFinite(v))));
         }
         function resetSampling(){
-            resetPrediction();++epoch;const previous=busy;busy=null;
+            cancelNativeRf();resetPrediction();++epoch;const previous=busy;busy=null;
             previous?.controller.abort(error('SUPERSEDED','Live terrain changed'));
             cache.clear();tileCache.reset();sampledProvider=null;lastSampleLatency=100;
         }
@@ -374,14 +386,9 @@
                     visibility:displayState==='noSampledObstruction'?'clear':displayState});
                 if((!scenery.control.complete||!scenery.video.complete)&&currentAssessment.controlLink==='unknown'&&currentAssessment.videoLink==='unknown')quality='unknown';
             }
-            // Separate native-geometry shadow observation; never modify link
-            // quality, display visibility or failsafe inputs with partial coverage.
-            if(!job){
-                nativeRfEvidence=null;
-                if(nativeRfShadow&&c.state!=='unknown'&&c.pilot&&c.rays?.[0]&&Number.isFinite(c.pilot.height)&&Number.isFinite(c.rays[0].height)){
-                    try{const report=nativeRfShadow(c.pilot,c.rays[0]);if(report){nativeRfEvidence=report;nativeRfEvaluations++;if(report.crossing)nativeRfCrossings++;}}catch(_){nativeRfEvidence={complete:false,state:'error',crossing:false};}
-                }
-            }
+            // Shadow-only geometry never delays publication of the authoritative
+            // terrain observation. One latest pending job; invalidation cancels it.
+            if(!job){cancelNativeRf();nativeRfEvidence=null;}
             observationQuality=quality;observationError=c.observation?.errorCategory??c.errorCategory??null;
             observationReason=typeof c.observation?.reason==='string'?c.observation.reason.slice(0,160):null;
             if(quality!=='valid'&&!observationReason){
@@ -438,7 +445,7 @@
                 const parts=[brief('Video',currentAssessment.videoLink),brief('RC',currentAssessment.controlLink)].filter(Boolean);
                 if(parts.length)detailMessage+=` · SIM ${parts.join(' | ')}`;
             }
-            updateLabels();onAssessmentChange(c);if(quality==='valid'&&!job)prefetchNext();
+            updateLabels();onAssessmentChange(c);if(!job)scheduleNativeRf(c);if(quality==='valid'&&!job)prefetchNext();
             if(!job||continuation===job)continueScenery(c,scenery,inputAge,job,drawKey);return {};
         }
         function station(c){

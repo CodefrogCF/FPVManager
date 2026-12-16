@@ -6,6 +6,36 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('normalized streaming counters reject changed generations', () {
+    final start = {
+      'buildings': {
+        'residencyGeneration': 1,
+        'tileLoads': 10,
+        'tileUnloads': 3,
+        'tileFailureCount': 0,
+        'cacheGrowths': 0,
+      },
+    };
+    final end = {
+      'buildings': {
+        'residencyGeneration': 1,
+        'tileLoads': 30,
+        'tileUnloads': 5,
+        'tileFailureCount': 1,
+        'cacheGrowths': 2,
+      },
+    };
+    final stats = benchmarkStreamingDelta(start, end, 10)['buildings'] as Map;
+    expect(stats['verified'], isTrue);
+    expect(stats['tileLoadsPerSimSecond'], 2);
+    expect(stats['tileUnloads'], 2);
+    (end['buildings']!)['residencyGeneration'] = 2;
+    expect(
+      (benchmarkStreamingDelta(start, end, 10)['buildings'] as Map)['verified'],
+      isFalse,
+    );
+  });
+
   test(
     'individual Acro case selection and sanitized benchmark failure categories',
     () {

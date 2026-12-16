@@ -371,3 +371,23 @@ test('protected corridor admission grows within cap and resists unprotected evic
         assert.ok(r.status().accountedBytes<=160);assert.ok(r.status().deferredBytes<=32);
     }finally{r.dispose();}
 });
+
+test('resident spatial grid includes overlapping boundaries, large and unknown spheres and removes stale members',()=>{
+    const grid=Registry.createSpatialIndex();
+    const near={boundingSphere:{center:{x:127,y:0,z:0},radius:8}},far={boundingSphere:{center:{x:1000,y:0,z:0},radius:3}},large={boundingSphere:{center:{x:500,y:0,z:0},radius:600}},unknown={};
+    for(const t of [near,far,large,unknown])grid.add(t);
+    const found=grid.near({x:130,y:0,z:0},5);
+    assert.ok(found.includes(near));assert.ok(found.includes(large));assert.ok(found.includes(unknown));assert.ok(!found.includes(far));
+    grid.remove(near);assert.ok(!grid.near({x:130,y:0,z:0},5).includes(near));assert.equal(grid.status().spatialIndexed,3);
+});
+
+test('exact reload reuse requires identical bytes, source and fresh commit/load; changed bytes rebuild',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,prioritized:true,building:true,budgetBytes:10000,deferredBudgetBytes:10000,protectedTile:()=>true});const a=tile();
+    try{
+        r.commit(r.stage(a,'https://test/a',result()));r.residency(a,true);w.workers[0].finish();assert.ok(r.get(a));
+        r.residency(a,false);assert.equal(r.get(a),null);assert.equal(r.status().exactReloadRetained,1);
+        const same=r.stage(a,'https://test/a',result());assert.ok(same);assert.equal(r.status().exactReloadReuses,1);assert.equal(r.get(a),null);
+        r.residency(a,true);assert.equal(r.get(a),null);r.commit(same);assert.ok(r.get(a));assert.equal(r.status().built,1);
+        r.residency(a,false);const changed=result();new Uint8Array(changed.buffer)[0]=1;r.commit(r.stage(a,'https://test/a',changed));r.residency(a,true);assert.equal(r.get(a),null);assert.equal(r.status().exactReloadRejected,1);w.workers.at(-1).finish();assert.ok(r.get(a));assert.equal(r.status().built,2);
+    }finally{r.dispose();}
+});

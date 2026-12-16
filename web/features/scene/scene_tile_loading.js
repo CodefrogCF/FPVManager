@@ -354,6 +354,10 @@
                 const owner=tileset&&registry.owners.get(tileset);
                 return !disposed&&tileset?.show===true?owner?.cpuPilot?.residentTiles?.()??[]:[];
             },
+            nativeCpuNearTiles(tileset,point,radius){
+                const owner=tileset&&registry.owners.get(tileset);
+                return !disposed&&tileset?.show===true?owner?.cpuPilot?.nearResidentTiles?.(point,radius)??[]:[];
+            },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
                 return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;

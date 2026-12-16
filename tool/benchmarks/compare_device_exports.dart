@@ -7,7 +7,7 @@ Future<void> main(List<String> args) async {
   try {
     if (args.length < 2 || args.length > 4) {
       throw const FormatException(
-        'Use 2–4 local JSON files; first is baseline',
+        'Use 2–4 local JSON or JSON.GZ files; first is baseline',
       );
     }
     final reports = <Map<String, dynamic>>[];
@@ -16,7 +16,7 @@ Future<void> main(List<String> args) async {
       if (await file.length() > benchmarkComparisonMaxBytes) {
         throw const FormatException('Benchmark too large');
       }
-      reports.add(parseBenchmarkForComparison(await file.readAsString()));
+      reports.add(parseBenchmarkBytesForComparison(await file.readAsBytes()));
     }
     stdout.writeln(
       const JsonEncoder.withIndent('  ')

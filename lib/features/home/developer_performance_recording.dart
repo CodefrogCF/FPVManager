@@ -4,6 +4,13 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'benchmark_checkpoint_stub.dart'
+    if (dart.library.io) 'benchmark_checkpoint_io.dart'
+    as checkpoints;
+import 'benchmark_export_stub.dart'
+    if (dart.library.io) 'benchmark_export_io.dart'
+    as storage;
+
 /// Explicit, local-only recording of bounded profiler snapshots. No positions,
 /// source URLs, raw provider errors or credentials are retained.
 class DeveloperPerformanceRecording {
@@ -191,13 +198,61 @@ class DeveloperPerformanceRecording {
     return bytes;
   }
 
-  Future<bool> save({required bool csv}) async {
-    final bytes = encodeForExport(csv: csv);
-    final name =
-        'fpv-performance-${_started!.millisecondsSinceEpoch}.${csv ? 'csv' : 'json'}';
-    final mime = csv ? 'text/csv' : 'application/json';
-    return _saveBytes(bytes, name, mime);
+  static bool get checkpointSupported => storage.supported;
+
+  // Keep the legacy raw encoder bounded. The file export can automatically
+  // choose GZIP without dropping any samples or changing schemaVersion.
+  Future<({Uint8List bytes, String name, String mime})> prepareExport({
+    required bool csv,
+    bool compressed = false,
+  }) async {
+    var bytes = encode(csv: csv);
+    final useGzip =
+        !csv &&
+        storage.supported &&
+        (compressed || bytes.length > maxExportBytes);
+    if (useGzip) bytes = await compute(storage.compress, bytes);
+    if (bytes.length > maxExportBytes) {
+      throw StateError('Diagnostic export exceeds 32 MiB');
+    }
+    final extension = csv
+        ? 'csv'
+        : useGzip
+        ? 'json.gz'
+        : 'json';
+    return (
+      bytes: bytes,
+      name: 'fpv-performance-${_started!.millisecondsSinceEpoch}.$extension',
+      mime: csv
+          ? 'text/csv'
+          : useGzip
+          ? 'application/gzip'
+          : 'application/json',
+    );
   }
+
+  Future<bool> save({required bool csv, bool compressed = false}) async {
+    final file = await prepareExport(csv: csv, compressed: compressed);
+    return _saveBytes(file.bytes, file.name, file.mime);
+  }
+
+  Future<void> saveCheckpoint() async {
+    if (!storage.supported || _started == null) return;
+    final file = await prepareExport(csv: false, compressed: true);
+    await checkpoints.checkpoint(file.bytes);
+  }
+
+  static Future<bool> exportCheckpoint() async {
+    final bytes = await checkpoints.recover();
+    if (bytes == null) return false;
+    return _saveBytes(
+      bytes,
+      'fpv-performance-recovered-${DateTime.now().millisecondsSinceEpoch}.json.gz',
+      'application/gzip',
+    );
+  }
+
+  static Future<void> clearCheckpoint() => checkpoints.clearCheckpoint();
 
   static Future<bool> saveRfPackage(String raw) {
     final bytes = Uint8List.fromList(utf8.encode(raw));

@@ -1,10 +1,18 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'benchmark_export_stub.dart'
+    if (dart.library.io) 'benchmark_export_io.dart'
+    as storage;
 
 /// Local, bounded comparison of exported FPVManager diagnostic files. The
 /// parser discards the raw samples after collecting renderer/canvas identity.
 /// Functional equivalence and timing comparability are intentionally separate.
-const benchmarkComparisonMaxBytes = 32 * 1024 * 1024;
+const benchmarkComparisonMaxBytes = storage.maxDecodedBytes;
+
+Map<String, dynamic> parseBenchmarkBytesForComparison(Uint8List bytes) =>
+    parseBenchmarkForComparison(storage.decode(bytes));
 
 Map<String, dynamic> _map(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};

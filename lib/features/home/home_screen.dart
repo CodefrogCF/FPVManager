@@ -960,19 +960,33 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                       '${_benchmark.status} · ${_benchmark.recording.count} ${german ? 'Messungen' : 'samples'}',
                     ),
                     if (_benchmark.error != null) Text(_benchmark.error!),
+                    if (_benchmark.checkpointFailures > 0)
+                      Text(
+                        german
+                            ? 'Zwischensicherungsfehler: ${_benchmark.checkpointFailures}'
+                            : 'Checkpoint failures: ${_benchmark.checkpointFailures}',
+                      ),
                     for (final run in _benchmark.runs)
                       Text(
                         '${run['case']} #${run['repetition']}: ${run['status']} (${run['sampleCount'] ?? 0}) · ${(run['medianFps'] as num?)?.toStringAsFixed(1) ?? '—'} FPS',
                       ),
                     Wrap(
                       children: [
-                        for (final csv in [false, true])
+                        for (final format in [
+                          'JSON',
+                          if (DeveloperPerformanceRecording.checkpointSupported)
+                            'JSON.GZ',
+                          'CSV',
+                        ])
                           TextButton(
                             onPressed: _benchmark.recording.count == 0
                                 ? null
                                 : () async {
                                     try {
-                                      await _benchmark.recording.save(csv: csv);
+                                      await _benchmark.recording.save(
+                                        csv: format == 'CSV',
+                                        compressed: format == 'JSON.GZ',
+                                      );
                                     } catch (_) {
                                       if (context.mounted) {
                                         ScaffoldMessenger.of(context)
@@ -988,7 +1002,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                                       }
                                     }
                                   },
-                            child: Text(csv ? 'CSV' : 'JSON'),
+                            child: Text(format),
                           ),
                       ],
                     ),
@@ -1038,8 +1052,68 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                 Navigator.pop(dialogContext);
                 unawaited(_compareBenchmarkExports());
               },
-              child: Text(german ? 'JSON vergleichen' : 'Compare JSON'),
+              child: Text(
+                german ? 'JSON / GZIP vergleichen' : 'Compare JSON / GZIP',
+              ),
             ),
+            if (DeveloperPerformanceRecording.checkpointSupported)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    final saved =
+                        await DeveloperPerformanceRecording.exportCheckpoint();
+                    if (!saved && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            german
+                                ? 'Keine Sicherung exportiert'
+                                : 'No checkpoint exported',
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            german
+                                ? 'Sicherungsexport fehlgeschlagen'
+                                : 'Checkpoint export failed',
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(
+                  german
+                      ? 'Letzte Sicherung exportieren'
+                      : 'Export last checkpoint',
+                ),
+              ),
+            if (DeveloperPerformanceRecording.checkpointSupported)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await DeveloperPerformanceRecording.clearCheckpoint();
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            german
+                                ? 'Sicherung konnte nicht gelöscht werden'
+                                : 'Checkpoint deletion failed',
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(german ? 'Sicherung löschen' : 'Delete checkpoint'),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(german ? 'Schließen' : 'Close'),
@@ -1255,10 +1329,14 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
       // Select the baseline separately: multi-select order is platform-dependent.
       const groups = [
         XTypeGroup(
-          label: 'FPVManager JSON',
-          extensions: ['json'],
-          mimeTypes: ['application/json', 'application/octet-stream'],
-          uniformTypeIdentifiers: ['public.json'],
+          label: 'FPVManager JSON / GZIP',
+          extensions: ['json', 'gz'],
+          mimeTypes: [
+            'application/json',
+            'application/gzip',
+            'application/octet-stream',
+          ],
+          uniformTypeIdentifiers: ['public.json', 'org.gnu.gnu-zip-archive'],
         ),
       ];
       final baseline = await openFile(
@@ -1280,7 +1358,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
           throw const FormatException('Benchmark too large');
         }
         reports.add(
-          await compute(parseBenchmarkForComparison, await file.readAsString()),
+          await compute(
+            parseBenchmarkBytesForComparison,
+            await file.readAsBytes(),
+          ),
         );
       }
       final report = await compute(compareBenchmarkReports, reports);
