@@ -1,0 +1,5333 @@
+{
+  "applicationVersion": "0.21.27",
+  "applicationBuildNumber": 163,
+  "referenceSites": {
+    "Wassen": "Automated alpine matrix",
+    "Göschenen": "Manual contact and passage flights",
+    "Bern Altstadt": "Automated urban matrix"
+  },
+  "recordings": [
+    {
+      "source": "fpv-performance-1797431393941.json",
+      "sha256": "d43b87b52a3bae3ae3632828728f3e4687451978e071bcfe2e39e05c418381e7",
+      "referenceOrigin": {
+        "latitude": 46.70620996,
+        "longitude": 8.5992555,
+        "site": "Wassen"
+      },
+      "routeSha256": "014ae2f393154c04e8288c6a9a4267cced63b5342753ac3c68ce8fd2da526bf1",
+      "matrix": "acro-speed-native-v3",
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "status": "completed",
+      "sampleCount": 431,
+      "cleanupErrors": [],
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 61,
+          "medianFps": 52.285303474788165,
+          "medianFrameP95Ms": 39.1,
+          "rfValidSnapshots": 56,
+          "steps": 11280,
+          "terminalStep": 11280,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159252158,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 10361,
+            "rfInvalidSteps": 919,
+            "rfMaxInvalidSteps": 312,
+            "rfInvalidStreak": 0,
+            "rfPublications": 277,
+            "rfLastId": 559,
+            "rfMaxAgeMs": 1542.8000001907349,
+            "rfMaxRangeMeters": 1154.5131621883831,
+            "rfVisibility": {
+              "clear": 277
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 5880,
+                "invalidSteps": 0,
+                "publications": 119,
+                "endpointOnlyPublications": 119
+              },
+              "speed-straight": {
+                "validSteps": 1164,
+                "invalidSteps": 36,
+                "publications": 42,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 623,
+                "invalidSteps": 97,
+                "publications": 30
+              },
+              "speed-east": {
+                "validSteps": 661,
+                "invalidSteps": 59,
+                "publications": 31
+              },
+              "speed-reverse": {
+                "validSteps": 1015,
+                "invalidSteps": 185,
+                "publications": 31
+              },
+              "speed-west": {
+                "validSteps": 142,
+                "invalidSteps": 458,
+                "publications": 5
+              },
+              "speed-brake": {
+                "validSteps": 876,
+                "invalidSteps": 84,
+                "publications": 19
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.4288994026972202,
+                "maxChangeRadians": 7.771561172376096e-15,
+                "peakSpeedMs": 50.00006525355303
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.4288994026972253,
+                "maxChangeRadians": 1.1382744859776417,
+                "peakSpeedMs": 50.03743089264454
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.570601990193465,
+                "maxChangeRadians": 0.42910082450386483,
+                "peakSpeedMs": 50.000072648480476
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.9996957294921294,
+                "maxChangeRadians": 3.140278391698012,
+                "peakSpeedMs": 50.05564159252158
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.14314760086738085,
+                "maxChangeRadians": 0.0012538289653860613,
+                "peakSpeedMs": 50.0000902233859
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.1418969240976703,
+                "maxChangeRadians": 8.049116928532385e-16,
+                "peakSpeedMs": 50.010112102023854
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.7088696679677,
+            "rfMaxHeightDeltaMeters": 816.2413288256296,
+            "rfEndpointOnlyPublications": 121
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 29,
+          "medianFps": 41.75002174480299,
+          "medianFrameP95Ms": 54.7,
+          "rfValidSnapshots": 25,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.13343521257829,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 4698,
+            "rfInvalidSteps": 703,
+            "rfMaxInvalidSteps": 136,
+            "rfInvalidStreak": 0,
+            "rfPublications": 166,
+            "rfLastId": 954,
+            "rfMaxAgeMs": 1063.9000005722046,
+            "rfMaxRangeMeters": 861.2168686734606,
+            "rfVisibility": {
+              "clear": 114,
+              "other": 7,
+              "obstructed": 45
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "speed-straight": {
+                "validSteps": 933,
+                "invalidSteps": 267,
+                "publications": 30,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 643,
+                "invalidSteps": 77,
+                "publications": 32
+              },
+              "speed-east": {
+                "validSteps": 489,
+                "invalidSteps": 231,
+                "publications": 23
+              },
+              "speed-reverse": {
+                "validSteps": 1072,
+                "invalidSteps": 128,
+                "publications": 33
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 25
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 22
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 0.646700742863626,
+                "maxChangeRadians": 0.0031997475585159303,
+                "peakSpeedMs": 50.000059719681914
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 0.6435012392997769,
+                "maxChangeRadians": 0.8140985272274376,
+                "peakSpeedMs": 50.00593545735822
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 1.4623581519408058,
+                "maxChangeRadians": 0.7519753227840598,
+                "peakSpeedMs": 50.07905769161204
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.214297570157484,
+                "maxChangeRadians": 3.128195509623449,
+                "peakSpeedMs": 50.07988942273342
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.9141643694693056,
+                "maxChangeRadians": 0.013131125094079323,
+                "peakSpeedMs": 50.13343521257829
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.9272951784531686,
+                "maxChangeRadians": 4.652409546501701e-08,
+                "peakSpeedMs": 50.094055271697385
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 4,
+            "rfMaxHorizontalRangeMeters": 857.771929241151,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 3,
+            "minimumCourseAglM": 58.59523657316345,
+            "maximumCourseAglM": 143.4024074594363
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 8,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 8,
+          "steps": 1495,
+          "terminalStep": 1495,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1367/917.b3dm",
+              "triangle": 700,
+              "signature": "[[-39477,-42766,53564],[-49119,-38839,53622],[-44607,-40676,59306]]",
+              "world": {
+                "x": 4332924.997573915,
+                "y": 655257.1247095958,
+                "z": 4620131.147477617
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 12.134752230996153,
+            "peakApproachMs": 4.0886414141809535,
+            "impactSpeedMs": 2.9998950643661786,
+            "impactHorizontalMs": 2.999890158331465,
+            "rfValidSteps": 1495,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 19,
+            "rfLastId": 1001,
+            "rfMaxAgeMs": 862.5,
+            "rfMaxRangeMeters": 40.34809872888261,
+            "rfVisibility": {
+              "clear": 19
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 488,
+                "invalidSteps": 0,
+                "publications": 5,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 505,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 501,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 27.364436947178273,
+            "rfMaxHeightDeltaMeters": 33.13063741829569,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2895,
+          "terminalStep": 2895,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1365/917.b3dm",
+              "triangle": 442,
+              "signature": "[[33311,-36236,49939],[36775,-28263,47072],[34967,-32425,52529]]",
+              "world": {
+                "x": 4332948.875947039,
+                "y": 655128.3180731325,
+                "z": 4620147.301603537
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.00107248661704,
+            "peakApproachMs": 50.00107248661704,
+            "impactSpeedMs": 50.00154738220455,
+            "impactHorizontalMs": 50.001545610164854,
+            "rfValidSteps": 2837,
+            "rfInvalidSteps": 58,
+            "rfMaxInvalidSteps": 29,
+            "rfInvalidStreak": 29,
+            "rfPublications": 59,
+            "rfLastId": 1135,
+            "rfMaxAgeMs": 703.8000001907349,
+            "rfMaxRangeMeters": 151.31532654539052,
+            "rfVisibility": {
+              "clear": 59
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 260,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1227,
+                "invalidSteps": 0,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 483,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 867,
+                "invalidSteps": 58,
+                "publications": 27
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 148.10553777289022,
+            "rfMaxHeightDeltaMeters": 43.77964384328584,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-safe-approach",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 1149,
+            "rfMaxAgeMs": 37.39999961853027,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-safe-approach": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 80,
+            "rejectionReasons": {
+              "terrain-clearance": 80
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 80,
+            "attempted": 80,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-search-budget",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 1160,
+            "rfMaxAgeMs": 113.5,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-search-budget": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 96,
+            "rejectionReasons": {
+              "terrain-clearance": 96
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 120,
+            "attempted": 96,
+            "searchLimited": true,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 7,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 7,
+          "steps": 1315,
+          "terminalStep": 1315,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1366/917.b3dm",
+              "triangle": 5400,
+              "signature": "[[42054,-9515,54304],[45541,-12073,53149],[47321,-10180,54304]]",
+              "world": {
+                "x": 4332911.989231365,
+                "y": 655236.7625025541,
+                "z": 4620151.910586612
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 8.270687474899056,
+            "peakApproachMs": 3.0000453840742365,
+            "impactSpeedMs": 3.0001400761838313,
+            "impactHorizontalMs": 0.02366363411500388,
+            "rfValidSteps": 1315,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 14,
+            "rfLastId": 1198,
+            "rfMaxAgeMs": 1404.9000005722046,
+            "rfMaxRangeMeters": 36.05442086611714,
+            "rfVisibility": {
+              "clear": 14
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 384,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 16.39533400339271,
+            "rfMaxHeightDeltaMeters": 33.12458465511486,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2791,
+          "terminalStep": 2791,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4333002.914530664,
+                655348.7734875492,
+                4619991.894967154
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014005031172,
+            "peakApproachMs": 3.0000443825529426,
+            "impactSpeedMs": 2.999937151606109,
+            "impactHorizontalMs": 0.01993240064356198,
+            "rfValidSteps": 2708,
+            "rfInvalidSteps": 83,
+            "rfMaxInvalidSteps": 71,
+            "rfInvalidStreak": 0,
+            "rfPublications": 48,
+            "rfLastId": 1308,
+            "rfMaxAgeMs": 1372.2000007629395,
+            "rfMaxRangeMeters": 201.34821053002284,
+            "rfVisibility": {
+              "clear": 38,
+              "obstructed": 10
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1440,
+                "invalidSteps": 83,
+                "publications": 31,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 753,
+                "invalidSteps": 0,
+                "publications": 11
+              },
+              "native-final": {
+                "validSteps": 514,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 5,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 200.67668627432687,
+            "rfMaxHeightDeltaMeters": 33.08255720845,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 13,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 13,
+          "steps": 2594,
+          "terminalStep": 2594,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "osm-bridge:1267880140:1",
+              "signature": "[\"osm-bridge:1267880140:1\",8.600495135937795,46.704633915599835,929.024193586723,993.1372391656846,1]",
+              "sourceId": "way/1267880140"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014086034565,
+            "peakApproachMs": 3.9206047302246936,
+            "impactSpeedMs": 2.999935529483072,
+            "impactHorizontalMs": 2.9999333164278985,
+            "rfValidSteps": 2594,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 45,
+            "rfLastId": 1416,
+            "rfMaxAgeMs": 1526.0999994277954,
+            "rfMaxRangeMeters": 196.6510699687143,
+            "rfVisibility": {
+              "clear": 37,
+              "obstructed": 8
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1450,
+                "invalidSteps": 0,
+                "publications": 29,
+                "endpointOnlyPublications": 1
+              },
+              "native-descend": {
+                "validSteps": 630,
+                "invalidSteps": 0,
+                "publications": 9
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 960,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 196.47373317231393,
+            "rfMaxHeightDeltaMeters": 33.083284413134265,
+            "rfEndpointOnlyPublications": 2
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2877,
+          "terminalStep": 2877,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "[\"native-axis-pier\",\"swisstopo-native:osm-way/33521941:2a4a2f18-1b5c932a\",\"{58F911E2-0B7C-4A88-AE5A-D1B7FB0A60DC}\",0,\"8.6005101\",\"46.7045667\"]",
+              "signature": "[\"[\\\"native-axis-pier\\\",\\\"swisstopo-native:osm-way/33521941:2a4a2f18-1b5c932a\\\",\\\"{58F911E2-0B7C-4A88-AE5A-D1B7FB0A60DC}\\\",0,\\\"8.6005101\\\",\\\"46.7045667\\\"]\",8.600510068383185,46.7045666745826,929.2563078613836,934.5317180566627,0.7]",
+              "sourceId": "{58F911E2-0B7C-4A88-AE5A-D1B7FB0A60DC}"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.00001415752078,
+            "peakApproachMs": 3.7456527047604737,
+            "impactSpeedMs": 2.9999334554089248,
+            "impactHorizontalMs": 2.999931635613055,
+            "rfValidSteps": 2877,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 50,
+            "rfLastId": 1531,
+            "rfMaxAgeMs": 1478.8000001907349,
+            "rfMaxRangeMeters": 207.41228648592624,
+            "rfVisibility": {
+              "clear": 38,
+              "obstructed": 12
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1495,
+                "invalidSteps": 0,
+                "publications": 30,
+                "endpointOnlyPublications": 1
+              },
+              "native-descend": {
+                "validSteps": 869,
+                "invalidSteps": 0,
+                "publications": 13
+              },
+              "native-final": {
+                "validSteps": 512,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 10,
+            "rejectionReasons": {
+              "target-not-resident": 10
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 960,
+            "attempted": 11,
+            "rfMaxHorizontalRangeMeters": 203.98735238514593,
+            "rfMaxHeightDeltaMeters": 37.644583604825016,
+            "rfEndpointOnlyPublications": 2
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2791,
+          "terminalStep": 2791,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4333002.916952054,
+                655348.7722002327,
+                4619991.892954085
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014005031172,
+            "peakApproachMs": 3.0000443825529426,
+            "impactSpeedMs": 2.999937151606109,
+            "impactHorizontalMs": 0.01993240064356198,
+            "rfValidSteps": 2763,
+            "rfInvalidSteps": 28,
+            "rfMaxInvalidSteps": 28,
+            "rfInvalidStreak": 0,
+            "rfPublications": 48,
+            "rfLastId": 1643,
+            "rfMaxAgeMs": 806,
+            "rfMaxRangeMeters": 201.2447617849617,
+            "rfVisibility": {
+              "clear": 38,
+              "other": 1,
+              "obstructed": 9
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1495,
+                "invalidSteps": 28,
+                "publications": 31,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 753,
+                "invalidSteps": 0,
+                "publications": 11
+              },
+              "native-final": {
+                "validSteps": 514,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 5,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 200.7841110409406,
+            "rfMaxHeightDeltaMeters": 33.08081766204384,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 7,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 7,
+          "steps": 1315,
+          "terminalStep": 1315,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1366/917.b3dm",
+              "triangle": 5400,
+              "signature": "[[42054,-9515,54304],[45541,-12073,53149],[47321,-10180,54304]]",
+              "world": {
+                "x": 4332911.989231365,
+                "y": 655236.7625025541,
+                "z": 4620151.910586612
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 8.270687474899056,
+            "peakApproachMs": 3.0000453840742365,
+            "impactSpeedMs": 3.0001400761838313,
+            "impactHorizontalMs": 0.02366363411500388,
+            "rfValidSteps": 1315,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 15,
+            "rfLastId": 1682,
+            "rfMaxAgeMs": 1412.9000005722046,
+            "rfMaxRangeMeters": 35.97270069718429,
+            "rfVisibility": {
+              "clear": 15
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 384,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 16.411360273067814,
+            "rfMaxHeightDeltaMeters": 33.134556744083966,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-search-budget",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 0,
+            "rfInvalidSteps": 1,
+            "rfMaxInvalidSteps": 1,
+            "rfInvalidStreak": 1,
+            "rfPublications": 1,
+            "rfLastId": 1693,
+            "rfMaxAgeMs": 142.5,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-search-budget": {
+                "validSteps": 0,
+                "invalidSteps": 1,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 96,
+            "rejectionReasons": {
+              "terrain-clearance": 96
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 120,
+            "attempted": 96,
+            "searchLimited": true,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-safe-approach",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 0,
+            "rfInvalidSteps": 1,
+            "rfMaxInvalidSteps": 1,
+            "rfInvalidStreak": 1,
+            "rfPublications": 1,
+            "rfLastId": 1704,
+            "rfMaxAgeMs": 165.69999980926514,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-safe-approach": {
+                "validSteps": 0,
+                "invalidSteps": 1,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 80,
+            "rejectionReasons": {
+              "terrain-clearance": 80
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 80,
+            "attempted": 80,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2895,
+          "terminalStep": 2895,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1365/917.b3dm",
+              "triangle": 442,
+              "signature": "[[33311,-36236,49939],[36775,-28263,47072],[34967,-32425,52529]]",
+              "world": {
+                "x": 4332948.875947039,
+                "y": 655128.3180731325,
+                "z": 4620147.301603537
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.00107248661704,
+            "peakApproachMs": 50.00107248661704,
+            "impactSpeedMs": 50.00154738220455,
+            "impactHorizontalMs": 50.001545610164854,
+            "rfValidSteps": 2793,
+            "rfInvalidSteps": 102,
+            "rfMaxInvalidSteps": 46,
+            "rfInvalidStreak": 30,
+            "rfPublications": 61,
+            "rfLastId": 1846,
+            "rfMaxAgeMs": 637.8000001907349,
+            "rfMaxRangeMeters": 151.35338715094264,
+            "rfVisibility": {
+              "clear": 61
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 246,
+                "invalidSteps": 14,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1215,
+                "invalidSteps": 12,
+                "publications": 26,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 483,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 849,
+                "invalidSteps": 76,
+                "publications": 27
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 147.57599732868255,
+            "rfMaxHeightDeltaMeters": 43.77979135008957,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 8,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 8,
+          "steps": 1495,
+          "terminalStep": 1495,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1367/917.b3dm",
+              "triangle": 700,
+              "signature": "[[-39477,-42766,53564],[-49119,-38839,53622],[-44607,-40676,59306]]",
+              "world": {
+                "x": 4332924.997573915,
+                "y": 655257.1247095958,
+                "z": 4620131.147477617
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 12.134752230996153,
+            "peakApproachMs": 4.0886414141809535,
+            "impactSpeedMs": 2.9998950643661786,
+            "impactHorizontalMs": 2.999890158331465,
+            "rfValidSteps": 1495,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 19,
+            "rfLastId": 1892,
+            "rfMaxAgeMs": 766.8999996185303,
+            "rfMaxRangeMeters": 40.39156538845706,
+            "rfVisibility": {
+              "clear": 19
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 488,
+                "invalidSteps": 0,
+                "publications": 5,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 505,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 501,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 27.59697617481009,
+            "rfMaxHeightDeltaMeters": 33.13310160512208,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 29,
+          "medianFps": 44.04316230059469,
+          "medianFrameP95Ms": 52.5,
+          "rfValidSnapshots": 24,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.13343521257829,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 4686,
+            "rfInvalidSteps": 715,
+            "rfMaxInvalidSteps": 120,
+            "rfInvalidStreak": 0,
+            "rfPublications": 163,
+            "rfLastId": 2287,
+            "rfMaxAgeMs": 1145,
+            "rfMaxRangeMeters": 861.238843636216,
+            "rfVisibility": {
+              "clear": 112,
+              "other": 7,
+              "obstructed": 44
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "speed-straight": {
+                "validSteps": 992,
+                "invalidSteps": 208,
+                "publications": 35,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 555,
+                "invalidSteps": 165,
+                "publications": 26
+              },
+              "speed-east": {
+                "validSteps": 503,
+                "invalidSteps": 217,
+                "publications": 24
+              },
+              "speed-reverse": {
+                "validSteps": 1075,
+                "invalidSteps": 125,
+                "publications": 31
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 24
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 22
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 0.646700742863626,
+                "maxChangeRadians": 0.0031997475585159303,
+                "peakSpeedMs": 50.000059719681914
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 0.6435012392997769,
+                "maxChangeRadians": 0.8140985272274376,
+                "peakSpeedMs": 50.00593545735822
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 1.4623581519408058,
+                "maxChangeRadians": 0.7519753227840598,
+                "peakSpeedMs": 50.07905769161204
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.214297570157484,
+                "maxChangeRadians": 3.128195509623449,
+                "peakSpeedMs": 50.07988942273342
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.9141643694693056,
+                "maxChangeRadians": 0.013131125094079323,
+                "peakSpeedMs": 50.13343521257829
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.9272951784531686,
+                "maxChangeRadians": 4.652409546501701e-08,
+                "peakSpeedMs": 50.094055271697385
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 4,
+            "rfMaxHorizontalRangeMeters": 857.7939144746409,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 3,
+            "minimumCourseAglM": 58.59523657316345,
+            "maximumCourseAglM": 143.4024074594363
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 61,
+          "medianFps": 50.67781578409856,
+          "medianFrameP95Ms": 40.5,
+          "rfValidSnapshots": 59,
+          "steps": 11280,
+          "terminalStep": 11280,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159252158,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 10674,
+            "rfInvalidSteps": 606,
+            "rfMaxInvalidSteps": 149,
+            "rfInvalidStreak": 0,
+            "rfPublications": 292,
+            "rfLastId": 2949,
+            "rfMaxAgeMs": 798.7999992370605,
+            "rfMaxRangeMeters": 1154.5162750193056,
+            "rfVisibility": {
+              "clear": 292
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 5858,
+                "invalidSteps": 22,
+                "publications": 120,
+                "endpointOnlyPublications": 120
+              },
+              "speed-straight": {
+                "validSteps": 1104,
+                "invalidSteps": 96,
+                "publications": 36,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 662,
+                "invalidSteps": 58,
+                "publications": 33
+              },
+              "speed-east": {
+                "validSteps": 641,
+                "invalidSteps": 79,
+                "publications": 31
+              },
+              "speed-reverse": {
+                "validSteps": 1080,
+                "invalidSteps": 120,
+                "publications": 33
+              },
+              "speed-west": {
+                "validSteps": 443,
+                "invalidSteps": 157,
+                "publications": 19
+              },
+              "speed-brake": {
+                "validSteps": 886,
+                "invalidSteps": 74,
+                "publications": 20
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.4288994026972202,
+                "maxChangeRadians": 7.771561172376096e-15,
+                "peakSpeedMs": 50.00006525355303
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.4288994026972253,
+                "maxChangeRadians": 1.1382744859776417,
+                "peakSpeedMs": 50.03743089264454
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.570601990193465,
+                "maxChangeRadians": 0.42910082450386483,
+                "peakSpeedMs": 50.000072648480476
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.9996957294921294,
+                "maxChangeRadians": 3.140278391698012,
+                "peakSpeedMs": 50.05564159252158
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.14314760086738085,
+                "maxChangeRadians": 0.0012538289653860613,
+                "peakSpeedMs": 50.0000902233859
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.1418969240976703,
+                "maxChangeRadians": 8.049116928532385e-16,
+                "peakSpeedMs": 50.010112102023854
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.7133085551436,
+            "rfMaxHeightDeltaMeters": 816.2350649575817,
+            "rfEndpointOnlyPublications": 122
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-target",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 2960,
+            "rfMaxAgeMs": 65.69999980926514,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-target": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 0,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 0,
+            "attempted": 0,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-target",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 2971,
+            "rfMaxAgeMs": 65.39999961853027,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-target": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 0,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 0,
+            "attempted": 0,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 7,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 7,
+          "steps": 1315,
+          "terminalStep": 1315,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1366/917.b3dm",
+              "triangle": 5400,
+              "signature": "[[42054,-9515,54304],[45541,-12073,53149],[47321,-10180,54304]]",
+              "world": {
+                "x": 4332911.989231365,
+                "y": 655236.7625025541,
+                "z": 4620151.910586612
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 8.270687474899056,
+            "peakApproachMs": 3.0000453840742365,
+            "impactSpeedMs": 3.0001400761838313,
+            "impactHorizontalMs": 0.02366363411500388,
+            "rfValidSteps": 1315,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 15,
+            "rfLastId": 3009,
+            "rfMaxAgeMs": 955.1000003814697,
+            "rfMaxRangeMeters": 35.919766399584546,
+            "rfVisibility": {
+              "clear": 15
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 384,
+                "invalidSteps": 0,
+                "publications": 4,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 4
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 16.416573518954014,
+            "rfMaxHeightDeltaMeters": 33.13349335447617,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-target",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 3020,
+            "rfMaxAgeMs": 53.30000019073486,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-target": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 0,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 0,
+            "attempted": 0,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 14,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 14,
+          "steps": 2594,
+          "terminalStep": 2594,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "osm-bridge:1267880140:1",
+              "signature": "[\"osm-bridge:1267880140:1\",8.600495135937795,46.704633915599835,929.024193586723,993.1372391656846,1]",
+              "sourceId": "way/1267880140"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014086034565,
+            "peakApproachMs": 3.9206047302246936,
+            "impactSpeedMs": 2.999935529483072,
+            "impactHorizontalMs": 2.9999333164278985,
+            "rfValidSteps": 2586,
+            "rfInvalidSteps": 8,
+            "rfMaxInvalidSteps": 8,
+            "rfInvalidStreak": 0,
+            "rfPublications": 44,
+            "rfLastId": 3119,
+            "rfMaxAgeMs": 966.7999992370605,
+            "rfMaxRangeMeters": 197.4869532884413,
+            "rfVisibility": {
+              "clear": 36,
+              "other": 1,
+              "obstructed": 7
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1442,
+                "invalidSteps": 8,
+                "publications": 29,
+                "endpointOnlyPublications": 1
+              },
+              "native-descend": {
+                "validSteps": 630,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 197.31029805639642,
+            "rfMaxHeightDeltaMeters": 33.08301154748233,
+            "rfEndpointOnlyPublications": 2
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 60,
+          "medianFps": 49.678222684035894,
+          "medianFrameP95Ms": 41.5,
+          "rfValidSnapshots": 54,
+          "steps": 11280,
+          "terminalStep": 11280,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159252158,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 10286,
+            "rfInvalidSteps": 994,
+            "rfMaxInvalidSteps": 296,
+            "rfInvalidStreak": 0,
+            "rfPublications": 275,
+            "rfLastId": 3770,
+            "rfMaxAgeMs": 709.8000001907349,
+            "rfMaxRangeMeters": 1154.490073434546,
+            "rfVisibility": {
+              "clear": 275
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 5849,
+                "invalidSteps": 31,
+                "publications": 120,
+                "endpointOnlyPublications": 120
+              },
+              "speed-straight": {
+                "validSteps": 1182,
+                "invalidSteps": 18,
+                "publications": 40,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 585,
+                "invalidSteps": 135,
+                "publications": 27
+              },
+              "speed-east": {
+                "validSteps": 570,
+                "invalidSteps": 150,
+                "publications": 28
+              },
+              "speed-reverse": {
+                "validSteps": 856,
+                "invalidSteps": 344,
+                "publications": 24
+              },
+              "speed-west": {
+                "validSteps": 411,
+                "invalidSteps": 189,
+                "publications": 17
+              },
+              "speed-brake": {
+                "validSteps": 833,
+                "invalidSteps": 127,
+                "publications": 19
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.4288994026972202,
+                "maxChangeRadians": 7.771561172376096e-15,
+                "peakSpeedMs": 50.00006525355303
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.4288994026972253,
+                "maxChangeRadians": 1.1382744859776417,
+                "peakSpeedMs": 50.03743089264454
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.570601990193465,
+                "maxChangeRadians": 0.42910082450386483,
+                "peakSpeedMs": 50.000072648480476
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.9996957294921294,
+                "maxChangeRadians": 3.140278391698012,
+                "peakSpeedMs": 50.05564159252158
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.14314760086738085,
+                "maxChangeRadians": 0.0012538289653860613,
+                "peakSpeedMs": 50.0000902233859
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.1418969240976703,
+                "maxChangeRadians": 8.049116928532385e-16,
+                "peakSpeedMs": 50.010112102023854
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.6760435453693,
+            "rfMaxHeightDeltaMeters": 816.2448728700479,
+            "rfEndpointOnlyPublications": 122
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 29,
+          "medianFps": 44.31887430683667,
+          "medianFrameP95Ms": 45.9,
+          "rfValidSnapshots": 19,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.13343521257829,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 3332,
+            "rfInvalidSteps": 2069,
+            "rfMaxInvalidSteps": 1050,
+            "rfInvalidStreak": 0,
+            "rfPublications": 102,
+            "rfLastId": 4094,
+            "rfMaxAgeMs": 1610.8000001907349,
+            "rfMaxRangeMeters": 860.6495447374084,
+            "rfVisibility": {
+              "clear": 64,
+              "obstructed": 34,
+              "other": 4
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 0,
+                "invalidSteps": 1,
+                "publications": 0
+              },
+              "speed-straight": {
+                "validSteps": 636,
+                "invalidSteps": 564,
+                "publications": 21,
+                "endpointOnlyPublications": 3
+              },
+              "speed-curve": {
+                "validSteps": 0,
+                "invalidSteps": 720,
+                "publications": 0
+              },
+              "speed-east": {
+                "validSteps": 206,
+                "invalidSteps": 514,
+                "publications": 9
+              },
+              "speed-reverse": {
+                "validSteps": 934,
+                "invalidSteps": 266,
+                "publications": 26
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 24
+              },
+              "speed-brake": {
+                "validSteps": 956,
+                "invalidSteps": 4,
+                "publications": 22
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 0.646700742863626,
+                "maxChangeRadians": 0.0031997475585159303,
+                "peakSpeedMs": 50.000059719681914
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 0.6435012392997769,
+                "maxChangeRadians": 0.8140985272274376,
+                "peakSpeedMs": 50.00593545735822
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 1.4623581519408058,
+                "maxChangeRadians": 0.7519753227840598,
+                "peakSpeedMs": 50.07905769161204
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 2.214297570157484,
+                "maxChangeRadians": 3.128195509623449,
+                "peakSpeedMs": 50.07988942273342
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.9141643694693056,
+                "maxChangeRadians": 0.013131125094079323,
+                "peakSpeedMs": 50.13343521257829
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -0.9272951784531686,
+                "maxChangeRadians": 4.652409546501701e-08,
+                "peakSpeedMs": 50.094055271697385
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 4,
+            "minimumCourseAglM": 58.59523657316345,
+            "maximumCourseAglM": 143.4024074594363,
+            "rfMaxHorizontalRangeMeters": 857.1981884566312,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 8,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 8,
+          "steps": 1495,
+          "terminalStep": 1495,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1367/917.b3dm",
+              "triangle": 700,
+              "signature": "[[-39477,-42766,53564],[-49119,-38839,53622],[-44607,-40676,59306]]",
+              "world": {
+                "x": 4332924.997573915,
+                "y": 655257.1247095958,
+                "z": 4620131.147477617
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 12.134752230996153,
+            "peakApproachMs": 4.0886414141809535,
+            "impactSpeedMs": 2.9998950643661786,
+            "impactHorizontalMs": 2.999890158331465,
+            "rfValidSteps": 1495,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 19,
+            "rfLastId": 4140,
+            "rfMaxAgeMs": 737,
+            "rfMaxRangeMeters": 40.49950461263155,
+            "rfVisibility": {
+              "clear": 19
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 488,
+                "invalidSteps": 0,
+                "publications": 5,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 505,
+                "invalidSteps": 0,
+                "publications": 7
+              },
+              "native-final": {
+                "validSteps": 501,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 27.602014720777067,
+            "rfMaxHeightDeltaMeters": 33.1329142973168,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2895,
+          "terminalStep": 2895,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-cpu",
+              "kind": "building",
+              "key": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb3_0/11/1365/917.b3dm",
+              "triangle": 442,
+              "signature": "[[33311,-36236,49939],[36775,-28263,47072],[34967,-32425,52529]]",
+              "world": {
+                "x": 4332948.875947039,
+                "y": 655128.3180731325,
+                "z": 4620147.301603537
+              }
+            },
+            "verified": true,
+            "sameTile": true,
+            "sameTriangle": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.00107248661704,
+            "peakApproachMs": 50.00107248661704,
+            "impactSpeedMs": 50.00154738220455,
+            "impactHorizontalMs": 50.001545610164854,
+            "rfValidSteps": 2850,
+            "rfInvalidSteps": 45,
+            "rfMaxInvalidSteps": 22,
+            "rfInvalidStreak": 21,
+            "rfPublications": 59,
+            "rfLastId": 4275,
+            "rfMaxAgeMs": 780.8000001907349,
+            "rfMaxRangeMeters": 151.2168748349204,
+            "rfVisibility": {
+              "clear": 59
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 260,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1227,
+                "invalidSteps": 0,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 483,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 880,
+                "invalidSteps": 45,
+                "publications": 27
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 147.61971948079253,
+            "rfMaxHeightDeltaMeters": 43.778892450961166,
+            "rfEndpointOnlyPublications": 5
+          }
+        }
+      ],
+      "buildings": {
+        "cacheBytes": {
+          "max": 201326592,
+          "last": 201326592
+        },
+        "estimatedBytes": {
+          "max": 33387008,
+          "last": 33387008
+        },
+        "selectedTiles": {
+          "max": 71,
+          "last": 54
+        },
+        "selectedTriangles": {
+          "max": 324712,
+          "last": 324712
+        },
+        "readyTiles": {
+          "max": 212,
+          "last": 212
+        },
+        "memoryAdjustedScreenSpaceError": {
+          "max": 24,
+          "last": 24
+        },
+        "tileLoads": {
+          "max": 331,
+          "last": 331
+        },
+        "tileUnloads": {
+          "max": 0,
+          "last": 0
+        },
+        "cacheGrowths": {
+          "max": 0,
+          "last": 0
+        },
+        "nativeCpu.resident": {
+          "max": 177,
+          "last": 177
+        },
+        "nativeCpu.failed": {
+          "max": 0,
+          "last": 0
+        },
+        "nativeCpu.budgetDeferred": {
+          "max": 56,
+          "last": 56
+        },
+        "nativeCpu.deferredDropped": {
+          "max": 4,
+          "last": 4
+        },
+        "nativeCpu.published": {
+          "max": 181,
+          "last": 181
+        }
+      },
+      "structures": {
+        "cacheBytes": {
+          "max": 16777216,
+          "last": 16777216
+        },
+        "estimatedBytes": {
+          "max": 24304212,
+          "last": 20036304
+        },
+        "selectedTiles": {
+          "max": 32,
+          "last": 22
+        },
+        "selectedTriangles": {
+          "max": 428572,
+          "last": 354004
+        },
+        "readyTiles": {
+          "max": 33,
+          "last": 23
+        },
+        "memoryAdjustedScreenSpaceError": {
+          "max": 105.98005092306406,
+          "last": 29.255866079874174
+        },
+        "tileLoads": {
+          "max": 17361,
+          "last": 17361
+        },
+        "tileUnloads": {
+          "max": 17217,
+          "last": 17217
+        },
+        "cacheGrowths": {
+          "max": 0,
+          "last": 0
+        },
+        "nativeCpu.resident": {
+          "max": 26,
+          "last": 6
+        },
+        "nativeCpu.failed": {
+          "max": 6,
+          "last": 6
+        },
+        "nativeCpu.budgetDeferred": {
+          "max": 13236,
+          "last": 13236
+        },
+        "nativeCpu.deferredDropped": {
+          "max": 11334,
+          "last": 11334
+        },
+        "nativeCpu.published": {
+          "max": 5202,
+          "last": 5202
+        }
+      }
+    },
+    {
+      "source": "fpv-performance-1797434142599.json",
+      "sha256": "5206b4ee791fc35339b0d458e35bcb4ddc2cbde2b78be0b21f93e7fd04d34f1e",
+      "referenceOrigin": {
+        "latitude": 46.94756522,
+        "longitude": 7.44766831,
+        "site": "Bern Altstadt"
+      },
+      "routeSha256": "97793becf4529adb0d81b0d25da3a9f9180a19563abff2bd633137aeca59153b",
+      "matrix": "acro-speed-native-v3",
+      "graphicsProfile": "balanced",
+      "physicsHz": 120,
+      "status": "completed",
+      "sampleCount": 393,
+      "cleanupErrors": [],
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 30,
+          "medianFps": 41.513776115470286,
+          "medianFrameP95Ms": 48.2,
+          "rfValidSnapshots": 30,
+          "steps": 5772,
+          "terminalStep": 5772,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159251997,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5524,
+            "rfInvalidSteps": 248,
+            "rfMaxInvalidSteps": 86,
+            "rfInvalidStreak": 0,
+            "rfPublications": 190,
+            "rfLastId": 4709,
+            "rfMaxAgeMs": 796.8999996185303,
+            "rfMaxRangeMeters": 825.6322513602856,
+            "rfVisibility": {
+              "clear": 190
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 372,
+                "invalidSteps": 0,
+                "publications": 6,
+                "endpointOnlyPublications": 6
+              },
+              "speed-straight": {
+                "validSteps": 1200,
+                "invalidSteps": 0,
+                "publications": 42,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 623,
+                "invalidSteps": 97,
+                "publications": 27
+              },
+              "speed-east": {
+                "validSteps": 579,
+                "invalidSteps": 141,
+                "publications": 31
+              },
+              "speed-reverse": {
+                "validSteps": 1190,
+                "invalidSteps": 10,
+                "publications": 36
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 26
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 22
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.570791896293885,
+                "maxChangeRadians": 4.6629367034256575e-15,
+                "peakSpeedMs": 50.0000652537528
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.5707918962938894,
+                "maxChangeRadians": 1.1382744941049625,
+                "peakSpeedMs": 50.03743087642865
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.7124944918991374,
+                "maxChangeRadians": 0.42910081639470143,
+                "peakSpeedMs": 50.00007264848014
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 3.14158822308879,
+                "maxChangeRadians": 3.1402783916980326,
+                "peakSpeedMs": 50.05564159251997
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.0012551072706994423,
+                "maxChangeRadians": 0.001253828965365388,
+                "peakSpeedMs": 50.00009022338581
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -4.4305010096200424e-06,
+                "maxChangeRadians": 2.967156414231814e-18,
+                "peakSpeedMs": 50.010112102023804
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.53894456832,
+            "rfMaxHeightDeltaMeters": 122.44305017793886,
+            "rfEndpointOnlyPublications": 8
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "status": "completed-layers-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 28,
+          "medianFps": 40.92176356515806,
+          "medianFrameP95Ms": 46.7,
+          "rfValidSnapshots": 28,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05618041385048,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5356,
+            "rfInvalidSteps": 45,
+            "rfMaxInvalidSteps": 18,
+            "rfInvalidStreak": 0,
+            "rfPublications": 188,
+            "rfLastId": 5107,
+            "rfMaxAgeMs": 593.8000001907349,
+            "rfMaxRangeMeters": 807.0327311674821,
+            "rfVisibility": {
+              "clear": 188
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "speed-straight": {
+                "validSteps": 1194,
+                "invalidSteps": 6,
+                "publications": 40,
+                "endpointOnlyPublications": 4
+              },
+              "speed-curve": {
+                "validSteps": 692,
+                "invalidSteps": 28,
+                "publications": 31
+              },
+              "speed-east": {
+                "validSteps": 715,
+                "invalidSteps": 5,
+                "publications": 32
+              },
+              "speed-reverse": {
+                "validSteps": 1194,
+                "invalidSteps": 6,
+                "publications": 37
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 26
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 21
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": -1.670885306599896,
+                "maxChangeRadians": 0.10009126910743783,
+                "peakSpeedMs": 50.00539238515969
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": -1.5708007572959048,
+                "maxChangeRadians": 1.0453056343575278,
+                "peakSpeedMs": 50.040923487676054
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": -0.5226332226546929,
+                "maxChangeRadians": 0.5226395043566501,
+                "peakSpeedMs": 50.00583386480955
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": -4.430504612244488e-06,
+                "maxChangeRadians": 3.140105733173005,
+                "peakSpeedMs": 50.05618041385048
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": 3.140175649603444,
+                "maxChangeRadians": 0.0014173145447789145,
+                "peakSpeedMs": 50.003316657933844
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": 3.1415882230886094,
+                "maxChangeRadians": 1.4344081478157023e-13,
+                "peakSpeedMs": 49.32793961105015
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 6,
+            "rfMaxHorizontalRangeMeters": 803.6925589730653,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 5,
+            "minimumCourseAglM": 55.33603038455476,
+            "maximumCourseAglM": 82.01985049100449
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 5,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 5,
+          "steps": 1015,
+          "terminalStep": 1015,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325598.439026753,
+                565409.0330758117,
+                4638212.237020864
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.934654748018893,
+            "peakApproachMs": 0,
+            "impactSpeedMs": 12.537612891491356,
+            "impactHorizontalMs": 3.3583378369814505,
+            "rfValidSteps": 1015,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 16,
+            "rfLastId": 5156,
+            "rfMaxAgeMs": 541.8999996185303,
+            "rfMaxRangeMeters": 66.79515660750077,
+            "rfVisibility": {
+              "clear": 16
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 112,
+                "invalidSteps": 0,
+                "publications": 2,
+                "endpointOnlyPublications": 2
+              },
+              "native-transit": {
+                "validSteps": 703,
+                "invalidSteps": 0,
+                "publications": 11,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 200,
+                "invalidSteps": 0,
+                "publications": 3
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 59.375273973801605,
+            "rfMaxHeightDeltaMeters": 35.625147911848444,
+            "rfEndpointOnlyPublications": 4
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 13,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 13,
+          "steps": 2551,
+          "terminalStep": 2551,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325612.3730466375,
+                565430.6780987809,
+                4638182.284177962
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 41.45589289987481,
+            "peakApproachMs": 41.45589289987481,
+            "impactSpeedMs": 41.52922699961858,
+            "impactHorizontalMs": 41.529226971883034,
+            "rfValidSteps": 2551,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 50,
+            "rfLastId": 5254,
+            "rfMaxAgeMs": 527.8000001907349,
+            "rfMaxRangeMeters": 170.06117429461506,
+            "rfVisibility": {
+              "clear": 50
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 164,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1350,
+                "invalidSteps": 0,
+                "publications": 27,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 481,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 556,
+                "invalidSteps": 0,
+                "publications": 15
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 3,
+            "rejectionReasons": {
+              "known-geometry": 3
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 4,
+            "rfMaxHorizontalRangeMeters": 167.973211240818,
+            "rfMaxHeightDeltaMeters": 37.41643968863855,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2238,
+          "terminalStep": 2238,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325629.161306121,
+                565520.63070701,
+                4638131.040236069
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013389104843,
+            "peakApproachMs": 3.9526265286314812,
+            "impactSpeedMs": 2.9998455472314767,
+            "impactHorizontalMs": 2.9998386900219147,
+            "rfValidSteps": 2229,
+            "rfInvalidSteps": 9,
+            "rfMaxInvalidSteps": 9,
+            "rfInvalidStreak": 0,
+            "rfPublications": 37,
+            "rfLastId": 5339,
+            "rfMaxAgeMs": 525.1000003814697,
+            "rfMaxRangeMeters": 143.07338497168345,
+            "rfVisibility": {
+              "clear": 31,
+              "obstructed": 6
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1165,
+                "invalidSteps": 9,
+                "publications": 23,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 606,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 457,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 81,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 142.511687421686,
+            "rfMaxHeightDeltaMeters": 33.081536441337676,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 15,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 15,
+          "steps": 2955,
+          "terminalStep": 2955,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325671.409703116,
+                565363.1097678633,
+                4638110.713524235
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 38.93203952588348,
+            "peakApproachMs": 38.93203952588348,
+            "impactSpeedMs": 39.006421074573886,
+            "impactHorizontalMs": 39.00642103616191,
+            "rfValidSteps": 2955,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 62,
+            "rfLastId": 5477,
+            "rfMaxAgeMs": 583.8000001907349,
+            "rfMaxRangeMeters": 250.75083105944802,
+            "rfVisibility": {
+              "clear": 46,
+              "obstructed": 16
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1833,
+                "invalidSteps": 0,
+                "publications": 39,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 608,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 513,
+                "invalidSteps": 0,
+                "publications": 14
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 121,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 250.52293247019614,
+            "rfMaxHeightDeltaMeters": 33.08148418601752,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 10,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 10,
+          "steps": 1976,
+          "terminalStep": 1976,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325608.455916917,
+                565411.4903808086,
+                4638201.003864884
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.997139308732674,
+            "peakApproachMs": 3.0000405084047492,
+            "impactSpeedMs": 3.0000352100718564,
+            "impactHorizontalMs": 0.012981527278943696,
+            "rfValidSteps": 1976,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 26,
+            "rfLastId": 5539,
+            "rfMaxAgeMs": 787.8000001907349,
+            "rfMaxRangeMeters": 81.33199772907349,
+            "rfVisibility": {
+              "clear": 26
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 288,
+                "invalidSteps": 0,
+                "publications": 4,
+                "endpointOnlyPublications": 4
+              },
+              "native-transit": {
+                "validSteps": 765,
+                "invalidSteps": 0,
+                "publications": 13,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 4
+              },
+              "native-final": {
+                "validSteps": 506,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 69.13551476475364,
+            "rfMaxHeightDeltaMeters": 46.51934598134983,
+            "rfEndpointOnlyPublications": 6
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2146,
+          "terminalStep": 2146,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325634.480732413,
+                565519.4667055678,
+                4638126.901772903
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013870385033,
+            "peakApproachMs": 3.0000005162433006,
+            "impactSpeedMs": 3.000092427569414,
+            "impactHorizontalMs": 0.023481649678264663,
+            "rfValidSteps": 2063,
+            "rfInvalidSteps": 83,
+            "rfMaxInvalidSteps": 59,
+            "rfInvalidStreak": 0,
+            "rfPublications": 35,
+            "rfLastId": 5623,
+            "rfMaxAgeMs": 774.5999994277954,
+            "rfMaxRangeMeters": 145.2579453456272,
+            "rfVisibility": {
+              "clear": 35
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1103,
+                "invalidSteps": 83,
+                "publications": 23,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 464,
+                "invalidSteps": 0,
+                "publications": 6
+              },
+              "native-final": {
+                "validSteps": 495,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 5,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 143.90484699344972,
+            "rfMaxHeightDeltaMeters": 33.08261905032941,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 12,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 12,
+          "steps": 2401,
+          "terminalStep": 2401,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "[\"native-axis-pier\",\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\",\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\",0,\"7.4484339\",\"46.9463474\"]",
+              "signature": "[\"[\\\"native-axis-pier\\\",\\\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\\\",\\\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\\\",0,\\\"7.4484339\\\",\\\"46.9463474\\\"]\",7.448433932593856,46.94634739530824,570.7370576358759,586.4044580418976,0.7]",
+              "sourceId": "{D5C9288D-EC7D-4639-986E-2D86073C8CF2}"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014338761574,
+            "peakApproachMs": 3.0000099055733838,
+            "impactSpeedMs": 2.9999997927419804,
+            "impactHorizontalMs": 2.999999620155008,
+            "rfValidSteps": 2401,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 40,
+            "rfLastId": 5713,
+            "rfMaxAgeMs": 811.5,
+            "rfMaxRangeMeters": 148.98739841244702,
+            "rfVisibility": {
+              "clear": 32,
+              "obstructed": 8
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1207,
+                "invalidSteps": 0,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 674,
+                "invalidSteps": 0,
+                "publications": 9
+              },
+              "native-final": {
+                "validSteps": 519,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 148.21142268135054,
+            "rfMaxHeightDeltaMeters": 33.081311076351994,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 12,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 12,
+          "steps": 2401,
+          "terminalStep": 2401,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "[\"native-axis-pier\",\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\",\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\",0,\"7.4484339\",\"46.9463474\"]",
+              "signature": "[\"[\\\"native-axis-pier\\\",\\\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\\\",\\\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\\\",0,\\\"7.4484339\\\",\\\"46.9463474\\\"]\",7.448433932593856,46.94634739530824,570.7370576358759,586.4044580418976,0.7]",
+              "sourceId": "{D5C9288D-EC7D-4639-986E-2D86073C8CF2}"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014338761574,
+            "peakApproachMs": 3.0000099055733838,
+            "impactSpeedMs": 2.9999997927419804,
+            "impactHorizontalMs": 2.999999620155008,
+            "rfValidSteps": 2373,
+            "rfInvalidSteps": 28,
+            "rfMaxInvalidSteps": 24,
+            "rfInvalidStreak": 0,
+            "rfPublications": 40,
+            "rfLastId": 5804,
+            "rfMaxAgeMs": 825.4000005722046,
+            "rfMaxRangeMeters": 148.93049784419514,
+            "rfVisibility": {
+              "clear": 32,
+              "obstructed": 8
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1179,
+                "invalidSteps": 28,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 674,
+                "invalidSteps": 0,
+                "publications": 9
+              },
+              "native-final": {
+                "validSteps": 519,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 148.15966942016107,
+            "rfMaxHeightDeltaMeters": 33.08228295272022,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2146,
+          "terminalStep": 2146,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325634.481781235,
+                565519.4668994569,
+                4638126.900755506
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013870385033,
+            "peakApproachMs": 3.0000005162433006,
+            "impactSpeedMs": 3.000092427569414,
+            "impactHorizontalMs": 0.023481649678264663,
+            "rfValidSteps": 2146,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 36,
+            "rfLastId": 5886,
+            "rfMaxAgeMs": 1010.2000007629395,
+            "rfMaxRangeMeters": 145.13184565672972,
+            "rfVisibility": {
+              "clear": 36
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1186,
+                "invalidSteps": 0,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 464,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 495,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 5,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 144.49628870379394,
+            "rfMaxHeightDeltaMeters": 33.08288189892312,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 10,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 10,
+          "steps": 1976,
+          "terminalStep": 1976,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325608.456082323,
+                565411.4902111912,
+                4638201.003730454
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.997139308732674,
+            "peakApproachMs": 3.0000405084047492,
+            "impactSpeedMs": 3.0000352100718564,
+            "impactHorizontalMs": 0.012981527278943696,
+            "rfValidSteps": 1976,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 27,
+            "rfLastId": 5948,
+            "rfMaxAgeMs": 675.7999992370605,
+            "rfMaxRangeMeters": 81.54968517914322,
+            "rfVisibility": {
+              "clear": 27
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 288,
+                "invalidSteps": 0,
+                "publications": 4,
+                "endpointOnlyPublications": 4
+              },
+              "native-transit": {
+                "validSteps": 765,
+                "invalidSteps": 0,
+                "publications": 13,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 4
+              },
+              "native-final": {
+                "validSteps": 506,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 69.12250524079646,
+            "rfMaxHeightDeltaMeters": 46.51913398769943,
+            "rfEndpointOnlyPublications": 6
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 16,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 16,
+          "steps": 3062,
+          "terminalStep": 3062,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "terrain"
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 46.72503617252889,
+            "peakApproachMs": 46.72503617252889,
+            "impactSpeedMs": 46.79620445976808,
+            "impactHorizontalMs": 46.79620445369251,
+            "rfValidSteps": 3060,
+            "rfInvalidSteps": 2,
+            "rfMaxInvalidSteps": 2,
+            "rfInvalidStreak": 0,
+            "rfPublications": 66,
+            "rfLastId": 6093,
+            "rfMaxAgeMs": 465.80000019073486,
+            "rfMaxRangeMeters": 250.8831341527588,
+            "rfVisibility": {
+              "clear": 45,
+              "obstructed": 21
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1833,
+                "invalidSteps": 0,
+                "publications": 38,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 608,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 618,
+                "invalidSteps": 2,
+                "publications": 19
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 121,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 250.60368957044753,
+            "rfMaxHeightDeltaMeters": 33.081330641687146,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2238,
+          "terminalStep": 2238,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325629.162914806,
+                565520.6314546722,
+                4638131.038751362
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013389104843,
+            "peakApproachMs": 3.9526265286314812,
+            "impactSpeedMs": 2.9998455472314767,
+            "impactHorizontalMs": 2.9998386900219147,
+            "rfValidSteps": 2238,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 37,
+            "rfLastId": 6180,
+            "rfMaxAgeMs": 777.1999998092651,
+            "rfMaxRangeMeters": 143.14922510385242,
+            "rfVisibility": {
+              "clear": 31,
+              "obstructed": 6
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1174,
+                "invalidSteps": 0,
+                "publications": 23,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 606,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 457,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 81,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 142.30264758418318,
+            "rfMaxHeightDeltaMeters": 33.08303011039982,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 13,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 13,
+          "steps": 2551,
+          "terminalStep": 2551,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325612.372289187,
+                565430.683666824,
+                4638182.284129405
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 41.45589289987481,
+            "peakApproachMs": 41.45589289987481,
+            "impactSpeedMs": 41.52922699961858,
+            "impactHorizontalMs": 41.529226971883034,
+            "rfValidSteps": 2551,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 51,
+            "rfLastId": 6290,
+            "rfMaxAgeMs": 794.9000005722046,
+            "rfMaxRangeMeters": 170.44333571029497,
+            "rfVisibility": {
+              "clear": 51
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 164,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1350,
+                "invalidSteps": 0,
+                "publications": 27,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 481,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 556,
+                "invalidSteps": 0,
+                "publications": 16
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 169.3106351424834,
+            "rfMaxHeightDeltaMeters": 37.416994165152005,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 5,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 5,
+          "steps": 1014,
+          "terminalStep": 1014,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325598.594058474,
+                565408.9232681501,
+                4638212.255491165
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.934654748018893,
+            "peakApproachMs": 0,
+            "impactSpeedMs": 12.601730027618146,
+            "impactHorizontalMs": 3.351561402587827,
+            "rfValidSteps": 1014,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 16,
+            "rfLastId": 6332,
+            "rfMaxAgeMs": 541.1000003814697,
+            "rfMaxRangeMeters": 66.60242262799058,
+            "rfVisibility": {
+              "clear": 16
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 112,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 703,
+                "invalidSteps": 0,
+                "publications": 10,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 199,
+                "invalidSteps": 0,
+                "publications": 3
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 59.090295785272374,
+            "rfMaxHeightDeltaMeters": 35.62386512297337,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 28,
+          "medianFps": 40.704710924274345,
+          "medianFrameP95Ms": 47.2,
+          "rfValidSnapshots": 28,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05618041385048,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5302,
+            "rfInvalidSteps": 99,
+            "rfMaxInvalidSteps": 24,
+            "rfInvalidStreak": 0,
+            "rfPublications": 187,
+            "rfLastId": 6737,
+            "rfMaxAgeMs": 650.5,
+            "rfMaxRangeMeters": 807.0311765832232,
+            "rfVisibility": {
+              "clear": 187
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "speed-straight": {
+                "validSteps": 1173,
+                "invalidSteps": 27,
+                "publications": 41,
+                "endpointOnlyPublications": 4
+              },
+              "speed-curve": {
+                "validSteps": 665,
+                "invalidSteps": 55,
+                "publications": 30
+              },
+              "speed-east": {
+                "validSteps": 708,
+                "invalidSteps": 12,
+                "publications": 32
+              },
+              "speed-reverse": {
+                "validSteps": 1197,
+                "invalidSteps": 3,
+                "publications": 36
+              },
+              "speed-west": {
+                "validSteps": 600,
+                "invalidSteps": 0,
+                "publications": 26
+              },
+              "speed-brake": {
+                "validSteps": 958,
+                "invalidSteps": 2,
+                "publications": 21
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": -1.670885306599896,
+                "maxChangeRadians": 0.10009126910743783,
+                "peakSpeedMs": 50.00539238515969
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": -1.5708007572959048,
+                "maxChangeRadians": 1.0453056343575278,
+                "peakSpeedMs": 50.040923487676054
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": -0.5226332226546929,
+                "maxChangeRadians": 0.5226395043566501,
+                "peakSpeedMs": 50.00583386480955
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": -4.430504612244488e-06,
+                "maxChangeRadians": 3.140105733173005,
+                "peakSpeedMs": 50.05618041385048
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": 3.140175649603444,
+                "maxChangeRadians": 0.0014173145447789145,
+                "peakSpeedMs": 50.003316657933844
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": 3.1415882230886094,
+                "maxChangeRadians": 1.4344081478157023e-13,
+                "peakSpeedMs": 49.32793961105015
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 6,
+            "rfMaxHorizontalRangeMeters": 803.6910224271023,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 5,
+            "minimumCourseAglM": 55.33603038455476,
+            "maximumCourseAglM": 82.01985049100449
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "status": "completed-layers-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 31,
+          "medianFps": 36.88165599067793,
+          "medianFrameP95Ms": 58.5,
+          "rfValidSnapshots": 29,
+          "steps": 5772,
+          "terminalStep": 5772,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159251997,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5460,
+            "rfInvalidSteps": 312,
+            "rfMaxInvalidSteps": 102,
+            "rfInvalidStreak": 0,
+            "rfPublications": 193,
+            "rfLastId": 7164,
+            "rfMaxAgeMs": 1585.8999996185303,
+            "rfMaxRangeMeters": 825.8423562439556,
+            "rfVisibility": {
+              "clear": 193
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 372,
+                "invalidSteps": 0,
+                "publications": 6,
+                "endpointOnlyPublications": 6
+              },
+              "speed-straight": {
+                "validSteps": 1200,
+                "invalidSteps": 0,
+                "publications": 45,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 669,
+                "invalidSteps": 51,
+                "publications": 30
+              },
+              "speed-east": {
+                "validSteps": 540,
+                "invalidSteps": 180,
+                "publications": 29
+              },
+              "speed-reverse": {
+                "validSteps": 1185,
+                "invalidSteps": 15,
+                "publications": 36
+              },
+              "speed-west": {
+                "validSteps": 534,
+                "invalidSteps": 66,
+                "publications": 25
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 22
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.570791896293885,
+                "maxChangeRadians": 4.6629367034256575e-15,
+                "peakSpeedMs": 50.0000652537528
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.5707918962938894,
+                "maxChangeRadians": 1.1382744941049625,
+                "peakSpeedMs": 50.03743087642865
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.7124944918991374,
+                "maxChangeRadians": 0.42910081639470143,
+                "peakSpeedMs": 50.00007264848014
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 3.14158822308879,
+                "maxChangeRadians": 3.1402783916980326,
+                "peakSpeedMs": 50.05564159251997
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.0012551072706994423,
+                "maxChangeRadians": 0.001253828965365388,
+                "peakSpeedMs": 50.00009022338581
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -4.4305010096200424e-06,
+                "maxChangeRadians": 2.967156414231814e-18,
+                "peakSpeedMs": 50.010112102023804
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.7515069123265,
+            "rfMaxHeightDeltaMeters": 122.44425117901733,
+            "rfEndpointOnlyPublications": 8
+          }
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2238,
+          "terminalStep": 2238,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325629.158468788,
+                565520.6295455788,
+                4638131.042919312
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013389104843,
+            "peakApproachMs": 3.9526265286314812,
+            "impactSpeedMs": 2.9998455472314767,
+            "impactHorizontalMs": 2.9998386900219147,
+            "rfValidSteps": 2238,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 38,
+            "rfLastId": 7249,
+            "rfMaxAgeMs": 713.1999998092651,
+            "rfMaxRangeMeters": 143.20377302319633,
+            "rfVisibility": {
+              "clear": 32,
+              "obstructed": 6
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1174,
+                "invalidSteps": 0,
+                "publications": 24,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 606,
+                "invalidSteps": 0,
+                "publications": 8
+              },
+              "native-final": {
+                "validSteps": 457,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 81,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 142.3253505173901,
+            "rfMaxHeightDeltaMeters": 33.08232507193725,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": false,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 0,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 0,
+          "steps": 1,
+          "terminalStep": 1,
+          "terminalReason": "no-search-budget",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 0,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 1,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 1,
+            "rfLastId": 7261,
+            "rfMaxAgeMs": 86.60000038146973,
+            "rfMaxRangeMeters": 33,
+            "rfVisibility": {
+              "clear": 1
+            },
+            "rfStages": {
+              "no-search-budget": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 96,
+            "rejectionReasons": {
+              "known-geometry": 24,
+              "terrain-clearance": 72
+            },
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 121,
+            "attempted": 96,
+            "searchLimited": true,
+            "rfMaxHorizontalRangeMeters": 0,
+            "rfMaxHeightDeltaMeters": 33,
+            "rfEndpointOnlyPublications": 1
+          }
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 10,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 10,
+          "steps": 1976,
+          "terminalStep": 1976,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325608.456500013,
+                565411.489787263,
+                4638201.003397879
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.997139308732674,
+            "peakApproachMs": 3.0000405084047492,
+            "impactSpeedMs": 3.0000352100718564,
+            "impactHorizontalMs": 0.012981527278943696,
+            "rfValidSteps": 1976,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 26,
+            "rfLastId": 7323,
+            "rfMaxAgeMs": 780.8000001907349,
+            "rfMaxRangeMeters": 81.58611027451992,
+            "rfVisibility": {
+              "clear": 26
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 288,
+                "invalidSteps": 0,
+                "publications": 4,
+                "endpointOnlyPublications": 4
+              },
+              "native-transit": {
+                "validSteps": 765,
+                "invalidSteps": 0,
+                "publications": 12,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 417,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 506,
+                "invalidSteps": 0,
+                "publications": 5
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 49,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 69.11019471555996,
+            "rfMaxHeightDeltaMeters": 46.51886417087326,
+            "rfEndpointOnlyPublications": 6
+          }
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 11,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 11,
+          "steps": 2146,
+          "terminalStep": 2146,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "structures",
+              "point": [
+                4325634.480617247,
+                565519.4666742812,
+                4638126.901897244
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000013870385033,
+            "peakApproachMs": 3.0000005162433006,
+            "impactSpeedMs": 3.000092427569414,
+            "impactHorizontalMs": 0.023481649678264663,
+            "rfValidSteps": 2146,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 35,
+            "rfLastId": 7404,
+            "rfMaxAgeMs": 1018.6999998092651,
+            "rfMaxRangeMeters": 145.1880928020092,
+            "rfVisibility": {
+              "clear": 35
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1186,
+                "invalidSteps": 0,
+                "publications": 23,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 464,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 495,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 4,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12
+              ]
+            },
+            "variantCount": 5,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 144.3563816173258,
+            "rfMaxHeightDeltaMeters": 33.08246477965122,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 12,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 12,
+          "steps": 2401,
+          "terminalStep": 2401,
+          "terminalReason": "native-target-contact",
+          "speedScenarioVerified": true,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "generated-bridge-support",
+              "kind": "bridge",
+              "key": "[\"native-axis-pier\",\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\",\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\",0,\"7.4484339\",\"46.9463474\"]",
+              "signature": "[\"[\\\"native-axis-pier\\\",\\\"swisstopo-native:osm-way/56181219:2382f7aa-ef8fc08e\\\",\\\"{D5C9288D-EC7D-4639-986E-2D86073C8CF2}\\\",0,\\\"7.4484339\\\",\\\"46.9463474\\\"]\",7.448433932593856,46.94634739530824,570.7370576358759,586.4044580418976,0.7]",
+              "sourceId": "{D5C9288D-EC7D-4639-986E-2D86073C8CF2}"
+            },
+            "verified": true,
+            "sameSupport": true
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 20.000014338761574,
+            "peakApproachMs": 3.0000099055733838,
+            "impactSpeedMs": 2.9999997927419804,
+            "impactHorizontalMs": 2.999999620155008,
+            "rfValidSteps": 2401,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 40,
+            "rfLastId": 7494,
+            "rfMaxAgeMs": 750.1999998092651,
+            "rfMaxRangeMeters": 148.98767567379642,
+            "rfVisibility": {
+              "clear": 32,
+              "obstructed": 8
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "native-transit": {
+                "validSteps": 1207,
+                "invalidSteps": 0,
+                "publications": 23,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 674,
+                "invalidSteps": 0,
+                "publications": 10
+              },
+              "native-final": {
+                "validSteps": 519,
+                "invalidSteps": 0,
+                "publications": 6
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 148.21304011181917,
+            "rfMaxHeightDeltaMeters": 33.08316353319128,
+            "rfEndpointOnlyPublications": 3
+          }
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "status": "completed-layers-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "observed",
+          "sampleCount": 30,
+          "medianFps": 37.980308177193805,
+          "medianFrameP95Ms": 59.3,
+          "rfValidSnapshots": 25,
+          "steps": 5772,
+          "terminalStep": 5772,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": true,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05564159251997,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5323,
+            "rfInvalidSteps": 449,
+            "rfMaxInvalidSteps": 122,
+            "rfInvalidStreak": 0,
+            "rfPublications": 183,
+            "rfLastId": 7921,
+            "rfMaxAgeMs": 990.9000005722046,
+            "rfMaxRangeMeters": 825.822056236685,
+            "rfVisibility": {
+              "clear": 183
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 372,
+                "invalidSteps": 0,
+                "publications": 6,
+                "endpointOnlyPublications": 6
+              },
+              "speed-straight": {
+                "validSteps": 1200,
+                "invalidSteps": 0,
+                "publications": 42,
+                "endpointOnlyPublications": 2
+              },
+              "speed-curve": {
+                "validSteps": 453,
+                "invalidSteps": 267,
+                "publications": 20
+              },
+              "speed-east": {
+                "validSteps": 575,
+                "invalidSteps": 145,
+                "publications": 30
+              },
+              "speed-reverse": {
+                "validSteps": 1181,
+                "invalidSteps": 19,
+                "publications": 36
+              },
+              "speed-west": {
+                "validSteps": 593,
+                "invalidSteps": 7,
+                "publications": 25
+              },
+              "speed-brake": {
+                "validSteps": 949,
+                "invalidSteps": 11,
+                "publications": 24
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": 1.570791896293885,
+                "maxChangeRadians": 4.6629367034256575e-15,
+                "peakSpeedMs": 50.0000652537528
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": 1.5707918962938894,
+                "maxChangeRadians": 1.1382744941049625,
+                "peakSpeedMs": 50.03743087642865
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": 2.7124944918991374,
+                "maxChangeRadians": 0.42910081639470143,
+                "peakSpeedMs": 50.00007264848014
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": 3.14158822308879,
+                "maxChangeRadians": 3.1402783916980326,
+                "peakSpeedMs": 50.05564159251997
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": -0.0012551072706994423,
+                "maxChangeRadians": 0.001253828965365388,
+                "peakSpeedMs": 50.00009022338581
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": -4.4305010096200424e-06,
+                "maxChangeRadians": 2.967156414231814e-18,
+                "peakSpeedMs": 50.010112102023804
+              }
+            ],
+            "planVersion": 2,
+            "rfMaxHorizontalRangeMeters": 816.7309483380268,
+            "rfMaxHeightDeltaMeters": 122.44289533113374,
+            "rfEndpointOnlyPublications": 8
+          }
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 28,
+          "medianFps": 42.699545207585686,
+          "medianFrameP95Ms": 47.0,
+          "rfValidSnapshots": 27,
+          "steps": 5401,
+          "terminalStep": 5401,
+          "terminalReason": "speed-course-completed",
+          "speedScenarioVerified": false,
+          "contacts": 0,
+          "targetContactEvidence": null,
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 50.05618041385048,
+            "peakApproachMs": 0,
+            "impactSpeedMs": null,
+            "impactHorizontalMs": null,
+            "rfValidSteps": 5222,
+            "rfInvalidSteps": 179,
+            "rfMaxInvalidSteps": 37,
+            "rfInvalidStreak": 0,
+            "rfPublications": 186,
+            "rfLastId": 8329,
+            "rfMaxAgeMs": 711.8000001907349,
+            "rfMaxRangeMeters": 806.9381087017118,
+            "rfVisibility": {
+              "clear": 186
+            },
+            "rfStages": {
+              "speed-climb": {
+                "validSteps": 1,
+                "invalidSteps": 0,
+                "publications": 1,
+                "endpointOnlyPublications": 1
+              },
+              "speed-straight": {
+                "validSteps": 1144,
+                "invalidSteps": 56,
+                "publications": 40,
+                "endpointOnlyPublications": 4
+              },
+              "speed-curve": {
+                "validSteps": 715,
+                "invalidSteps": 5,
+                "publications": 31
+              },
+              "speed-east": {
+                "validSteps": 698,
+                "invalidSteps": 22,
+                "publications": 33
+              },
+              "speed-reverse": {
+                "validSteps": 1148,
+                "invalidSteps": 52,
+                "publications": 34
+              },
+              "speed-west": {
+                "validSteps": 556,
+                "invalidSteps": 44,
+                "publications": 26
+              },
+              "speed-brake": {
+                "validSteps": 960,
+                "invalidSteps": 0,
+                "publications": 21
+              }
+            },
+            "turns": [
+              {
+                "stage": "speed-straight",
+                "startCourse": -1.670885306599896,
+                "maxChangeRadians": 0.10009126910743783,
+                "peakSpeedMs": 50.00539238515969
+              },
+              {
+                "stage": "speed-curve",
+                "startCourse": -1.5708007572959048,
+                "maxChangeRadians": 1.0453056343575278,
+                "peakSpeedMs": 50.040923487676054
+              },
+              {
+                "stage": "speed-east",
+                "startCourse": -0.5226332226546929,
+                "maxChangeRadians": 0.5226395043566501,
+                "peakSpeedMs": 50.00583386480955
+              },
+              {
+                "stage": "speed-reverse",
+                "startCourse": -4.430504612244488e-06,
+                "maxChangeRadians": 3.140105733173005,
+                "peakSpeedMs": 50.05618041385048
+              },
+              {
+                "stage": "speed-west",
+                "startCourse": 3.140175649603444,
+                "maxChangeRadians": 0.0014173145447789145,
+                "peakSpeedMs": 50.003316657933844
+              },
+              {
+                "stage": "speed-brake",
+                "startCourse": 3.1415882230886094,
+                "maxChangeRadians": 1.4344081478157023e-13,
+                "peakSpeedMs": 49.32793961105015
+              }
+            ],
+            "planVersion": 2,
+            "terrainCoursePlanReused": true,
+            "terrainCourseCandidates": 6,
+            "terrainCourseFeasible": 6,
+            "rfMaxHorizontalRangeMeters": 803.5982518748575,
+            "rfMaxHeightDeltaMeters": 78,
+            "rfEndpointOnlyPublications": 5,
+            "minimumCourseAglM": 55.33603038455476,
+            "maximumCourseAglM": 82.01985049100449
+          }
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "status": "completed-infrastructure-unverified",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 6,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 6,
+          "steps": 1155,
+          "terminalStep": 1155,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325517.014248398,
+                565449.3198799351,
+                4638275.687080428
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 3,
+            "peakHorizontalMs": 19.97277963493255,
+            "peakApproachMs": 0,
+            "impactSpeedMs": 10.984485117093868,
+            "impactHorizontalMs": 5.678657780779349,
+            "rfValidSteps": 1155,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 18,
+            "rfLastId": 8381,
+            "rfMaxAgeMs": 621.1000003814697,
+            "rfMaxRangeMeters": 70.41376366392838,
+            "rfVisibility": {
+              "clear": 18
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 164,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 711,
+                "invalidSteps": 0,
+                "publications": 12,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 280,
+                "invalidSteps": 0,
+                "publications": 3
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                12,
+                20
+              ]
+            },
+            "variantCount": 961,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 62.46911998989852,
+            "rfMaxHeightDeltaMeters": 37.38044279867381,
+            "rfEndpointOnlyPublications": 5
+          }
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "status": "completed",
+          "technicalCompletion": true,
+          "speedPlanReproduced": true,
+          "scenarioValidation": "not-exercised",
+          "sampleCount": 13,
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "rfValidSnapshots": 13,
+          "steps": 2551,
+          "terminalStep": 2551,
+          "terminalReason": "unexpected-contact",
+          "speedScenarioVerified": false,
+          "contacts": 1,
+          "targetContactEvidence": {
+            "actual": {
+              "source": "native-ray",
+              "kind": "buildings",
+              "point": [
+                4325612.377018931,
+                565430.6452330879,
+                4638182.28486904
+              ]
+            },
+            "verified": false
+          },
+          "speedTest": {
+            "requestedSpeedMs": 50,
+            "peakHorizontalMs": 41.45589289987481,
+            "peakApproachMs": 41.45589289987481,
+            "impactSpeedMs": 41.52922699961858,
+            "impactHorizontalMs": 41.529226971883034,
+            "rfValidSteps": 2551,
+            "rfInvalidSteps": 0,
+            "rfMaxInvalidSteps": 0,
+            "rfInvalidStreak": 0,
+            "rfPublications": 51,
+            "rfLastId": 8492,
+            "rfMaxAgeMs": 634.1999998092651,
+            "rfMaxRangeMeters": 170.09345163888415,
+            "rfVisibility": {
+              "clear": 51
+            },
+            "rfStages": {
+              "native-climb": {
+                "validSteps": 164,
+                "invalidSteps": 0,
+                "publications": 3,
+                "endpointOnlyPublications": 3
+              },
+              "native-transit": {
+                "validSteps": 1350,
+                "invalidSteps": 0,
+                "publications": 27,
+                "endpointOnlyPublications": 2
+              },
+              "native-descend": {
+                "validSteps": 481,
+                "invalidSteps": 0,
+                "publications": 5
+              },
+              "native-final": {
+                "validSteps": 556,
+                "invalidSteps": 0,
+                "publications": 16
+              }
+            },
+            "turns": [],
+            "planVersion": 2,
+            "candidateCount": 48,
+            "rejected": 0,
+            "rejectionReasons": {},
+            "runwayEstimate": {
+              "maxThrustMs2": 39.2266,
+              "accelerationMs2": 6.3743225,
+              "minimumRunwayMeters": 239,
+              "runways": [
+                239,
+                299,
+                359
+              ]
+            },
+            "variantCount": 1441,
+            "attempted": 1,
+            "rfMaxHorizontalRangeMeters": 168.15428972015923,
+            "rfMaxHeightDeltaMeters": 37.413635890149635,
+            "rfEndpointOnlyPublications": 5
+          }
+        }
+      ],
+      "buildings": {
+        "cacheBytes": {
+          "max": 402653184,
+          "last": 402653184
+        },
+        "estimatedBytes": {
+          "max": 402652720,
+          "last": 402647988
+        },
+        "selectedTiles": {
+          "max": 792,
+          "last": 36
+        },
+        "selectedTriangles": {
+          "max": 3672128,
+          "last": 527686
+        },
+        "readyTiles": {
+          "max": 1546,
+          "last": 1320
+        },
+        "memoryAdjustedScreenSpaceError": {
+          "max": 24,
+          "last": 24
+        },
+        "tileLoads": {
+          "max": 48365,
+          "last": 48365
+        },
+        "tileUnloads": {
+          "max": 46901,
+          "last": 46901
+        },
+        "cacheGrowths": {
+          "max": 2,
+          "last": 2
+        },
+        "nativeCpu.resident": {
+          "max": 89,
+          "last": 55
+        },
+        "nativeCpu.failed": {
+          "max": 0,
+          "last": 0
+        },
+        "nativeCpu.budgetDeferred": {
+          "max": 40634,
+          "last": 40634
+        },
+        "nativeCpu.deferredDropped": {
+          "max": 19346,
+          "last": 19346
+        },
+        "nativeCpu.published": {
+          "max": 3306,
+          "last": 3306
+        }
+      },
+      "structures": {
+        "cacheBytes": {
+          "max": 16777216,
+          "last": 16777216
+        },
+        "estimatedBytes": {
+          "max": 23323684,
+          "last": 16596372
+        },
+        "selectedTiles": {
+          "max": 44,
+          "last": 5
+        },
+        "selectedTriangles": {
+          "max": 443876,
+          "last": 24896
+        },
+        "readyTiles": {
+          "max": 60,
+          "last": 15
+        },
+        "memoryAdjustedScreenSpaceError": {
+          "max": 39.37454386715353,
+          "last": 24
+        },
+        "tileLoads": {
+          "max": 16343,
+          "last": 16343
+        },
+        "tileUnloads": {
+          "max": 16209,
+          "last": 16209
+        },
+        "cacheGrowths": {
+          "max": 0,
+          "last": 0
+        },
+        "nativeCpu.resident": {
+          "max": 57,
+          "last": 8
+        },
+        "nativeCpu.failed": {
+          "max": 15,
+          "last": 15
+        },
+        "nativeCpu.budgetDeferred": {
+          "max": 10793,
+          "last": 10793
+        },
+        "nativeCpu.deferredDropped": {
+          "max": 8799,
+          "last": 8799
+        },
+        "nativeCpu.published": {
+          "max": 6974,
+          "last": 6974
+        }
+      }
+    }
+  ]
+}

@@ -14,7 +14,7 @@
             throw Error('Invalid live terrain tile cache limits');
         if(!Number.isFinite(tileTimeoutMs)||tileTimeoutMs<=0)throw Error('Invalid live terrain tile timeout');
         if(!Number.isFinite(maxEstimatedBytes)||maxEstimatedBytes<65536)throw Error('Invalid live terrain cache byte budget');
-        const tiles=new Map(),stationTiles=new Map();
+        const tiles=new Map(),stationTiles=new Map(),speculativeTiles=new Map();
         let residentBytes=0;
         const stationCapacity=Math.min(32,Math.floor(capacity/4)),stationRadiusM=500;
         let station=null,stationEpoch=0;
@@ -29,8 +29,8 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0};
-        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();residentBytes=0;source=null;}
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0};
+        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
         function terrainError(category,message){const error=Error(`${category}: ${message}`);error.category=category;return error;}
@@ -127,22 +127,26 @@
                     const xy=provider.tilingScheme.positionToTileXY(point,level);
                     if(!xy||!Number.isInteger(xy.x)||!Number.isInteger(xy.y))continue;
                     const key=`${level}/${xy.x}/${xy.y}`;
-                    if(tiles.has(key)||stationTiles.has(key))continue;
+                    if(tiles.has(key)||stationTiles.has(key)||speculativeTiles.has(key))continue;
                     attempts++;counts.prefetchRequests++;
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.
                     const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;
+                    let speculative;
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
                         if(pending===undefined)continue;
-                        const tile=await wait(pending,[signal,generationController.signal],2000,true);
+                        speculative={work:wait(pending,[generationController.signal],2000,true),claimed:false,epoch};
+                        speculativeTiles.set(key,speculative);
+                        const tile=await wait(speculative.work,[signal,generationController.signal]);
                         if(signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch||source!==provider)break;
                         if(typeof tile?.interpolateHeight!=='function'||provider.availability.computeMaximumLevelAtPosition(point)!==level||tiles.has(key)||stationTiles.has(key))continue;
                         const bytes=estimateTileBytes(tile);
                         if(!room()||residentBytes+bytes>maxEstimatedBytes)continue;
                         remember(key,{at:clock(),work:Promise.resolve(tile),bytes,prefetched:true},false);
                         stored++;counts.prefetchStored++;
-                    }catch(_){request?.cancel?.();if(signal?.aborted||epoch!==generation){counts.prefetchCancelled++;break;}}
+                    }catch(_){if(!speculative?.claimed)request?.cancel?.();if(signal?.aborted||epoch!==generation){counts.prefetchCancelled++;break;}}
+                    finally{if(speculativeTiles.get(key)===speculative)speculativeTiles.delete(key);}
                 }
             }finally{prefetchBusy=false;}
             return stored;
@@ -158,6 +162,14 @@
             remove(tiles,group.key);remove(stationTiles,group.key);
             const raw=(async()=>{
                 let tile;
+                const speculative=speculativeTiles.get(group.key);
+                if(speculative?.epoch===epoch){
+                    speculative.claimed=true;counts.prefetchPromotions++;
+                    try{tile=await speculative.work;}catch(_){}
+                    check(undefined,epoch);
+                    if(typeof tile?.interpolateHeight==='function')return tile;
+                    tile=null;
+                }
                 for(let attempt=0;attempt<4;attempt++){
                     check(undefined,epoch);
                     counts.tileRequests++;

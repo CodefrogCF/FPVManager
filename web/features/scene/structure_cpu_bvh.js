@@ -2,31 +2,52 @@
 'use strict';
 // Shared offline and runtime builder: same FPC1 layout as imported scenery. No simplification,
 // welding, feature material assumptions or declaration of provider coverage.
-function build(geometry){
+function build(geometry,limit=200000){
+    limit=limit===400000?400000:200000;
     const {positions,indices}=geometry??{},v=positions?.length/3,t=indices?.length/3;
-    if(!(positions instanceof Float32Array)||!(indices instanceof Uint32Array)||!Number.isInteger(v)||v<1||v>200000||!Number.isInteger(t)||t<1||t>200000)throw Error('CPU geometry budget');
+    if(!(positions instanceof Float32Array)||!(indices instanceof Uint32Array)||!Number.isInteger(v)||v<1||v>limit||!Number.isInteger(t)||t<1||t>limit)throw Error('CPU geometry budget');
     for(const x of positions)if(!Number.isFinite(x)||Math.abs(x)>1e5)throw Error('Invalid CPU vertex');
     for(const i of indices)if(i>=v)throw Error('Invalid CPU triangle index');
-    const boxes=new Float32Array(t*6),centers=new Float64Array(t*3),order=Uint32Array.from({length:t},(_,i)=>i),bounds=[],children=[];
-    for(let i=0;i<t;i++)for(let j=0;j<3;j++){
-        const a=positions[3*indices[3*i]+j],b=positions[3*indices[3*i+1]+j],c=positions[3*indices[3*i+2]+j];
-        const lo=Math.min(a,b,c),hi=Math.max(a,b,c);boxes[6*i+j]=lo;boxes[6*i+j+3]=hi;centers[3*i+j]=(lo+hi)/2;
+    const segmented=v>200000||t>200000,segmentLimit=50000;
+    const order=Uint32Array.from({length:t},(_,i)=>i),bounds=[],children=[];
+    // Larger tiles share one immutable vertex pool. Partition spatially into
+    // bounded subtrees before allocating detailed scratch arrays; no triangle
+    // simplification or partial publication. FPC1 traversal remains unchanged.
+    const scratchIndex=new Uint32Array(segmented?t:0),axisCenters=new Float64Array(segmented?t:0);
+    let segments=0;
+    function triangleBounds(k,j){
+        const a=positions[3*indices[3*k]+j],b=positions[3*indices[3*k+1]+j],c=positions[3*indices[3*k+2]+j];
+        return [Math.min(a,b,c),Math.max(a,b,c)];
     }
-    function split(start,end){
+    function scratch(start,end){
+        const count=end-start,boxes=new Float32Array(count*6),centers=new Float64Array(count*3);
+        for(let i=0;i<count;i++){
+            const k=order[start+i];if(segmented)scratchIndex[k]=i;
+            for(let j=0;j<3;j++){const [lo,hi]=triangleBounds(k,j);boxes[6*i+j]=lo;boxes[6*i+j+3]=hi;centers[3*i+j]=(lo+hi)/2;}
+        }return {boxes,centers};
+    }
+    function split(start,end,local=null){
+        if(!local&&(!segmented||end-start<=segmentLimit)){local=scratch(start,end);segments++;}
         const box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+        const slot=k=>segmented?scratchIndex[k]:k;
         for(let i=start;i<end;i++){
-            const k=order[i];for(let j=0;j<3;j++){
-                box[j]=Math.min(box[j],boxes[6*k+j]);box[j+3]=Math.max(box[j+3],boxes[6*k+j+3]);
-                lo[j]=Math.min(lo[j],centers[3*k+j]);hi[j]=Math.max(hi[j],centers[3*k+j]);
+            const k=order[i],x=slot(k);
+            for(let j=0;j<3;j++){
+                const pair=local?null:triangleBounds(k,j),a=local?local.boxes[6*x+j]:pair[0],b=local?local.boxes[6*x+j+3]:pair[1];
+                const c=local?local.centers[3*x+j]:(a+b)/2;
+                box[j]=Math.min(box[j],a);box[j+3]=Math.max(box[j+3],b);
+                lo[j]=Math.min(lo[j],c);hi[j]=Math.max(hi[j],c);
             }
         }
         const node=children.length/2;bounds.push(...box);children.push(0,0);
         if(end-start<=16){children[2*node]=-start-1;children[2*node+1]=end-start;}
         else{
             let axis=0;for(let j=1;j<3;j++)if(hi[j]-lo[j]>hi[axis]-lo[axis])axis=j;
+            if(!local)for(let i=start;i<end;i++){const k=order[i],b=triangleBounds(k,axis);axisCenters[k]=(b[0]+b[1])/2;}
             // Tie-break on original triangle identity for reproducible bytes.
-            order.subarray(start,end).sort((a,b)=>centers[3*a+axis]-centers[3*b+axis]||a-b);
-            const mid=start+Math.floor((end-start)/2);children[2*node]=split(start,mid);children[2*node+1]=split(mid,end);
+            const center=k=>local?local.centers[3*slot(k)+axis]:axisCenters[k];
+            order.subarray(start,end).sort((a,b)=>center(a)-center(b)||a-b);
+            const mid=start+Math.floor((end-start)/2);children[2*node]=split(start,mid,local);children[2*node+1]=split(mid,end,local);
         }
         return node;
     }
@@ -38,7 +59,7 @@ function build(geometry){
     for(const k of order)for(let j=0;j<3;j++){dv.setUint32(offset,indices[3*k+j],true);offset+=4;}
     for(const x of bounds){dv.setFloat32(offset,x,true);offset+=4;}
     for(const x of children){dv.setInt32(offset,x,true);offset+=4;}
-    return {buffer,sourceTriangleOrder:order,vertices:v,triangles:t,nodes:n};
+    return {buffer,sourceTriangleOrder:order,vertices:v,triangles:t,nodes:n,segments};
 }
 return {build};
 });

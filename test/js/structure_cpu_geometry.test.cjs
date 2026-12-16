@@ -69,3 +69,16 @@ test('native CPU BVH rejects malformed and over-budget geometry',()=>{
     assert.throws(()=>build({...ok,positions:new Float32Array([NaN,0,0,1,0,0,0,1,0])}),/vertex/);
     assert.throws(()=>build({...ok,indices:new Uint32Array(600003)}),/budget/);
 });
+
+test('large header geometry partitions into bounded complete FPC1 subtrees',()=>{
+    const positions=new Float32Array([0,0,0,1,0,0,0,1,0,10,0,0,11,0,0,10,1,0]);
+    const count=200001,indices=new Uint32Array(count*3);
+    for(let i=0;i<count;i++){const base=i%2*3;indices.set([base,base+1,base+2],i*3);}
+    assert.throws(()=>build({positions,indices}),/budget/);
+    const result=build({positions,indices},400000),mesh=S.parse(result.buffer);
+    assert.ok(result.segments>1);assert.equal(mesh.triangleCount,count);
+    assert.equal(new Set(result.sourceTriangleOrder).size,count);
+    for(let i=0;i<count;i++){const k=result.sourceTriangleOrder[i];assert.equal(mesh.indices[3*i],indices[3*k]);}
+    assert.ok(S.sweep(mesh,[.2,.2,-1],[.2,.2,1],.01));
+    assert.deepEqual(result.sourceTriangleOrder,build({positions,indices},400000).sourceTriangleOrder);
+});

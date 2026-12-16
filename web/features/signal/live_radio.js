@@ -132,7 +132,7 @@
             // process it. Backpressure coalesces intermediate poses; it does
             // not increase the 5 s or spatial validity limits.
             const motionFloor=Math.min(350,Math.max(120,Math.round(lastSampleLatency*.6)));
-            const motionInterval=Math.min(interval,motionFloor);
+            const motionInterval=Math.min(interval,observationQuality==='valid'?motionFloor:120);
             // Physics poses arrive more often than bridge publications. Track
             // actual drift even when the publication throttle suppresses a send.
             const pose=s.active&&!s.paused&&[s.position?.longitude,s.position?.latitude,s.height].every(Number.isFinite)?
@@ -210,7 +210,8 @@
             cache.clear();tileCache.reset();sampledProvider=null;lastSampleLatency=100;
         }
         async function sample(c,signal){
-            cancelPrefetch();
+            // An admitted speculative tile can serve the exact foreground tile.
+            // Busy prevents new speculative requests; resets still cancel old work.
             if(quiescent)throw error('SUPERSEDED','Benchmark cooldown');
             if(disposed||!ready())throw error('TERRAIN_UNAVAILABLE','Live terrain unavailable');
             // Match the existing shared radio geometry's 4096-point bound.

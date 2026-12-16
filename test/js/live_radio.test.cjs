@@ -730,7 +730,7 @@ test('actual 3D pose movement can accelerate telemetry but never exceed the 120 
     p.api.dispose();
 });
 
-test('measured terrain latency coalesces fast intermediate poses and preserves mode changes',async()=>{
+test('unknown RF observation recovers with a fresh pose despite high terrain latency and preserves mode changes',async()=>{
     const p=setup();try{
         p.api.monitor({enabled:true,revision:1});p.defer=true;
         const pending=p.api.sample(command,new AbortController().signal);
@@ -738,9 +738,9 @@ test('measured terrain latency coalesces fast intermediate poses and preserves m
         p.clock(2000);p.resolve();await pending;
         const state={active:true,paused:false,flightId:1,position:{latitude:47,longitude:8},home:{latitude:47,longitude:8},height:1100,speed:50};
         p.api.observe(state);p.clock(2120);p.api.observe({...state,position:{latitude:47.0001,longitude:8}});
-        assert.equal(p.events.length,1);
+        assert.equal(p.events.length,2);assert.equal(p.events.at(-1).latitude,47.0001);
         p.clock(2200);p.api.observe({...state,position:{latitude:47.0002,longitude:8}});
-        assert.equal(p.events.length,2);assert.equal(p.events.at(-1).latitude,47.0002);
+        assert.equal(p.events.length,2);assert.equal(p.events.at(-1).latitude,47.0001);
         p.clock(2201);p.api.observe({...state,active:false});assert.equal(p.events.at(-1).active,false);
         assert.equal(p.api.rendererDiagnostics().telemetryCoalesced,1);
         assert.equal(p.api.rendererDiagnostics().telemetrySent,3);

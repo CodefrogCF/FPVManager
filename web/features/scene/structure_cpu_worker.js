@@ -32,12 +32,12 @@ self.onmessage=async({data})=>{
         const geometry=data.source?.headerCorrected
             ?await FPVStructureCpuExtract.extractHeader(data.buffer,data.source,async parameters=>{const before=performance.now();try{return await (decoder??=headerDecoder()).decode(parameters);}finally{headerDecodeMs+=performance.now()-before;}})
             :FPVStructureCpuExtract.extract(data.buffer,data.source);
-        const extracted=performance.now(),result=FPVStructureCpuBvh.build(geometry),built=performance.now();
+        const extracted=performance.now(),result=FPVStructureCpuBvh.build(geometry,data.source?.headerCorrected?data.source.headerGeometryLimit:200000),built=performance.now();
         FPVSceneryCollision.parse(result.buffer);
         const validated=performance.now();
         success=true;
         if(data.reuseDecoder)sharedDecoder=decoder;
-        self.postMessage({buffer:result.buffer,maxCollisionEncodingM:geometry.maxCollisionEncodingM,
+        self.postMessage({buffer:result.buffer,segments:result.segments,maxCollisionEncodingM:geometry.maxCollisionEncodingM,
             timing:{extractMs:extracted-start,bvhMs:built-extracted,validateMs:validated-built,...(data.source?.headerCorrected?{headerDecodeMs}: {})}},[result.buffer]);
     }catch(error){self.postMessage({error:String(error?.message??error).slice(0,512)});}
     finally{if(!data.reuseDecoder||!success){decoder?.close();if(data.reuseDecoder)sharedDecoder=null;}}

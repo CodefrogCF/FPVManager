@@ -1492,3 +1492,59 @@ Measure the same Wassen flight to establish whether the regression is resolved;
 use Bern with both balanced and quality profiles to check selected/ready tiles,
 SSE, churn, FPS, memory and visible gaps. No real-device memory or RF
 qualification follows from synthetic regression tests alone.
+
+### Build 164: corridor-aware residency and full benchmark matrices
+
+The single-case Acro UI entries introduced in build 163 have been removed.
+Run the full nine-case `acro-speed-native-v4` matrix in Wassen and Bern. The
+separate `urban-streaming-profiles-v1` matrix runs the same elevated speed
+course across all four graphics profiles (warmup and measured flight per
+case, with normal repetition controls). Cache state is not cold-network
+controlled. Acro v4 uses the normal profile structure cache rather than the
+v3 fixed 16 MiB override; compare rendering and RF metrics with this change in
+mind. Other explicit structure tuning matrices remain available.
+
+| Desktop profile | Building visual initial/max/overflow MiB | Structure visual initial/max/overflow MiB | CPU managed cap per layer MiB |
+| --- | --- | --- | --- |
+| Quality | 384/1024/128 | 64/128/24 | 256 |
+| Balanced | 192/576/64 | 48/96/16 | 128 |
+| Performance | 48/96/16 | 24/48/8 | 64 |
+| Compatibility | 16/24/4 | 16/16/2 | 48 |
+
+Visual cache growth uses the existing sustained pressure checks; unknown
+reported memory uses midpoint visual caps. Quality building sibling loading
+reduces nearby gaps at extra streaming cost. Cesium still controls visual
+residency; there is no permanent pin or guaranteed tile count. CPU limits
+include active and deferred managed bytes separately for each native layer;
+active cap is floor(5/6 of total), deferred the remainder. These are not
+whole-process memory bounds. Mobile remains 20+4 MiB per CPU layer. Native
+CPU corridor priority covers the current position, a bounded 120 m forward
+projection and the planned benchmark approach segments. Unprotected tiles
+cannot displace protected ones; protected geometry can still be evicted due
+to source unloading, profile changes or competing protected geometry.
+
+Eligible header-corrected structures on desktop Balanced/Quality allow up to
+400k vertices and triangles. Large meshes partition construction scratch into
+spatial subtrees of at most 50k triangles, share a vertex pool, and publish
+one fully validated FPC1, not incomplete independently loaded mesh chunks.
+The 16 MiB source limit and geometry/precision gates remain. Worker scratch
+memory is not covered by the managed retained/reserved budget.
+
+Approach planning/revalidation tests known resident geometry only. Missing
+coverage is not a proof of clear space. Record terminal contact counters and
+GPU ray proximity separately from exact native CPU target evidence. Generated
+support identity is not a surveyed bridge-pier qualification. The terrain
+course measures heading change across curve and following east phase at
+unchanged 60-degree threshold; the reversal criterion stays unchanged.
+
+RF uses earlier urgent wakes and limits load-dependent coalescing when the
+predicted motion would exceed existing spatial bounds. A foreground request
+can share an already admitted speculative exact provider/tile/level request;
+there is at most one speculative batch, and provider/generation changes
+invalidate it. This avoids duplicate requests but does not guarantee timely
+cold tile availability during fast turns. Do not treat stale terrain as valid
+or infer material attenuation from the native shadow trace. Compare RF
+publication gaps and overtaken profiles in Wassen before claiming recovery.
+
+Build 163 source hashes, per-run results and layer counters are archived in
+`tool/benchmarks/reference/desktop_build163_2026-12-16_summary.json`.

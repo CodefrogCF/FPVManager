@@ -4,9 +4,29 @@
     'use strict';
     const workerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./structure_cpu_worker.js',document.currentScript.src).href:null;
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
-        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false}={}){
+        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false}={}){
+        headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
         const records=new Map(),queue=[],deferred=new Map();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const counters={budgetGrowths:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        function grow(required,header=false){
+            if(disposed||!prioritized)return;
+            const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
+            const demand=Math.max(bytes+required,header?2*(headerBytes+required):0);
+            if(demand<=budgetBytes||budgetBytes>=maximumBudgetBytes)return;
+            budgetBytes=Math.min(maximumBudgetBytes,Math.max(demand,Math.ceil(budgetBytes*1.5)));
+            deferredBudgetBytes=Math.min(maximumDeferredBudgetBytes,Math.max(deferredBudgetBytes,Math.ceil(budgetBytes/4)));
+            counters.budgetGrowths++;
+        }
+        function configureBudget({initial,maximum,deferredInitial,deferredMaximum,headerGeometryLimit:limit=headerGeometryLimit}={}){
+            if(![initial,maximum,deferredInitial,deferredMaximum].every(Number.isSafeInteger)||initial<=0||maximum<initial||deferredInitial<0||deferredMaximum<deferredInitial)return;
+            maximumBudgetBytes=maximum;maximumDeferredBudgetBytes=deferredMaximum;headerGeometryLimit=limit===400000?400000:200000;
+            budgetBytes=Math.min(maximum,Math.max(initial,budgetBytes));deferredBudgetBytes=Math.min(deferredMaximum,Math.max(deferredInitial,deferredBudgetBytes));
+            // Profile change is an explicit budget reduction. Active jobs can
+            // be cancelled here; regular admission never cancels an active job.
+            for(const r of [...records.values()].sort((a,b)=>priority(b.tile)-priority(a.tile))){if(bytes<=budgetBytes)break;remove(r,!r.mesh);}
+            for(const r of [...deferred.values()].sort((a,b)=>priority(b.tile)-priority(a.tile))){if(deferredBytes<=deferredBudgetBytes)break;dropDeferred(r);}
+            drain();
+        }
         const pending=()=>Array.from(records.values()).filter(r=>!r.mesh).length;
         function account(delta){bytes+=delta;counters.peakBytes=Math.max(counters.peakBytes,bytes);}
         function stop(r,reuse=false){if(r.timer!=null)clearTimeout(r.timer);r.timer=null;if(r.worker){r.worker.onmessage=r.worker.onerror=r.worker.onmessageerror=null;
@@ -23,9 +43,10 @@
                         if(data?.error)throw Error(data.error);
                         const b=data?.buffer,s=r.source;if(!(b instanceof ArrayBuffer)||b.byteLength<16||b.byteLength>r.outputReserve)throw Error('CPU worker output size');
                         const h=new DataView(b),v=h.getUint32(4,true),t=h.getUint32(8,true),n=h.getUint32(12,true),err=data.maxCollisionEncodingM;
-                        if(h.getUint32(0,true)!==0x31435046||(s.headerCorrected?(!v||v>200000||!t||t>200000):(v!==s.vertices||t!==s.triangles))||!n||n>2*t||16+12*v+12*t+32*n!==b.byteLength||!Number.isFinite(err)||err<0||err+s.maxEncodingM>.02||err+s.maxBoundM>.1)throw Error('CPU worker result header/precision');
+                        if(h.getUint32(0,true)!==0x31435046||(s.headerCorrected?(!v||v>(s.headerGeometryLimit??200000)||!t||t>(s.headerGeometryLimit??200000)):(v!==s.vertices||t!==s.triangles))||!n||n>2*t||16+12*v+12*t+32*n!==b.byteLength||!Number.isFinite(err)||err<0||err+s.maxEncodingM>.02||err+s.maxBoundM>.1)throw Error('CPU worker result header/precision');
                         // The worker has fully validated FPC1 before transfer.
                         r.mesh={vertices:new Float32Array(b,16,3*v),indices:new Uint32Array(b,16+12*v,3*t),bounds:new Float32Array(b,16+12*v+12*t,6*n),children:new Int32Array(b,16+12*v+12*t+24*n,2*n),triangleCount:t,nodeCount:n,byteLength:b.byteLength};
+                        if(Number.isInteger(data.segments)&&data.segments>0){counters.maxSegments=Math.max(counters.maxSegments,data.segments);if(data.segments>1)counters.segmentedBuilds++;}
                         r.maxCollisionEncodingM=err;const wall=performance.now()-r.startedAt;counters.workerTotalMs+=wall;counters.workerMaxMs=Math.max(counters.workerMaxMs,wall);if(s.headerCorrected)counters.headerWorkerTotalMs+=wall;
                         const timing=data.timing;
                         if(s.headerCorrected&&Number.isFinite(timing?.headerDecodeMs)&&timing.headerDecodeMs>=0){counters.headerDecodeSamples++;counters.headerDecodeTotalMs+=timing.headerDecodeMs;counters.headerDecodeMaxMs=Math.max(counters.headerDecodeMaxMs,timing.headerDecodeMs);}
@@ -50,13 +71,17 @@
         }
         function dropDeferred(r,dropped=true){if(deferred.get(r.tile)!==r)return;deferred.delete(r.tile);deferredBytes-=r.size;if(dropped)counters.deferredDropped++;}
         function makeDeferredRoom(tile,size){
+            if(protectedTile(tile)&&deferredBytes+size>deferredBudgetBytes&&deferredBudgetBytes<maximumDeferredBudgetBytes){
+                deferredBudgetBytes=Math.min(maximumDeferredBudgetBytes,Math.max(deferredBytes+size,Math.ceil(deferredBudgetBytes*1.5)));
+                counters.deferredBudgetGrowths=(counters.deferredBudgetGrowths??0)+1;
+            }
             if(!deferredBudgetBytes||size>deferredBudgetBytes)return false;
-            if(deferredBytes+size<=deferredBudgetBytes&&deferred.size<64)return true;
+            if(deferredBytes+size<=deferredBudgetBytes&&deferred.size<(maximumDeferredBudgetBytes>8*1048576?256:64))return true;
             const score=priority(tile);
-            let remaining=deferredBytes,count=deferred.size;const victims=[];
-            const farther=[...deferred.values()].filter(r=>priority(r.tile)>score).sort((a,b)=>priority(b.tile)-priority(a.tile));
-            for(const far of farther){if(remaining+size<=deferredBudgetBytes&&count<64)break;victims.push(far);remaining-=far.size;count--;}
-            if(remaining+size>deferredBudgetBytes||count>=64)return false;
+            let remaining=deferredBytes,count=deferred.size;const victims=[],limit=maximumDeferredBudgetBytes>8*1048576?256:64;
+            const farther=[...deferred.values()].filter(r=>!protectedTile(r.tile)||protectedTile(tile)).filter(r=>priority(r.tile)>score).sort((a,b)=>priority(b.tile)-priority(a.tile));
+            for(const far of farther){if(remaining+size<=deferredBudgetBytes&&count<limit)break;victims.push(far);remaining-=far.size;count--;}
+            if(remaining+size>deferredBudgetBytes||count>=limit)return false;
             for(const far of victims)dropDeferred(far);return true;
         }
         function storeDeferred(r){deferred.set(r.tile,r);deferredBytes+=r.size;counters.deferredRetained++;counters.deferredPeakBytes=Math.max(counters.deferredPeakBytes,deferredBytes);return r;}
@@ -74,21 +99,22 @@
         function pump(now=performance.now()){
             if(disposed||now<nextRetry||!deferred.size)return;nextRetry=now+250;
             for(const r of [...deferred.values()])if(r.loaded?(r.tile.content!==r.content||r.tile.contentReady===false||!matchesTransform(r)):now-r.created>loadTimeoutMs)dropDeferred(r);
-            if(pending()>=maxPending)return;
             const list=[...deferred.values()].filter(r=>r.committed&&r.loaded&&r.tile.contentReady===true).sort((a,b)=>priority(a.tile)-priority(b.tile));
             for(const r of list.slice(0,12)){
                 if(r.parked){
+                    if(protectedTile(r.tile))grow(r.size,!building&&r.source.headerCorrected);
                     const headerBytes=[...records.values()].filter(x=>x.source.headerCorrected).reduce((sum,x)=>sum+x.bytes,0);
                     if(records.has(r.tile))continue;
                     let total=bytes+r.size,header=headerBytes+(r.source.headerCorrected?r.size:0);const victims=[];
                     const fits=()=>total<=budgetBytes&&(building||!r.source.headerCorrected||header<=budgetBytes/2);
                     // A decoded near mesh can displace only meaningfully more
                     // distant published meshes; never cancel an active job.
-                    for(const far of [...records.values()].filter(x=>x.published&&x.mesh&&(building||x.source.headerCorrected)&&priority(x.tile)>priority(r.tile)+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){if(fits())break;victims.push(far);total-=far.bytes;if(far.source.headerCorrected)header-=far.bytes;}
+                    for(const far of [...records.values()].filter(x=>x.published&&x.mesh&&(building||x.source.headerCorrected)&&(!protectedTile(x.tile)||protectedTile(r.tile))&&priority(x.tile)>priority(r.tile)+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){if(fits())break;victims.push(far);total-=far.bytes;if(far.source.headerCorrected)header-=far.bytes;}
                     if(!fits())continue;
                     dropDeferred(r,false);for(const far of victims){park(far);remove(far);counters.evictedForNear++;}
                     records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null});account(r.size);counters.deferredRestored++;break;
                 }
+                if(pending()>=maxPending)continue;
                 const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
                 if(!admitted)continue;dropDeferred(r,false);admitted.loaded=true;admitted.content=r.content;counters.deferredReadmitted++;commit(admitted);break;
             }
@@ -98,13 +124,14 @@
             // A new import on the same tile object invalidates the previous content.
             if(!retry&&deferred.has(tile))dropDeferred(deferred.get(tile));
             if(records.has(tile)){if(retry)return null;remove(records.get(tile),true);drain();}
-            const s=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=s?.headerCorrected===true;
+            const raw=result?.cpuSource,s=raw?.headerCorrected?{...raw,headerGeometryLimit}:raw,b=result?.buffer,offset=result?.offset??0,header=s?.headerCorrected===true;
             if(!s||!Array.isArray(s.sourceToEcef)||s.sourceToEcef.length!==16||!Array.isArray(s.enuToEcef)||s.enuToEcef.length!==16||!(b instanceof ArrayBuffer)||!Number.isSafeInteger(offset)||offset<0||b.byteLength-offset<28||b.byteLength-offset>16*1048576||!Number.isFinite(s.maxBoundM)||s.maxBoundM<0||s.maxBoundM>.1||!Number.isFinite(s.maxEncodingM)||s.maxEncodingM<0||s.maxEncodingM>.02||(!header&&(!Number.isInteger(s.vertices)||s.vertices<1||s.vertices>200000||!Number.isInteger(s.triangles)||s.triangles<1||s.triangles>200000))){counters.unsupported++;return null;}
             // Balanced median splitting yields at most this many nodes. Reserve
             // both transferred source bytes and the maximum encoded FPC bytes.
-            const v=header?200000:s.vertices,t=header?200000:s.triangles;
+            const v=header?headerGeometryLimit:s.vertices,t=header?headerGeometryLimit:s.triangles;
             const n=2*Math.pow(2,Math.max(0,Math.ceil(Math.log2(t/16))))-1;
             const outputReserve=16+12*v+12*t+32*n,reserve=b.byteLength-offset+outputReserve;
+            if(pending()<maxPending&&protectedTile(tile))grow(reserve,!building&&header);
             if(reserve>budgetBytes||prioritized&&!building&&header&&reserve>budgetBytes/2){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
             // Preserve a pending slot and half of the payload budget for the
             // already qualified vertex-corrected pilot. Header work is best effort.
@@ -115,13 +142,14 @@
                 const distance=priority(tile);
                 // Never preempt an active worker; evict only meaningfully more
                 // distant queued/resident records and preserve the hard cap.
-                const headerPressure=()=>prioritized&&!building&&header&&[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0)+reserve>budgetBytes/2;
-                while(pending()>=maxPending||bytes+reserve>budgetBytes||headerPressure()){
-                    const candidates=Array.from(records.values()).filter(r=>r!==active&&(building||r.source.headerCorrected)&&priority(r.tile)>distance+25&&(pending()<maxPending||!r.mesh));
-                    candidates.sort((a,b)=>priority(b.tile)-priority(a.tile));
-                    if(!candidates.length)break;
-                    park(candidates[0]);remove(candidates[0],!candidates[0].mesh);counters.evictedForNear++;
+                let total=bytes+reserve,count=pending(),headerBytes=[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0)+(header?reserve:0);
+                const fits=()=>count<maxPending&&total<=budgetBytes&&(building||!header||headerBytes<=budgetBytes/2);
+                const victims=[];
+                for(const r of [...records.values()].filter(r=>r!==active&&(building||r.source.headerCorrected)&&(!protectedTile(r.tile)||protectedTile(tile))&&priority(r.tile)>distance+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){
+                    if(fits())break;if(count>=maxPending&&r.mesh)continue;
+                    victims.push(r);total-=r.bytes;if(!r.mesh)count--;if(r.source.headerCorrected)headerBytes-=r.bytes;
                 }
+                if(fits())for(const r of victims){park(r);remove(r,!r.mesh);counters.evictedForNear++;}
             }
             const headerRecords=header&&!building?[...records.values()].filter(r=>r.source.headerCorrected):[];
             const headerLimit=prioritized?Math.max(1,Math.min(2,maxPending-1)):1;
@@ -142,9 +170,9 @@
             return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
         }
         function status(){let resident=0,headerResident=0,awaitingLoad=0,triangles=0,retainedBytes=0;for(const r of records.values())if(r.mesh){retainedBytes+=r.bytes;if(get(r.tile)){resident++;if(r.source.headerCorrected)headerResident++;triangles+=r.mesh.triangleCount;}else awaitingLoad++;}
-            return {...counters,workerFailureReasons:{...counters.workerFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
+            return {...counters,workerFailureReasons:{...counters.workerFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
         function dispose(){if(disposed)return;disposed=true;for(const r of [...deferred.values()])dropDeferred(r);idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
-        return {stage,commit,cancel,residency,failed,get,status,dispose,pump,residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
+        return {stage,commit,cancel,residency,failed,get,status,dispose,pump,configureBudget,residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
     }
     // Bounded sweep of the supplied native tiles. Positive-only callers can
     // hard-stop on a proven triangle contact; no mode infers complete coverage

@@ -38,7 +38,8 @@
     function extract(buffer,source,decoded=null,parsed=null){
         const {sourceToEcef,ecefToEnu,upAxis,vertices,triangles,maxEncodingM,maxBoundM}=source??{};
         check(affine(sourceToEcef)&&affine(ecefToEnu)&&['Y','Z'].includes(upAxis),'CPU frame');
-        check(Number.isInteger(vertices)&&vertices>0&&vertices<=200000&&Number.isInteger(triangles)&&triangles>0&&triangles<=200000&&Number.isFinite(maxEncodingM)&&maxEncodingM>=0&&maxEncodingM<=.02&&Number.isFinite(maxBoundM)&&maxBoundM>=0&&maxBoundM<=.1,'CPU declared budget');
+        const limit=source?.headerCorrected===true&&source.headerGeometryLimit===400000?400000:200000;
+        check(Number.isInteger(vertices)&&vertices>0&&vertices<=limit&&Number.isInteger(triangles)&&triangles>0&&triangles<=limit&&Number.isFinite(maxEncodingM)&&maxEncodingM>=0&&maxEncodingM<=.02&&Number.isFinite(maxBoundM)&&maxBoundM>=0&&maxBoundM<=.1,'CPU declared budget');
         const {v,d,rtc,bin,bl}=parsed??parseB3dm(buffer),extensions=new Set(['KHR_materials_unlit','KHR_texture_transform']);
         if(decoded)extensions.add('KHR_draco_mesh_compression');
         check(d.asset?.version==='2.0'&&!d.extensions&&!d.animations?.length&&!d.skins?.length&&d.buffers?.length===1&&!d.buffers[0].uri&&d.buffers[0].byteLength<=bl&&d.scenes?.length===1&&(d.scene??0)===0&&[...(d.extensionsUsed??[]),...(d.extensionsRequired??[])].every(x=>extensions.has(x)),'CPU static glTF');
@@ -46,7 +47,7 @@
         function accessor(index,type,k,position){const a=d.accessors?.[index],b=d.bufferViews?.[a?.bufferView],size=({5121:1,5123:2,5125:4,5126:4})[a?.componentType];
             check(a&&b&&size&&a.type===type&&!a.sparse&&!a.normalized&&b.buffer===0&&!b.extensions&&(position?a.componentType===5126:a.componentType!==5126),'CPU accessor');
             const base=(b.byteOffset??0),o=base+(a.byteOffset??0),stride=b.byteStride??size*k,end=o+(a.count-1)*stride+size*k;
-            check([base,o,stride,b.byteLength,a.count].every(Number.isSafeInteger)&&base>=0&&o>=base&&o%size===0&&stride>=size*k&&stride%size===0&&a.count>0&&a.count<=600000&&end<=base+b.byteLength&&end<=bl,'CPU accessor bounds');
+            check([base,o,stride,b.byteLength,a.count].every(Number.isSafeInteger)&&base>=0&&o>=base&&o%size===0&&stride>=size*k&&stride%size===0&&a.count>0&&a.count<=limit*3&&end<=base+b.byteLength&&end<=bl,'CPU accessor bounds');
             return {count:a.count,read:(i,c=0)=>{const x=bin+o+i*stride+c*size;return position?v.getFloat32(x,true):size===1?v.getUint8(x):size===2?v.getUint16(x,true):v.getUint32(x,true);}};
         }
         function visit(i,parent,depth){check(Number.isInteger(i)&&i>=0&&i<d.nodes.length&&!nodes.has(i)&&depth<=64,'CPU node hierarchy');nodes.add(i);
@@ -94,7 +95,7 @@
                 const pos=d.accessors?.[p.attributes?.POSITION],ix=p.indices===undefined?null:d.accessors?.[p.indices],count=ix?.count??pos?.count;
                 check(pos?.type==='VEC3'&&pos.componentType===5126&&!pos.normalized&&!pos.sparse&&Number.isSafeInteger(pos.count)&&pos.count>0&&Number.isSafeInteger(count)&&count>0&&count%3===0&&(p.indices===undefined||ix?.type==='SCALAR'&&[5121,5123,5125].includes(ix.componentType)&&!ix.normalized&&!ix.sparse),'CPU header accessor declaration');
                 vertices+=pos.count;triangles+=count/3;
-                check(vertices<=200000&&triangles<=200000,'CPU header declared geometry budget');
+                check(vertices<=(source.headerGeometryLimit===400000?400000:200000)&&triangles<=(source.headerGeometryLimit===400000?400000:200000),'CPU header declared geometry budget');
                 if(p.extensions){
                     const ext=p.extensions.KHR_draco_mesh_compression,b=d.bufferViews?.[ext?.bufferView],offset=b?.byteOffset??0,id=ext?.attributes?.POSITION;
                     check(Object.keys(p.extensions).length===1&&ext&&ix&&Number.isSafeInteger(id)&&id>=0&&b?.buffer===0&&!b.extensions&&Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(b.byteLength)&&b.byteLength>0&&offset+b.byteLength<=bl,'CPU header Draco declaration');

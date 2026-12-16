@@ -359,3 +359,15 @@ test('native target diversity and actual positive sweep identity distinguish wal
     assert.equal(hit.contact.key,walls[0].key);assert.equal(hit.contact.triangle,walls[0].triangle);assert.equal(hit.contact.signature,walls[0].signature);assert.deepEqual(hit.contact.world,walls[0].world);
     assert.notEqual(hit.contact.triangle,decks[0].triangle);
 });
+
+test('protected corridor admission grows within cap and resists unprotected eviction',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,building:true,prioritized:true,budgetBytes:160,maximumBudgetBytes:320,deferredBudgetBytes:32,maximumDeferredBudgetBytes:64,maxPending:2,priority:t=>t.distance,protectedTile:t=>t.protected===true});
+    const a={...tile(),protected:true,distance:100,contentReady:true},b={...tile(),protected:true,distance:90,contentReady:true},c={...tile(),distance:0,contentReady:true};
+    try{
+        for(const [t,key] of [[a,'a'],[b,'b']]){const x=r.stage(t,key,result());assert.ok(x&&!x.deferred);r.commit(x);r.residency(t,true);w.workers.at(-1).finish();assert.ok(r.get(t));}
+        assert.ok(r.status().budgetGrowths>0);assert.ok(r.status().budgetBytes<=320);
+        r.stage(c,'c',result());assert.ok(r.get(a)&&r.get(b));
+        r.configureBudget({initial:160,maximum:160,deferredInitial:32,deferredMaximum:32});
+        assert.ok(r.status().accountedBytes<=160);assert.ok(r.status().deferredBytes<=32);
+    }finally{r.dispose();}
+});

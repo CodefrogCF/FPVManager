@@ -25,7 +25,8 @@
     // Opt-in experimental budgets; mobile and compatibility retain conservative limits.
     const stableBudgets=Object.freeze({quality:[192,96,64,32],balanced:[96,48,32,16],performance:[48,24,24,8],compatibility:[24,12,16,4],navigation:[48,24,24,8]});
     // Visual tileset memory is independent of the native CPU mesh budget.
-    const urbanBuildingBudgets=Object.freeze({quality:[384,768,128],balanced:[192,384,64],performance:[48,96,16],compatibility:[16,24,4],navigation:[192,384,64]});
+    const urbanBuildingBudgets=Object.freeze({quality:[384,1024,128],balanced:[192,576,64],performance:[48,96,16],compatibility:[16,24,4],navigation:[192,384,64]});
+    const urbanStructureBudgets=Object.freeze({quality:[64,128,24],balanced:[48,96,16],performance:[24,48,8],compatibility:[16,16,2],navigation:[48,96,16]});
     const buildingAppearances=new Set(['source','legacy','materials','detail']);
     const benchmarkSse=new Set([24,32,40,48,64]),benchmarkCache=new Set([16,24,32,48]);
     function validateStructureTuning(value){
@@ -241,20 +242,42 @@
                 if(forestNeeded)creditApi.retainStaticCredit(creditDisplay,forestCredit);else creditApi.releaseStaticCredit(creditDisplay,forestCredit);}
         }
         function urbanBuildingPolicy(key){
-            if(key!=='buildings'||!urbanBuildingStreaming||mobile||(urls[key]??sources[key])!==sources[key])return null;
+            if(!['buildings','structures'].includes(key)||!urbanBuildingStreaming||mobile||(urls[key]??sources[key])!==sources[key]||key==='structures'&&benchmarkStructureTuning)return null;
             // Low-memory desktop devices retain the conservative policy. On
             // WebView2 deviceMemory may not be exposed; use bounded mid-tier growth.
             if(Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB<8)return null;
-            const [initial,maximum,overflow]=urbanBuildingBudgets[profile];
+            const [initial,maximum,overflow]=(key==='buildings'?urbanBuildingBudgets:urbanStructureBudgets)[profile];
             return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum:Math.ceil((initial+maximum)/2),overflow};
+        }
+        function cpuBudget(key){
+            const mb=1048576,large=!mobile&&urbanBuildingStreaming&&(!Number.isFinite(deviceMemoryGiB)||deviceMemoryGiB>=8);
+            const total=large?({quality:256,balanced:128,performance:64,compatibility:48,navigation:128}[profile]??48):(mobile?24:48);
+            const initial=mobile?20:Math.min(80,Math.max(40,Math.floor(total/2)));
+            return {initial:initial*mb,maximum:Math.floor(total*5/6)*mb,deferredInitial:(mobile?4:8)*mb,deferredMaximum:(total-Math.floor(total*5/6))*mb,headerGeometryLimit:key==='structures'&&large&&total>=128?400000:200000};
+        }
+        let flightFocus=null;
+        function setNativeFlightFocus(point){
+            if(!point||![point.latitude,point.longitude,point.height].every(Number.isFinite)){flightFocus=null;return;}
+            const current=nativePoint(point),previous=flightFocus?.current;
+            const dx=previous?current.x-previous.x:0,dy=previous?current.y-previous.y:0,dz=previous?current.z-previous.z:0,length=Math.hypot(dx,dy,dz);
+            flightFocus={current,ahead:length>.05&&length<30?{x:current.x+dx/length*120,y:current.y+dy/length*120,z:current.z+dz/length*120}:length<.05&&previous?flightFocus.ahead:current};
+        }
+        function segmentGap(sphere,a,b){
+            const c=sphere.center,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy+(c.z-a.z)*dz)/l)):0;
+            return Math.max(0,Math.hypot(c.x-a.x-t*dx,c.y-a.y-t*dy,c.z-a.z-t*dz)-sphere.radius);
+        }
+        function cpuTileProtected(tile){
+            const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center,p=viewer.camera.positionWC;
+            if(!c||!p||!Number.isFinite(sphere.radius))return false;
+            return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z)<=sphere.radius+80||nativeFocusGap(sphere)<=25||flightFocus&&segmentGap(sphere,flightFocus.current,flightFocus.ahead)<=35;
         }
         function options(key){
             const mode=navigating?'navigation':profile,b=budgets[mode],trees=key==='vegetation',structures=key==='structures',mb=1024*1024;
             const urban=urbanBuildingPolicy(key);
-            if(urban)return {show:false,maximumScreenSpaceError:budgets[profile][0],
+            if(urban)return {show:false,maximumScreenSpaceError:structures?(adaptiveSse??structureBudgets[profile][0]):budgets[profile][0],
                 cacheBytes:Math.min(urban.maximum,Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
                 maximumCacheOverflowBytes:urban.overflow*mb,shadows:C.ShadowMode.DISABLED,
-                preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:false,
+                preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:key==='buildings'&&profile==='quality',
                 cullRequestsWhileMoving:false,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
@@ -495,14 +518,14 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:(mobile?20:40)*1048576,deferredBudgetBytes:(mobile?4:8)*1048576,priority:tile=>{
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,priority:tile=>{
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
                     if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
                     const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
                     // Near-contact tiles remain first; look-ahead is a bounded
                     // tie-breaker, not a claim about actual aircraft velocity.
                     const ahead=d?Math.max(0,(c.x-p.x)*d.x+(c.y-p.y)*d.y+(c.z-p.z)*d.z):0;
-                    const f=nativeBenchmarkFocus;if(f){const a=f.standOff,b=f.target,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy+(c.z-a.z)*dz)/l)):0;const gap=Math.max(0,Math.hypot(c.x-a.x-t*dx,c.y-a.y-t*dy,c.z-a.z-t*dz)-sphere.radius);if(gap<=20)return Math.min(distance,gap+5);}
+                    const focusGap=Math.min(nativeFocusGap(sphere),flightFocus?segmentGap(sphere,flightFocus.current,flightFocus.ahead):Infinity);if(focusGap<=25)return Math.min(distance,focusGap+5);
                     return distance-Math.min(60,ahead*.15,distance*.25);
                 }})??null:null}),
                 replaceTrees&&forestComposition?.load(),
@@ -595,7 +618,16 @@
         }
         const nativePoint=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
         let nativeBenchmarkFocus=null;
-        function setNativeBenchmarkFocus(plan){nativeBenchmarkFocus=plan?.target&&plan?.standOff?{target:nativePoint(plan.target),standOff:nativePoint(plan.standOff)}:null;}
+        function setNativeBenchmarkFocus(plan){
+            nativeBenchmarkFocus=plan?.target&&plan?.standOff?[...(plan.corridor??[]),plan.standOff,plan.target].map(nativePoint):null;
+        }
+        function nativeFocusGap(sphere){
+            const c=sphere.center;let best=Infinity;
+            for(let i=1;i<(nativeBenchmarkFocus?.length??0);i++){
+                const a=nativeBenchmarkFocus[i-1],b=nativeBenchmarkFocus[i],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy+(c.z-a.z)*dz)/l)):0;
+                best=Math.min(best,Math.max(0,Math.hypot(c.x-a.x-t*dx,c.y-a.y-t*dy,c.z-a.z-t*dz)-sphere.radius));
+            }return best;
+        }
         function benchmarkNativeTargets(point,{kind=null,orientation="wall"}={}){
             const registry=globalThis.FPVStructureCpuRegistry,origin=nativePoint(point),targets=[];
             for(const key of ['buildings','structures']){if(kind&&kind!==(key==='buildings'?'building':'structure'))continue;const l=nativeGeometryLayer(key,true);if(!l||!registry?.targetCandidates)continue;
@@ -650,7 +682,7 @@
 
         return {
             hasPendingVisualTiles(){return Object.values(layers).some(l=>l.requested&&(l.pending||l.tileset?.show===true&&l.tileset.tilesLoaded===false));},
-            baselineStructuresSse(){return benchmarkStructureTuning?.sse??structureBudgets[navigating?'navigation':profile][0];},
+            baselineStructuresSse(){return benchmarkStructureTuning?.sse??structureBudgets[urbanBuildingPolicy('structures')?profile:navigating?'navigation':profile][0];},
             setAdaptiveSse(value){
                 if(value!==null&&(!Number.isFinite(value)||value<1||value>128))throw Error('Invalid adaptive SSE');
                 if(disposed||adaptiveSse===value)return;adaptiveSse=value;const t=layers.structures.tileset;
@@ -804,6 +836,7 @@
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
+                    if(layers[key].tileset)tileLoader.configureNativeCpu?.(layers[key].tileset,cpuBudget(key));
                     if(applyBudget(key)||visibility(key))changed=true;
                 }
                 if(changed)scene.requestRender();
@@ -834,7 +867,7 @@
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,
                         cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
-                        urbanBuildingCacheCapMiB:urbanBuildingPolicy(key)?.maximum??null,
+                        urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,
                         activeMs:d.since==null?null:performance.now()-d.since,lastBusyMs:d.lastBusyMs??null,
                         estimatedBytes:t?.totalMemoryUsageInBytes??null,
@@ -859,6 +892,7 @@
                     bridgeSupports:diagnostics?bridgeSupports?.diagnostics?.()??null:null};
             },
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,tileLoading:tileLoader.status?.()??null,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
+            setNativeFlightFocus,
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
             benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,setNativeBenchmarkFocus,
@@ -5537,7 +5571,7 @@
             }
             if(cpuContact(nativeBuildingSweep,physicsFrame?frameBuildingAllowed:nativeBuildingAllowed(),'buildingCpu'))return 'building';
             if(cpuContact(nativeStructureSweep,physicsFrame?frameStructureAllowed:nativeStructureAllowed(),'structureCpu'))return 'structure';
-            if(rayContact(from,to,radius,time)){lastContactEvidence={source:'native-ray',kind:heldRay?.source,point:heldRay?.point};return 'model';}
+            if(rayContact(from,to,radius,time)){lastContactEvidence={source:'native-ray',kind:heldRay?.source,point:heldRay?.point,key:heldRay?.tile?(()=>{try{const u=new URL(heldRay.tile._contentResource?.url??heldRay.tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}})():null};return 'model';}
             if(depthSupported()&&time>=nextSampleAt){
                 requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                 // Headless/minimal consumers without a Cesium event still get

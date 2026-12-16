@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.28] - 2026-12-16
+
+### Protected flight corridors, urban streaming and contact qualification (+164)
+
+- Archive source-hashed build 163 Wassen and Bern matrices. Keep all nine Acro cases in the developer menu; remove individual-case UI selections and add a complete four-profile urban streaming matrix with separate warmup and measurement for each profile. Version the Acro matrix to v4; use production visual structure budgets rather than the old fixed 16 MiB setting.
+- Increase independent official Swiss desktop visual building and structure cache ceilings with sustained pressure adaptation and quality-mode sibling loading. Add profile-dependent CPU active/deferred caps per native layer and protect resident flight/approach corridor geometry against unrelated eviction. Preserve mobile budgets, source and portal gates, bounded worker concurrency and fallbacks.
+- Permit up to 400,000 vertices and triangles for eligible desktop header-corrected structure geometry; partition large BVH construction into bounded spatial subtrees with a shared vertex pool and validate the entire FPC1 before publication. Keep the 16 MiB source cap and reject unsupported/oversized geometry.
+- Recheck actual climb/transit/descent corridor against available collision geometry and require target revalidation before final approach. Include bridge support side in plan reuse, record terminal collision counters and distinguish exact CPU identity from plausible nearby GPU ray evidence. Improve terrain-course turn guidance and measure the complete turn including east phase without lowering the threshold.
+- Keep urgent RF wakeups responsive to changed pose urgency and avoid coalescing when estimated turnaround exceeds spatial limits. Reuse an exact matching in-flight predictive terrain request when foreground sampling needs it. Preserve validity limits, highest-available terrain and native RF shadow authority. Live performance, coverage and geographic collision qualification remain open.
+
+
 ## [0.21.27] - 2026-12-16
 
 ### Urban building residency, resilient Acro diagnostics and RF backpressure (+163)

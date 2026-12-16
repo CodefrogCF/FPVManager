@@ -373,3 +373,15 @@ test('speculative cancellation cannot populate a changed provider cache or start
     const other={...f.provider};assert.equal(await cache.prefetch(other,[point(2.1,1.1)],controller().signal),0);
     cache.reset();assert.equal(cache.cachedTiles,0);
 });
+
+test('foreground promotes matching in-flight predictive terrain request without duplicate I/O',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:12});
+    await cache.sample(f.provider,[point(.2,1.1)],controller().signal);
+    let finish,calls=0;
+    f.provider.requestTileGeometry=()=>{calls++;return new Promise(r=>{finish=r;});};
+    const speculative=cache.prefetch(f.provider,[point(1.1,1.1)],controller().signal);
+    const foreground=cache.sample(f.provider,[point(1.8,1.9)],controller().signal);
+    await Promise.resolve();finish({interpolateHeight:(_r,x,y)=>700+x+y});
+    assert.ok(Math.abs((await foreground)[0].height-703.7)<1e-8);
+    await speculative;assert.equal(calls,1);assert.equal(cache.diagnostics().prefetchPromotions,1);
+});

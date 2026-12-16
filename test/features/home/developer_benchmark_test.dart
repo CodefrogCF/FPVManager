@@ -31,6 +31,23 @@ void main() {
       expect(benchmarkReferenceSite(46.94756522, 7.44766831), 'Bern Altstadt');
     },
   );
+  test('urban streaming matrix covers the four complete profile passes', () {
+    final cases = BenchmarkCase.urbanStreamingMatrix;
+    expect(cases.map((c) => c.graphicsProfile?.name), [
+      'quality',
+      'balanced',
+      'performance',
+      'compatibility',
+    ]);
+    expect(
+      cases.every((c) => c.rf && c.physicsScenario == 'speed-course'),
+      isTrue,
+    );
+    expect(
+      BenchmarkCase.order(2, urbanStreaming: true),
+      cases.reversed.toList(),
+    );
+  });
   test(
     'speed acro matrix keeps all nine physics cases and compares exact targets',
     () {

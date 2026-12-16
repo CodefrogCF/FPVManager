@@ -513,10 +513,10 @@ test('experimental desktop urban cache grows with sustained pressure and does no
     for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
     assert.equal(m.cacheBytes,288*mb);
     for(let i=0;i<3;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(m.cacheBytes,288*mb);
+    assert.equal(m.cacheBytes,384*mb);
     m.memoryAdjustedScreenSpaceError=24;for(let i=0;i<6;i++){clock+=1000;p.viewer.scene.preUpdate.fire();}
-    assert.equal(m.cacheBytes,288*mb,'No automatic eviction pressure oscillation');
-    assert.equal(p.manager.sceneStabilityObservation().layers.buildings.cacheBytes,288*mb);
+    assert.equal(m.cacheBytes,384*mb,'No automatic eviction pressure oscillation');
+    assert.equal(p.manager.sceneStabilityObservation().layers.buildings.cacheBytes,384*mb);
     p.manager.performance('compatibility');assert.equal(m.cacheBytes,16*mb);p.manager.dispose();
     const mobile=fixture(null,{stableSceneRendering:true,mobile:true});mobile.set({buildings:true});await flush();assert.equal(mobile.primitives[0].cacheBytes,32*mb);mobile.manager.dispose();
 });
@@ -547,10 +547,10 @@ test('desktop urban quality keeps the building budget during flight and grows un
         for(let j=0;j<3;j++){b.tileLoad.fire();b.tileUnload.fire();}
         q.viewer.camera.heading=i*.01;clock+=1000;q.viewer.scene.preUpdate.fire();
     }
-    assert.equal(b.cacheBytes,768*mb);assert.equal(b.maximumScreenSpaceError,12);
-    q.manager.navigationActive(false);assert.equal(b.cacheBytes,768*mb);
+    assert.equal(b.cacheBytes,1024*mb);assert.equal(b.maximumScreenSpaceError,12);
+    q.manager.navigationActive(false);assert.equal(b.cacheBytes,1024*mb);
     q.manager.setDiagnosticsEnabled(true);const d=q.manager.resourceStats().layerStats.buildings;
-    assert.equal(d.cacheGrowths,2);assert.equal(d.urbanBuildingCacheCapMiB,768);assert.equal(d.tileLoads,27);assert.equal(d.tileUnloads,27);
+    assert.equal(d.cacheGrowths,3);assert.equal(d.urbanBuildingCacheCapMiB,1024);assert.equal(d.tileLoads,27);assert.equal(d.tileUnloads,27);
     b.tileFailed.fire({message:'private source'});assert.equal(q.manager.resourceStats().layerStats.buildings.tileFailureCount,1);
     q.manager.performance('performance');assert.equal(b.cacheBytes,48*mb);q.manager.dispose();
     const low=fixture(null,{urbanBuildingStreaming:true,deviceMemoryGiB:4});low.manager.performance('quality');low.set({buildings:true});await flush();assert.equal(low.primitives[0].cacheBytes,48*mb);low.manager.dispose();
@@ -662,4 +662,17 @@ test('scene collision manager integration keeps distant portal apertures from di
         wall.contentReady=false;assert.equal(wallSweep([-2,0,0],[2,0,0]).reason,'mesh');
         deck.contentReady=false;assert.equal(deckSweep([0,-3,6],[0,-3,-2]).reason,'mesh');
     }finally{f?.manager.dispose();Loader.create=orig;if(oldRegistry===undefined)delete globalThis.FPVStructureCpuRegistry;else globalThis.FPVStructureCpuRegistry=oldRegistry;}
+});
+
+test('native structure cache follows desktop profiles during flight and grows under SSE pressure',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({structures:true});await flush();const t=q.manager.structuresTileset();
+    q.manager.performance('balanced');assert.equal(t.cacheBytes,48*mb);assert.equal(t.maximumScreenSpaceError,24);
+    q.manager.navigationActive(true);assert.equal(t.cacheBytes,48*mb);
+    t.memoryAdjustedScreenSpaceError=40;
+    for(let i=0;i<6;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}
+    assert.equal(t.cacheBytes,96*mb);
+    q.manager.performance('compatibility');assert.equal(t.cacheBytes,16*mb);
+    q.manager.dispose();
 });

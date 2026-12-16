@@ -345,6 +345,7 @@
             },
             status:registry.status,
             pumpNativeCpu(tileset){if(!disposed&&tileset?.show===true)registry.owners.get(tileset)?.cpuPilot?.pump?.();},
+            configureNativeCpu(tileset,budget){if(!disposed)registry.owners.get(tileset)?.cpuPilot?.configureBudget?.(budget);},
             nativeCpuForTile(tileset,tile){
                 const owner=tileset&&registry.owners.get(tileset);
                 return !disposed&&tileset?.show===true?owner?.cpuPilot?.get(tile)??null:null;

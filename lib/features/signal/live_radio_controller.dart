@@ -78,6 +78,7 @@ class LiveRadioController extends ChangeNotifier {
       _lastValidElapsed,
       _poseObservedAt;
   Timer? _expiry, _wake, _diagnosticTimer;
+  Duration? _wakeDue;
   Duration? _lastDiagnostic;
   Completer<void>? _cancelRequest;
   int _requestSequence = 0;
@@ -640,7 +641,20 @@ class LiveRadioController extends ChangeNotifier {
       requestedInterval,
       normalInterval,
       _turnaroundEstimateMs,
-      previousFresh: _previousObservationFresh(),
+      previousFresh:
+          _previousObservationFresh() &&
+          !_urgentFollowup &&
+          (_speedMetersPerSecond *
+                  (_turnaroundEstimateMs + normalInterval.inMilliseconds) /
+                  1000 <
+              LiveSamplingPolicy.maximumStaleness(
+                _speedMetersPerSecond,
+                distance,
+              )) &&
+          (_verticalSpeedMetersPerSecond.abs() *
+                  (_turnaroundEstimateMs + normalInterval.inMilliseconds) /
+                  1000 <
+              12),
     );
     _loadAwareIntervalMs = interval.inMilliseconds;
     final motionDriven = interval < normalInterval && !_urgentFollowup;
@@ -649,10 +663,16 @@ class LiveRadioController extends ChangeNotifier {
       if (remaining > Duration.zero) {
         // One latest-pose slot and one wakeup, even if telemetry stops here.
         _retryLatestPose = true;
-        _wake ??= Timer(remaining, () {
-          _wake = null;
-          if (_retryLatestPose) _schedule();
-        });
+        final due = elapsed() + remaining;
+        if (_wake == null || _wakeDue == null || due < _wakeDue!) {
+          _wake?.cancel();
+          _wakeDue = due;
+          _wake = Timer(remaining, () {
+            _wake = null;
+            _wakeDue = null;
+            if (_retryLatestPose) _schedule();
+          });
+        }
         return;
       }
     }

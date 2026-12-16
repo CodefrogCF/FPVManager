@@ -38,6 +38,7 @@ class BenchmarkCase {
     this.adaptiveTargetFps,
     this.physicsPhases = true,
     this.physicsScenario = 'maneuvers',
+    this.graphicsProfile,
     this.rfDistance,
     this.rfFailsafe = false,
     this.rfRescue = false,
@@ -48,6 +49,7 @@ class BenchmarkCase {
   final bool adaptive, physicsPhases;
   final int? adaptiveTargetFps;
   final String physicsScenario;
+  final SimulationGraphicsProfile? graphicsProfile;
   final int? rfDistance;
   final bool rfFailsafe, rfRescue;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
@@ -441,8 +443,6 @@ class BenchmarkCase {
   static const speedAcroMatrix = [
     BenchmarkCase(
       'acro-speed-course',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'speed-course',
       infrastructure: (
         tunnels: true,
@@ -453,8 +453,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-speed-terrain-course',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'speed-terrain-course',
       infrastructure: (
         tunnels: true,
@@ -465,8 +463,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-slow-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-slow-contact',
       infrastructure: (
         tunnels: true,
@@ -477,8 +473,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-fast-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-fast-contact',
       infrastructure: (
         tunnels: true,
@@ -489,8 +483,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-structure-slow-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-structure-slow-contact',
       infrastructure: (
         tunnels: true,
@@ -501,8 +493,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-structure-fast-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-structure-fast-contact',
       infrastructure: (
         tunnels: true,
@@ -513,8 +503,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-roof-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-roof-contact',
       infrastructure: (
         tunnels: true,
@@ -525,8 +513,6 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-native-deck-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'native-deck-contact',
       infrastructure: (
         tunnels: true,
@@ -537,9 +523,53 @@ class BenchmarkCase {
     ),
     BenchmarkCase(
       'acro-bridge-pier-contact',
-      sse: 24,
-      cacheMiB: 16,
       physicsScenario: 'bridge-pier-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
+  static const urbanStreamingMatrix = [
+    BenchmarkCase(
+      'urban-streaming-quality',
+      graphicsProfile: SimulationGraphicsProfile.quality,
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'urban-streaming-balanced',
+      graphicsProfile: SimulationGraphicsProfile.balanced,
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'urban-streaming-performance',
+      graphicsProfile: SimulationGraphicsProfile.performance,
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'urban-streaming-compatibility',
+      graphicsProfile: SimulationGraphicsProfile.compatibility,
+      physicsScenario: 'speed-course',
       infrastructure: (
         tunnels: true,
         vectors: true,
@@ -562,9 +592,12 @@ class BenchmarkCase {
     bool rfContinuous = false,
     bool thermalAdaptive = false,
     bool speedAcro = false,
+    bool urbanStreaming = false,
     String? speedScenario,
   }) {
-    final cases = speedAcro
+    final cases = urbanStreaming
+        ? urbanStreamingMatrix
+        : speedAcro
         ? (speedScenario == null
               ? speedAcroMatrix
               : speedAcroMatrix
@@ -852,6 +885,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool rfContinuous = false,
     bool thermalAdaptive = false,
     bool speedAcro = false,
+    bool urbanStreaming = false,
     String? speedScenario,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
@@ -862,8 +896,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
+    if (urbanStreaming) speedAcro = true;
     if (speedScenario != null &&
-        (!speedAcro ||
+        (urbanStreaming ||
+            !speedAcro ||
             !BenchmarkCase.speedAcroMatrix.any(
               (c) => c.physicsScenario == speedScenario,
             ))) {
@@ -977,7 +1013,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (speedAcro
+        (urbanStreaming
+            ? BenchmarkCase.urbanStreamingMatrix.length
+            : speedAcro
             ? (speedScenario == null ? BenchmarkCase.speedAcroMatrix.length : 1)
             : thermalAdaptive
             ? BenchmarkCase.thermalAdaptiveMatrix.length
@@ -1040,8 +1078,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 ? 'compatible-resident-structures-per-physics-matrix'
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': speedAcro
-          ? 'acro-speed-native-v3'
+      'matrix': urbanStreaming
+          ? 'urban-streaming-profiles-v1'
+          : speedAcro
+          ? 'acro-speed-native-v4'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -1166,6 +1206,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           rfContinuous: rfContinuous,
           thermalAdaptive: thermalAdaptive,
           speedAcro: speedAcro,
+          urbanStreaming: urbanStreaming,
           speedScenario: speedScenario,
         )) {
           check();
@@ -1180,6 +1221,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'rfEnabled': variant.rf,
             'gpuTiming': variant.gpuTiming,
             'adaptiveRequested': variant.adaptive,
+            'graphicsProfileRequested':
+                (variant.graphicsProfile ?? fixed.graphicsProfile).name,
             if (thermalAdaptive)
               'adaptiveTargetFpsRequested': variant.adaptiveTargetFps,
             if (physicsTuning) 'physicsPhasesRequested': variant.physicsPhases,
@@ -1367,6 +1410,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             );
             final passSettings = fixed.withCameraTilt(
               fixed.cameraTiltDegrees,
+              graphicsProfile: variant.graphicsProfile,
               adaptiveRendering: variant.adaptive,
               adaptiveTargetFps: variant.adaptiveTargetFps,
             );
@@ -2173,6 +2217,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                           'expiredByAge',
                           'urgentStarts',
                           'motionStarts',
+                          'loadAwareIntervalMs',
+                          'coalescedPoses',
                           'exactProfileReuses',
                           'terrainLatencyEstimateMs',
                           'turnaroundEstimateMs',
@@ -2200,7 +2246,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'platform': platform,
                       'applicationVersion': sceneryApplicationVersion,
                       'applicationBuildNumber': applicationBuildNumber,
-                      'graphicsProfile': fixed.graphicsProfile.name,
+                      'graphicsProfile': passSettings.graphicsProfile.name,
                       'physicsHz': fixed.physicsStepHz,
                       'renderScale': fixed.renderScale,
                       'benchmarkCase': variant.id,
@@ -2266,6 +2312,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               final physics = finalScene['flightPhysics'];
               final steps = finalScene['physicsStep'];
               result['activeFlight'] = endpoint;
+              if (speedAcro && endpoint is Map) {
+                final contact = endpoint['targetContactEvidence'];
+                if (contact is Map) {
+                  result['contactGeometryEvidence'] =
+                      contact['verified'] == true
+                      ? 'exact-target'
+                      : contact['gpuProximityPlausible'] == true
+                      ? 'gpu-near-target-unverified'
+                      : 'unexpected-or-unverified';
+                }
+              }
               if (acroPhysics) {
                 result['protectedObstacleIdsEnd'] =
                     finalScene['protectedObstacleIds'];

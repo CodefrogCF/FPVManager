@@ -1774,6 +1774,7 @@ function postToFlutter(message) {
         };
         function applyCamera(point){
             flightRenderer.applyPose(point);
+            sceneEnvironment?.setNativeFlightFocus(flyer?.active?point:null);
             windLayer.navigation(flyer?.active?point:null);
         }
         function modeState(mode,state){
@@ -1782,7 +1783,7 @@ function postToFlutter(message) {
             if(mode==='flight')liveRadio.observe(state,true);
             const entering=state.active&&!lastModes[mode];lastModes[mode]=state.active;
             if(mode==='flight'){
-                if(!state.active||entering)modelCollisions?.resetContacts();
+                if(!state.active||entering){modelCollisions?.resetContacts();sceneEnvironment?.setNativeFlightFocus(null);}
                 if(!state.active&&!state.pending&&routePlayback?.active)routePlayback.interrupt('Flight simulator stopped');
                 if(!state.active&&!state.pending&&tunnelVolumes?.flight)tunnelVolumes.stop();
                 if(entering)applyFlightTime(requestedFlightTime??undefined);
@@ -1840,6 +1841,7 @@ function postToFlutter(message) {
             benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
             benchmarkNativeFocus:plan=>sceneEnvironment?.setNativeBenchmarkFocus(plan),
+            benchmarkContactCounters:()=>{const d=modelCollisions?.diagnostics(),b=bridgeSupports?.diagnostics?.();return {model:d?Object.fromEntries(Object.entries(d).filter(([k,v])=>Number.isFinite(v)&&(/^(buildingCpu|structureCpu|ray)/.test(k)))):null,bridge:b?{physicalQueries:b.physicalQueries,physicalContacts:b.physicalContacts}:null};},
             benchmarkNativeTargets:async(point,options,signal)=>{
                 if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
                 let targets=[];
@@ -1850,7 +1852,7 @@ function postToFlutter(message) {
                     await new Promise(resolve=>setTimeout(resolve,300));
                 }return targets;
             },
-            benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.25)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.25)?.hit===true),
+            benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.75)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.75)?.hit===true),
             benchmarkNativeContact:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?(target?.kind==='bridge'?bridgeSupports?.benchmarkContact(from,to,target):sceneEnvironment?.benchmarkNativeContact(from,to,target))??null:null,
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
