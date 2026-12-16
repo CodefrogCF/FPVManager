@@ -417,20 +417,26 @@ def collision(meshes):
 def resolve_anchor(recipe, base):
     """Explicit opt-in for exact REFRAME evidence; never move existing ENU silently."""
     evidence_path = recipe.get('precisionAnchorEvidence')
-    if evidence_path is None:
+    bundle_path = recipe.get('precisionAnchorBundle')
+    require(not (evidence_path is not None and bundle_path is not None), 'Choose one precision anchor evidence source')
+    require(('precisionAnchorSource' in recipe) == (bundle_path is not None), 'Bundle anchor requires explicit LV95/LN02 source coordinates')
+    if evidence_path is None and bundle_path is None:
         return recipe['anchor'], None
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'data'))
-    from swiss_precision_reference import precision
-    path = Path(base) / evidence_path
-    require(path.is_file() and 0 < path.stat().st_size <= 65536, 'Missing or oversized precision anchor evidence')
+    from swiss_precision_reference import precision, replay_bundle, BUNDLE_BYTES
+    path = Path(base) / (bundle_path if bundle_path is not None else evidence_path)
+    require(path.is_file() and 0 < path.stat().st_size <= (BUNDLE_BYTES if bundle_path is not None else 65536), 'Missing or oversized precision anchor evidence')
     raw = path.read_bytes()
     doc = json.loads(raw)
-    point = precision(doc['source'], recorded=doc)
+    point = replay_bundle(recipe['precisionAnchorSource'], doc) if bundle_path is not None else precision(doc['source'], recorded=doc)
     anchor = point['wgs84']
     if 'anchor' in recipe:
         require(recipe['anchor'] == anchor, 'Precision anchor differs from existing ENU anchor; review local geometry explicitly')
-    return anchor, 'REFRAME precision anchor evidence SHA-256=' + hashlib.sha256(raw).hexdigest()
+    provenance = 'REFRAME precision anchor evidence SHA-256=' + hashlib.sha256(raw).hexdigest()
+    if bundle_path is not None:
+        provenance += '; exact point ' + json.dumps(point['source'], separators=(',', ':')) + '; bundle SHA-256=' + point['bundleSha256']
+    return anchor, provenance
 
 
 def convert(recipe, base, output, *, prepared_visual=None):

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.25] - 2026-12-16
+
+### Native geometry admission, speed Acro diagnostics and offline survey anchors (+161)
+
+- Preserve build 160 live reference: 105 building CPU contact queries, 54,810 tested building triangles, zero tested structure triangles, 1,662 GPU structure contact queries and ten unclassified structure worker failures. Pilot reports successful bridge/building contacts and bridge/tunnel passages; individual geographic contact identities remain unknown.
+- Prioritize near native CPU geometry with a bounded view-direction bonus, admit two pending structure header jobs on desktop when capacity permits, preserve vertex priority, and retain a bounded deferred working set. Retry still-loaded input and restore parked validated meshes without network work; require unchanged tile identity and transform. Track deferred/restored counts and bounded worker failure categories. Preserve original aggregate managed byte caps (48 MiB desktop / 24 MiB mobile per layer), existing collision fallbacks and provider qualification gates.
+- Add a dedicated Acro matrix with a 50 m/s guided Advanced physics speed course, curved turn, reverse and braking, 3 m/s slow native contact, and 50 m/s fast native contact. Choose deterministic candidate faces and terrain-checked two-sided approaches, confirm the selected source triangle on actual production contact, record real impact speed and accepted RF publications, and require consistent warm/measured plans. Missing targets, incomplete execution and changed plans cannot be counted as verified. No pose playback or forced collision.
+- Add experimental line-only RF crossing evidence from the same resident native BVHs during the speed matrix, with bounded query costs and explicit incomplete coverage. Do not alter live terrain link authority, attenuation, failsafe or existing RF matrices.
+- Add offline exact-point REFRAME evidence bundles and explicit scenery conversion recipe support, with digest, provenance and exact anchor identity validation. This is not arbitrary-point offline geodesy or a ScanManager exporter. Geographic/device qualification and full production RF integration remain open; no new build flags.
+
+
+
 ## [0.21.24] - 2026-12-16
 
 ### Deterministic native collision integration regression (+160)

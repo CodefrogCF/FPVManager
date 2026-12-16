@@ -311,3 +311,40 @@ test('structure worker reuse preserves conservative header admission and native 
         assert.equal(w.workers.length,1);assert.equal(r.status().workerReuses,1);assert.equal(w.workers[0].data.reuseDecoder,true);
     }finally{r.dispose();}assert.equal(w.workers[0].terminated,true);
 });
+
+test('bounded deferred admission retries exact still-resident source and rejects replaced or unloaded source',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,budgetBytes:10000,maxPending:1,deferredBudgetBytes:64});
+    const a=tile(),b=tile(),c=tile();try{
+        a.contentReady=b.contentReady=c.contentReady=true;a.content={};b.content={};c.content={};
+        r.commit(r.stage(a,'https://test/a',result()));r.residency(a,true);
+        const deferred=r.stage(b,'https://test/b',result());assert.equal(deferred.deferred,true);r.commit(deferred);r.residency(b,true);
+        const removed=r.stage(c,'https://test/c',result());r.commit(removed);r.residency(c,true);r.residency(c,false);
+        assert.equal(r.status().deferredBytes,32);w.workers[0].finish();r.pump(performance.now()+1000);assert.equal(r.status().deferredReadmitted,1);assert.equal(r.status().deferredBytes,0);
+        w.workers[1].finish();assert.ok(r.get(b));assert.equal(r.get(c),null);
+        r.residency(b,false);r.residency(a,false);assert.equal(r.status().accountedBytes,0);
+    }finally{r.dispose();}
+});
+
+test('native target selection and RF shadow share real BVH, stable under tile order, no implied coverage',()=>{
+    const mesh=S.parse(build({positions:new Float32Array([0,-3,0,0,3,0,0,0,6]),indices:new Uint32Array([0,1,2])}).buffer);
+    const a={_contentResource:{url:'https://test/a.b3dm'},boundingSphere:{center:{x:0,y:0,z:2},radius:6}},b={_contentResource:{url:'https://test/b.b3dm'},boundingSphere:{center:{x:1000,y:0,z:2},radius:6}};
+    const get=t=>t===a?{mesh,enuToEcef:identity}:null,p={x:-20,y:0,z:2},q={x:20,y:0,z:2};
+    const targets=Registry.targetCandidates([a,b],get,p);assert.equal(targets.length,1);assert.deepEqual(targets,Registry.targetCandidates([b,a],get,p));
+    assert.equal(Registry.targetContact([a],get,p,q,targets[0]),true);assert.equal(Registry.targetContact([a],get,p,q,{...targets[0],signature:'stale'}),false);
+    const hit=Registry.rfShadow([a,b],get,p,q,{now:()=>0});assert.equal(hit.crossing,true);assert.equal(hit.complete,false);assert.ok(hit.triangles>0);
+    const clear=Registry.rfShadow([a],get,{...p,z:20},{...q,z:20},{now:()=>0});assert.equal(clear.crossing,false);assert.equal(clear.complete,false);
+    assert.equal(Registry.rfShadow([a],()=>null,p,q,{now:()=>0}).missing,1);
+});
+
+test('priority eviction parks a validated resident mesh and restores it without worker or stale transforms',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,budgetBytes:200,maxPending:2,building:true,deferredBudgetBytes:128,priority:t=>t.distance});
+    const far={...tile(),contentReady:true,content:{},distance:100},near={...tile(),contentReady:true,content:{},distance:1};
+    try{
+        r.commit(r.stage(far,'https://test/far',result()));r.residency(far,true);w.workers[0].finish();assert.ok(r.get(far));
+        r.commit(r.stage(near,'https://test/near',result()));r.residency(near,true);assert.equal(r.get(far),null);assert.equal(r.status().deferredParked,1);
+        assert.ok(r.status().deferredBytes<=128);w.workers[0].finish();assert.ok(r.get(near));
+        r.residency(near,false);r.pump(performance.now()+1000);assert.ok(r.get(far));assert.equal(r.status().deferredRestored,1);assert.equal(r.status().started,2);
+        far.distance=100;r.commit(r.stage(near,'https://test/near',result()));r.residency(near,true);w.workers[0].finish();r.residency(near,false);
+        far.computedTransform[12]=1;r.pump(performance.now()+2000);assert.equal(r.get(far),null);assert.equal(r.status().deferredBytes,0);
+    }finally{r.dispose();}
+});

@@ -39,6 +39,18 @@ class ConversionTests(unittest.TestCase):
         self.assertTrue(np.allclose(self.frame.from_geo(self.frame.to_geographic(a)),a,atol=1e-7))
         with self.assertRaises(ValueError): self.frame.convert(xyz,{'crs':'EPSG:25832','vertical':'orthometric'})
 
+    def test_precision_bundle_requires_explicit_exact_anchor(self):
+        sys.path.insert(0, str(ROOT/'tool/data'))
+        import swiss_precision_reference as p
+        row=json.loads((ROOT/'test/fixtures/swiss_height_sweep.json').read_text())['rows'][0]['referenceAt500M']
+        bundle=p.make_evidence_bundle([row]); path=self.base/'anchors.json'; path.write_text(json.dumps(bundle))
+        recipe={'precisionAnchorBundle':'anchors.json','precisionAnchorSource':row['source']}
+        anchor, provenance=c.resolve_anchor(recipe,self.base)
+        self.assertEqual(anchor,row['wgs84']); self.assertIn(bundle['sha256'],provenance)
+        with self.assertRaises(ValueError):c.resolve_anchor(dict(recipe,anchor=[8,47,500]),self.base)
+        with self.assertRaises(ValueError):c.resolve_anchor(dict(recipe,precisionAnchorSource=[*row['source'][:2],501]),self.base)
+        with self.assertRaises(ValueError):c.resolve_anchor({'precisionAnchorBundle':'anchors.json'},self.base)
+
     def test_control_points(self):
         a=np.array([[0,0,0],[2,0,0],[0,3,0],[0,0,4]],float); b=a[:,[1,0,2]]*2; b[:,0]*=-1; b+=np.array([3,4,5])
         controls=[{'local':x.tolist(),'wgs84':y.tolist()} for x,y in zip(a,self.frame.to_geographic(b))]

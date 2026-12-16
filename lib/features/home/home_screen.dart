@@ -769,6 +769,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         ),
                       ),
                       DropdownMenuItem(
+                        value: 12,
+                        child: Text(
+                          german
+                              ? 'Acro: 180 km/h / native Kollisionen / RF'
+                              : 'Acro: 180 km/h / native collisions / RF',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
                         value: 11,
                         child: Text(
                           german
@@ -797,7 +806,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 11
+                    matrixSelection == 12
+                        ? (german
+                              ? 'Drei echte Physikflüge: Schnellflug mit Kurven und Richtungswechsel, langsamer und schneller nativer Zielkontakt. Bis 150 s pro Flug. Zielsuche anhand verfügbarer Meshes; RF aktiv, automatische Rettung aus.'
+                              : 'Three actual physics flights: high-speed turns and reversals, slow and fast native target contacts. Up to 150 s each. Resident mesh target search; RF active, automatic rescue off.')
+                        : matrixSelection == 11
                         ? (german
                               ? 'Fünf identische 3-km-Physikflüge: fest, adaptiv 30/60/90/120 FPS. Abkühlphasen automatisch aktiv. Lange Laufzeit.'
                               : 'Five identical 3 km physics flights: fixed, adaptive 30/60/90/120 FPS. Automatic cooldown. Long runtime.')
@@ -1080,6 +1093,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         rfRescue: choice.$3 == 9,
         rfContinuous: choice.$3 == 10,
         thermalAdaptive: choice.$3 == 11,
+        speedAcro: choice.$3 == 12,
         standardizeExtras: choice.$4 != 0,
         benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
         benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

@@ -181,6 +181,8 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
           run['technicalCompletion'] ?? run['activePhysicsVerified'],
       'validation': run['scenarioValidation'],
       'measurementKind': run['measurementKind'],
+      'speedPlan': run['speedPlan'],
+      'speedPlanReproduced': run['speedPlanReproduced'],
       'dynamics': run['effectiveDynamicsSha256'],
       'dynamicsSchema': run['effectiveDynamicsSchema'],
       'steps': active['steps'],
@@ -376,8 +378,16 @@ Map<String, dynamic> compareBenchmarkReports(
       final sameDuration = a['steps'] is num && a['steps'] == b['steps'];
       final sameConditions =
           _signature(a['conditions']) == _signature(b['conditions']);
+      final sameSpeedPlan =
+          a['speedPlanReproduced'] != false &&
+          b['speedPlanReproduced'] != false &&
+          _signature(a['speedPlan']) == _signature(b['speedPlan']);
       final sameConfiguration =
-          sameRoute && sameDynamics && sameConditions && sameKind;
+          sameRoute &&
+          sameDynamics &&
+          sameConditions &&
+          sameKind &&
+          sameSpeedPlan;
       final sameRendering =
           _signature(baseline['renderConditions']) ==
               _signature(after['renderConditions']) &&

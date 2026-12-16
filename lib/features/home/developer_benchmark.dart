@@ -437,6 +437,45 @@ class BenchmarkCase {
         ),
       ),
   ];
+  // Independent runs: speed/turns and two intentional native contacts.
+  static const speedAcroMatrix = [
+    BenchmarkCase(
+      'acro-speed-course',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-slow-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-slow-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'acro-native-fast-contact',
+      sse: 24,
+      cacheMiB: 16,
+      physicsScenario: 'native-fast-contact',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -450,8 +489,11 @@ class BenchmarkCase {
     bool rfRescue = false,
     bool rfContinuous = false,
     bool thermalAdaptive = false,
+    bool speedAcro = false,
   }) {
-    final cases = thermalAdaptive
+    final cases = speedAcro
+        ? speedAcroMatrix
+        : thermalAdaptive
         ? thermalAdaptiveMatrix
         : rfContinuous
         ? rfContinuousMatrix
@@ -480,6 +522,25 @@ class BenchmarkCase {
     }
     return repetition.isOdd ? cases : cases.reversed;
   }
+}
+
+/// Compare selected source geometry and runway, not timing or worker order.
+Map<String, Object?>? benchmarkSpeedPlan(Object? endpoint) {
+  if (endpoint is! Map) return null;
+  if (endpoint['scenario'] == 'speed-course') {
+    final plan = endpoint['speedPlan'];
+    return plan is Map ? {'course': plan} : null;
+  }
+  final target = endpoint['target'];
+  final approach = endpoint['approachPlan'];
+  if (target is! Map || approach is! Map) return null;
+  return {
+    'target': {
+      for (final key in ['key', 'triangle', 'signature', 'kind', 'world'])
+        key: target[key],
+    },
+    'approach': approach,
+  };
 }
 
 /// Evidence emitted by the renderer when a real live RF publication is accepted.
@@ -710,6 +771,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool rfRescue = false,
     bool rfContinuous = false,
     bool thermalAdaptive = false,
+    bool speedAcro = false,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
     bool? benchmarkTunnels,
@@ -719,6 +781,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
+    if (speedAcro) {
+      if (thermalAdaptive ||
+          rfDistances ||
+          rfFailsafe ||
+          rfRescue ||
+          rfContinuous ||
+          structureTuning ||
+          infrastructureTuning ||
+          discoveryTuning ||
+          adaptiveTuning) {
+        throw StateError('Choose one benchmark matrix');
+      }
+      physicsTuning = true;
+      acroPhysics = true;
+    }
     if (thermalAdaptive) {
       if (structureTuning ||
           infrastructureTuning ||
@@ -811,7 +888,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (thermalAdaptive
+        (speedAcro
+            ? BenchmarkCase.speedAcroMatrix.length
+            : thermalAdaptive
             ? BenchmarkCase.thermalAdaptiveMatrix.length
             : rfContinuous
             ? BenchmarkCase.rfContinuousMatrix.length
@@ -863,7 +942,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 ? 'compatible-resident-structures-per-physics-matrix'
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': thermalAdaptive
+      'matrix': speedAcro
+          ? 'acro-speed-native-v1'
+          : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
           ? (acroPhysics
@@ -986,6 +1067,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           rfRescue: rfRescue,
           rfContinuous: rfContinuous,
           thermalAdaptive: thermalAdaptive,
+          speedAcro: speedAcro,
         )) {
           check();
           runIndex++;
@@ -1115,7 +1197,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               ),
             );
             check();
-            double passDuration = duration;
+            double passDuration = speedAcro ? 150.0 : duration;
             Future<bool> configureRemoteStation() async {
               final scene = await globe.scenePerformance();
               final endpoint = scene['activeFlightBenchmark'];
@@ -1212,6 +1294,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               check();
               continue;
             }
+            if (speedAcro) {
+              final warmStart = await globe.scenePerformance(
+                protectedObstacleIds: true,
+              );
+              result['warmupSpeedPlan'] = benchmarkSpeedPlan(
+                warmStart['activeFlightBenchmark'],
+              );
+            }
             if (physicsTuning) {
               result['warmupStartup'] = (await globe
                   .scenePerformance())['flightStartup'];
@@ -1230,6 +1320,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             await _waitPass(
               passDuration,
               allowInitialPaused: physicsTuning,
+              allowEarlyFinished: speedAcro,
               sampleIntervalMs: acroPhysics ? 1500 : 1000,
               sample: () async {
                 final scene = await globe.scenePerformance();
@@ -1387,6 +1478,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 result['protectedObstacleIdsStart'] =
                     startup['protectedObstacleIds'];
                 result['activeFlightStart'] = startup['activeFlightBenchmark'];
+                if (speedAcro) {
+                  final plan = benchmarkSpeedPlan(
+                    startup['activeFlightBenchmark'],
+                  );
+                  result['speedPlan'] = plan;
+                  result['speedPlanReproduced'] =
+                      plan != null &&
+                      jsonEncode(plan) == jsonEncode(result['warmupSpeedPlan']);
+                }
                 result['bridgeCoverageStart'] = startup['bridgeCoverage'];
                 result['windConfigurationStart'] =
                     startup['benchmarkWindConfiguration'];
@@ -1510,6 +1610,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             await _waitPass(
               passDuration,
               allowInitialPaused: physicsTuning,
+              allowEarlyFinished: speedAcro,
               sampleIntervalMs: acroPhysics ? 1500 : 1000,
               sample: () async {
                 final scene = await globe.scenePerformance();
@@ -2122,6 +2223,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       (acroPhysics &&
                           [
                             'collision-event',
+                            'speed-course',
                             'rf-event',
                             'rf-continuous',
                           ].contains(endpoint['measurementKind']) &&
@@ -2232,6 +2334,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     fixed.physicsStepHz,
                   ),
                   'rf-regression' => endpoint['controlledRfVerified'] == true,
+                  'speed-course' ||
+                  'native-slow-contact' ||
+                  'native-fast-contact' =>
+                    endpoint['speedScenarioVerified'] == true &&
+                        result['speedPlanReproduced'] == true,
                   _ => endpoint['maneuversVerified'] == true,
                 };
               }
@@ -2712,6 +2819,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     double duration, {
     Future<void> Function()? sample,
     bool allowInitialPaused = false,
+    bool allowEarlyFinished = false,
     int sampleIntervalMs = 1000,
   }) async {
     final clock = Stopwatch()..start();
@@ -2727,7 +2835,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       }
       final phase = globe.playbackPhase;
       if (phase == 'playing') seenPlaying = true;
-      if (phase == 'finished' && seenPlaying) return;
+      if (phase == 'finished' && (seenPlaying || allowEarlyFinished)) return;
       if (phase != 'playing') {
         if (!seenPlaying &&
             clock.elapsedMilliseconds < 1500 &&

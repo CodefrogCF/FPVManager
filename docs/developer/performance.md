@@ -1349,3 +1349,56 @@ high-speed wall and roof approaches, both directions across a railway deck and
 road deck, gaps and open underside, plus tunnel and pier/obstacle regression.
 The supplied log cannot identify which bridge was tested or determine its
 source geometry coverage; live acceptance still requires those checks.
+
+
+## Native speed and contact Acro matrix (build 161)
+
+Select **Acro: 180 km/h / native collisions / RF** in the developer benchmark
+menu. Use a valid saved Swiss route as the spawn and initial heading (not as a
+teleported trajectory). Keep the existing national datum and layer experiment
+flags. Native buildings and structures must be visible and loaded. The matrix
+has three cases per repetition, each with a separate warmup and measured pass:
+
+| Scenario | Command | Evidence |
+| --- | --- | --- |
+| `speed-course` | 50 m/s straight, 90° curved turn, east leg, 180° reversal, west leg, braking | actual peak horizontal speed, measured course changes, RF observation coverage |
+| `native-slow-contact` | 3 m/s final approach, 12 m runway | source triangle identity, production contact, actual impact speed |
+| `native-fast-contact` | 50 m/s final approach, 320 m runway | same identity/contact proof, high-speed impact |
+
+Each run is limited to 150 simulated seconds. Guided Advanced physics uses the
+configured propulsion and battery; the test temporarily overrides speed and
+acceleration guidance limits, not the saved aircraft. It is not raw-stick
+freestyle. Wind, available thrust and terrain may prevent the commanded speed.
+The speed criterion is at least 49 m/s measured (176.4 km/h), not a claim that
+every aircraft achieves exactly 180 km/h. Slow impact must be 1–4 m/s. The course
+requires at least 60° and 120° measured direction changes in its curve and
+reversal stages. The approach must stop on the exact resident native target
+triangle through the normal collision path; unrelated contacts do not pass.
+
+Search samples a bounded subset of selected resident native BVHs within 420 m,
+sorted by distance and source/triangle identity. Both sides of a candidate face
+are checked with sampled terrain and known positive collision geometry. Warmup
+and measured runs prefer the prior exact face/runway but revalidate it; differing
+plans are not timing-equivalent. Same resident inputs are deterministic, not
+identical results for different streamed LODs, terrain or aircraft. No target,
+unsafe approach, insufficient clearance, missed target or missing speed/RF evidence
+is explicitly not exercised. This is a simulator test, not real-flight planning.
+
+The native RF shadow scans a bounded selected subset, at most 0.5 ms of traversal
+budget per layer; it reports positive line crossings only. A negative or budget
+result never means clear RF geometry. Terrain RF remains authoritative, and
+rescue is disabled during these intentional contact tests. Per-stage valid/invalid
+RF steps, accepted publication evidence, RF age/range and native shadow counters
+are exported. A speed scenario needs accepted RF evidence but is not a full RF
+continuity certification. Keep the existing 1/3/5/10 km RF matrix for that purpose.
+
+Monitor `deferredRetained`, `deferredReadmitted`, `deferredParked`,
+`deferredRestored`, `deferredDropped`, `deferredBytes`, `workerFailureReasons`,
+`buildingCpuTriangles`, `structureCpuTriangles`, `*CpuHits` and RF shadow counters.
+Registry managed active/deferred partitions are 40/8 MiB per layer on desktop
+and 20/4 MiB on mobile; this does not bound all browser/decoder/GPU memory.
+Use the same route, source geometry plan and device configuration for controlled
+comparisons. A new live structure triangle contact is still required; build 160
+recorded none. Native CPU/RF remains experimental. Node tests use synthetic
+terrain/RF observations and real/fixture BVHs; browser, mobile and geographic
+acceptance require device tests.

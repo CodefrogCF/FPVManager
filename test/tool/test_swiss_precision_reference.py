@@ -26,6 +26,19 @@ class PrecisionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'result mismatch'):
                 p.precision(ref['source'],recorded=bad)
 
+    def test_exact_offline_bundle_replays_every_point_and_rejects_unknown(self):
+        rows = [r['referenceAt500M'] for r in FIXTURE['rows']]
+        bundle = p.make_evidence_bundle(rows)
+        self.assertEqual(bundle, p.make_evidence_bundle(list(reversed(rows))))
+        for row in rows:
+            self.assertEqual(p.replay_bundle(row['source'], bundle)['wgs84'], row['wgs84'])
+        with self.assertRaisesRegex(ValueError, 'No exact source point'):
+            p.replay_bundle([*rows[0]['source'][:2], 501], bundle)
+        with self.assertRaisesRegex(ValueError, 'integrity mismatch'):
+            p.replay_bundle(rows[0]['source'], dict(bundle, sha256='0'*64))
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            p.make_evidence_bundle([rows[0], rows[0]])
+
     def test_actual_height_sent_and_failure_never_surface_fallback(self):
         seen=[]
         def get(url):

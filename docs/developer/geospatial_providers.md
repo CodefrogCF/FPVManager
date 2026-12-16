@@ -893,3 +893,28 @@ independent matrix calculation. They do not constitute an independent geographic
 reference or a live-device acceptance test. The browser regression exercises
 native import and the CPU worker separately on the same captured bytes. All
 experimental/production gates remain in place.
+
+
+### Offline exact-point bundle and scenery anchors (build 161)
+
+Group previously acquired REFRAME evidence files without a network call:
+
+```sh
+python tool/data/swiss_precision_reference.py --mode precision --bundle-from point-a.json point-b.json --output anchors.json
+python tool/data/swiss_precision_reference.py --mode precision --source 2686526 1156701 500 --evidence-bundle anchors.json --output anchor.json
+```
+
+The second command succeeds only if the exact three source ordinates are present.
+The example coordinates are illustrative; replace with the captured point. The
+bundle is sorted, limited to 256 points and 4 MiB, and carries a SHA-256 digest
+of canonical point evidence. Duplicate points, changed evidence and missing
+coordinates are rejected. The digest is an integrity check, not an official
+signature or a survey accuracy certification. The scenery conversion recipe can
+explicitly supply `precisionAnchorBundle` (relative filename) and
+`precisionAnchorSource` (LV95 easting, northing, LN02 height); do not combine this
+with `precisionAnchorEvidence`. Existing ENU anchors must exactly match. The
+converter records evidence and bundle provenance without silently relocating
+local geometry. This is a preparation path for ScanManager export/import, not a
+completed ScanManager implementation. Arbitrary new offline precision points and
+independent geographic accuracy validation still require the full qualified
+transformation model; the approximate surface grid is never a precision fallback.

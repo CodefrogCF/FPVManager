@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./rf_estimation.js'):root.FPVRfEstimation,typeof module==='object'&&module.exports?require('./live_terrain_tile_cache.js'):root.FPVLiveTerrainTileCache);if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVLiveRadio=api;})(typeof globalThis!=='undefined'?globalThis:this,function(rfEstimation,terrainTiles){
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
-        sceneryPath=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
+        sceneryPath=null,nativeRfShadow=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
         const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:sampleTimeoutMs,timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
@@ -18,7 +18,7 @@
         // are additional slices of the SAME observation, not new measurements.
         const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
         let continuation=null,currentPose=null;
-        let sceneryEvaluations=0,sceneryIncompleteEvaluations=0;
+        let sceneryEvaluations=0,sceneryIncompleteEvaluations=0,nativeRfEvidence=null,nativeRfEvaluations=0,nativeRfCrossings=0;
         const continuationStats={started:0,slices:0,completed:0,cancelled:0,budgetExhausted:0,driftRejected:0};
         function cancelContinuation(){if(!continuation)return;timers.clearTimeout(continuation.timer);continuation=null;continuationStats.cancelled++;}
         function poseMatches(ray){
@@ -108,7 +108,7 @@
         }
         const removeLanguage=language?.onChange(updateLabels);
         function unknown(quality='unknown',errorCategory=null,reset=false){cancelContinuation();clearTimeout(expiry);expiry=null;resultAt=-Infinity;
-            observationQuality=quality;observationError=errorCategory;observationReason=null;if(reset){lastValidAt=-Infinity;observationId=null;}currentAssessment=unknownAssessment;layer.clear();badge.dataset.state='unknown';detailMessage='Unknown / awaiting a terrain profile';updateLabels();onAssessmentChange();}
+            nativeRfEvidence=null;observationQuality=quality;observationError=errorCategory;observationReason=null;if(reset){lastValidAt=-Infinity;observationId=null;}currentAssessment=unknownAssessment;layer.clear();badge.dataset.state='unknown';detailMessage='Unknown / awaiting a terrain profile';updateLabels();onAssessmentChange();}
         function monitor(c){
             if(disposed)throw Error('Live radio disposed');
             if(typeof c.enabled!=='boolean'||!Number.isInteger(c.revision)||c.revision<0)throw Error('Invalid live radio monitor');
@@ -164,7 +164,7 @@
                 quiescent,trainingOverride:trainingRc!==null,
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
-                sceneryEvaluations,sceneryIncompleteEvaluations,
+                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfEvidence,
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};
         }
@@ -363,6 +363,14 @@
                     controlLink:usable(currentAssessment.controlLink,scenery.control,explicitControl),videoLink:usable(currentAssessment.videoLink,scenery.video,explicitVideo),
                     visibility:displayState==='noSampledObstruction'?'clear':displayState});
                 if((!scenery.control.complete||!scenery.video.complete)&&currentAssessment.controlLink==='unknown'&&currentAssessment.videoLink==='unknown')quality='unknown';
+            }
+            // Separate native-geometry shadow observation; never modify link
+            // quality, display visibility or failsafe inputs with partial coverage.
+            if(!job){
+                nativeRfEvidence=null;
+                if(nativeRfShadow&&c.state!=='unknown'&&c.pilot&&c.rays?.[0]&&Number.isFinite(c.pilot.height)&&Number.isFinite(c.rays[0].height)){
+                    try{const report=nativeRfShadow(c.pilot,c.rays[0]);if(report){nativeRfEvidence=report;nativeRfEvaluations++;if(report.crossing)nativeRfCrossings++;}}catch(_){nativeRfEvidence={complete:false,state:'error',crossing:false};}
+                }
             }
             observationQuality=quality;observationError=c.observation?.errorCategory??c.errorCategory??null;
             observationReason=typeof c.observation?.reason==='string'?c.observation.reason.slice(0,160):null;

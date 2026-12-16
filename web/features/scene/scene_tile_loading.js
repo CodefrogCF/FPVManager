@@ -344,6 +344,7 @@
                 }catch(error){registry.releaseOwner(owner);active.delete(owner);throw error;}
             },
             status:registry.status,
+            pumpNativeCpu(tileset){if(!disposed&&tileset?.show===true)registry.owners.get(tileset)?.cpuPilot?.pump?.();},
             nativeCpuForTile(tileset,tile){
                 const owner=tileset&&registry.owners.get(tileset);
                 return !disposed&&tileset?.show===true?owner?.cpuPilot?.get(tile)??null:null;

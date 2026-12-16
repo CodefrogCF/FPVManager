@@ -4,17 +4,17 @@
     'use strict';
     const workerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./structure_cpu_worker.js',document.currentScript.src).href:null;
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
-        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity}={}){
-        const records=new Map(),queue=[];let active=null,idleWorker=null,disposed=false,bytes=0;
-        const counters={evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false}={}){
+        const records=new Map(),queue=[],deferred=new Map();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
+        const counters={deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         const pending=()=>Array.from(records.values()).filter(r=>!r.mesh).length;
         function account(delta){bytes+=delta;counters.peakBytes=Math.max(counters.peakBytes,bytes);}
         function stop(r,reuse=false){if(r.timer!=null)clearTimeout(r.timer);r.timer=null;if(r.worker){r.worker.onmessage=r.worker.onerror=r.worker.onmessageerror=null;
             if(reuse&&reuseWorker&&!disposed)idleWorker=r.worker;else r.worker.terminate();r.worker=null;}if(active===r)active=null;}
         function remove(r,cancel=false){if(records.get(r.tile)!==r)return;records.delete(r.tile);const i=queue.indexOf(r);if(i>=0)queue.splice(i,1);stop(r);clearTimeout(r.loadTimer);account(-r.bytes);r.bytes=0;r.buffer=null;r.mesh=null;if(cancel){counters.cancelled++;if(r.source.headerCorrected)counters.headerCancelled++;}}
         function publish(r){if(r.loaded&&r.mesh&&!r.published){r.published=true;clearTimeout(r.loadTimer);r.loadTimer=null;counters.published++;if(r.source.headerCorrected)counters.headerPublished++;}}
-        function fail(r,error){counters.failed++;if(r.source.headerCorrected)counters.headerFailed++;counters.lastError=String(error?.message??error).slice(0,512);remove(r);drain();}
-        function drain(){if(disposed||active)return;const index=building?queue.reduce((best,r,i)=>best<0||priority(r.tile)<priority(queue[best].tile)?i:best,-1):queue.findIndex(r=>!r.source.headerCorrected),r=queue.splice(index<0?0:index,1)[0];if(!r)return;if(records.get(r.tile)!==r){drain();return;}
+        function fail(r,error){counters.failed++;if(r.source.headerCorrected)counters.headerFailed++;counters.lastError=String(error?.message??error).slice(0,512);const reason=counters.lastError.toLowerCase();const reasons=counters.workerFailureReasons,key=/timeout/.test(reason)?'timeout':/draco|decoder|wasm/.test(reason)?'decoder':/precision|encoding/.test(reason)?'precision':/limit|size|budget|too large/.test(reason)?'size':/unsupported|extension|format/.test(reason)?'unsupported':/header|gltf|glb|b3dm|index|vertex|triangle|buffer/.test(reason)?'invalidGeometry':/unavailable|message invalid/.test(reason)?'worker':'other';reasons[key]=(reasons[key]??0)+1;remove(r);drain();}
+        function drain(){if(disposed||active)return;const index=building||prioritized?queue.reduce((best,r,i)=>best<0||(!building&&r.source.headerCorrected!==queue[best].source.headerCorrected?!r.source.headerCorrected:priority(r.tile)<priority(queue[best].tile))?i:best,-1):queue.findIndex(r=>!r.source.headerCorrected),r=queue.splice(index<0?0:index,1)[0];if(!r)return;if(records.get(r.tile)!==r){drain();return;}
             active=r;counters.started++;if(r.source.headerCorrected)counters.headerStarted++;r.startedAt=performance.now();
             try{
                 const w=r.worker=idleWorker??workerFactory();if(idleWorker){idleWorker=null;counters.workerReuses++;}
@@ -48,10 +48,48 @@
                 const buffer=r.buffer;r.buffer=null;w.postMessage({buffer,source:r.source,reuseDecoder:reuseWorker},[buffer]);
             }catch(error){fail(r,error);}
         }
-        function stage(tile,url,result){
+        function dropDeferred(r,dropped=true){if(deferred.get(r.tile)!==r)return;deferred.delete(r.tile);deferredBytes-=r.size;if(dropped)counters.deferredDropped++;}
+        function makeDeferredRoom(tile,size){
+            if(!deferredBudgetBytes||size>deferredBudgetBytes)return false;
+            const score=priority(tile);
+            while(deferredBytes+size>deferredBudgetBytes||deferred.size>=64){
+                const far=[...deferred.values()].sort((a,b)=>priority(b.tile)-priority(a.tile))[0];
+                if(!far||!(priority(far.tile)>score))return false;dropDeferred(far);
+            }
+            return true;
+        }
+        function storeDeferred(r){deferred.set(r.tile,r);deferredBytes+=r.size;counters.deferredRetained++;counters.deferredPeakBytes=Math.max(counters.deferredPeakBytes,deferredBytes);return r;}
+        function rememberDeferred(tile,url,s,b,offset){
+            const size=b.byteLength-offset;if(!makeDeferredRoom(tile,size))return null;
+            try{return storeDeferred({tile,url,source:s,buffer:b.slice(offset),size,deferred:true,committed:false,loaded:false,created:performance.now()});}catch(_){return null;}
+        }
+        function park(r){
+            // Preserve a small, already validated decoded working set when
+            // admission displaces a distant resident. No re-download/decode.
+            if(!r.loaded||!r.published||!get(r.tile)||!makeDeferredRoom(r.tile,r.bytes))return;
+            storeDeferred({tile:r.tile,url:r.url,source:r.source,size:r.bytes,mesh:r.mesh,maxCollisionEncodingM:r.maxCollisionEncodingM,content:r.content,deferred:true,parked:true,committed:true,loaded:true,created:performance.now()});counters.deferredParked++;
+        }
+        function matchesTransform(r){const m=r.tile.computedTransform;return !!m&&r.source.sourceToEcef.every((x,i)=>Number.isFinite(m[i])&&Math.abs(x-m[i])<=1e-6);}
+        function pump(now=performance.now()){
+            if(disposed||now<nextRetry||!deferred.size)return;nextRetry=now+250;
+            for(const r of [...deferred.values()])if(r.loaded?(r.tile.content!==r.content||r.tile.contentReady===false||!matchesTransform(r)):now-r.created>loadTimeoutMs)dropDeferred(r);
+            if(pending()>=maxPending)return;
+            const list=[...deferred.values()].filter(r=>r.committed&&r.loaded&&r.tile.contentReady===true).sort((a,b)=>priority(a.tile)-priority(b.tile));
+            for(const r of list.slice(0,4)){
+                if(r.parked){
+                    const headerBytes=[...records.values()].filter(x=>x.source.headerCorrected).reduce((sum,x)=>sum+x.bytes,0);
+                    if(records.has(r.tile)||bytes+r.size>budgetBytes||!building&&r.source.headerCorrected&&headerBytes+r.size>budgetBytes/2)continue;
+                    dropDeferred(r,false);records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null});account(r.size);counters.deferredRestored++;break;
+                }
+                const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
+                if(!admitted)continue;dropDeferred(r,false);admitted.loaded=true;admitted.content=r.content;counters.deferredReadmitted++;commit(admitted);break;
+            }
+        }
+        function stage(tile,url,result,retry=false){
             if(disposed||!workerFactory){counters.unsupported++;return null;}
             // A new import on the same tile object invalidates the previous content.
-            if(records.has(tile)){remove(records.get(tile),true);drain();}
+            if(!retry&&deferred.has(tile))dropDeferred(deferred.get(tile));
+            if(records.has(tile)){if(retry)return null;remove(records.get(tile),true);drain();}
             const s=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=s?.headerCorrected===true;
             if(!s||!Array.isArray(s.sourceToEcef)||s.sourceToEcef.length!==16||!Array.isArray(s.enuToEcef)||s.enuToEcef.length!==16||!(b instanceof ArrayBuffer)||!Number.isSafeInteger(offset)||offset<0||b.byteLength-offset<28||b.byteLength-offset>16*1048576||!Number.isFinite(s.maxBoundM)||s.maxBoundM<0||s.maxBoundM>.1||!Number.isFinite(s.maxEncodingM)||s.maxEncodingM<0||s.maxEncodingM>.02||(!header&&(!Number.isInteger(s.vertices)||s.vertices<1||s.vertices>200000||!Number.isInteger(s.triangles)||s.triangles<1||s.triangles>200000))){counters.unsupported++;return null;}
             // Balanced median splitting yields at most this many nodes. Reserve
@@ -59,38 +97,43 @@
             const v=header?200000:s.vertices,t=header?200000:s.triangles;
             const n=2*Math.pow(2,Math.max(0,Math.ceil(Math.log2(t/16))))-1;
             const outputReserve=16+12*v+12*t+32*n,reserve=b.byteLength-offset+outputReserve;
-            if(reserve>budgetBytes){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
+            if(reserve>budgetBytes||prioritized&&!building&&header&&reserve>budgetBytes/2){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
             // Preserve a pending slot and half of the payload budget for the
             // already qualified vertex-corrected pilot. Header work is best effort.
-            if(building){
+            if(building||prioritized&&header){
                 const distance=priority(tile);
                 // Never preempt an active worker; evict only meaningfully more
                 // distant queued/resident records and preserve the hard cap.
-                while(pending()>=maxPending||bytes+reserve>budgetBytes){
-                    const candidates=Array.from(records.values()).filter(r=>r!==active&&priority(r.tile)>distance+25&&(pending()<maxPending||!r.mesh));
+                const headerPressure=()=>prioritized&&!building&&header&&[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0)+reserve>budgetBytes/2;
+                while(pending()>=maxPending||bytes+reserve>budgetBytes||headerPressure()){
+                    const candidates=Array.from(records.values()).filter(r=>r!==active&&(building||r.source.headerCorrected)&&priority(r.tile)>distance+25&&(pending()<maxPending||!r.mesh));
                     candidates.sort((a,b)=>priority(b.tile)-priority(a.tile));
                     if(!candidates.length)break;
-                    remove(candidates[0],!candidates[0].mesh);counters.evictedForNear++;
+                    park(candidates[0]);remove(candidates[0],!candidates[0].mesh);counters.evictedForNear++;
                 }
             }
-            if(pending()>=maxPending||bytes+reserve>budgetBytes||!building&&header&&(Array.from(records.values()).some(r=>r.source.headerCorrected&&!r.mesh)||pending()>=Math.max(1,maxPending-1)||bytes+reserve>budgetBytes/2)){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
+            const headerRecords=header&&!building?[...records.values()].filter(r=>r.source.headerCorrected):[];
+            const headerLimit=prioritized?Math.max(1,Math.min(2,maxPending-1)):1;
+            const headerBytes=prioritized?headerRecords.reduce((sum,r)=>sum+r.bytes,0):bytes;
+            if(pending()>=maxPending||bytes+reserve>budgetBytes||!building&&header&&(headerRecords.filter(r=>!r.mesh).length>=headerLimit||pending()>=Math.max(1,maxPending-1)||headerBytes+reserve>budgetBytes/2)){
+                if(!retry){counters.budgetDeferred++;if(header)counters.headerDeferred++;return rememberDeferred(tile,url,s,b,offset);}return null;
+            }
             try{const copyStart=performance.now(),copy=b.slice(offset),copyMs=performance.now()-copyStart;counters.copyTotalMs+=copyMs;counters.copyMaxMs=Math.max(counters.copyMaxMs,copyMs);const r={tile,url,source:s,buffer:copy,bytes:reserve,outputReserve,loaded:false,mesh:null,committed:false,published:false};records.set(tile,r);account(reserve);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published){remove(r,true);drain();}},loadTimeoutMs);counters.staged++;if(header)counters.headerStaged++;counters.peakPending=Math.max(counters.peakPending,pending());return r;}
             catch(error){counters.failed++;counters.lastError=String(error);return null;}
         }
-        function commit(r){if(!r||records.get(r.tile)!==r||r.committed)return;r.committed=true;queue.push(r);drain();}
-        function cancel(r){if(r){remove(r,true);drain();}}
-        function residency(tile,loaded){const r=records.get(tile);if(!r)return;if(loaded){r.loaded=true;r.content=tile.content;publish(r);}else{remove(r,!r.mesh);drain();}}
+        function commit(r){if(r?.deferred){if(deferred.get(r.tile)===r)r.committed=true;return;}if(!r||records.get(r.tile)!==r||r.committed)return;r.committed=true;queue.push(r);drain();}
+        function cancel(r){if(r?.deferred){dropDeferred(r);return;}if(r){remove(r,true);drain();}}
+        function residency(tile,loaded){const d=deferred.get(tile);if(d){if(loaded){d.loaded=true;d.content=tile.content;}else dropDeferred(d);}const r=records.get(tile);if(!r)return;if(loaded){r.loaded=true;r.content=tile.content;publish(r);}else{remove(r,!r.mesh);drain();}}
         const uriKey=url=>{try{const u=new URL(url);return u.origin+u.pathname;}catch(_){return url;}};
-        function failed(url){for(const r of Array.from(records.values()))if(uriKey(r.url)===uriKey(url))remove(r,!r.mesh);drain();}
+        function failed(url){for(const r of [...deferred.values()])if(uriKey(r.url)===uriKey(url))dropDeferred(r);for(const r of Array.from(records.values()))if(uriKey(r.url)===uriKey(url))remove(r,!r.mesh);drain();}
         function get(tile){const r=records.get(tile);if(!r?.loaded||!r.mesh||!r.published||tile.contentReady===false||tile.content!==r.content)return null;
-            const m=tile.computedTransform,expected=r.source.sourceToEcef;
-            if(!m||expected.some((x,i)=>Math.abs(x-m[i])>1e-6||!Number.isFinite(m[i])))return null;
+            if(!matchesTransform(r))return null;
             return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
         }
         function status(){let resident=0,headerResident=0,awaitingLoad=0,triangles=0,retainedBytes=0;for(const r of records.values())if(r.mesh){retainedBytes+=r.bytes;if(get(r.tile)){resident++;if(r.source.headerCorrected)headerResident++;triangles+=r.mesh.triangleCount;}else awaitingLoad++;}
-            return {...counters,supported:!!workerFactory,disposed,budgetBytes,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
-        function dispose(){if(disposed)return;disposed=true;idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
-        return {stage,commit,cancel,residency,failed,get,status,dispose,residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
+            return {...counters,workerFailureReasons:{...counters.workerFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
+        function dispose(){if(disposed)return;disposed=true;for(const r of [...deferred.values()])dropDeferred(r);idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
+        return {stage,commit,cancel,residency,failed,get,status,dispose,pump,residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
     }
     // Bounded sweep of the supplied native tiles. Positive-only callers can
     // hard-stop on a proven triangle contact; no mode infers complete coverage
@@ -130,5 +173,65 @@
         }
         return result();
     }
-    return {create,shadowSweep};
+    const collisionApi=()=>typeof module==='object'&&module.exports?require('../scenery/scenery_collision.js'):globalThis.FPVSceneryCollision;
+    const tunnelApi=()=>typeof module==='object'&&module.exports?require('./scene_environment.js').FPVTunnelFlythrough:globalThis.FPVTunnelFlythrough;
+    const localPoint=(m,p)=>{const x=p.x-m[12],y=p.y-m[13],z=p.z-m[14];return [m[0]*x+m[1]*y+m[2]*z,m[4]*x+m[5]*y+m[6]*z,m[8]*x+m[9]*y+m[10]*z];};
+    const worldPoint=(m,p)=>({x:m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y:m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],z:m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]});
+    const triangleAt=(mesh,i)=>[0,1,2].map(j=>Array.from(mesh.vertices.subarray(3*mesh.indices[3*i+j],3*mesh.indices[3*i+j]+3)));
+    function tileKey(tile){try{const u=new URL(tile._contentResource?.url??tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}}
+    const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+    function targetCandidates(tiles,get,origin,{maxTiles=24,maxTrianglesPerTile=512,maxDistance=420}={}){
+        const candidates=[...new Set(tiles)].map(tile=>({tile,key:tileKey(tile),sphere:tile.boundingSphere??tile.boundingVolume?.boundingSphere}))
+            .filter(x=>x.key&&x.sphere?.center&&Number.isFinite(x.sphere.radius)&&gap(x.sphere.center,origin)<=maxDistance+x.sphere.radius)
+            .sort((a,b)=>Math.max(0,gap(a.sphere.center,origin)-a.sphere.radius)-Math.max(0,gap(b.sphere.center,origin)-b.sphere.radius)||a.key.localeCompare(b.key)).slice(0,maxTiles);
+        const output=[];
+        for(const {tile,key} of candidates){const entry=get(tile),mesh=entry?.mesh,m=entry?.enuToEcef;if(!mesh||!m)continue;let best=null;
+            const stride=Math.max(1,Math.ceil(mesh.triangleCount/maxTrianglesPerTile));
+            for(let i=0;i<mesh.triangleCount;i+=stride){const t=triangleAt(mesh,i),u=t[1].map((v,k)=>v-t[0][k]),v=t[2].map((x,k)=>x-t[0][k]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n);
+                // A substantial wall triangle, rather than a bounding box or a
+                // narrow edge: reject horizontal and degenerate surfaces.
+                if(length<.5||Math.abs(n[2])/length>.35)continue;
+                const center=t[0].map((x,k)=>(x+t[1][k]+t[2][k])/3),world=worldPoint(m,center),distance=gap(world,origin);
+                if(distance<10||distance>maxDistance)continue;
+                const score=distance;if(!best||score<best.score)best={key,triangle:i,world,normal:worldPoint(m,n.map(x=>x/length)),score,signature:JSON.stringify(t.map(p=>p.map(x=>Math.round(x*1000))))};
+            }
+            if(best){best.normal={x:best.normal.x-m[12],y:best.normal.y-m[13],z:best.normal.z-m[14]};output.push(best);}
+        }
+        return output.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,8);
+    }
+    function targetContact(tiles,get,from,to,target,radius=.25){
+        if(!target||!Number.isInteger(target.triangle)||target.triangle<0)return false;
+        for(const tile of tiles){if(tileKey(tile)!==target.key)continue;const entry=get(tile),mesh=entry?.mesh,m=entry?.enuToEcef;
+            if(!mesh||!m||target.triangle>=mesh.triangleCount)continue;
+            const tri=triangleAt(mesh,target.triangle),signature=JSON.stringify(tri.map(p=>p.map(x=>Math.round(x*1000))));
+            if(signature!==target.signature)continue;
+            const center=worldPoint(m,tri[0].map((x,k)=>(x+tri[1][k]+tri[2][k])/3));
+            if(gap(center,target.world)>.02)continue;
+            if(tunnelApi()?.sweptSphereHitsTriangle(localPoint(m,from),localPoint(m,to),tri,radius*radius))return true;
+        }return false;
+    }
+    // RF shadow evidence: the same resident BVHs can prove a surface crossing.
+    // Never infer a clear path, attenuation or survey completeness from this subset.
+    function rfShadow(tiles,get,from,to,{now=()=>performance.now(),budgetMs=1,maxTiles=64,maxNodes=1024,maxTriangles=512}={}){
+        const start=now(),budget={clock:now,deadline:start+budgetMs,nodes:maxNodes,triangles:maxTriangles};
+        const result={complete:false,state:'unavailable',crossing:false,candidates:0,tested:0,missing:0,nodes:0,triangles:0,durationMs:0};
+        const d=[to.x-from.x,to.y-from.y,to.z-from.z],len2=d.reduce((s,v)=>s+v*v,0);
+        if(!Number.isFinite(len2)||len2<1||len2>50000**2)return result;
+        const api=collisionApi(),near=[];
+        let scanned=0,scanLimited=false;
+        for(const tile of tiles){if(++scanned>2048||now()>=budget.deadline){scanLimited=true;break;}const sphere=tile.boundingSphere??tile.boundingVolume?.boundingSphere,c=sphere?.center;if(!c||!Number.isFinite(sphere.radius)){result.missing++;continue;}
+            const delta=[c.x-from.x,c.y-from.y,c.z-from.z],f=Math.max(0,Math.min(1,delta.reduce((s,v,i)=>s+v*d[i],0)/len2));
+            if(Math.hypot(...delta.map((v,i)=>v-f*d[i]))<=sphere.radius+.1)near.push({tile,f});}
+        near.sort((a,b)=>a.f-b.f);result.candidates=near.length;
+        for(const {tile} of near.slice(0,maxTiles)){
+            if(now()>=budget.deadline||budget.nodes<=0||budget.triangles<=0){result.state='budget';break;}
+            const entry=get(tile),m=entry?.enuToEcef;if(!entry?.mesh||!m){result.missing++;continue;}
+            const trace=api.rfTrace(entry.mesh,localPoint(m,from),localPoint(m,to),1,868,0,budget);result.tested++;
+            if(trace.hits.length){result.crossing=true;result.state='crossing';break;}
+            if(!trace.complete){result.state='budget';break;}result.state='partial';
+        }
+        if(!result.crossing&&(scanLimited||near.length>maxTiles))result.state='budget';
+        result.nodes=maxNodes-budget.nodes;result.triangles=maxTriangles-budget.triangles;result.durationMs=Math.max(0,now()-start);return result;
+    }
+    return {create,shadowSweep,targetCandidates,targetContact,rfShadow};
 });

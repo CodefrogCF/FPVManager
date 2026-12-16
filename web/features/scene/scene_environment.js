@@ -465,10 +465,15 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create(key==='buildings'?{mobile,building:true,maxPending:mobile?4:8,budgetBytes:(mobile?24:48)*1048576,priority:tile=>{
-                    const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center;
-                    return p&&c&&Number.isFinite(sphere.radius)?Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius):Infinity;
-                }}:{mobile,reuseWorker:true})??null:null}),
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:(mobile?20:40)*1048576,deferredBudgetBytes:(mobile?4:8)*1048576,priority:tile=>{
+                    const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
+                    if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
+                    const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
+                    // Near-contact tiles remain first; look-ahead is a bounded
+                    // tie-breaker, not a claim about actual aircraft velocity.
+                    const ahead=d?Math.max(0,(c.x-p.x)*d.x+(c.y-p.y)*d.y+(c.z-p.z)*d.z):0;
+                    return distance-Math.min(60,ahead*.15,distance*.25);
+                }})??null:null}),
                 replaceTrees&&forestComposition?.load(),
             ]);}).then(([tileset,forestAvailable])=>{
                 if(!current()||timedOut){if(!tileset.isDestroyed())tileset.destroy();return;}
@@ -542,11 +547,42 @@
         const removeUpdate=scene.preUpdate.addEventListener(()=>{
             // Only crossing a camera-height threshold changes model visibility.
             // Do not repeatedly write `show` or request another frame.
-            for(const key of Object.keys(layers))visibility(key);
+            for(const key of Object.keys(layers)){visibility(key);tileLoader.pumpNativeCpu?.(layers[key].tileset);}
             adaptCache();refreshPortalShaders();
             updatePortalEyeOrigins();
         });
         const unavailable=reason=>({state:'unavailable',reason,hit:null,nodes:0,triangles:0,durationMs:0,completeCoverage:false});
+        function nativeGeometryLayer(key){
+            const l=layers[key],t=l.tileset;
+            if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!tileLoader.nativeCpuForTile)return null;
+            if(t.style||t.customShader&&t.customShader!==l.detailShader||l.detailShader&&l.shaderMode?.endsWith(':true')&&l.portalSignature!==portalSignature||t.clippingPolygons?.length&&t.clippingPolygons.enabled!==false||t.clippingPlanes?.length&&t.clippingPlanes.enabled!==false)return null;
+            // Selected geometry only for benchmark/RF: never mix parent and
+            // child LODs from a different render selection.
+            return {tiles:(t._selectedTiles??[]).filter(tile=>tile.contentReady===true),get:tile=>tileLoader.nativeCpuForTile(t,tile)};
+        }
+        const nativePoint=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
+        function benchmarkNativeTargets(point){
+            const registry=globalThis.FPVStructureCpuRegistry,origin=nativePoint(point),targets=[];
+            for(const key of ['buildings','structures']){const l=nativeGeometryLayer(key);if(!l||!registry?.targetCandidates)continue;
+                for(const target of registry.targetCandidates(l.tiles,l.get,origin)){
+                    const geo=C.Cartographic.fromCartesian(new C.Cartesian3(target.world.x,target.world.y,target.world.z));if(!geo)continue;
+                    if(portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,target.world,target.world,.25))continue;
+                    targets.push({...target,kind:key==='buildings'?'building':'structure',latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height});
+                }
+            }
+            return targets.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,8);
+        }
+        function benchmarkNativeContact(from,to,target){
+            const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures'),p=nativePoint(from),q=nativePoint(to);
+            if(!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.25))return {verified:false};
+            return {verified:globalThis.FPVStructureCpuRegistry?.targetContact(l.tiles,l.get,p,q,target)===true,kind:target.kind,key:target.key,triangle:target.triangle};
+        }
+        function nativeRfShadow(from,to){
+            const p=nativePoint(from),q=nativePoint(to),reports={};
+            for(const key of ['buildings','structures']){const l=nativeGeometryLayer(key);
+                reports[key]=!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,0)?{complete:false,state:'unavailable',crossing:false}:globalThis.FPVStructureCpuRegistry?.rfShadow(l.tiles,l.get,p,q,{budgetMs:.5})??{complete:false,state:'unavailable',crossing:false};
+            }return {complete:false,crossing:Object.values(reports).some(r=>r.crossing),...reports};
+        }
         function nativeLayerCollisionSweep(key,from,to,radius){
             const layer=layers[key],t=layer.tileset,registry=globalThis.FPVStructureCpuRegistry;
             if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!registry?.shadowSweep||!tileLoader.nativeCpuForTile)return unavailable('layer');
@@ -786,6 +822,7 @@
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,tileLoading:tileLoader.status?.()??null,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
+            benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,
             nativeBuildingCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('buildings',from,to,radius);},
             nativeStructureCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('structures',from,to,radius);},
             nativeStructureShadowSweep(from,to,radius){

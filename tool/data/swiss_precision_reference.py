@@ -7,6 +7,7 @@ replays only exact previously recorded points, not an interpolated correction.
 import argparse
 from datetime import datetime, timezone
 import json
+import hashlib
 import math
 from pathlib import Path
 from urllib.parse import urlencode
@@ -80,6 +81,45 @@ def precision(source, *, get=fetch, recorded=None):
             'anchor': {'longitude': xyz[0], 'latitude': xyz[1], 'heightM': xyz[2], 'reference': 'WGS84_ELLIPSOID'}}
 
 
+BUNDLE_LIMIT = 256
+BUNDLE_BYTES = 4 * 1024 * 1024
+
+
+def _bundle_digest(points):
+    payload = json.dumps(points, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+
+
+def make_evidence_bundle(records):
+    """Offline exact-point library, not an interpolation grid or signed survey."""
+    if not isinstance(records, list) or not 1 <= len(records) <= BUNDLE_LIMIT:
+        raise ValueError('Expected 1–256 precision evidence records')
+    points = {}
+    for record in records:
+        result = precision(record['source'], recorded=record)
+        key = tuple(result['source'])
+        if key in points:
+            raise ValueError('Duplicate exact source point')
+        points[key] = {k: result[k] for k in ('source', 'wgs84', 'evidence', 'observedUtc')}
+    ordered = [points[key] for key in sorted(points)]
+    return {'schema': 'fpv-precision-exact-points-v1', 'method': METHOD,
+            'points': ordered, 'sha256': _bundle_digest(ordered)}
+
+
+def replay_bundle(source, bundle):
+    """Fail closed on unknown point, tampered digest, duplicate or invalid evidence."""
+    key = source_point(source)
+    if bundle.get('schema') != 'fpv-precision-exact-points-v1' or bundle.get('method') != METHOD:
+        raise ValueError('Unsupported exact precision evidence bundle')
+    validated = make_evidence_bundle(bundle['points'])
+    if validated['points'] != bundle['points'] or validated['sha256'] != bundle.get('sha256'):
+        raise ValueError('Precision bundle integrity mismatch')
+    for point in validated['points']:
+        if point['source'] == key:
+            return {**precision(key, recorded=point), 'bundleSha256': validated['sha256']}
+    raise ValueError('No exact source point in precision bundle; no interpolation')
+
+
 def surface(source, grid=None):
     """Approximate geländenahe conversion; deliberately not precision."""
     from pyproj import Transformer
@@ -97,29 +137,44 @@ def surface(source, grid=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--mode', choices=('surface','precision'), required=True)
-    p.add_argument('--source', type=float, nargs=3, required=True, metavar=('E','N','H'))
+    p.add_argument('--source', type=float, nargs=3, metavar=('E','N','H'))
     p.add_argument('--online', action='store_true', help='Explicitly allow coordinates to be sent to REFRAME')
     p.add_argument('--evidence', type=Path, help='Replay one exact point from a previous precision JSON result')
+    p.add_argument('--evidence-bundle', type=Path, help='Replay one exact point from an offline evidence bundle')
+    p.add_argument('--bundle-from', type=Path, nargs='+', help='Build a validated offline bundle from individual evidence JSON files')
     p.add_argument('--output', type=Path, required=True)
     args = p.parse_args()
-    if args.mode == 'precision':
-        if bool(args.online) == bool(args.evidence):
-            p.error('Precision requires exactly one of --online or --evidence; no surface fallback')
-        recorded = None
-        if args.evidence:
-            if args.evidence.stat().st_size > 65536:
-                p.error('Evidence too large')
-            recorded = json.loads(args.evidence.read_text(encoding='utf-8-sig'))
-        result = precision(args.source, recorded=recorded)
+    if args.bundle_from:
+        if args.mode != 'precision' or args.source or args.online or args.evidence or args.evidence_bundle:
+            p.error('Bundle creation is offline precision only; omit source and replay options')
+        if len(args.bundle_from) > BUNDLE_LIMIT or any(not 0 < f.stat().st_size <= 65536 for f in args.bundle_from):
+            p.error('Too many or oversized individual evidence files')
+        result = make_evidence_bundle([json.loads(f.read_text(encoding='utf-8-sig')) for f in args.bundle_from])
+    elif args.mode == 'precision':
+        if args.source is None or sum(map(bool, (args.online, args.evidence, args.evidence_bundle))) != 1:
+            p.error('Precision requires source and exactly one of --online, --evidence or --evidence-bundle; no surface fallback')
+        if args.evidence_bundle:
+            if not 0 < args.evidence_bundle.stat().st_size <= BUNDLE_BYTES:
+                p.error('Evidence bundle too large')
+            result = replay_bundle(args.source, json.loads(args.evidence_bundle.read_text(encoding='utf-8-sig')))
+        else:
+            recorded = None
+            if args.evidence:
+                if args.evidence.stat().st_size > 65536:
+                    p.error('Evidence too large')
+                recorded = json.loads(args.evidence.read_text(encoding='utf-8-sig'))
+            result = precision(args.source, recorded=recorded)
     else:
-        if args.online or args.evidence:
-            p.error('Surface mode is offline and does not consume REFRAME evidence')
+        if args.source is None or args.online or args.evidence or args.evidence_bundle:
+            p.error('Surface mode requires a source point, is offline and does not consume REFRAME evidence')
         result = surface(args.source)
+    if args.bundle_from and len(json.dumps(result, indent=2, allow_nan=False).encode('utf-8')) + 1 > BUNDLE_BYTES:
+        p.error('Resulting bundle exceeds the offline byte limit')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write('\n')
-    print(json.dumps(result['anchor'], indent=2))
+    print(json.dumps({'points': len(result['points']), 'sha256': result['sha256']} if args.bundle_from else result['anchor'], indent=2))
 
 
 if __name__ == '__main__':

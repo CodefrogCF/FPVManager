@@ -1505,7 +1505,13 @@ class GlobeController extends ChangeNotifier {
             'clearanceFraction': liveRadio.settings.signal.clearanceFraction,
           },
       },
-      timeout: rfDistance != null
+      timeout:
+          rfDistance != null ||
+              const [
+                'speed-course',
+                'native-slow-contact',
+                'native-fast-contact',
+              ].contains(physicsScenario)
           ? const Duration(seconds: 120)
           : _bridge.options.terrainTimeout,
     );

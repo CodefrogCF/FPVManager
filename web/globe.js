@@ -1594,6 +1594,7 @@ function postToFlutter(message) {
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
             canPrefetch:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canPrefetchRadio()===true,
             sceneryRevision:()=>sceneryManager?.rfRevision?.()??null,
+            nativeRfShadow:(from,to)=>benchmarkSession&&['speed-course','native-slow-contact','native-fast-contact'].includes(flyer?.benchmarkStatus()?.scenario)&&!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.nativeRfShadow(from,to)??null:null,
             sceneryPose:point=>regionalTerrain?bkgRfHeight.point(point,1):point,
             recordSceneryWork:cost=>infrastructureScheduler?.critical(cost),
             sceneryPath:(from,to,...args)=>sceneryManager?.radioPath(regionalTerrain?bkgRfHeight.point(from,-1):from,regionalTerrain?bkgRfHeight.point(to,-1):to,...args)??{complete:false,obstructions:0,lossDb:0},
@@ -1828,6 +1829,9 @@ function postToFlutter(message) {
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
             benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
+            benchmarkNativeTargets:point=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeTargets(point)??[]:[],
+            benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.25)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.25)?.hit===true),
+            benchmarkNativeContact:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeContact(from,to,target)??null:null,
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
             benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||
