@@ -2,27 +2,69 @@
 // tile object and published only after both validated BVH and tileLoad exist.
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVStructureCpuRegistry=api;})(globalThis,function(){
     'use strict';
-    // ECEF grid for resident immutable native spheres. Very large or unknown
-    // spheres are retained in an overflow set; a broad phase never certifies a miss.
-    function createSpatialIndex(cellSize=128){
-        const cells=new Map(),members=new Map(),overflow=new Set();
-        function keys(c,r){
-            if(!c||![c.x,c.y,c.z,r].every(Number.isFinite)||r<0)return null;
-            const lo=[c.x,c.y,c.z].map(v=>Math.floor((v-r)/cellSize)),hi=[c.x,c.y,c.z].map(v=>Math.floor((v+r)/cellSize));
-            if(hi.reduce((n,v,i)=>n*(v-lo[i]+1),1)>64)return null;
+    // Hierarchical ECEF broad phase. Immutable validated mesh bounds are
+    // tighter than source spheres (especially long infrastructure tiles).
+    // Unknown bounds remain conservative; broad phase never certifies coverage.
+    function meshWorldBounds(mesh,m){
+        if(!mesh?.bounds||mesh.bounds.length<6||!m||m.length!==16)return null;
+        const b=mesh.bounds,lo=[],hi=[];
+        for(let i=0;i<3;i++){
+            let min=m[12+i],max=min;
+            for(let j=0;j<3;j++){const a=m[4*j+i]*b[j],z=m[4*j+i]*b[j+3];min+=Math.min(a,z);max+=Math.max(a,z);}
+            lo.push(min-.1);hi.push(max+.1);
+        }
+        return [...lo,...hi].every(Number.isFinite)?{lo,hi}:null;
+    }
+    function createSpatialIndex(cellSize=64){
+        const levels=[1,4,16,64].map(scale=>({size:cellSize*scale,cells:new Map(),members:new Set()})),members=new Map(),overflow=new Set();
+        const counters={spatialQueries:0,spatialCandidates:0,spatialBroadRejected:0,spatialFallbackQueries:0};
+        function keys(box,size){
+            if(!box)return null;
+            const lo=box.lo.map(v=>Math.floor(v/size)),hi=box.hi.map(v=>Math.floor(v/size));
+            if(![...lo,...hi].every(Number.isSafeInteger)||hi.reduce((n,v,i)=>n*(v-lo[i]+1),1)>64)return null;
             const out=[];for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++)out.push(`${x}:${y}:${z}`);return out;
         }
-        function remove(tile){const old=members.get(tile);if(old)for(const k of old){const set=cells.get(k);set.delete(tile);if(!set.size)cells.delete(k);}members.delete(tile);overflow.delete(tile);}
-        function add(tile){remove(tile);const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,k=keys(sphere?.center,sphere?.radius);members.set(tile,k);if(!k){overflow.add(tile);return;}for(const id of k){if(!cells.has(id))cells.set(id,new Set());cells.get(id).add(tile);}}
-        function near(point,radius){const k=keys(point,radius);if(!k)return [...members.keys()];const set=new Set(overflow);for(const id of k)for(const tile of cells.get(id)??[])set.add(tile);return [...set];}
-        return {add,remove,near,status:()=>({spatialCells:cells.size,spatialIndexed:members.size,spatialOverflow:overflow.size})};
+        function sphereBox(c,r){return c&&[c.x,c.y,c.z,r].every(Number.isFinite)&&r>=0?{lo:[c.x-r,c.y-r,c.z-r],hi:[c.x+r,c.y+r,c.z+r]}:null;}
+        const overlaps=(a,b)=>!a||!b||a.lo.every((v,i)=>v<=b.hi[i]&&a.hi[i]>=b.lo[i]);
+        function remove(tile){const old=members.get(tile);if(old?.level){for(const k of old.keys){const set=old.level.cells.get(k);set.delete(tile);if(!set.size)old.level.cells.delete(k);}old.level.members.delete(tile);}members.delete(tile);overflow.delete(tile);}
+        function add(tile,mesh=null,m=null){
+            remove(tile);const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,box=meshWorldBounds(mesh,m)??sphereBox(sphere?.center,sphere?.radius);
+            for(const level of levels){const k=keys(box,level.size);if(!k)continue;
+                members.set(tile,{level,keys:k,box});level.members.add(tile);for(const id of k){if(!level.cells.has(id))level.cells.set(id,new Set());level.cells.get(id).add(tile);}return;
+            }
+            members.set(tile,{box});overflow.add(tile);
+        }
+        function near(point,radius){
+            counters.spatialQueries++;const box=sphereBox(point,radius),set=new Set(overflow);
+            for(const level of levels){const k=keys(box,level.size);if(!k){counters.spatialFallbackQueries++;for(const tile of level.members)set.add(tile);}else for(const id of k)for(const tile of level.cells.get(id)??[])set.add(tile);}
+            const result=[];for(const tile of set){if(overlaps(members.get(tile)?.box,box))result.push(tile);else counters.spatialBroadRejected++;}counters.spatialCandidates+=result.length;return result;
+        }
+        return {add,remove,near,status:()=>({...counters,spatialCells:levels.reduce((n,l)=>n+l.cells.size,0),spatialIndexed:members.size,spatialOverflow:overflow.size,spatialLevels:Object.fromEntries(levels.map(l=>[l.size,{members:l.members.size,cells:l.cells.size}]))})};
+    }
+    function declaredGeometry(buffer,offset=0){
+        try{
+            const v=new DataView(buffer,offset),u=n=>v.getUint32(n,true);let start=0;
+            if(u(0)!==0x46546c67){if(u(0)!==0x6d643362||u(4)!==1||u(8)!==v.byteLength)return null;start=28+u(12)+u(16)+u(20)+u(24);}
+            if(u(start)!==0x46546c67||u(start+4)!==2||u(start+8)!==v.byteLength-start||u(start+16)!==0x4e4f534a)return null;
+            const length=u(start+12);if(!length||length>256*1024||start+20+length>v.byteLength)return null;
+            const d=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,offset+start+20,length)).replace(/\0+$/g,''));
+            if(!Array.isArray(d.meshes)||d.meshes.length>4096)return null;
+            let vertices=0,triangles=0,primitives=0;
+            for(const mesh of d.meshes){if(!Array.isArray(mesh.primitives))return null;for(const p of mesh.primitives){
+                if(++primitives>4096||(p.mode??4)!==4)return null;
+                const pos=d.accessors?.[p.attributes?.POSITION]?.count,idx=p.indices===undefined?pos:d.accessors?.[p.indices]?.count;
+                if(!Number.isSafeInteger(pos)||pos<=0||!Number.isSafeInteger(idx)||idx<=0||idx%3)return null;
+                vertices+=pos;triangles+=idx/3;if(!Number.isSafeInteger(vertices)||!Number.isSafeInteger(triangles))return null;
+            }}
+            return vertices&&triangles?{vertices,triangles}:null;
+        }catch(_){return null;}
     }
     const workerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./structure_cpu_worker.js',document.currentScript.src).href:null;
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
         budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false}={}){
         headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
         const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         function grow(required,header=false){
             if(disposed||!prioritized)return;
             const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
@@ -47,7 +89,7 @@
         function stop(r,reuse=false){if(r.timer!=null)clearTimeout(r.timer);r.timer=null;if(r.worker){r.worker.onmessage=r.worker.onerror=r.worker.onmessageerror=null;
             if(reuse&&reuseWorker&&!disposed)idleWorker=r.worker;else r.worker.terminate();r.worker=null;}if(active===r)active=null;}
         function remove(r,cancel=false){if(records.get(r.tile)!==r)return;records.delete(r.tile);spatial.remove(r.tile);const i=queue.indexOf(r);if(i>=0)queue.splice(i,1);stop(r);clearTimeout(r.loadTimer);account(-r.bytes);r.bytes=0;r.buffer=null;r.mesh=null;r.proof=null;if(cancel){counters.cancelled++;if(r.source.headerCorrected)counters.headerCancelled++;}}
-        function publish(r){if(r.committed&&r.loaded&&r.mesh&&!r.published){r.published=true;spatial.add(r.tile);clearTimeout(r.loadTimer);r.loadTimer=null;counters.published++;if(r.source.headerCorrected)counters.headerPublished++;}}
+        function publish(r){if(r.committed&&r.loaded&&r.mesh&&!r.published){r.published=true;r.worldBounds=meshWorldBounds(r.mesh,r.source.enuToEcef);spatial.add(r.tile,r.mesh,r.source.enuToEcef);clearTimeout(r.loadTimer);r.loadTimer=null;counters.published++;if(r.source.headerCorrected)counters.headerPublished++;}}
         function fail(r,error){counters.failed++;if(r.source.headerCorrected)counters.headerFailed++;counters.lastError=String(error?.message??error).slice(0,512);const reason=counters.lastError.toLowerCase();const reasons=counters.workerFailureReasons,key=/timeout/.test(reason)?'timeout':/draco|decoder|wasm/.test(reason)?'decoder':/precision|encoding/.test(reason)?'precision':/limit|size|budget|too large/.test(reason)?'size':/unsupported|extension|format/.test(reason)?'unsupported':/header|gltf|glb|b3dm|index|vertex|triangle|buffer/.test(reason)?'invalidGeometry':/unavailable|message invalid/.test(reason)?'worker':'other';reasons[key]=(reasons[key]??0)+1;if(key==='size'){const detail=/worker output size/.test(reason)?'outputReserve':/declared geometry budget/.test(reason)?'declaredGeometry':/geometry budget/.test(reason)?'bvhGeometry':/b3dm size/.test(reason)?'sourceBytes':/precision/.test(reason)?'precision':'other';counters.workerSizeFailureReasons[detail]=(counters.workerSizeFailureReasons[detail]??0)+1;}remove(r);drain();}
         function drain(){if(disposed||active)return;const index=building||prioritized?queue.reduce((best,r,i)=>best<0||(!building&&r.source.headerCorrected!==queue[best].source.headerCorrected?!r.source.headerCorrected:priority(r.tile)<priority(queue[best].tile))?i:best,-1):queue.findIndex(r=>!r.source.headerCorrected),r=queue.splice(index<0?0:index,1)[0];if(!r)return;if(records.get(r.tile)!==r){drain();return;}
             active=r;counters.started++;if(r.source.headerCorrected)counters.headerStarted++;r.startedAt=performance.now();
@@ -58,7 +100,7 @@
                         if(data?.error)throw Error(data.error);
                         const b=data?.buffer,s=r.source;if(!(b instanceof ArrayBuffer)||b.byteLength<16||b.byteLength>r.outputReserve)throw Error('CPU worker output size');
                         const h=new DataView(b),v=h.getUint32(4,true),t=h.getUint32(8,true),n=h.getUint32(12,true),err=data.maxCollisionEncodingM;
-                        if(h.getUint32(0,true)!==0x31435046||(s.headerCorrected?(!v||v>(s.headerGeometryLimit??200000)||!t||t>(s.headerGeometryLimit??200000)):(v!==s.vertices||t!==s.triangles))||!n||n>2*t||16+12*v+12*t+32*n!==b.byteLength||!Number.isFinite(err)||err<0||err+s.maxEncodingM>.02||err+s.maxBoundM>.1)throw Error('CPU worker result header/precision');
+                        if((s.declaredVertices!==undefined&&v!==s.declaredVertices)||(s.declaredTriangles!==undefined&&t!==s.declaredTriangles)||h.getUint32(0,true)!==0x31435046||(s.headerCorrected?(!v||v>(s.headerGeometryLimit??200000)||!t||t>(s.headerGeometryLimit??200000)):(v!==s.vertices||t!==s.triangles))||!n||n>2*t||16+12*v+12*t+32*n!==b.byteLength||!Number.isFinite(err)||err<0||err+s.maxEncodingM>.02||err+s.maxBoundM>.1)throw Error('CPU worker result header/precision');
                         // The worker has fully validated FPC1 before transfer.
                         r.mesh={vertices:new Float32Array(b,16,3*v),indices:new Uint32Array(b,16+12*v,3*t),bounds:new Float32Array(b,16+12*v+12*t,6*n),children:new Int32Array(b,16+12*v+12*t+24*n,2*n),triangleCount:t,nodeCount:n,byteLength:b.byteLength};
                         if(Number.isInteger(data.segments)&&data.segments>0){counters.maxSegments=Math.max(counters.maxSegments,data.segments);if(data.segments>1)counters.segmentedBuilds++;}
@@ -127,7 +169,7 @@
                     if(!fits())for(const far of [...records.values()].filter(x=>x.published&&x.mesh&&(building||x.source.headerCorrected)&&(!protectedTile(x.tile)||protectedTile(r.tile))&&priority(x.tile)>priority(r.tile)+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){if(fits())break;victims.push(far);total-=far.bytes;if(far.source.headerCorrected)header-=far.bytes;}
                     if(!fits())continue;
                     dropDeferred(r,false);for(const far of victims){park(far);remove(far);counters.evictedForNear++;}
-                    records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null});account(r.size);spatial.add(r.tile);counters.deferredRestored++;break;
+                    records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null,worldBounds:meshWorldBounds(r.mesh,r.source.enuToEcef)});account(r.size);spatial.add(r.tile,r.mesh,r.source.enuToEcef);counters.deferredRestored++;break;
                 }
                 if(pending()>=maxPending)continue;
                 const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
@@ -140,8 +182,19 @@
             const previous=!retry?deferred.get(tile):null;
             if(previous)dropDeferred(previous,false);
             if(records.has(tile)){if(retry)return null;remove(records.get(tile),true);drain();}
-            const raw=result?.cpuSource,s=raw?.headerCorrected?{...raw,headerGeometryLimit}:raw,b=result?.buffer,offset=result?.offset??0,header=s?.headerCorrected===true;
+            const raw=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=raw?.headerCorrected===true;
+            let s=header?{...raw,headerGeometryLimit}:raw;
             if(!s||!Array.isArray(s.sourceToEcef)||s.sourceToEcef.length!==16||!Array.isArray(s.enuToEcef)||s.enuToEcef.length!==16||!(b instanceof ArrayBuffer)||!Number.isSafeInteger(offset)||offset<0||b.byteLength-offset<28||b.byteLength-offset>16*1048576||!Number.isFinite(s.maxBoundM)||s.maxBoundM<0||s.maxBoundM>.1||!Number.isFinite(s.maxEncodingM)||s.maxEncodingM<0||s.maxEncodingM>.02||(!header&&(!Number.isInteger(s.vertices)||s.vertices<1||s.vertices>200000||!Number.isInteger(s.triangles)||s.triangles<1||s.triangles>200000))){counters.unsupported++;return null;}
+            const declaration=header&&!building&&!mobile&&protectedTile(tile)?declaredGeometry(b,offset):null;
+            if(declaration){
+                counters.headerDeclaredPreflights++;
+                counters.headerDeclaredMaxVertices=Math.max(counters.headerDeclaredMaxVertices,declaration.vertices);
+                counters.headerDeclaredMaxTriangles=Math.max(counters.headerDeclaredMaxTriangles,declaration.triangles);
+                const size=Math.max(declaration.vertices,declaration.triangles);
+                const extended=headerGeometryLimit===400000&&size>400000&&size<=600000;
+                if(size>headerGeometryLimit&&!extended){counters.headerDeclaredRejected++;return null;}
+                s={...s,headerGeometryLimit:extended?600000:headerGeometryLimit,declaredVertices:declaration.vertices,declaredTriangles:declaration.triangles};
+            }
             if(previous?.reloadOnly&&previous.proof&&previous.url===url&&previous.proof.byteLength===b.byteLength-offset&&JSON.stringify(previous.source)===JSON.stringify(s)){
                 const input=new Uint8Array(b,offset),proof=previous.proof;
                 let same=true;for(let i=0;i<input.length;i++)if(input[i]!==proof[i]){same=false;break;}
@@ -154,7 +207,7 @@
             }
             // Balanced median splitting yields at most this many nodes. Reserve
             // both transferred source bytes and the maximum encoded FPC bytes.
-            const v=header?headerGeometryLimit:s.vertices,t=header?headerGeometryLimit:s.triangles;
+            const v=header?(declaration?.vertices??s.headerGeometryLimit):s.vertices,t=header?(declaration?.triangles??s.headerGeometryLimit):s.triangles;
             const n=2*Math.pow(2,Math.max(0,Math.ceil(Math.log2(t/16))))-1;
             const outputReserve=16+12*v+12*t+32*n;
             // Retain a small byte-for-byte proof only when budgeted, never rely
@@ -187,7 +240,7 @@
             if(pending()>=maxPending||bytes+reserve>budgetBytes||!building&&header&&(headerRecords.filter(r=>!r.mesh).length>=headerLimit||pending()>=Math.max(1,maxPending-1)||headerBytes+reserve>budgetBytes/2)){
                 if(!retry){counters.budgetDeferred++;if(header)counters.headerDeferred++;return rememberDeferred(tile,url,s,b,offset);}return null;
             }
-            try{const copyStart=performance.now(),copy=b.slice(offset),copyMs=performance.now()-copyStart;counters.copyTotalMs+=copyMs;counters.copyMaxMs=Math.max(counters.copyMaxMs,copyMs);const r={tile,url,source:s,buffer:copy,proof:proofBytes?new Uint8Array(copy.slice(0)):null,bytes:reserve,outputReserve,loaded:false,mesh:null,committed:false,published:false};records.set(tile,r);account(reserve);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published){remove(r,true);drain();}},loadTimeoutMs);counters.staged++;if(header)counters.headerStaged++;counters.peakPending=Math.max(counters.peakPending,pending());return r;}
+            try{const copyStart=performance.now(),copy=b.slice(offset),copyMs=performance.now()-copyStart;counters.copyTotalMs+=copyMs;counters.copyMaxMs=Math.max(counters.copyMaxMs,copyMs);const r={tile,url,source:s,buffer:copy,proof:proofBytes?new Uint8Array(copy.slice(0)):null,bytes:reserve,outputReserve,loaded:false,mesh:null,committed:false,published:false};records.set(tile,r);account(reserve);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published){remove(r,true);drain();}},loadTimeoutMs);counters.staged++;if(header)counters.headerStaged++;if(s.headerGeometryLimit===600000)counters.headerExtendedAdmissions++;counters.peakPending=Math.max(counters.peakPending,pending());return r;}
             catch(error){counters.failed++;counters.lastError=String(error);return null;}
         }
         function commit(r){if(r?.deferred){if(deferred.get(r.tile)===r)r.committed=true;return;}if(!r||records.get(r.tile)!==r||r.committed)return;r.committed=true;if(r.mesh){publish(r);return;}queue.push(r);drain();}
@@ -202,7 +255,7 @@
         function failed(url){for(const r of [...deferred.values()])if(uriKey(r.url)===uriKey(url))dropDeferred(r);for(const r of Array.from(records.values()))if(uriKey(r.url)===uriKey(url))remove(r,!r.mesh);drain();}
         function get(tile){const r=records.get(tile);if(!r?.loaded||!r.mesh||!r.published||tile.contentReady===false||tile.content!==r.content)return null;
             if(!matchesTransform(r))return null;
-            return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
+            return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,worldBounds:r.worldBounds,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
         }
         function status(){let resident=0,headerResident=0,awaitingLoad=0,triangles=0,retainedBytes=0;for(const r of records.values())if(r.mesh){retainedBytes+=r.bytes;if(get(r.tile)){resident++;if(r.source.headerCorrected)headerResident++;triangles+=r.mesh.triangleCount;}else awaitingLoad++;}
             return {...counters,...spatial.status(),workerFailureReasons:{...counters.workerFailureReasons},workerSizeFailureReasons:{...counters.workerSizeFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
@@ -212,11 +265,11 @@
     // Bounded sweep of the supplied native tiles. Positive-only callers can
     // hard-stop on a proven triangle contact; no mode infers complete coverage
     // from a cached CPU subset.
-    function shadowSweep(tiles,get,from,to,radius,{now=()=>performance.now(),budgetMs=2,maxNodes=1024,maxTriangles=256,maxTiles=512,allowInitialEscape=false,positiveOnly=false}={}){
+    function shadowSweep(tiles,get,from,to,radius,{now=()=>performance.now(),budgetMs=2,maxNodes=1024,maxTriangles=256,maxTiles=512,allowInitialEscape=false,positiveOnly=false,preferredTile=null}={}){
         const start=now(),deadline=start+budgetMs,stats={nodes:0,triangles:0};
-        let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,found=false,limited=false,headerTested=0,headerTriangles=0,headerHit=false,contact=null;
+        let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,found=false,limited=false,headerTested=0,headerTriangles=0,headerHit=false,contact=null,broadRejected=0,preferredTileTested=false;
         const result=()=>({state:limited?'budget':!tested&&!found?'unavailable':missing||unknownBounds?'partial':'sampled',
-            candidates,tested,missing,unknownBounds,nodes:stats.nodes,triangles:stats.triangles,headerTested,headerTriangles,headerHit,
+            candidates,tested,missing,unknownBounds,broadRejected,partitionRejects:stats.partitionRejects??0,preferredTileTested,nodes:stats.nodes,triangles:stats.triangles,headerTested,headerTriangles,headerHit,
             hit:found?true:tested>0&&!limited?false:null,fraction:best,...(contact?{contact}:{}),completeCoverage:false,durationMs:Math.max(0,now()-start)});
         if(!Array.isArray(tiles)||!tiles.length||!from||!to||![from.x,from.y,from.z,to.x,to.y,to.z,radius].every(Number.isFinite)||radius<=0||radius>1)return result();
         const capped=tiles.length>maxTiles;
@@ -226,7 +279,10 @@
         const p=[from.x,from.y,from.z],q=[to.x,to.y,to.z],d=q.map((v,i)=>v-p[i]),length2=d.reduce((sum,v)=>sum+v*v,0);
         if(length2>225)return result();
         const seen=new Set();
-        for(const tile of (capped?tiles.slice(0,maxTiles):tiles)){
+        // An existing exact native ray is a useful candidate order hint only.
+        // Do not add a foreign tile or relax LOD/portal/transform checks.
+        const ordered=preferredTile&&tiles.includes(preferredTile)?[preferredTile,...tiles.filter(t=>t!==preferredTile)]:tiles;
+        for(const tile of (capped?ordered.slice(0,maxTiles):ordered)){
             if(now()>=deadline){limited=true;break;}
             if(seen.has(tile))continue;seen.add(tile);
             const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
@@ -238,12 +294,17 @@
             candidates++;
             const entry=tile?.contentReady===true?get(tile):null,m=entry?.enuToEcef;
             if(!entry?.mesh||!m||m.length!==16||!Array.from(m).every(Number.isFinite)){missing++;continue;}
+            const worldBounds=entry.worldBounds??meshWorldBounds(entry.mesh,m);
+            if(worldBounds&&worldBounds.lo.some((v,i)=>Math.max(p[i],q[i])+radius<v||Math.min(p[i],q[i])-radius>worldBounds.hi[i])){
+                broadRejected++;tested++;if(entry.headerCorrected)headerTested++;if(tile===preferredTile)preferredTileTested=true;continue;
+            }
             const local=a=>{const x=a[0]-m[12],y=a[1]-m[13],z=a[2]-m[14];return [m[0]*x+m[1]*y+m[2]*z,m[4]*x+m[5]*y+m[6]*z,m[8]*x+m[9]*y+m[10]*z];};
             const before=stats.triangles,hit=Collision.sweep(entry.mesh,local(p),local(q),radius,'double',stats,{now,deadline,nodes:maxNodes,triangles:maxTriangles,allowInitialEscape,positiveOnly});
             if(entry.headerCorrected){headerTriangles+=stats.triangles-before;if(hit)headerHit=true;}
             if(hit){found=true;if(!positiveOnly)best=best===null?hit.fraction:Math.min(best,hit.fraction);}
             if(hit&&positiveOnly){const tri=triangleAt(entry.mesh,hit.triangle);contact={key:tileKey(tile),triangle:hit.triangle,signature:triangleSignature(tri),world:worldPoint(m,tri[0].map((x,k)=>(x+tri[1][k]+tri[2][k])/3))};tested++;if(entry.headerCorrected)headerTested++;return result();}
             if(stats.incomplete){limited=true;break;}
+            if(tile===preferredTile)preferredTileTested=true;
             tested++;if(entry.headerCorrected)headerTested++;
         }
         if(capped)limited=true;
@@ -257,7 +318,7 @@
     const triangleAt=(mesh,i)=>[0,1,2].map(j=>Array.from(mesh.vertices.subarray(3*mesh.indices[3*i+j],3*mesh.indices[3*i+j]+3)));
     function tileKey(tile){try{const u=new URL(tile._contentResource?.url??tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}}
     const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-    function targetCandidates(tiles,get,origin,{maxTiles=32,maxTrianglesPerTile=768,maxDistance=420,orientation="wall",maxFacesPerTile=4,maxTargets=48}={}){
+    function targetCandidates(tiles,get,origin,{maxTiles=32,maxTrianglesPerTile=768,maxDistance=420,orientation="wall",maxFacesPerTile=4,maxTargets=48,diversify=false}={}){
         const candidates=[...new Set(tiles)].map(tile=>({tile,key:tileKey(tile),sphere:tile.boundingSphere??tile.boundingVolume?.boundingSphere}))
             .filter(x=>x.key&&x.sphere?.center&&Number.isFinite(x.sphere.radius)&&gap(x.sphere.center,origin)<=maxDistance+x.sphere.radius)
             .sort((a,b)=>Math.max(0,gap(a.sphere.center,origin)-a.sphere.radius)-Math.max(0,gap(b.sphere.center,origin)-b.sphere.radius)||a.key.localeCompare(b.key)).slice(0,256);
@@ -276,9 +337,28 @@
                 const score=distance+Math.max(0,.7-margin)*100, bucket=center.map(x=>Math.floor(x/8)).join(":")+":"+Math.floor(Math.atan2(n[1],n[0])*4/Math.PI);
                 const best=buckets.get(bucket);if(!best||score<best.score)buckets.set(bucket,{key,triangle:i,world,marginMeters:margin,normal:{x:m[0]*n[0]/length+m[4]*n[1]/length+m[8]*n[2]/length,y:m[1]*n[0]/length+m[5]*n[1]/length+m[9]*n[2]/length,z:m[2]*n[0]/length+m[6]*n[1]/length+m[10]*n[2]/length},score,signature:triangleSignature(t)});
             }
-            output.push(...[...buckets.values()].sort((a,b)=>a.score-b.score||a.triangle-b.triangle).slice(0,maxFacesPerTile).map((face,rank)=>({...face,rank})));
+            const faces=[...buckets.values()].sort((a,b)=>a.score-b.score||a.triangle-b.triangle);
+            let chosen=faces;
+            if(diversify){
+                // A long tile can span an entire valley. Keep different
+                // spatial bands represented before filling from local detail.
+                const bands=new Map();for(const face of faces){const w=face.world,key=[w.x,w.y,w.z].map(x=>Math.floor(x/32)).join(':');if(!bands.has(key))bands.set(key,face);}
+                const first=[...bands.values()],used=new Set(first);chosen=[...first,...faces.filter(x=>!used.has(x))];
+            }
+            output.push(...chosen.slice(0,maxFacesPerTile).map((face,rank)=>({...face,rank})));
         }
         return output.sort((a,b)=>a.rank-b.rank||a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,maxTargets);
+    }
+    function adjacentSurfaceSignatures(a,b){
+        let x,y;try{x=JSON.parse(a);y=JSON.parse(b);}catch(_){return false;}
+        const valid=t=>Array.isArray(t)&&t.length===3&&t.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isSafeInteger));
+        if(!valid(x)||!valid(y))return false;
+        const key=p=>p.join(','),shared=new Set(x.map(key).filter(k=>y.some(p=>key(p)===k)));
+        if(shared.size!==2)return false;
+        const sub=(p,q)=>p.map((v,i)=>v-q[i]),dot=(p,q)=>p.reduce((v,n,i)=>v+n*q[i],0),normal=t=>{const u=sub(t[1],t[0]),v=sub(t[2],t[0]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n);return length>1?n.map(k=>k/length):null;};
+        const nx=normal(x),ny=normal(y);if(!nx||!ny||Math.abs(dot(nx,ny))<.9998)return false;
+        // Millimetre signatures: every vertex within 5 mm of the other plane.
+        return x.every(p=>Math.abs(dot(sub(p,y[0]),ny))<=5)&&y.every(p=>Math.abs(dot(sub(p,x[0]),nx))<=5);
     }
     function targetContact(tiles,get,from,to,target,radius=.25){
         if(!target||!Number.isInteger(target.triangle)||target.triangle<0)return false;
@@ -314,5 +394,5 @@
         if(!result.crossing&&(scanLimited||near.length>maxTiles))result.state='budget';
         result.nodes=maxNodes-budget.nodes;result.triangles=maxTriangles-budget.triangles;result.durationMs=Math.max(0,now()-start);return result;
     }
-    return {create,createSpatialIndex,shadowSweep,targetCandidates,targetContact,rfShadow};
+    return {create,createSpatialIndex,meshWorldBounds,declaredGeometry,shadowSweep,targetCandidates,targetContact,adjacentSurfaceSignatures,rfShadow};
 });

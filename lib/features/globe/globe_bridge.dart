@@ -240,6 +240,7 @@ class GlobeBridge {
   Future<Map<String, dynamic>> send(
     Map<String, dynamic> command, {
     Duration? timeout,
+    Future<void>? cancelled,
   }) {
     final session = _session;
     final sender = _sender;
@@ -270,6 +271,15 @@ class GlobeBridge {
       _fail(id, TimeoutException('Globe command timed out: $type'));
       unawaited(_control(sender, session, 'cancel-command', id));
     });
+    if (cancelled != null) {
+      unawaited(
+        cancelled.then((_) {
+          if (_pending[id] != pending) return;
+          _fail(id, StateError('SUPERSEDED: Globe command cancelled: $type'));
+          unawaited(_control(sender, session, 'cancel-command', id));
+        }),
+      );
+    }
     final acknowledgement = Stopwatch()..start();
     final dispatched = _dispatchPrepared(sender, session, id, type, encoded);
     return pending.completer.future.then((result) async {

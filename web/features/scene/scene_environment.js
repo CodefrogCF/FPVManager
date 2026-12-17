@@ -283,7 +283,7 @@
                 cacheBytes:Math.min(urban.maximum,Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
                 maximumCacheOverflowBytes:urban.overflow*mb,shadows:C.ShadowMode.DISABLED,
                 preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:key==='buildings'&&profile==='quality'&&layers[key].siblingPrefetch!==false,
-                cullRequestsWhileMoving:false,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
+                cullRequestsWhileMoving:layers[key].movingRequestCull===true,cullRequestsWhileMovingMultiplier:12,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
             const [defaultSse,defaultCache,defaultOverflow]=structureBudgets[mode];
             const tuning=benchmarkStructureTuning;
             const stable=stableSceneRendering&&!mobile&&!tuning&&(urls[key]??sources[key])===sources[key],extra=stableBudgets[mode];
@@ -465,6 +465,13 @@
                     l.churnPressure=cycling&&occupancy>=.85?(l.churnPressure??0)+1:0;
                     l.cachePressure=ssePressure||l.churnPressure>0?(l.cachePressure??0)+1:0;
                     l.cacheOccupancy=occupancy;l.loadRate=previous?(loads-previous.loads)/dt:0;l.unloadRate=previous?(unloads-previous.unloads)/dt:0;
+                    const translation=previous?Math.hypot((point[0]-previous.point[0])*6371009*Math.cos(point[1]),(point[1]-previous.point[1])*6371009,point[2]-previous.point[2])/dt:0;
+                    const eligible=key==='structures'||['performance','compatibility'].includes(profile);
+                    const movingChurn=eligible&&Number.isFinite(translation)&&translation>=12&&cycling&&occupancy>=.85;
+                    l.movingChurnWindows=movingChurn?(l.movingChurnWindows??0)+1:0;
+                    l.cullQuietWindows=movingChurn?0:(l.cullQuietWindows??0)+1;
+                    const cull=eligible&&(l.movingRequestCull===true?l.cullQuietWindows<2:l.movingChurnWindows>=2);
+                    if(l.movingRequestCull!==cull){l.movingRequestCull=cull;if(t.cullRequestsWhileMoving!==cull){t.cullRequestsWhileMoving=cull;l.movingCullChanges=(l.movingCullChanges??0)+1;}}
                     if(l.cachePressure>=3&&t.cacheBytes/mb<urban.maximum){
                         l.adaptiveCacheMiB=Math.min(urban.maximum,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;l.cacheGrowths=(l.cacheGrowths??0)+1;
                         t.cacheBytes=l.adaptiveCacheMiB*mb;scene.requestRender();
@@ -496,7 +503,7 @@
         function release(l){
             if(l===layers.structures){bridgeSupports?.setEnabled?.(false);bridgeSupports?.invalidateSource?.();}
             clearTimer(l.timer);l.timer=null;
-            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;for(const remove of l.removers)remove();l.removers=[];
+            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;for(const remove of l.removers)remove();l.removers=[];
             l.releaseVegetationModels?.();l.releaseVegetationModels=null;l.usesForestComposition=false;
             if(l.tileset){
                 if(l.detailShader&&l.tileset.customShader===l.detailShader)l.tileset.customShader=undefined;
@@ -642,7 +649,7 @@
         function benchmarkNativeTargets(point,{kind=null,orientation="wall"}={}){
             const registry=globalThis.FPVStructureCpuRegistry,origin=nativePoint(point),targets=[];
             for(const key of ['buildings','structures']){if(kind&&kind!==(key==='buildings'?'building':'structure'))continue;const l=nativeGeometryLayer(key,true);if(!l||!registry?.targetCandidates)continue;
-                for(const target of registry.targetCandidates(l.tiles,l.get,origin,{orientation,...(key==='structures'?{maxTiles:48,maxTrianglesPerTile:2048,maxFacesPerTile:12,maxDistance:600}: {})})){
+                for(const target of registry.targetCandidates(l.tiles,l.get,origin,{orientation,...(key==='structures'?{maxTiles:48,maxTrianglesPerTile:3072,maxFacesPerTile:24,maxDistance:800,diversify:true}: {})})){
                     const geo=C.Cartographic.fromCartesian(new C.Cartesian3(target.world.x,target.world.y,target.world.z));if(!geo)continue;
                     if(portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,target.world,target.world,.25))continue;
                     targets.push({...target,kind:key==='buildings'?'building':'structure',latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height});
@@ -650,10 +657,13 @@
             }
             return targets.sort((a,b)=>a.rank-b.rank||a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,48);
         }
-        function benchmarkNativeContact(from,to,target){
+        function benchmarkNativeContact(from,to,target,actual=null){
             const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures',true),p=nativePoint(from),q=nativePoint(to);
             if(!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.25))return {verified:false};
-            return {verified:globalThis.FPVStructureCpuRegistry?.targetContact(l.tiles,l.get,p,q,target)===true,kind:target.kind,key:target.key,triangle:target.triangle};
+            const registry=globalThis.FPVStructureCpuRegistry;
+            const verified=registry?.targetContact(l.tiles,l.get,p,q,target)===true;
+            const adjacentSurface=!!(verified&&actual?.key===target.key&&actual?.kind===target.kind&&registry?.adjacentSurfaceSignatures(target.signature,actual.signature)&&registry.targetContact(l.tiles,l.get,p,q,actual));
+            return {verified,adjacentSurface,kind:target.kind,key:target.key,triangle:target.triangle};
         }
         function nativeRfShadow(from,to){
             const p=nativePoint(from),q=nativePoint(to),reports={};
@@ -661,7 +671,7 @@
                 reports[key]=!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,0)?{complete:false,state:'unavailable',crossing:false}:globalThis.FPVStructureCpuRegistry?.rfShadow(l.tiles,l.get,p,q,{budgetMs:.5})??{complete:false,state:'unavailable',crossing:false};
             }return {complete:false,crossing:Object.values(reports).some(r=>r.crossing),...reports};
         }
-        function nativeLayerCollisionSweep(key,from,to,radius){
+        function nativeLayerCollisionSweep(key,from,to,radius,preferredTile=null){
             const layer=layers[key],t=layer.tileset,registry=globalThis.FPVStructureCpuRegistry;
             if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!registry?.shadowSweep||!tileLoader.nativeCpuForTile)return unavailable('layer');
             if(t.style||t.customShader&&t.customShader!==layer.detailShader||layer.detailShader&&layer.shaderMode?.endsWith(':true')&&layer.portalSignature!==portalSignature||t.clippingPolygons?.length&&t.clippingPolygons.enabled!==false||t.clippingPlanes?.length&&t.clippingPlanes.enabled!==false)return unavailable('visual');
@@ -687,7 +697,7 @@
                 shortlist=buildingCandidates[key]={owner:t,center:p,tiles};
             }
             const result=registry.shadowSweep(shortlist.tiles,tile=>tileLoader.nativeCpuForTile(t,tile),p,q,radius,
-                {budgetMs:1,maxNodes:1024,maxTriangles:256,maxTiles:512,allowInitialEscape:true,positiveOnly:true});
+                {budgetMs:1,maxNodes:1024,maxTriangles:256,maxTiles:512,allowInitialEscape:true,positiveOnly:true,preferredTile});
             if(result.state==='unavailable')result.reason=result.candidates?'mesh':'noCandidate';
             return result;
         }
@@ -844,7 +854,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -878,7 +888,7 @@
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,
                         residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
-                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,
+                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
                         urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,
@@ -909,8 +919,8 @@
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
             benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,setNativeBenchmarkFocus,
-            nativeBuildingCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('buildings',from,to,radius);},
-            nativeStructureCollisionSweep(from,to,radius){return nativeLayerCollisionSweep('structures',from,to,radius);},
+            nativeBuildingCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('buildings',from,to,radius,preferredTile);},
+            nativeStructureCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('structures',from,to,radius,preferredTile);},
             nativeStructureShadowSweep(from,to,radius){
                 const t=layers.structures.tileset;
                 if(disposed||!nationwideDatumExperiment||t?.show!==true||!t.fpvVerticalExperiment||!tileLoader.nativeCpuForTile)return null;
@@ -5423,7 +5433,7 @@
             if(!heldRay)return;
             heldRay=null;if(metrics){metrics.rayHoldReleases++;if(reason==='source')metrics.rayHoldInvalidations++;}
         }
-        function rayContact(from,to,radius,time){
+        function rayContact(from,to,radius,time,alignedTile=null){
             if(!rayCached&&!heldRay)return false;
             const p=xyz(ecef(from)),q=xyz(ecef(to)),v=sub(q,p),len2=dot(v,v);
             function touches(r){
@@ -5432,7 +5442,12 @@
                 if(!(len2>1e-16)||dot(v,r.dir)<=1e-8)return false;
                 const w=sub(r.point,p),toward=dot(w,v);if(dot(w,r.dir)<-.05||toward<=0)return false;
                 const f=Math.min(1,toward/len2);
-                return Math.hypot(...w.map((x,i)=>x-f*v[i]))<=radius+.05;
+                // Exact same resident CPU tile was tested on this sweep: use
+                // the physical aircraft radius, not the extra GPU-only margin.
+                // Missing/partial/budget-limited CPU work retains the old fallback.
+                const aligned=alignedTile&&r.tile===alignedTile;
+                if(aligned&&metrics)metrics.rayCpuAlignedChecks++;
+                return Math.hypot(...w.map((x,i)=>x-f*v[i]))<=radius+(aligned?0:.05);
             }
             function report(r,repeated){
                 repeatedRayContact=repeated;
@@ -5440,7 +5455,7 @@
                 // replace a confirmed point with the next speculative GPU
                 // miss or enqueue more GPU work for sustained inward thrust.
                 requested=null;cached=null;
-                if(metrics){metrics.rayContacts++;if(repeated)metrics.rayHeldContacts++;else metrics.rayLatches++;
+                if(metrics){metrics.rayContacts++;if(alignedTile&&r.tile===alignedTile)metrics.rayCpuAlignedContacts++;if(repeated)metrics.rayHeldContacts++;else metrics.rayLatches++;
                     if(r.source==='buildings')metrics.rayBuildingContacts++;if(r.source==='structures')metrics.rayStructureContacts++;}
                 return true;
             }
@@ -5469,8 +5484,8 @@
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();frameBuildingAllowed=!!nativeBuildingSweep&&nativeBuildingAllowed();frameStructureAllowed=!!nativeStructureSweep&&nativeStructureAllowed();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
-        const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
-        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
+        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -5565,13 +5580,17 @@
                 (to.latitude-from.latitude)*111000,to.height-from.height);
             if(distance>15){releaseHeld('distance');rayCached=null;return false;}
             const time=now();
+            const rayHint=heldRay??rayCached;
+            let alignedTile=null;
             function cpuContact(sweep,allowed,prefix){
                 if(!sweep)return false;
                 const d=metrics;if(!allowed){if(d)d[prefix+'Skipped']++;return false;}
                 if(d)d[prefix+'Queries']++;
                 try{
-                    const r=sweep(from,to,radius);
-                    if(d){d[prefix+'Nodes']+=r?.nodes??0;d[prefix+'Triangles']+=r?.triangles??0;d[prefix+'Ms']+=r?.durationMs??0;
+                    const hint=rayHint?.source===(prefix==='buildingCpu'?'buildings':'structures')&&validRay(rayHint,rayHint!==heldRay,time)?rayHint.tile:null;
+                    const r=sweep(from,to,radius,hint);
+                    if(hint&&r?.preferredTileTested===true)alignedTile=hint;
+                    if(d){d[prefix+'Nodes']+=r?.nodes??0;d[prefix+'Triangles']+=r?.triangles??0;d[prefix+'Ms']+=r?.durationMs??0;d[prefix+'BroadRejected']+=r?.broadRejected??0;d[prefix+'PartitionRejects']+=r?.partitionRejects??0;d[prefix+'Candidates']+=r?.candidates??0;
                         if(!r||r.state==='unavailable'){
                             d[prefix+'Unavailable']++;
                             const reason={layer:'Layer',visual:'Visual',portal:'Portal',mesh:'Mesh',noCandidate:'NoCandidate'}[r?.reason]??'Other';
@@ -5584,7 +5603,7 @@
             }
             if(cpuContact(nativeBuildingSweep,physicsFrame?frameBuildingAllowed:nativeBuildingAllowed(),'buildingCpu'))return 'building';
             if(cpuContact(nativeStructureSweep,physicsFrame?frameStructureAllowed:nativeStructureAllowed(),'structureCpu'))return 'structure';
-            if(rayContact(from,to,radius,time)){lastContactEvidence={source:'native-ray',kind:heldRay?.source,point:heldRay?.point,key:heldRay?.tile?(()=>{try{const u=new URL(heldRay.tile._contentResource?.url??heldRay.tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}})():null};return 'model';}
+            if(rayContact(from,to,radius,time,alignedTile)){lastContactEvidence={source:'native-ray',kind:heldRay?.source,point:heldRay?.point,key:heldRay?.tile?(()=>{try{const u=new URL(heldRay.tile._contentResource?.url??heldRay.tile.content?.url);return u.protocol==='https:'?u.origin+u.pathname:null;}catch(_){return null;}})():null};return 'model';}
             if(depthSupported()&&time>=nextSampleAt){
                 requested={latitude:to.latitude,longitude:to.longitude,from:{...from},to:{...to}};
                 // Headless/minimal consumers without a Cesium event still get

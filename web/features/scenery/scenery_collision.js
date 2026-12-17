@@ -75,11 +75,21 @@
         const work=stats;
         const limited=budget?()=>(budget.now()>=budget.deadline||
             (work.nodes??0)>=budget.nodes||(work.triangles??0)>=budget.triangles):null;
-        while(stack.length){if(limited?.()){work.incomplete=true;return best;}const i=stack.pop(),b=i*6,end=lerp(p,q,fraction);let overlap=true;
+        // For native positive-only sweeps the endpoint never shortens; avoid
+        // allocating an interpolated vector for each partition/leaf visited.
+        const segmentMin=budget?.positiveOnly?p.map((v,j)=>Math.min(v,q[j])-radius):null,segmentMax=budget?.positiveOnly?p.map((v,j)=>Math.max(v,q[j])+radius):null;
+        function overlapsFixed(i){const b=i*6;for(let j=0;j<3;j++)if(segmentMax[j]<mesh.bounds[b+j]||segmentMin[j]>mesh.bounds[b+j+3])return false;return true;}
+        while(stack.length){if(limited?.()){work.incomplete=true;return best;}const i=stack.pop(),b=i*6,end=budget?.positiveOnly?q:lerp(p,q,fraction);let overlap=true;
             if(work)work.nodes=(work.nodes??0)+1;
             for(let j=0;j<3;j++)if(Math.max(p[j],end[j])+radius<mesh.bounds[b+j]||Math.min(p[j],end[j])-radius>mesh.bounds[b+j+3]){overlap=false;break;}
             if(!overlap)continue;
-            const l=mesh.children[2*i],r=mesh.children[2*i+1];if(l>=0){stack.push(r,l);continue;}
+            const l=mesh.children[2*i],r=mesh.children[2*i+1];if(l>=0){
+                // The segmented FPC1 root hierarchy already bounds every
+                // partition. Test both child bounds before descending; never
+                // omit a potentially intersecting subtree or change hit order.
+                if(budget?.positiveOnly){for(const child of [r,l]){if(overlapsFixed(child))stack.push(child);else work.partitionRejects=(work.partitionRejects??0)+1;}}
+                else stack.push(r,l);continue;
+            }
             for(let k=-l-1;k<-l-1+r;k++){
                 if(limited?.()){work.incomplete=true;return best;}
                 if(work)work.triangles=(work.triangles??0)+1;

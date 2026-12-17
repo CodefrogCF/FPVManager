@@ -226,7 +226,7 @@
             };
             if(speedBenchmark()){
                 const b=benchmarkV2,fast=fastContactBenchmark(),vertical=verticalContactBenchmark(),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
-                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:3};
+                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:4};
                 if(courseBenchmark()){
                     if(scenario==='speed-terrain-course'){
                         // Plan six deterministic orientations of the same speed
@@ -276,7 +276,21 @@
                 const cacheKey=JSON.stringify([scenario,spawn.latitude,spawn.longitude,benchmarkScript.heading,config.propulsionProfile,config.batteryProfile,config.aerodynamics,config.acceleration,config.climbSpeed]);
                 const saved=nativePlanCache.get(cacheKey);
                 if(saved&&saved.provider===benchmarkTerrainIdentity())benchmarkNativeFocus(saved);
-                const list=(await benchmarkNativeTargets({...position,height},{kind,orientation:vertical?'horizontal':'wall'},signal)??[]).filter(t=>t.kind===kind&&valid(t)&&Number.isFinite(t.height)&&t.normal&&[t.normal.x,t.normal.y,t.normal.z].every(Number.isFinite)).slice(0,48);
+                let list=(await benchmarkNativeTargets({...position,height},{kind,orientation:vertical?'horizontal':'wall'},signal)??[]).filter(t=>t.kind===kind&&valid(t)&&Number.isFinite(t.height)&&t.normal&&[t.normal.x,t.normal.y,t.normal.z].every(Number.isFinite)).slice(0,48);
+                // Reject low faces against actual terrain before spending the
+                // corridor budget. Distribute viable faces by clearance instead
+                // of repeatedly searching the same valley-floor retaining wall.
+                if(kind==='structure'&&list.length){
+                    const heights=await profile(list);
+                    if(heights){
+                        b.speedTest.initialCandidateCount=list.length;
+                        const ranked=list.map((t,i)=>({t,clearance:t.height-heights[i],i}));
+                        const above=ranked.filter(x=>x.clearance>=2);
+                        b.speedTest.terrainRejectedCandidates=ranked.length-above.length;
+                        if(above.length)list=above.sort((a,b)=>Math.min(25,b.clearance)-Math.min(25,a.clearance)||a.i-b.i).map(x=>x.t);
+                        else list=[];
+                    }
+                }
                 // Prefer the prior validated plan, but never invent a target
                 // when its exact geometry identity is no longer available.
                 if(saved&&saved.provider===benchmarkTerrainIdentity()&&benchmarkNativeContact(saved.target,saved.target,saved.target)?.verified){
@@ -305,17 +319,30 @@
                     const sides=vertical?[{latitude:t.latitude,longitude:t.longitude,height:t.height+runway}]:[face+offset,face+Math.PI+offset].map(h=>({...move(t,Math.cos(h)*runway,Math.sin(h)*runway),height:t.height})).sort((a,z)=>distance(spawn,a)-distance(spawn,z)||a.latitude-z.latitude||a.longitude-z.longitude);
                     for(const standOff of sides)variants.push({t,standOff,runway,offset,order:list.indexOf(t)+3*(runways.indexOf(runway)*5+[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3].indexOf(offset))});
                 }
-                variants.sort((a,b)=>kind==='structure'?(runways.indexOf(a.runway)-runways.indexOf(b.runway)||Math.abs(a.offset)-Math.abs(b.offset)||list.indexOf(a.t)-list.indexOf(b.t)):a.order-b.order);
+                variants.sort((a,b)=>kind==='structure'?(Math.abs(a.offset)-Math.abs(b.offset)||runways.indexOf(a.runway)-runways.indexOf(b.runway)||list.indexOf(a.t)-list.indexOf(b.t)):a.order-b.order);
                 // Try cached exact approach first, even if its ranking changed.
                 if(saved&&list[0]===saved.target)variants.unshift({t:saved.target,standOff:saved.standOff,runway:saved.runway,offset:saved.offset});
                 const limit=96, planningStart=performance.now();
-                const endpointProfiles=new Map();
-                if(kind==='structure'){const early=variants.slice(0,limit),heights=await profile(early.flatMap(v=>[v.t,v.standOff]));if(heights)for(let i=0;i<early.length;i++)endpointProfiles.set(early[i].standOff,[heights[2*i],heights[2*i+1]]);}
-
+                let finalists=variants.slice(0,limit);
+                if(kind==='structure'&&variants.length){
+                    // Up to 192 cheap endpoint/midpoint screens, interleaved
+                    // across face, approach side and runway. Invalid endpoints
+                    // no longer consume the 96 detailed five-metre corridors.
+                    const early=variants.slice(0,192),probes=early.flatMap(v=>{
+                        const direction=bearing(v.standOff,v.t),length=distance(v.standOff,v.t);
+                        return [v.t,v.standOff,...[.25,.5,.75].map(f=>move(v.standOff,Math.cos(direction)*length*f,Math.sin(direction)*length*f))];
+                    });
+                    const unique=new Map(),index=probes.map(p=>{const key=`${p.latitude.toFixed(9)},${p.longitude.toFixed(9)}`;if(!unique.has(key))unique.set(key,{point:p,index:unique.size});return unique.get(key).index;});
+                    const heights=await profile([...unique.values()].map(v=>v.point));
+                    b.speedTest.coarseApproachCandidates=early.length;b.speedTest.coarseApproachSamples=unique.size;
+                    if(heights){const viable=early.filter((v,i)=>{
+                        const clear=v.t.height>=Math.max(...index.slice(i*5,i*5+5).map(j=>heights[j]))+2;
+                        if(!clear)reject('terrain-coarse-clearance');return clear;
+                    });finalists=viable.slice(0,limit);b.speedTest.coarseApproachAccepted=viable.length;}
+                }
                 b.speedTest.variantCount=variants.length;b.speedTest.attempted=0;
-                for(const {t,standOff,runway,offset} of variants.slice(0,limit)){
+                for(const {t,standOff,runway,offset} of finalists){
                     signal?.throwIfAborted();if(performance.now()-planningStart>45000){b.speedTest.searchLimited=true;break;}b.speedTest.attempted++;
-                    const ends=endpointProfiles.get(standOff);if(ends&&(t.height<ends[0]+2||standOff.height<ends[1]+2)){reject('terrain-endpoint-clearance');continue;}
                     const p1=path(spawn,standOff),p2=path(standOff,t),heights=await profile([...p1,...p2]);
                     if(!heights){reject('terrain-unavailable');continue;}
                     if(t.height<Math.max(...heights.slice(p1.length))+2||standOff.height<heights[p1.length-1]+2){reject('terrain-clearance');continue;}
@@ -329,7 +356,7 @@
                 if(!b.approachPlan){benchmarkNativeFocus(null);if(variants.length>limit)b.speedTest.searchLimited=true;}
                 if(fast&&!runways.length)b.speedTest.rejectionReasons['runway-exceeds-limit']=1;
                 if(b.approachPlan){const p=b.approachPlan,corridor=[{...spawn,height},{...spawn,height:p.cruise},{...p.standOff,height:p.cruise}];benchmarkNativeFocus({target:b.target,standOff:p.standOff,corridor});nativePlanCache.set(cacheKey,{provider:benchmarkTerrainIdentity(),target:b.target,standOff:p.standOff,corridor,runway:p.runway,offset:p.offset});while(nativePlanCache.size>16)nativePlanCache.delete(nativePlanCache.keys().next().value);}
-                benchmarkStage(b.approachPlan?'native-climb':!list.length?'no-target':!runways.length?'no-feasible-runway':b.speedTest.searchLimited?'no-search-budget':'no-safe-approach');return;
+                benchmarkStage(b.approachPlan?'native-climb':!list.length?(b.speedTest.initialCandidateCount?'no-safe-approach':'no-target'):!runways.length?'no-feasible-runway':b.speedTest.searchLimited?'no-search-budget':'no-safe-approach');return;
             }
             if(scenario==='model-approach'&&target){
                 const paths=targets.filter(t=>valid(t)&&Number.isFinite(t.height)&&distance(spawn,t)>=8&&distance(spawn,t)<=180).map(t=>{
@@ -1669,14 +1696,18 @@
                                 evidence.gpuTargetDistanceMeters=Math.hypot(actual.point[0]-target.world.x,actual.point[1]-target.world.y,actual.point[2]-target.world.z);
                                 evidence.gpuProximityPlausible=benchmarkV2.stage==='native-final'&&actual.kind===(target.kind==='building'?'buildings':target.kind==='structure'?'structures':null)&&evidence.gpuTargetDistanceMeters<=1.5;
                                 evidence.gpuSameTile=actual.key!=null&&actual.key===target.key;
+                                // Separate exact CPU witness at the original swept
+                                // step, without relabelling a GPU-triggered stop.
+                                if(evidence.gpuSameTile&&evidence.gpuProximityPlausible&&testOrigin&&testDestination)evidence.gpuCpuTargetWitness=benchmarkNativeContact(testOrigin,testDestination,target)?.verified===true;
                             }
                             if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target&&testOrigin&&kind===target.kind&&actual.source==='native-cpu'){
                                 evidence.sameTile=typeof actual.key==='string'&&actual.key===target.key;
                                 evidence.sameTriangle=evidence.sameTile&&actual.triangle===target.triangle&&actual.signature===target.signature;
                                 evidence.centroidDistanceMeters=actual.world&&target.world?Math.hypot(actual.world.x-target.world.x,actual.world.y-target.world.y,actual.world.z-target.world.z):null;
                                 evidence.equivalentTriangle=!!(evidence.sameTile&&typeof actual.signature==='string'&&actual.signature.length>0&&actual.signature===target.signature&&Number.isFinite(evidence.centroidDistanceMeters)&&evidence.centroidDistanceMeters<=.02);
-                                evidence.verified=evidence.equivalentTriangle;
-                                evidence.identity=evidence.verified?(evidence.sameTriangle?'exact-index':'equivalent-geometry'):'different-geometry';
+                                evidence.adjacentSurface=!evidence.equivalentTriangle&&evidence.sameTile&&testDestination&&benchmarkNativeContact(testOrigin,testDestination,target,actual)?.adjacentSurface===true;
+                                evidence.verified=evidence.equivalentTriangle||evidence.adjacentSurface;
+                                evidence.identity=evidence.adjacentSurface?'adjacent-coplanar-surface':evidence.equivalentTriangle?(evidence.sameTriangle?'exact-index':'equivalent-geometry'):'different-geometry';
                             }else if(nativeContactBenchmark()&&benchmarkV2.stage==='native-final'&&target?.kind==='bridge'&&kind==='bridge'&&actual.source==='generated-bridge-support'){
                                 evidence.sameSupport=actual.key===target.key&&actual.signature===target.signature;evidence.verified=evidence.sameSupport;
                             }

@@ -38,7 +38,7 @@
     function extract(buffer,source,decoded=null,parsed=null){
         const {sourceToEcef,ecefToEnu,upAxis,vertices,triangles,maxEncodingM,maxBoundM}=source??{};
         check(affine(sourceToEcef)&&affine(ecefToEnu)&&['Y','Z'].includes(upAxis),'CPU frame');
-        const limit=source?.headerCorrected===true&&source.headerGeometryLimit===400000?400000:200000;
+        const limit=source?.headerCorrected===true&&[400000,600000].includes(source.headerGeometryLimit)?source.headerGeometryLimit:200000;
         check(Number.isInteger(vertices)&&vertices>0&&vertices<=limit&&Number.isInteger(triangles)&&triangles>0&&triangles<=limit&&Number.isFinite(maxEncodingM)&&maxEncodingM>=0&&maxEncodingM<=.02&&Number.isFinite(maxBoundM)&&maxBoundM>=0&&maxBoundM<=.1,'CPU declared budget');
         const {v,d,rtc,bin,bl}=parsed??parseB3dm(buffer),extensions=new Set(['KHR_materials_unlit','KHR_texture_transform']);
         if(decoded)extensions.add('KHR_draco_mesh_compression');
@@ -95,7 +95,8 @@
                 const pos=d.accessors?.[p.attributes?.POSITION],ix=p.indices===undefined?null:d.accessors?.[p.indices],count=ix?.count??pos?.count;
                 check(pos?.type==='VEC3'&&pos.componentType===5126&&!pos.normalized&&!pos.sparse&&Number.isSafeInteger(pos.count)&&pos.count>0&&Number.isSafeInteger(count)&&count>0&&count%3===0&&(p.indices===undefined||ix?.type==='SCALAR'&&[5121,5123,5125].includes(ix.componentType)&&!ix.normalized&&!ix.sparse),'CPU header accessor declaration');
                 vertices+=pos.count;triangles+=count/3;
-                check(vertices<=(source.headerGeometryLimit===400000?400000:200000)&&triangles<=(source.headerGeometryLimit===400000?400000:200000),'CPU header declared geometry budget');
+                const limit=[400000,600000].includes(source.headerGeometryLimit)?source.headerGeometryLimit:200000;
+                check(vertices<=limit&&triangles<=limit,`CPU header declared geometry budget: vertices=${vertices}, triangles=${triangles}, limit=${limit}`);
                 if(p.extensions){
                     const ext=p.extensions.KHR_draco_mesh_compression,b=d.bufferViews?.[ext?.bufferView],offset=b?.byteOffset??0,id=ext?.attributes?.POSITION;
                     check(Object.keys(p.extensions).length===1&&ext&&ix&&Number.isSafeInteger(id)&&id>=0&&b?.buffer===0&&!b.extensions&&Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(b.byteLength)&&b.byteLength>0&&offset+b.byteLength<=bl,'CPU header Draco declaration');

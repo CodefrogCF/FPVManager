@@ -75,12 +75,15 @@
         live.observe({ active: true, paused: false, flightId: 1,
             position: { latitude: 47, longitude: 8.00075 },
             height: 600, speed: 0, home: { latitude: 47, longitude: 8 } });
+        // Analysis identities are independent of sample counts and increase
+        // monotonically within a terrain generation, just like the Dart client.
+        let analysisRequestId = 0;
         for (const count of [13, 25, 511]) {
             const longitudeSpan = count === 511 ? .08 : .0015;
             const positions = Array.from({ length: count }, (_, i) => ({
                 latitude: 47, longitude: 8 + longitudeSpan * i / (count - 1) }));
             const sampled = await command('query-live-radio-terrain', {
-                generation: 6, analysisRequestId: count, positions });
+                generation: 6, analysisRequestId: ++analysisRequestId, positions });
             check(sampled.heights.length === count && sampled.heights.every(h => h === 500),
                 `${count} exact terrain samples cross the JSON bridge`);
             check(sampled.diagnostics.active === 0 && sampled.diagnostics.errorCategory === null &&
@@ -88,9 +91,25 @@
                 `${count}-point request releases its slot without a sampling error`);
         }
         const requestsBefore = tileRequests;
-        await command('query-live-radio-terrain', { generation: 6, analysisRequestId: 26,
-            positions: [{ latitude: 47, longitude: 8.00015 }] });
-        check(tileRequests === requestsBefore, 'A new coordinate reuses detailed tile data');
+        const cachedPosition = { latitude: 47, longitude: 8.00015 };
+        let obsoleteRejected = false;
+        try {
+            await command('query-live-radio-terrain', { generation: 6,
+                analysisRequestId: analysisRequestId - 1, positions: [cachedPosition] });
+        } catch (error) { obsoleteRejected = /SUPERSEDED:/.test(error.message); }
+        check(obsoleteRejected && tileRequests === requestsBefore,
+            'Obsolete analysis identity is rejected before terrain I/O');
+        const cached = await command('query-live-radio-terrain', { generation: 6,
+            analysisRequestId: ++analysisRequestId, positions: [cachedPosition] });
+        check(cached.heights.length === 1 && cached.heights[0] === 500 &&
+            tileRequests === requestsBefore, 'A new coordinate reuses detailed tile data');
+        // The same analysis may make multiple sequential terrain queries, e.g.
+        // coarse sampling followed by gap refinement.
+        const refinement = await command('query-live-radio-terrain', { generation: 6,
+            analysisRequestId, positions: [{ latitude: 47, longitude: 8.00016 }] });
+        check(refinement.heights.length === 1 && refinement.heights[0] === 500 &&
+            refinement.diagnostics.active === 0 && refinement.diagnostics.errorCategory === null,
+            'Sequential refinement with the same analysis identity succeeds');
         await command('set-live-radio-result', { revision: 2, flightId: 1,
             state: 'noSampledObstruction', expiresAtMs: Date.now() + 5000,
             observation: { quality: 'valid', ageMs: 0 },

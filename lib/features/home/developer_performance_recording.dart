@@ -97,6 +97,8 @@ class DeveloperPerformanceRecording {
             'rf.provider',
             'rf.error',
             'rf.lastAttemptError',
+            'rf.requestPhase',
+            'radioRenderer.terrainRequests.last.outcome',
             'radioRenderer.observationQuality',
             'radioRenderer.los',
             'layerStats.buildings.state',

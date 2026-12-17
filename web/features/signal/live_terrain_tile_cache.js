@@ -29,7 +29,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0};
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0};
         function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -64,7 +64,12 @@
                 check(signal,epoch);
                 const batch=positions.slice(offset,offset+batchSize);
                 counts.fallbackSamples+=batch.length;counts.nativeFallbackBatches++;
-                const sampled=await wait(C.sampleTerrainMostDetailed(provider,batch,true),[signal,generationController.signal]);
+                let sampled;
+                const work=Promise.resolve(C.sampleTerrainMostDetailed(provider,batch,true));
+                counts.nativeFallbackActive++;counts.nativeFallbackPeak=Math.max(counts.nativeFallbackPeak,counts.nativeFallbackActive);
+                work.then(()=>counts.nativeFallbackActive--,()=>counts.nativeFallbackActive--);
+                try{sampled=await wait(work,[signal,generationController.signal],tileTimeoutMs);}
+                catch(error){if(error?.category==='TIMEOUT')counts.nativeFallbackTimeouts++;throw error;}
                 check(signal,epoch);
                 if(!Array.isArray(sampled)||sampled.length!==batch.length||sampled.some(p=>!Number.isFinite(p?.height)||Math.abs(p.height)>100000))
                     throw Error('Incomplete detailed terrain fallback');
@@ -160,6 +165,8 @@
                 return wait(cached.work,[signal,generationController.signal]);
             }
             remove(tiles,group.key);remove(stationTiles,group.key);
+            let activeRequest=null;
+            const tileController=new AbortController();
             const raw=(async()=>{
                 let tile;
                 const speculative=speculativeTiles.get(group.key);
@@ -171,19 +178,21 @@
                     tile=null;
                 }
                 for(let attempt=0;attempt<4;attempt++){
-                    check(undefined,epoch);
+                    check(tileController.signal,epoch);
                     counts.tileRequests++;
-                    const request=provider.requestTileGeometry(group.x,group.y,group.level);
+                    activeRequest=typeof C?.Request==='function'?new C.Request({throttle:false,throttleByServer:false,type:C.RequestType?.TERRAIN}):null;
+                    const request=provider.requestTileGeometry(group.x,group.y,group.level,activeRequest??undefined);
                     if(request!==undefined){tile=await request;break;}
                     // Cesium returns undefined while its request scheduler is full.
                     await delay(40*(attempt+1));
                 }
-                check(undefined,epoch);
+                check(tileController.signal,epoch);
                 if(!tile||typeof tile.interpolateHeight!=='function')
                     throw Error('Detailed terrain tile unavailable');
                 return tile;
             })();
             const work=wait(raw,[generationController.signal],tileTimeoutMs);
+            work.catch(error=>{tileController.abort(error);if(activeRequest?.cancel){try{activeRequest.cancel();counts.requestCancels++;}catch(_){}}});
             const entry={at:now,work,bytes:65536};
             remember(group.key,entry,group.near&&group.stationEpoch===stationEpoch);
             // Evict failed work even if all consumers have already cancelled.

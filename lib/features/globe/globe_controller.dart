@@ -271,19 +271,25 @@ class GlobeController extends ChangeNotifier {
       throw StateError('TERRAIN_UNAVAILABLE: Live terrain unavailable');
     }
     final epoch = terrainRevision;
-    final data = await _request({
-      'type': 'query-live-radio-terrain',
-      'generation': liveRadio.generation,
-      'analysisRequestId': liveRadio.requestId,
-      'motionPriority': liveRadio.motionPriority,
-      'positions': [
-        for (final p in positions)
-          {'latitude': p.latitude, 'longitude': p.longitude},
-      ],
-    }, timeout: liveRadio.requestTimeout);
+    final analysisRequestId = liveRadio.requestId;
+    final data = await _request(
+      {
+        'type': 'query-live-radio-terrain',
+        'generation': liveRadio.generation,
+        'analysisRequestId': analysisRequestId,
+        'motionPriority': liveRadio.motionPriority,
+        'positions': [
+          for (final p in positions)
+            {'latitude': p.latitude, 'longitude': p.longitude},
+        ],
+      },
+      timeout: liveRadio.activeRequestTimeout,
+      cancelled: liveRadio.requestCancellation,
+    );
     final heights = data['heights'];
     if (!_terrainAvailable ||
         terrainRevision != epoch ||
+        liveRadio.requestId != analysisRequestId ||
         data['heightReference'] != 'wgs84Ellipsoid' ||
         data['samplingMethod'] != 'most-detailed-available' ||
         heights is! List ||
@@ -2548,11 +2554,16 @@ class GlobeController extends ChangeNotifier {
   Future<Map<String, dynamic>> _request(
     Map<String, dynamic> command, {
     Duration? timeout,
+    Future<void>? cancelled,
   }) {
     if (!_ready || _disposed) {
       return Future.error(StateError('Globe is not ready'));
     }
-    final result = _bridge.send(command, timeout: timeout);
+    final result = _bridge.send(
+      command,
+      timeout: timeout,
+      cancelled: cancelled,
+    );
     if (const {
       'replace-scenery-catalog',
       'set-scenery-edit',

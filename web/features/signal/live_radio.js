@@ -2,7 +2,7 @@
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
         sceneryPath=null,nativeRfShadow=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
-        const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:sampleTimeoutMs,timers}),latencies=[];
+        const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:Math.min(sampleTimeoutMs,3500),timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
         let diagnosticsEnabled=false,remoteDiagnostics={},lastDistance=null,latestAnalysisGeneration=-1;
@@ -14,6 +14,8 @@
         let stationKey='',quiescent=false;
         let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
         let lastSampleLatency=100,telemetrySent=0,telemetryCoalesced=0;
+        const sampleHistory=[],requestOutcomes={success:0,timeout:0,superseded:0,pending:0,error:0};
+        let latestRequestId=-1;
         // Finish a captured ray between incoming position publications. These
         // are additional slices of the SAME observation, not new measurements.
         const continuationDelayMs=16,continuationMaxMs=160,continuationMaxSlices=8,continuationMaxDriftM=10;
@@ -186,6 +188,7 @@
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
                 sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,telemetryLatencyEstimateMs:lastSampleLatency,
+                terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};
         }
@@ -235,6 +238,7 @@
             if(c.generation!==undefined){
                 if(!Number.isSafeInteger(c.generation)||c.generation<0)throw error('INVALID_RESULT','Invalid live analysis generation');
                 if(c.generation<latestAnalysisGeneration)throw error('SUPERSEDED','Obsolete live analysis generation');
+                if(c.generation>latestAnalysisGeneration)latestRequestId=-1;
                 latestAnalysisGeneration=c.generation;
             }
             if(sampledProvider&&terrain.provider&&sampledProvider!==terrain.provider)resetSampling();
@@ -243,6 +247,17 @@
                 const previous=busy;busy=null;
                 previous.controller.abort(error('SUPERSEDED','Live analysis generation changed'));
             }
+            const analysisId=c.analysisRequestId;
+            if(Number.isSafeInteger(analysisId)&&analysisId>=0&&c.generation!==undefined){
+                if(analysisId<latestRequestId)throw error('SUPERSEDED','Obsolete live analysis request');
+                if(analysisId>latestRequestId){
+                    latestRequestId=analysisId;
+                    if(busy&&busy.analysisGeneration===c.generation&&Number.isSafeInteger(busy.analysisId)&&busy.analysisId<analysisId){
+                        const previous=busy;busy=null;previous.controller.abort(error('SUPERSEDED','Newer live analysis request'));
+                    }
+                }
+            }
+            const timeoutMs=c.motionPriority===true?Math.min(sampleTimeoutMs,3500):sampleTimeoutMs;
             const token=epoch,started=clock(),id=++sequence,keys=c.positions.map(p=>{
                 if(!Number.isFinite(p.latitude)||Math.abs(p.latitude)>90||!Number.isFinite(p.longitude)||Math.abs(p.longitude)>180)
                     throw error('INVALID_RESULT','Invalid live terrain position');
@@ -260,12 +275,12 @@
             const stats={requestId:c.analysisRequestId??c.requestId??id,generation:c.generation??token,
                 startMs:started,completionMs:null,durationMs:null,samples:keys.length,sampleCount:keys.length,
                 validSamples:values.size,missingSamples:missing.length,sampledSamples:missing.length,
-                cacheHits:unique.size-missing.length,provider:terrain.provider?.constructor?.name??'unknown'};
+                cacheHits:unique.size-missing.length,timeoutMs,motionPriority:c.motionPriority===true,phase:missing.length?'terrain':'cache',provider:terrain.provider?.constructor?.name??'unknown'};
             let work=null;
             try{
                 if(missing.length){
                     if(busy)throw error('PENDING','Live terrain query already running');
-                    work={epoch:token,analysisGeneration:c.generation,controller:new AbortController(),timer:null};busy=work;
+                    work={epoch:token,analysisGeneration:c.generation,analysisId,started,timeoutMs,controller:new AbortController(),timer:null};busy=work;
                     const onAbort=()=>work.controller.abort(error('SUPERSEDED','Live terrain request cancelled'));
                     signal?.addEventListener('abort',onAbort,{once:true});if(signal?.aborted)onAbort();
                     const positions=missing.map(i=>C.Cartographic.fromDegrees(c.positions[i].longitude,c.positions[i].latitude));
@@ -273,7 +288,7 @@
                     const bounded=new Promise((_,reject)=>{
                         stop=()=>reject(work.controller.signal.reason??error('SUPERSEDED','Live terrain cancelled'));
                         work.controller.signal.addEventListener('abort',stop,{once:true});
-                        work.timer=timers.setTimeout(()=>work.controller.abort(error('TIMEOUT','Live terrain sampling timed out')),sampleTimeoutMs);
+                        work.timer=timers.setTimeout(()=>work.controller.abort(error('TIMEOUT','Live terrain sampling timed out')),timeoutMs);
                         if(work.controller.signal.aborted)stop();
                     });
                     let result,providerUsed=null;
@@ -307,16 +322,20 @@
                 }
                 signal?.throwIfAborted();
                 if(epoch!==token||disposed||!ready())throw error('SUPERSEDED','Live terrain changed');
-                stats.validSamples=keys.length;stats.missingSamples=0;completed++;failures=0;lastError=null;
+                stats.validSamples=keys.length;stats.missingSamples=0;stats.errorCategory=null;completed++;failures=0;lastError=null;
                 return {heights:keys.map(key=>values.get(key)),samplingMethod:'most-detailed-available',heightReference:'wgs84Ellipsoid',
                     diagnostics:{...tileCache.diagnostics(),...stats,completionMs:clock(),durationMs:clock()-started,active:0,queued:0,errorCategory:null}};
             }catch(value){
                 const kind=failureCategory(value);stats.errorCategory=kind;
-                if(epoch===token&&id>=lastSampleId){failures++;lastError=kind;}
+                if(epoch===token&&id>=lastSampleId){if(kind!=='SUPERSEDED')failures++;lastError=kind;}
                 throw value?.category?value:error(kind,value?.message??String(value));
             }finally{
+                stats.completionMs=clock();stats.durationMs=stats.completionMs-started;
+                const outcome=stats.errorCategory===null?'success':({TIMEOUT:'timeout',SUPERSEDED:'superseded',PENDING:'pending'}[stats.errorCategory]??'error');
+                requestOutcomes[outcome]++;
+                sampleHistory.push({requestId:stats.requestId,generation:stats.generation,startMs:started,durationMs:stats.durationMs,timeoutMs,motionPriority:stats.motionPriority,samples:stats.samples,cacheHits:stats.cacheHits,outcome});if(sampleHistory.length>12)sampleHistory.shift();
                 if(epoch===token&&id>=lastSampleId){
-                    lastSampleId=id;stats.completionMs=clock();stats.durationMs=stats.completionMs-started;lastSample=stats;
+                    lastSampleId=id;lastSample=stats;
                     lastSampleLatency=lastSampleLatency*.8+stats.durationMs*.2;
                     latencies.push(stats.durationMs);if(latencies.length>128)latencies.shift();
                 }

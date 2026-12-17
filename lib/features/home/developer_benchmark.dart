@@ -1136,9 +1136,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': urbanStreaming
-          ? 'urban-streaming-profiles-v2'
+          ? 'urban-streaming-profiles-v3'
           : speedAcro
-          ? 'acro-speed-native-v5'
+          ? 'acro-speed-native-v6'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -2385,7 +2385,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       contact['verified'] == true
                       ? (contact['identity'] == 'equivalent-geometry'
                             ? 'equivalent-target'
+                            : contact['identity'] == 'adjacent-coplanar-surface'
+                            ? 'adjacent-coplanar-target'
                             : 'exact-target')
+                      : contact['gpuCpuTargetWitness'] == true
+                      ? 'gpu-contact-with-cpu-target-witness'
                       : contact['gpuProximityPlausible'] == true
                       ? 'gpu-near-target-unverified'
                       : 'unexpected-or-unverified';

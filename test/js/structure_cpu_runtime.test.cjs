@@ -391,3 +391,24 @@ test('exact reload reuse requires identical bytes, source and fresh commit/load;
         r.residency(a,false);const changed=result();new Uint8Array(changed.buffer)[0]=1;r.commit(r.stage(a,'https://test/a',changed));r.residency(a,true);assert.equal(r.get(a),null);assert.equal(r.status().exactReloadRejected,1);w.workers.at(-1).finish();assert.ok(r.get(a));assert.equal(r.status().built,2);
     }finally{r.dispose();}
 });
+
+test('hierarchical index admits large infrastructure without unconditional overflow',()=>{
+    const grid=Registry.createSpatialIndex(),large={boundingSphere:{center:{x:0,y:0,z:0},radius:600}},remote={boundingSphere:{center:{x:5000,y:0,z:0},radius:600}};
+    grid.add(large);grid.add(remote);assert.equal(grid.status().spatialOverflow,0);
+    assert.deepEqual(grid.near({x:0,y:0,z:0},2),[large]);
+    const mesh={bounds:[-1,-1,-1,1,1,1]},m=[...identity];m[12]=5000;
+    grid.add(large,mesh,m);assert.equal(grid.near({x:0,y:0,z:0},2).length,0);
+    assert.ok(grid.near({x:5000,y:0,z:0},2).includes(large));
+});
+test('adjacent coplanar surface needs shared edge and near-identical planes',()=>{
+    const a=JSON.stringify([[0,0,0],[1000,0,0],[0,1000,0]]);
+    assert.equal(Registry.adjacentSurfaceSignatures(a,JSON.stringify([[1000,0,0],[0,1000,0],[1000,1000,0]])),true);
+    assert.equal(Registry.adjacentSurfaceSignatures(a,JSON.stringify([[1000,0,0],[0,1000,0],[1000,1000,30]])),false);
+    assert.equal(Registry.adjacentSurfaceSignatures(a,JSON.stringify([[0,0,1],[1000,0,1],[0,1000,1]])),false);
+});
+test('bounded GLB declaration preflight counts vertices and indexed triangles without decoding',()=>{
+    const json=Buffer.from(JSON.stringify({accessors:[{count:450001},{count:1500000}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}]}));
+    const length=Math.ceil(json.length/4)*4,b=new ArrayBuffer(20+length),v=new DataView(b);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,b.byteLength,true);v.setUint32(12,length,true);v.setUint32(16,0x4e4f534a,true);const bytes=new Uint8Array(b,20);bytes.fill(32);bytes.set(json);
+    assert.deepEqual(Registry.declaredGeometry(b),{vertices:450001,triangles:500000});
+    v.setUint32(12,300000,true);assert.equal(Registry.declaredGeometry(b),null);
+});

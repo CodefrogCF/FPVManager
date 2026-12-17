@@ -30,7 +30,7 @@ test('real Chromium host timers sample terrain through the JSON bridge',
         // and waits for the browser process to exit even after the test is done.
         const result = await runPage(url, { timeoutMs: 25000, disableGpu: true });
         assert.equal(result.status, 'pass', JSON.stringify(result));
-        assert.equal(result.checks.length, 11);
+        assert.equal(result.checks.length, 13);
         assert.equal(result.maximumActiveTileRequests, 4);
         assert.equal(result.fallbackCalls, 0);
         console.log('Browser runtime:', JSON.stringify(result));

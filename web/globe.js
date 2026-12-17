@@ -1583,9 +1583,9 @@ function postToFlutter(message) {
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
-                    nativeBuildingSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius)=>sceneEnvironment?.nativeBuildingCollisionSweep(from,to,radius)??null):null,
+                    nativeBuildingSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius,preferredTile)=>sceneEnvironment?.nativeBuildingCollisionSweep(from,to,radius,preferredTile)??null):null,
                     nativeBuildingAllowed:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true,
-                    nativeStructureSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius)=>sceneEnvironment?.nativeStructureCollisionSweep(from,to,radius)??null):null,
+                    nativeStructureSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius,preferredTile)=>sceneEnvironment?.nativeStructureCollisionSweep(from,to,radius,preferredTile)??null):null,
                     nativeStructureAllowed:()=>!regionalTerrain&&!regionalTerrainChanging,
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
@@ -1848,12 +1848,12 @@ function postToFlutter(message) {
                 for(let attempt=0;attempt<6;attempt++){
                     signal?.throwIfAborted();if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
                     targets=options.kind==='bridge'?bridgeSupports?.benchmarkTargets(point)??[]:sceneEnvironment?.benchmarkNativeTargets(point,options)??[];
-                    if(targets.length>=4||attempt===5)return targets;
+                    if(targets.length>=(options.kind==='structure'?12:4)||attempt===5)return targets;
                     await new Promise(resolve=>setTimeout(resolve,300));
                 }return targets;
             },
             benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.75)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.75)?.hit===true),
-            benchmarkNativeContact:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?(target?.kind==='bridge'?bridgeSupports?.benchmarkContact(from,to,target):sceneEnvironment?.benchmarkNativeContact(from,to,target))??null:null,
+            benchmarkNativeContact:(from,to,target,actual)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?(target?.kind==='bridge'?bridgeSupports?.benchmarkContact(from,to,target):sceneEnvironment?.benchmarkNativeContact(from,to,target,actual))??null:null,
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,
             benchmarkModelTargets:point=>obstacleVectors?.benchmarkTargets(point)??[],
             benchmarkCorridorBlocked:(from,to,allowed)=>sceneryManager?.collisionAvailability(from,to)?.ready===false||

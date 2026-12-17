@@ -746,3 +746,44 @@ test('unknown RF observation recovers with a fresh pose despite high terrain lat
         assert.equal(p.api.rendererDiagnostics().telemetrySent,3);
     }finally{p.api.dispose();}
 });
+
+test('new request within same terrain generation supersedes older ray and rejects late request',async()=>{
+    const p=setup();p.defer=true;const signal=new AbortController().signal;
+    const obsolete=p.api.sample({...command,generation:4,analysisRequestId:21},signal),finish=p.resolve;
+    const rejected=assert.rejects(obsolete,e=>e.category==='SUPERSEDED');
+    p.defer=false;
+    assert.deepEqual((await p.api.sample({...command,generation:4,analysisRequestId:22},signal)).heights,[1000,1000]);
+    await rejected;await assert.rejects(p.api.sample({...command,generation:4,analysisRequestId:21},signal),e=>e.category==='SUPERSEDED');
+    finish();await flushMicrotasks();assert.equal(p.api.diagnostics().requestId,22);p.api.dispose();
+});
+test('sequential terrain batches use analysis identity rather than sample count',async()=>{
+    const p=setup(),signal=new AbortController().signal;
+    const positions=count=>Array.from({length:count},(_,i)=>({latitude:46.7,longitude:8.4+i*.000001}));
+    const sample=(analysisRequestId,points,generation=6)=>p.api.sample({generation,analysisRequestId,positions:points},signal);
+    try{
+        for(const [index,count] of [13,25,511].entries()){
+            const result=await sample(index+1,positions(count));
+            assert.equal(result.heights.length,count);
+            assert.equal(result.diagnostics.requestId,index+1);
+        }
+        const calls=p.calls;
+        const newPoint={latitude:46.71,longitude:8.41};
+        await assert.rejects(sample(2,[newPoint]),e=>e.category==='SUPERSEDED');
+        assert.equal(p.calls,calls,'obsolete request must not reach provider');
+        assert.deepEqual((await sample(4,[newPoint])).heights,[1000]);
+        assert.deepEqual((await sample(4,[{latitude:46.72,longitude:8.42}])).heights,[1000]);
+        assert.equal(p.api.diagnostics().activeRequests,0);
+        assert.equal(p.api.diagnostics().errorCategory,null);
+        assert.equal(p.calls,calls+2,'refinement must be allowed under the same identity');
+        assert.deepEqual((await sample(1,positions(1),7)).heights,[1000]);
+        await assert.rejects(sample(5,[newPoint],6),e=>e.category==='SUPERSEDED');
+    }finally{p.api.dispose();}
+});
+test('moving terrain request has independent 3500 ms deadline and records timeout',async()=>{
+    const timers=deterministicTimers(),p=setup({timers,clock:timers.clock});p.defer=true;
+    const pending=p.api.sample({...command,generation:2,analysisRequestId:1,motionPriority:true},new AbortController().signal);
+    const rejected=assert.rejects(pending,e=>e.category==='TIMEOUT');
+    timers.advance(3500);await rejected;
+    assert.equal(p.api.diagnostics().active,0);
+    assert.equal(p.api.diagnostics().terrainRequestHistory.at(-1).outcome,'timeout');p.api.dispose();
+});

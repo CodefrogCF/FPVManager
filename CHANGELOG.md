@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.21.31] - 2026-12-17
+
+### RF browser regression fixture and analyzer cleanup (+167)
+
+- Give the Chromium live-terrain smoke test monotonically increasing analysis IDs independent of batch sizes. The previous fixture sent ID 26 after 511 in the same generation, correctly triggering the build 166 stale-request guard. Explicitly verify stale rejection without terrain I/O, cache reuse with a newer identity and sequential refinement under an unchanged identity. Add a corresponding Node regression covering generation rollover. Preserve production RF supersession, deadlines, cache and physics policies.
+- Resolve the two reported Dart analyzer infos (null-aware map entry and braced conditional). Keep both complete benchmark matrices and all build flags unchanged.
+
+
+## [0.21.30] - 2026-12-17
+
+### Bounded RF requests, hierarchical native geometry and collision evidence (+166)
+
+- Give moving live RF calculations a bounded 4 s controller budget and 3.5 s renderer terrain budget; supersede materially obsolete in-flight rays without cancelling unrelated commands. Preserve freshness, spatial and terrain-quality requirements; report request outcomes and active age. Bound shared native tile/fallback requests independently.
+- Index validated native geometry in hierarchical 64/256/1024/4096 m ECEF cells using transformed mesh AABBs; conservatively retain unknown bounds. Reject disjoint BVH partitions before traversal and report broad-phase costs separately. Preserve positive-only native authority.
+- Prioritize the matching GPU tile during CPU sweeps. Align GPU contact tolerance only when that tile has actually been tested by the CPU; otherwise retain the existing fallback. Verify adjacent coplanar target faces only with a shared edge, matching planes and real swept contact evidence. GPU evidence remains distinct.
+- Broaden and terrain-screen structure targets and approach variants before detailed corridor checks. Add bounded header declaration preflight and permit up to 600,000 vertices/triangles only for eligible protected desktop native structures, within existing byte/reservation limits.
+- Apply hysteretic movement-sensitive request culling under measured tile churn for eligible native structures and lower desktop building profiles. Keep requested SSE, memory limits, complete benchmark matrices and compressed exports. Archive source-hashed build 165 results; geographic and device qualification remains open.
+
+
 ## [0.21.29] - 2026-12-16
 
 ### Lossless benchmark recovery, geometry identity and streaming efficiency (+165)

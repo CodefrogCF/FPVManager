@@ -64,6 +64,29 @@ void main() {
     },
   );
 
+  test('scoped cancellation preserves unrelated commands', () async {
+    final cancelled = Completer<void>();
+    final first = bridge.send({
+      'type': 'query-live-radio-terrain',
+    }, cancelled: cancelled.future);
+    final rejected = expectLater(first, throwsStateError);
+    final second = bridge.send({'type': 'fly-to'});
+    final a = frames[0], b = frames[1];
+    cancelled.complete();
+    await rejected;
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      frames.any(
+        (f) =>
+            f['type'] == 'cancel-command' && f['requestId'] == a['requestId'],
+      ),
+      isTrue,
+    );
+    answer(a);
+    answer(b, result: {'value': 2});
+    expect(await second, {'value': 2});
+  });
+
   test(
     'wrong session, version, command type and malformed results are rejected',
     () async {

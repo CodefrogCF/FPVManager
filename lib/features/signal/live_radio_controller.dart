@@ -88,9 +88,19 @@ class LiveRadioController extends ChangeNotifier {
   bool diagnosticsEnabled = false;
   int get generation => _terrainGeneration;
   int? get requestId => _activeRequest;
+  Future<void>? get requestCancellation => _cancelRequest?.future;
+  Duration get activeRequestTimeout => _activeRequestBudget;
+  late Duration _activeRequestBudget = requestTimeout;
+  bool _samplingTerrain = false;
+  int _motionSupersessions = 0;
+  int _motionDeadlines = 0;
   bool get motionPriority {
     final pose = _pose;
-    if (pose == null || _speedMetersPerSecond < 12) return false;
+    if (pose == null ||
+        (_speedMetersPerSecond < 12 &&
+            _verticalSpeedMetersPerSecond.abs() < 3)) {
+      return false;
+    }
     final distance = routeDistance(
       settings.useSpawn ? pose.home : settings.signal.pilot,
       pose.position,
@@ -128,6 +138,17 @@ class LiveRadioController extends ChangeNotifier {
     'expiredByAge': _expiredByAge,
     'urgentStarts': _urgentStarts,
     'transientRetries': _transientRetries,
+    'motionSupersessions': _motionSupersessions,
+    'motionDeadlines': _motionDeadlines,
+    'requestBudgetMs': _activeRequestBudget.inMilliseconds,
+    'requestPhase': _activeRequest == null
+        ? 'idle'
+        : _samplingTerrain
+        ? 'terrain'
+        : 'publication',
+    'activeRequestAgeMs': _activeRequest == null || _lastAttempt == null
+        ? null
+        : (elapsed() - _lastAttempt!).inMilliseconds,
     'lastAttemptError': _lastAttemptError,
     'motionStarts': _motionStarts,
     'loadAwareIntervalMs': _loadAwareIntervalMs,
@@ -287,7 +308,9 @@ class LiveRadioController extends ChangeNotifier {
     _unsupportedTerrainGeneration = null;
     _wake?.cancel();
     _wake = null;
-    _cancelRequest?.complete();
+    final cancellation = _cancelRequest;
+    if (cancellation != null && !cancellation.isCompleted)
+      cancellation.complete();
     _cancelRequest = null;
     _retryLatestPose = false;
     _urgentFollowup = false;
@@ -495,9 +518,8 @@ class LiveRadioController extends ChangeNotifier {
       _poseObservedAt = elapsed() - Duration(milliseconds: ageMs);
       ++_poseSequence;
       final station = settings.useSpawn ? _pose!.home : settings.signal.pilot;
-      // A flying aircraft may move materially during a detailed terrain
-      // request. Do not interrupt the in-flight work or mistake its old ray
-      // for the new one; queue the latest position for immediate follow-up.
+      // Keep one latest pose. Preserve useful in-flight sampling unless it
+      // has exceeded the moving-ray supersession budget and is obsolete.
       // This is especially important for mountain flying at high speed.
       final requested = _inFlightPose;
       if (_pending != null &&
@@ -506,6 +528,32 @@ class LiveRadioController extends ChangeNotifier {
                   math.max(6, _speedMetersPerSecond * 0.12) ||
               (requested.height - _pose!.height).abs() >= 6)) {
         _retryLatestPose = true;
+        final horizontalDrift = routeDistance(
+          requested.position,
+          _pose!.position,
+        );
+        final range = routeDistance(station, _pose!.position);
+        final verticalDrift = (requested.height - _pose!.height).abs();
+        final cancellation = _cancelRequest;
+        if (_samplingTerrain &&
+            _lastAttempt != null &&
+            elapsed() - _lastAttempt! >= const Duration(milliseconds: 2500) &&
+            (_speedMetersPerSecond >= 12 ||
+                _verticalSpeedMetersPerSecond.abs() >= 3) &&
+            !_previousObservationFresh() &&
+            (horizontalDrift >
+                    LiveSamplingPolicy.maximumStaleness(
+                          _speedMetersPerSecond,
+                          range,
+                        ) *
+                        1.5 ||
+                verticalDrift > 18) &&
+            cancellation != null &&
+            !cancellation.isCompleted) {
+          ++_motionSupersessions;
+          _requestUrgentFollowup();
+          cancellation.complete();
+        }
       }
       if (groundStation?.latitude != station.latitude ||
           groundStation?.longitude != station.longitude) {
@@ -687,6 +735,12 @@ class LiveRadioController extends ChangeNotifier {
     _lastAttemptPoseSequence = _poseSequence;
     final id = ++_requestSequence;
     _activeRequest = id;
+    final moving =
+        _speedMetersPerSecond >= 12 || _verticalSpeedMetersPerSecond.abs() >= 3;
+    const motionBudget = Duration(milliseconds: 4000);
+    _activeRequestBudget = moving && requestTimeout > motionBudget
+        ? motionBudget
+        : requestTimeout;
     final cancel = Completer<void>();
     _cancelRequest = cancel;
     _diagnostics.start(id, _terrainGeneration, elapsed().inMicroseconds / 1000);
@@ -700,6 +754,11 @@ class LiveRadioController extends ChangeNotifier {
         if (identical(_cancelRequest, cancel)) _cancelRequest = null;
         if (!cancel.isCompleted) cancel.complete();
         _inFlightPose = null;
+        _samplingTerrain = false;
+        if (!_disposed && loading) {
+          loading = false;
+          _notify();
+        }
         _publishDiagnostics();
         if (_retryLatestPose && !_disposed) {
           _retryLatestPose = false;
@@ -764,7 +823,7 @@ class LiveRadioController extends ChangeNotifier {
     Duration started,
     Completer<void> cancel,
   ) {
-    final remaining = requestTimeout - (elapsed() - started);
+    final remaining = _activeRequestBudget - (elapsed() - started);
     return Future.any<T>([
       work,
       cancel.future.then<T>((_) => throw const _SupersededRequest()),
@@ -853,6 +912,7 @@ class LiveRadioController extends ChangeNotifier {
         useSurfaces: config.signal.useSurfaces,
         surfaces: config.signal.surfaces,
       );
+      _samplingTerrain = true;
       final sampled = await _bounded(
         LiveTerrainSampler.calculate(
           signal: signal,
@@ -866,6 +926,7 @@ class LiveRadioController extends ChangeNotifier {
               : null,
           refineObstructed: distance > 6000,
           sample: (positions) async {
+            if (!valid()) throw const _SupersededRequest();
             _diagnostics.samples += positions.length;
             final terrainStarted = elapsed();
             late final List<double> heights;
@@ -919,6 +980,7 @@ class LiveRadioController extends ChangeNotifier {
         startedAt,
         cancel,
       );
+      _samplingTerrain = false;
       if (!valid()) return;
       // A slow response is not a new observation of the aircraft at completion.
       // Preserve the existing five-second horizon from the captured pose.
@@ -1164,6 +1226,9 @@ class LiveRadioController extends ChangeNotifier {
           status = 'Unknown: ${_diagnostics.errorDetail}';
         }
         _lastAttemptError = category;
+        if (category == 'TIMEOUT' && _activeRequestBudget < requestTimeout) {
+          ++_motionDeadlines;
+        }
         if (!publishing &&
             const {'TIMEOUT', 'SAMPLING_ERROR'}.contains(category) &&
             _poseSequence != _lastAttemptPoseSequence) {

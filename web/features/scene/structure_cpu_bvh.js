@@ -3,7 +3,7 @@
 // Shared offline and runtime builder: same FPC1 layout as imported scenery. No simplification,
 // welding, feature material assumptions or declaration of provider coverage.
 function build(geometry,limit=200000){
-    limit=limit===400000?400000:200000;
+    limit=[400000,600000].includes(limit)?limit:200000;
     const {positions,indices}=geometry??{},v=positions?.length/3,t=indices?.length/3;
     if(!(positions instanceof Float32Array)||!(indices instanceof Uint32Array)||!Number.isInteger(v)||v<1||v>limit||!Number.isInteger(t)||t<1||t>limit)throw Error('CPU geometry budget');
     for(const x of positions)if(!Number.isFinite(x)||Math.abs(x)>1e5)throw Error('Invalid CPU vertex');
