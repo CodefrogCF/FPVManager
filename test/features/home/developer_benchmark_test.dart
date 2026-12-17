@@ -11,6 +11,8 @@ void main() {
       'buildings': {
         'residencyGeneration': 1,
         'tileLoads': 10,
+        'tileReloads': 2,
+        'tileRapidReloads': 1,
         'tileUnloads': 3,
         'tileFailureCount': 0,
         'cacheGrowths': 0,
@@ -20,6 +22,8 @@ void main() {
       'buildings': {
         'residencyGeneration': 1,
         'tileLoads': 30,
+        'tileReloads': 8,
+        'tileRapidReloads': 4,
         'tileUnloads': 5,
         'tileFailureCount': 1,
         'cacheGrowths': 2,
@@ -29,6 +33,8 @@ void main() {
     expect(stats['verified'], isTrue);
     expect(stats['tileLoadsPerSimSecond'], 2);
     expect(stats['tileUnloads'], 2);
+    expect(stats['tileReloads'], 6);
+    expect(stats['tileRapidReloadsPerSimSecond'], .3);
     (end['buildings']!)['residencyGeneration'] = 2;
     expect(
       (benchmarkStreamingDelta(start, end, 10)['buildings'] as Map)['verified'],

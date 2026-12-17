@@ -104,6 +104,9 @@ class DeveloperPerformanceRecording {
             'layerStats.buildings.state',
             'layerStats.vegetation.state',
             'layerStats.structures.state',
+            'layerStats.buildings.partialReason',
+            'layerStats.vegetation.partialReason',
+            'layerStats.structures.partialReason',
           }.contains(prefix)) {
         row[prefix] = value.length <= 200 ? value : value.substring(0, 200);
       }
@@ -120,6 +123,7 @@ class DeveloperPerformanceRecording {
       'gpuRenderMs',
       'cpuUpdateMs',
       'cpuSceneMs',
+      'cpuBetweenUpdateAndRenderMs',
       'mainThreadLongTasks',
       'sceneCommands',
       'sceneTileLoading',

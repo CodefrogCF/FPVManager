@@ -102,9 +102,15 @@
                 }
                 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
                     #if !defined(HAS_BASE_COLOR_TEXTURE) && !defined(HAS_COLOR_0)
+                    float materialDistance=length(fsInput.attributes.positionEC);
+                    // Fade only synthetic untextured tint; distant source
+                    // materials are unchanged. Keep derivatives in the full
+                    // fragment path for nearby detail (outside detail branch).
+                    float tint=1.0-smoothstep(350.0,650.0,materialDistance);
                     vec3 p=v_fpv_grid;
                     float roof=smoothstep(0.55,0.82,v_fpv_roof);
-                    float seed=fpvField(p.xy/37.0);
+                    float seed=0.5;
+                    if(tint>0.0)seed=fpvField(p.xy/37.0);
                     // Representative synthetic plaster, concrete, wood, brick,
                     // natural stone and metal tones; smooth spatial transitions.
                     vec3 wall=mix(vec3(0.92,0.88,0.80),vec3(0.69,0.70,0.72),smoothstep(0.08,0.26,seed));
@@ -116,7 +122,7 @@
                     vec3 shade=mix(wall,roofColor,roof);
                     // Distance fading, no new geometry, alpha or depth writes.
                     if(u_fpv_close>0.5){
-                        float dist=length(fsInput.attributes.positionEC);
+                        float dist=materialDistance;
                         float detail=1.0-smoothstep(45.0,110.0,dist);
                         // Derivatives must be evaluated before the per-fragment
                         // branch. Beyond 110 m the old procedural contribution
@@ -148,7 +154,7 @@
                             shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
                         }
                     }
-                    material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail);
+                    material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail*tint);
                     #endif
                 }`
         };
@@ -276,11 +282,47 @@
             if(!c||!p||!Number.isFinite(sphere.radius))return false;
             return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z)<=sphere.radius+80||nativeFocusGap(sphere)<=25||flightFocus&&segmentGap(sphere,flightFocus.current,flightFocus.ahead)<=35;
         }
+        // Preserve the combined desktop building+structure cache ceiling.
+        // A quiet mountain building layer need not reserve its whole possible
+        // growth allowance while infrastructure is continuously reloaded.
+        function structureSpareMiB(){
+            if(!['quality','balanced'].includes(profile))return 0;
+            const buildings=layers.buildings.tileset,policy=urbanBuildingPolicy('buildings');
+            if(!policy||!buildings?.show||!Number.isFinite(buildings.totalMemoryUsageInBytes)||buildings.totalMemoryUsageInBytes>buildings.cacheBytes*.7)return 0;
+            return Math.max(0,Math.min(64,policy.maximum-Math.ceil(buildings.cacheBytes/1048576)));
+        }
+        function observeTilesetUpdates(key,tileset){
+            if(typeof tileset.update!=='function')return;
+            const original=tileset.update;
+            try{tileset.update=function(...args){
+                const active=diagnostics;
+                if(!active)return original.apply(this,args);
+                const d=active[key]??(active[key]={peak:0,events:0}),timings=d.updateTimings??(d.updateTimings=[]),start=performance.now();
+                try{return original.apply(this,args);}finally{
+                    const ms=performance.now()-start;
+                    if(Number.isFinite(ms)&&ms>=0){
+                        const count=d.updateCount??0;timings[count%120]=ms;d.updateCount=count+1;d.updateTotalMs=(d.updateTotalMs??0)+ms;
+                    }
+                }
+            };}catch(_){/* unsupported owner: timings remain unavailable */}
+        }
+        function updateTiming(d){
+            const values=d.updateTimings?.slice().sort((a,b)=>a-b)??[];
+            return {samples:values.length,calls:d.updateCount??0,totalMs:d.updateTotalMs??0,p50Ms:values.length?values[Math.ceil((values.length-1)*.5)]:null,p95Ms:values.length?values[Math.ceil((values.length-1)*.95)]:null};
+        }
+        function recordTileResidency(layer,tile,loading){
+            const r=layer.residency,identity=tile?._contentResource?.url??tile?.content?.url;
+            if(typeof identity!=='string'||identity.length>4096){if(loading)r.unidentifiedLoads++;return;}
+            const history=layer.reloadHistory,previous=history.get(identity),instant=now();
+            if(loading&&previous?.unloadedAt!=null){r.reloads++;if(instant-previous.unloadedAt<=10000)r.rapidReloads++;}
+            history.delete(identity);history.set(identity,{unloadedAt:loading?null:instant});
+            if(history.size>4096){history.delete(history.keys().next().value);r.historyEvictions++;}
+        }
         function options(key){
             const mode=navigating?'navigation':profile,b=budgets[mode],trees=key==='vegetation',structures=key==='structures',mb=1024*1024;
             const urban=urbanBuildingPolicy(key);
             if(urban)return {show:false,maximumScreenSpaceError:structures?(adaptiveSse??structureBudgets[profile][0]):budgets[profile][0],
-                cacheBytes:Math.min(urban.maximum,Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
+                cacheBytes:Math.min(urban.maximum+(structures?Math.min(layers[key].borrowedMiB??0,structureSpareMiB()):0),Math.max(urban.initial,layers[key].adaptiveCacheMiB??0))*mb,
                 maximumCacheOverflowBytes:urban.overflow*mb,shadows:C.ShadowMode.DISABLED,
                 preloadWhenHidden:false,preloadFlightDestinations:false,loadSiblings:key==='buildings'&&profile==='quality'&&layers[key].siblingPrefetch!==false,
                 cullRequestsWhileMoving:layers[key].movingRequestCull===true,cullRequestsWhileMovingMultiplier:12,foveatedScreenSpaceError:false,dynamicScreenSpaceError:false};
@@ -472,8 +514,17 @@
                     l.cullQuietWindows=movingChurn?0:(l.cullQuietWindows??0)+1;
                     const cull=eligible&&(l.movingRequestCull===true?l.cullQuietWindows<2:l.movingChurnWindows>=2);
                     if(l.movingRequestCull!==cull){l.movingRequestCull=cull;if(t.cullRequestsWhileMoving!==cull){t.cullRequestsWhileMoving=cull;l.movingCullChanges=(l.movingCullChanges??0)+1;}}
-                    if(l.cachePressure>=3&&t.cacheBytes/mb<urban.maximum){
-                        l.adaptiveCacheMiB=Math.min(urban.maximum,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;l.cacheGrowths=(l.cacheGrowths??0)+1;
+                    const spare=key==='structures'?structureSpareMiB():0;
+                    if(key==='structures'){
+                        const borrowed=Math.max(0,t.cacheBytes/mb-urban.maximum);
+                        // Release capacity before further borrowing, including
+                        // when building growth consumed the shared headroom.
+                        if(borrowed>spare){l.borrowedMiB=spare;l.adaptiveCacheMiB=urban.maximum+spare;t.cacheBytes=l.adaptiveCacheMiB*mb;l.cacheReclaims=(l.cacheReclaims??0)+1;scene.requestRender();}
+                    }
+                    const cap=urban.maximum+spare;
+                    if(l.cachePressure>=3&&t.cacheBytes/mb<cap){
+                        l.adaptiveCacheMiB=Math.min(cap,Math.ceil(t.cacheBytes/mb*1.5));l.cachePressure=0;l.cacheGrowths=(l.cacheGrowths??0)+1;
+                        if(key==='structures')l.borrowedMiB=Math.max(0,l.adaptiveCacheMiB-urban.maximum);
                         t.cacheBytes=l.adaptiveCacheMiB*mb;scene.requestRender();
                     }
                     continue;
@@ -556,12 +607,12 @@
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
                 if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;tileset.fpvStructureMeshInventory=experiment.meshInventory;}
-                l.residency={loads:0,unloads:0,visibleEvents:0};l.tileFailureCount=0;l.cacheGrowths=0;l.budgetSample=null;
+                l.residency={loads:0,unloads:0,visibleEvents:0,reloads:0,rapidReloads:0,unidentifiedLoads:0,historyEvictions:0};l.reloadHistory=new Map();l.tileFailureCount=0;l.cacheGrowths=0;l.cacheReclaims=0;l.borrowedMiB=0;l.budgetSample=null;
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
-                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;experiment?.meshResidency?.(tile,event==='tileLoad');}}));
+                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
                 }
-                l.tileset=tileset;applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
+                l.tileset=tileset;observeTilesetUpdates(key,tileset);applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
                 l.phase=isOnline()?(experiment?.stats.quarantined?'partial':'ready'):'offline';publish(key);
                 l.removers.push(tileset.tileFailed.addEventListener(event=>{if(!current())return;experiment?.meshContentFailed?.(event);l.tileFailureCount++;l.failed=true;l.phase=isOnline()?'partial':'offline';publish(key);}));
@@ -656,6 +707,23 @@
                 }
             }
             return targets.sort((a,b)=>a.rank-b.rank||a.score-b.score||a.key.localeCompare(b.key)||a.triangle-b.triangle).slice(0,48);
+        }
+        function benchmarkNativeFirstSurface(from,to,target){
+            const registry=globalThis.FPVStructureCpuRegistry,p=nativePoint(from),q=nativePoint(to);
+            if(!registry?.firstSurface||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.25))return {state:'unavailable',contact:null};
+            let best=null,partial=false;
+            for(const key of ['buildings','structures']){
+                if(layers[key].tileset?.show!==true)continue;
+                const l=nativeGeometryLayer(key,true);if(!l){partial=true;continue;}
+                const report=registry.firstSurface(l.tiles,l.get,p,q);
+                if(report.state==='budget')return {state:'budget',contact:null};
+                if(report.missing||report.unknownBounds)partial=true;
+                if(report.contact&&(!best||report.fraction<best.fraction))best={...report.contact,kind:key==='buildings'?'building':'structure',fraction:report.fraction};
+            }
+            if(!best)return {state:partial?'partial':'unavailable',contact:null};
+            const geo=C.Cartographic.fromCartesian(new C.Cartesian3(best.world.x,best.world.y,best.world.z));
+            if(!geo)return {state:'unavailable',contact:null};
+            return {state:partial?'partial':'sampled',contact:{...best,latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height},completeCoverage:false};
         }
         function benchmarkNativeContact(from,to,target,actual=null){
             const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures',true),p=nativePoint(from),q=nativePoint(to);
@@ -854,7 +922,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.borrowedMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -884,13 +952,13 @@
                         ['corrected','skipped','quarantined','meshCandidates','meshAttempts','meshDecoded','meshTransformed','meshAccepted','meshReady','meshResident','meshFailed','meshLargeTiles','meshMaxVertices','meshMaxOutputBytes','meshMaxBoundM','meshCacheHits','meshQueueRejected']
                             .map(name=>[name,Number.isFinite(experiment[name])?experiment[name]:null])),
                         failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
-                    return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,
+                    return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,cpuTilesetUpdate:updateTiming(d),
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
-                        tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,
+                        tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,tileReloads:l.residency?.reloads??0,tileRapidReloads:l.residency?.rapidReloads??0,tileUnidentifiedLoads:l.residency?.unidentifiedLoads??0,tileHistoryEvictions:l.residency?.historyEvictions??0,sharedCacheBorrowedMiB:key==='structures'&&t&&urbanBuildingPolicy(key)?Math.max(0,t.cacheBytes/1048576-urbanBuildingPolicy(key).maximum):0,sharedCacheReclaims:l.cacheReclaims??0,
                         residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
                         cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
-                        urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,
+                        urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureEffectiveCapMiB:key==='structures'&&urbanBuildingPolicy(key)?urbanBuildingPolicy(key).maximum+structureSpareMiB():null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,
                         activeMs:d.since==null?null:performance.now()-d.since,lastBusyMs:d.lastBusyMs??null,
                         estimatedBytes:t?.totalMemoryUsageInBytes??null,
@@ -918,7 +986,7 @@
             setNativeFlightFocus,
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
-            benchmarkNativeTargets,benchmarkNativeContact,nativeRfShadow,setNativeBenchmarkFocus,
+            benchmarkNativeTargets,benchmarkNativeContact,benchmarkNativeFirstSurface,nativeRfShadow,setNativeBenchmarkFocus,
             nativeBuildingCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('buildings',from,to,radius,preferredTile);},
             nativeStructureCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('structures',from,to,radius,preferredTile);},
             nativeStructureShadowSweep(from,to,radius){
@@ -5484,7 +5552,7 @@
         function beginPhysicsFrame(){physicsFrame=true;frameSupported=supported();frameExclusionRevision=exclusionRevision();frameBuildingAllowed=!!nativeBuildingSweep&&nativeBuildingAllowed();frameStructureAllowed=!!nativeStructureSweep&&nativeStructureAllowed();}
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
-        const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
+        const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','PartitionRootsTested','PartitionRootsSelected','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
         function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
@@ -5590,7 +5658,7 @@
                     const hint=rayHint?.source===(prefix==='buildingCpu'?'buildings':'structures')&&validRay(rayHint,rayHint!==heldRay,time)?rayHint.tile:null;
                     const r=sweep(from,to,radius,hint);
                     if(hint&&r?.preferredTileTested===true)alignedTile=hint;
-                    if(d){d[prefix+'Nodes']+=r?.nodes??0;d[prefix+'Triangles']+=r?.triangles??0;d[prefix+'Ms']+=r?.durationMs??0;d[prefix+'BroadRejected']+=r?.broadRejected??0;d[prefix+'PartitionRejects']+=r?.partitionRejects??0;d[prefix+'Candidates']+=r?.candidates??0;
+                    if(d){d[prefix+'Nodes']+=r?.nodes??0;d[prefix+'Triangles']+=r?.triangles??0;d[prefix+'Ms']+=r?.durationMs??0;d[prefix+'BroadRejected']+=r?.broadRejected??0;d[prefix+'PartitionRejects']+=r?.partitionRejects??0;d[prefix+'PartitionRootsTested']+=r?.partitionRootsTested??0;d[prefix+'PartitionRootsSelected']+=r?.partitionRootsSelected??0;d[prefix+'Candidates']+=r?.candidates??0;
                         if(!r||r.state==='unavailable'){
                             d[prefix+'Unavailable']++;
                             const reason={layer:'Layer',visual:'Visual',portal:'Portal',mesh:'Mesh',noCandidate:'NoCandidate'}[r?.reason]??'Other';

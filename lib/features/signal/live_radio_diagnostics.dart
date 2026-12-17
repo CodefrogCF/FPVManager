@@ -21,7 +21,12 @@ class LiveRadioDiagnostics {
     ++attempts;
   }
 
-  void finish(double ms, {required bool success, String? error}) {
+  void finish(
+    double ms, {
+    required bool success,
+    String? error,
+    Map<String, Object?> timings = const {},
+  }) {
     completedMs = ms;
     durationMs = (ms - startedMs!).clamp(0, double.infinity);
     _latencies.add(durationMs!);
@@ -44,6 +49,7 @@ class LiveRadioDiagnostics {
       'missingSamples': missingSamples,
       'errorCategory': error,
       'errorDetail': errorDetail,
+      ...timings,
     });
     if (_history.length > 64) _history.removeAt(0);
   }

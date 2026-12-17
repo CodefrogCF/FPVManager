@@ -89,7 +89,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeCorridorBlocked=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkNativeCorridorBlocked=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -291,9 +291,38 @@
                         else list=[];
                     }
                 }
+                // For a vertical approach the selected face can lie underneath
+                // another layer of the roof/deck. Promote only a known first
+                // horizontal face on the same tile, then recompute the plan.
+                // No change to impact acceptance or triangle equivalence.
+                const firstSurface=t=>benchmarkNativeFirstSurface?.({...t,height:t.height+12},{...t,height:t.height-.5},t);
+                const sameSurface=(a,z)=>!!a&&a.key===z.key&&a.kind===z.kind&&a.signature===z.signature;
+                if(vertical&&benchmarkNativeFirstSurface){
+                    const unique=new Map();b.speedTest.surfaceChecks=0;b.speedTest.surfacePromotions=0;b.speedTest.surfaceRejected=0;b.speedTest.surfacePartial=0;
+                    for(const t of list){
+                        signal?.throwIfAborted();b.speedTest.surfaceChecks++;
+                        const report=firstSurface(t),hit=report?.contact;
+                        if(report?.state==='partial')b.speedTest.surfacePartial++;
+                        if(!hit||hit.key!==t.key||hit.kind!==t.kind){b.speedTest.surfaceRejected++;continue;}
+                        let face=t;
+                        if(!sameSurface(hit,t)){
+                            // Derive orientation from the actual quantized ENU
+                            // triangle, not just the centroid displacement.
+                            let v;try{v=JSON.parse(hit.signature);}catch(_){}
+                            if(!Array.isArray(v)||v.length!==3||!v.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))){b.speedTest.surfaceRejected++;continue;}
+                            const u=v[1].map((x,i)=>x-v[0][i]),w=v[2].map((x,i)=>x-v[0][i]),n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+                            if(Math.hypot(...n)<=0||Math.abs(n[2])/Math.hypot(...n)<.85){b.speedTest.surfaceRejected++;continue;}
+                            face={...t,...hit,originalTriangle:t.triangle};
+                            const confirmed=firstSurface(face);if(!sameSurface(confirmed?.contact,face)){b.speedTest.surfaceRejected++;continue;}
+                            b.speedTest.surfacePromotions++;
+                        }
+                        unique.set(`${face.key}:${face.signature}`,face);
+                    }
+                    list=[...unique.values()];
+                }
                 // Prefer the prior validated plan, but never invent a target
                 // when its exact geometry identity is no longer available.
-                if(saved&&saved.provider===benchmarkTerrainIdentity()&&benchmarkNativeContact(saved.target,saved.target,saved.target)?.verified){
+                if(saved&&saved.provider===benchmarkTerrainIdentity()&&benchmarkNativeContact(saved.target,saved.target,saved.target)?.verified&&(!vertical||!benchmarkNativeFirstSurface||sameSurface(firstSurface(saved.target)?.contact,saved.target))){
                     const i=list.findIndex(t=>t.key===saved.target.key&&t.triangle===saved.target.triangle&&t.side===saved.target.side&&t.signature===saved.target.signature);if(i>=0)list.splice(i,1);list.unshift(saved.target);list.length=Math.min(48,list.length);
                 }
                 b.speedTest.candidateCount=list.length;b.speedTest.rejected=0;b.speedTest.rejectionReasons={};
@@ -351,6 +380,7 @@
                     if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){reject('known-geometry');continue;}
                     // Provider/LOD may have changed during async terrain sampling.
                     if(!benchmarkNativeContact(t,t,t)?.verified){reject('target-not-resident');continue;}
+                    if(vertical&&benchmarkNativeFirstSurface&&!sameSurface(firstSurface(t)?.contact,t)){reject('target-not-first-surface');continue;}
                     b.target=t;b.approachPlan={cruise,standOff,runway,direction,offset,vertical,sampleCount:heights.length,maximumTerrain:Math.max(...heights),knownPhysicalCorridorChecked:true,terrainSampleSpacingMeters:5};break;
                 }
                 if(!b.approachPlan){benchmarkNativeFocus(null);if(variants.length>limit)b.speedTest.searchLimited=true;}
@@ -744,6 +774,11 @@
                     if((benchmarkSteps-b.nativeValidationStart)%Math.max(1,Math.floor(config.physicsStepHz/4))!==0)return;
                     if(!benchmarkNativeContact(target,target,target)?.verified){if(elapsed>=3)finish('target-not-resident-before-approach');return;}
                     if(!nativeApproachClear({...position,height},nativeApproachEnd(target,plan))){finish('final-geometry-blocked');return;}
+                    if(plan.vertical&&benchmarkNativeFirstSurface){
+                        const first=benchmarkNativeFirstSurface({...target,height:plan.standOff.height},{...target,height:target.height-.5},target),hit=first?.contact;
+                        if(!hit||hit.key!==target.key||hit.kind!==target.kind||hit.signature!==target.signature){if(elapsed>=3)finish('target-not-first-surface-before-approach');return;}
+                        stats.finalSurfaceState=first.state;
+                    }
                     stats.finalTargetRevalidated=true;benchmarkStage('native-final');
                 }else if(b.stage==='native-final'){
                     if(plan.vertical){if(height<target.height-1){finish('target-missed');return;}guidanceAt(target,target.height-2,2);benchmarkGuidance.up=-3;stats.peakApproachMs=Math.max(stats.peakApproachMs,Math.abs(velocity.up));return;}

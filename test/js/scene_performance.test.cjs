@@ -122,7 +122,7 @@ test('extended diagnostics separate observed update, render and animation cadenc
     time=30;p.recordTerrainProgress(0);
     for(let i=0;i<20;i++)frame(i*16.6667);
     const s=p.snapshot();
-    assert.equal(s.cpuUpdateMs.p95,6);assert.equal(s.cpuRenderMs.p95,4);assert.equal(s.cpuSceneMs.p95,12);
+    assert.equal(s.cpuUpdateMs.p95,6);assert.equal(s.cpuBetweenUpdateAndRenderMs.p95,2);assert.equal(s.cpuRenderMs.p95,4);assert.equal(s.cpuSceneMs.p95,12);
     assert.equal(s.canvas.bufferWidth,1920);assert.equal(s.canvas.cssWidth,960);assert.equal(s.renderer.renderer,'Test GPU renderer');assert.equal(s.renderer.unmasked,true);
     assert.ok(Math.abs(s.animationCadence.medianHz-60)<.1);assert.equal(s.animationCadence.samples,16);assert.equal(observedGaps.length,19);assert.ok(observedGaps.every(g=>Math.abs(g-16.6667)<.001));
     assert.equal(s.terrainProvider,'BKG DGM5');assert.deepEqual(s.terrainStreaming,{pending:0,peak:7,activeMs:null,lastBatchMs:30,batches:1});

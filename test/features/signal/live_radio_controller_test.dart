@@ -889,6 +889,10 @@ void main() {
       expect(c.diagnostics['missingSamples'], 1);
       expect(c.diagnostics['error'], 'INVALID_RESULT');
       expect(c.diagnostics['history'], hasLength(64));
+      final last = (c.diagnostics['history'] as List).last as Map;
+      expect(last['poseQueueMs'], isA<num>());
+      expect(last['terrainWallMs'], isA<num>());
+      expect(last['terminalPhase'], isA<String>());
     },
   );
   testWidgets('pause and resume replace a cancelled throttle wakeup', (

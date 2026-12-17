@@ -681,3 +681,20 @@ test('quality facade shader skips zero-distance-weight masks while keeping deriv
     const source=require('../../web/features/scene/scene_environment.js').enhancedBuildingShaderSource({VaryingType:{FLOAT:1,VEC3:2},UniformType:{FLOAT:1}},'quality','detail').fragmentShaderText;
     const branch=source.indexOf('if(detail>0.0)');assert.ok(branch>0);assert.ok(source.includes('smoothstep(45.0,110.0,dist)'));assert.ok(!source.slice(branch).includes('fwidth('));assert.ok(source.slice(branch).includes('fpvMaterialHash(floor(wallUv*8.0))'));
 });
+
+test('desktop native structure cache borrows only unused building allowance and reclaims it under pressure',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event(),update(){return 42;}}),{urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({structures:true,buildings:true});await flush();const t=q.manager.structuresTileset(),b=q.manager.buildingsTileset();
+    b.totalMemoryUsageInBytes=32*mb;t.totalMemoryUsageInBytes=96*mb;t.memoryAdjustedScreenSpaceError=40;
+    for(let i=0;i<12;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}
+    assert.equal(t.cacheBytes,160*mb);assert.equal(b.cacheBytes,192*mb);assert.equal(t.maximumScreenSpaceError,24);
+    q.manager.setDiagnosticsEnabled(true);assert.equal(t.update(),42);t.loadProgress.fire(2,1);
+    const tile={_contentResource:{url:'https://test/one.b3dm'}};
+    t.tileLoad.fire(tile);t.tileUnload.fire(tile);clock+=1000;t.tileLoad.fire(tile);
+    let stats=q.manager.resourceStats().layerStats.structures;
+    assert.equal(stats.tileReloads,1);assert.equal(stats.tileRapidReloads,1);assert.equal(stats.sharedCacheBorrowedMiB,64);assert.equal(stats.cpuTilesetUpdate.calls,1);assert.equal(stats.peak,3);assert.equal(stats.progressEvents,1);
+    b.totalMemoryUsageInBytes=b.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
+    stats=q.manager.resourceStats().layerStats.structures;assert.equal(t.cacheBytes,96*mb);assert.equal(stats.sharedCacheBorrowedMiB,0);assert.equal(stats.sharedCacheReclaims,1);
+    q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);q.manager.dispose();
+});

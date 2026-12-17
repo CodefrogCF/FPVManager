@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.32] - 2026-12-17
+
+### Reachable native surfaces, shared streaming headroom and phase diagnostics (+168)
+
+- Before roof/deck benchmark planning, sweep the validated resident CPU geometry for the first contact along the descent. Promote only a known horizontal same-tile surface and replan at its centroid; recheck before the final approach. A budget-stopped traversal supplies no first-face claim. Do not equate parallel offset surfaces or relax existing contact/speed criteria.
+- Cache a compact depth-four BVH partition index for large native meshes, retaining traversal order and positive-only authority. Preflight desktop native structure declarations before dispatch; defer eligible extended meshes until protected and keep the existing 600,000-element and byte limits.
+- Permit quality/balanced desktop structures to borrow up to 64 MiB from unused building cache growth allowance under sustained pressure; reclaim when building headroom is needed. Keep the combined base cache ceiling, requested SSE and mobile/CPU budgets. Record bounded tile identity reload and rapid-reload counts, including unidentified loads/history evictions.
+- Fade synthetic untextured building tint from 350 to 650 m, retaining near detail, source textures, geometry and portal clipping. Observe per-tileset CPU update callbacks, the update-to-render gap and bounded command-pass counts; no per-layer GPU attribution or Cesium command rewriting.
+- Record RF transport, queue, terrain/profile and publication timing, and bounded per-run request history. Preserve RF authority/freshness policies. Report missing model readiness and layer partial reasons without relaxing infrastructure criteria. Version complete matrices as Acro v7 and urban v4. Archive all 66 build 167 runs and source hashes.
+
+
+
 ## [0.21.31] - 2026-12-17
 
 ### RF browser regression fixture and analyzer cleanup (+167)

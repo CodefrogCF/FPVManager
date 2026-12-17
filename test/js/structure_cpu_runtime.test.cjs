@@ -412,3 +412,17 @@ test('bounded GLB declaration preflight counts vertices and indexed triangles wi
     assert.deepEqual(Registry.declaredGeometry(b),{vertices:450001,triangles:500000});
     v.setUint32(12,300000,true);assert.equal(Registry.declaredGeometry(b),null);
 });
+
+test('first resident surface selects upper layer regardless of tile order and rejects incomplete traversal',()=>{
+    const entry=z=>({mesh:S.parse(build({positions:new Float32Array([0,0,z,2,0,z,0,2,z]),indices:new Uint32Array([0,1,2])}).buffer),enuToEcef:identity});
+    const tileAt=(name,z)=>({contentReady:true,_contentResource:{url:`https://test/${name}.b3dm`},boundingSphere:{center:{x:1,y:1,z},radius:3}});
+    const lower=tileAt('lower',0),upper=tileAt('upper',.2),entries=new Map([[lower,entry(0)],[upper,entry(.2)]]),get=t=>entries.get(t);
+    const from={x:.5,y:.5,z:2},to={x:.5,y:.5,z:-.5},options={now:()=>0};
+    for(const order of [[lower,upper],[upper,lower]]){
+        const report=Registry.firstSurface(order,get,from,to,options);
+        assert.equal(report.contact.key,'https://test/upper.b3dm');assert.ok(Math.abs(report.contact.world.z-.2)<1e-6);assert.equal(report.completeCoverage,false);
+    }
+    const stopped=Registry.firstSurface([lower,upper],get,from,to,{...options,maxTriangles:1});
+    assert.equal(stopped.state,'budget');assert.equal(stopped.contact,null);
+    entries.delete(lower);assert.equal(Registry.firstSurface([lower,upper],get,from,to,options).state,'partial');
+});

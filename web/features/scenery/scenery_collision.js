@@ -65,6 +65,15 @@
         for(const [u,v] of [[a,b],[b,c],[c,a]])if(dot(cross(sub(v,u),sub(contact,u)),n)<-1e-9)return null;
         n=n.map(x=>x*Math.sign(d));return dot(n,sub(q,p))<0?n:null;
     }
+    const partitionRoots=new WeakMap();
+    function largeMeshPartitions(mesh){
+        let roots=partitionRoots.get(mesh);if(roots)return roots;
+        roots=[];
+        // Preorder leaves of a depth-four cut of the validated tree. They
+        // cover every triangle exactly once, with original traversal order.
+        function visit(i,depth){const l=mesh.children[2*i],r=mesh.children[2*i+1];if(depth===4||l<0){roots.push(i);return;}visit(l,depth+1);visit(r,depth+1);}
+        visit(0,0);partitionRoots.set(mesh,roots);return roots;
+    }
     function sweep(mesh,p,q,radius,sidedness='double',stats=null,budget=null){
         if(!['double','front','back'].includes(sidedness))throw Error('Invalid collision sidedness');
         if(!mesh||![...p,...q,radius].every(Number.isFinite)||radius<=0)return null;
@@ -73,13 +82,27 @@
         // complete miss; any returned contact is only a confirmed partial hit.
         if(budget&&!stats)throw Error('Bounded sweep requires work diagnostics');
         const work=stats;
+        const positive=budget?.positiveOnly===true;
         const limited=budget?()=>(budget.now()>=budget.deadline||
             (work.nodes??0)>=budget.nodes||(work.triangles??0)>=budget.triangles):null;
         // For native positive-only sweeps the endpoint never shortens; avoid
         // allocating an interpolated vector for each partition/leaf visited.
-        const segmentMin=budget?.positiveOnly?p.map((v,j)=>Math.min(v,q[j])-radius):null,segmentMax=budget?.positiveOnly?p.map((v,j)=>Math.max(v,q[j])+radius):null;
+        const segmentMin=positive?p.map((v,j)=>Math.min(v,q[j])-radius):null,segmentMax=positive?p.map((v,j)=>Math.max(v,q[j])+radius):null;
         function overlapsFixed(i){const b=i*6;for(let j=0;j<3;j++)if(segmentMax[j]<mesh.bounds[b+j]||segmentMin[j]>mesh.bounds[b+j+3])return false;return true;}
-        while(stack.length){if(limited?.()){work.incomplete=true;return best;}const i=stack.pop(),b=i*6,end=budget?.positiveOnly?q:lerp(p,q,fraction);let overlap=true;
+        if(positive&&mesh.triangleCount>200000){
+            // Reuse a compact partition index without duplicating mesh or
+            // triangle storage. AABB rejection cannot remove a possible hit.
+            if(limited()){work.incomplete=true;return null;}
+            if(!overlapsFixed(0)){work.partitionRejects=(work.partitionRejects??0)+1;return null;}
+            stack.length=0;const roots=largeMeshPartitions(mesh);
+            for(let i=roots.length-1;i>=0;i--){
+                if(limited()){work.incomplete=true;return null;}
+                work.partitionRootsTested=(work.partitionRootsTested??0)+1;
+                if(overlapsFixed(roots[i])){stack.push(roots[i]);work.partitionRootsSelected=(work.partitionRootsSelected??0)+1;}
+                else work.partitionRejects=(work.partitionRejects??0)+1;
+            }
+        }
+        while(stack.length){if(limited?.()){work.incomplete=true;return best;}const i=stack.pop(),b=i*6,end=positive?q:lerp(p,q,fraction);let overlap=true;
             if(work)work.nodes=(work.nodes??0)+1;
             for(let j=0;j<3;j++)if(Math.max(p[j],end[j])+radius<mesh.bounds[b+j]||Math.min(p[j],end[j])-radius>mesh.bounds[b+j+3]){overlap=false;break;}
             if(!overlap)continue;
@@ -98,11 +121,12 @@
                     let n=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]));const length=Math.hypot(...n),sign=sidedness==='front'?1:-1;if(length<1e-12)continue;n=n.map(x=>x/length);
                     if(sign*dot(sub(p,tri[0]),n)<-1e-9||sign*dot(sub(q,p),n)>1e-9)continue;
                 }
-                if(!T.sweptSphereHitsTriangle(p,lerp(p,q,fraction),tri,r2))continue;
+                const sweepEnd=positive?q:lerp(p,q,fraction);
+                if(!T.sweptSphereHitsTriangle(p,sweepEnd,tri,r2))continue;
                 let lo=0,hi=fraction;
                 if(T.sweptSphereHitsTriangle(p,p,tri,r2)){
                     if(budget?.allowInitialEscape){
-                        const move=sub(lerp(p,q,fraction),p),normal=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]));
+                        const move=sub(sweepEnd,p),normal=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]));
                         // The gradient of squared distance to a convex triangle
                         // is twice the separation vector. A nonnegative
                         // directional derivative cannot move deeper into it.

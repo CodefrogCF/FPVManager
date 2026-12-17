@@ -776,6 +776,20 @@ Map<String, Object?> benchmarkStreamingDelta(
         values['${metric}PerSimSecond'] = (y - x) / seconds;
       }
     }
+    for (final metric in [
+      'tileReloads',
+      'tileRapidReloads',
+      'tileUnidentifiedLoads',
+      'tileHistoryEvictions',
+    ]) {
+      final x = a[metric], y = b[metric];
+      if (x is num && y is num && y >= x) {
+        values[metric] = y - x;
+        if (seconds != null && seconds > 0) {
+          values['${metric}PerSimSecond'] = (y - x) / seconds;
+        }
+      }
+    }
     output[key] = values;
   }
   return output;
@@ -1136,9 +1150,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': urbanStreaming
-          ? 'urban-streaming-profiles-v3'
+          ? 'urban-streaming-profiles-v4'
           : speedAcro
-          ? 'acro-speed-native-v6'
+          ? 'acro-speed-native-v7'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -1709,6 +1723,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             check();
             if (physicsTuning) {
               result['radioRendererStart'] = initialRevisit['radioRenderer'];
+              result['rfRequestIdStart'] =
+                  globe.liveRadio.diagnostics['requestId'];
               final layers = initialRevisit['layerStats'];
               final structures = layers is Map ? layers['structures'] : null;
               result['structureQualificationStart'] = structures is Map
@@ -1760,6 +1776,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final p95 = <double>[];
             final visibleLayers = <String>{};
             final incompleteLayers = <String>{};
+            final incompleteLayerReasons = <String, int>{};
+            var modelMaxReadyDeficit = 0,
+                modelPendingSnapshots = 0,
+                modelFailedSnapshots = 0;
             var tuningVerified = true;
             Object? measuredAdaptive;
             var adaptiveVerified = true;
@@ -1899,6 +1919,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     }
                     if (legacy is int && legacy > modelMaxLegacy) {
                       modelMaxLegacy = legacy;
+                    }
+                    final ready = modelStats['readyEligible'];
+                    if (eligible is int &&
+                        ready is int &&
+                        eligible - ready > modelMaxReadyDeficit) {
+                      modelMaxReadyDeficit = eligible - ready;
+                    }
+                    if (modelStats['pending'] is num &&
+                        (modelStats['pending'] as num) > 0) {
+                      modelPendingSnapshots++;
+                    }
+                    if (modelStats['failed'] is num &&
+                        (modelStats['failed'] as num) > 0) {
+                      modelFailedSnapshots++;
                     }
                     if (benchmarkObstacleModelsComplete(modelStats)) {
                       modelCompleteSnapshots++;
@@ -2227,6 +2261,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'offline',
                     ].contains(layerSample['state'])) {
                       incompleteLayers.add(layer.key);
+                      final reason =
+                          '${layer.key}:${layerSample['partialReason'] ?? layerSample['state']}';
+                      incompleteLayerReasons.update(
+                        reason,
+                        (value) => value + 1,
+                        ifAbsent: () => 1,
+                      );
                     }
                   }
                 }
@@ -2271,6 +2312,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                           'terrainWallMs',
                           'publicationWallMs',
                           'poseWaitMs',
+                          'poseTransportMs',
+                          'poseQueueMs',
+                          'requestPhase',
+                          'activeRequestAgeMs',
+                          'motionSupersessions',
+                          'motionDeadlines',
                           'overtakenProfiles',
                           'expiredByMovement',
                           'expiredByAge',
@@ -2362,6 +2409,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 protectedObstacleIds: acroPhysics,
               );
               result['radioRendererEnd'] = finalScene['radioRenderer'];
+              final rfEnd = globe.liveRadio.diagnostics;
+              final rfStartId = result['rfRequestIdStart'];
+              final rfHistory = rfEnd['history'];
+              if (rfStartId is num && rfHistory is List) {
+                result['rfRequestHistoryEnd'] = [
+                  for (final entry in rfHistory)
+                    if (entry is Map &&
+                        entry['requestId'] is num &&
+                        (entry['requestId'] as num) > rfStartId)
+                      entry,
+                ];
+                result['rfRequestIdEnd'] = rfEnd['requestId'];
+                result['rfRequestHistoryCapacity'] = 64;
+              }
               final layers = finalScene['layerStats'];
               final structures = layers is Map ? layers['structures'] : null;
               result['structureQualificationEnd'] = structures is Map
@@ -2701,6 +2762,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             }
             result['visibleLayers'] = visibleLayers.toList();
             result['incompleteLayers'] = incompleteLayers.toList();
+            result['incompleteLayerReasons'] = incompleteLayerReasons;
             result['layerVisibilityVerified'] = variant.layers.entries.every(
               (layer) =>
                   layer.value == visibleLayers.contains(layer.key) &&
@@ -2749,6 +2811,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 'maxRequested': modelMaxRequested,
                 'fullPopulationSnapshots': modelFullPopulationSnapshots,
                 'maxLegacyRequested': modelMaxLegacy,
+                'maxReadyDeficit': modelMaxReadyDeficit,
+                'pendingSnapshots': modelPendingSnapshots,
+                'failedSnapshots': modelFailedSnapshots,
                 'completeMedianFps': benchmarkPercentile(completeModelFps, .5),
               };
               result['obstacleCoverage'] = {

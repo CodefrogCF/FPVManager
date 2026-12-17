@@ -64,7 +64,7 @@
         budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false}={}){
         headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
         const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         function grow(required,header=false){
             if(disposed||!prioritized)return;
             const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
@@ -156,7 +156,7 @@
         function pump(now=performance.now()){
             if(disposed||now<nextRetry||!deferred.size)return;nextRetry=now+250;
             for(const r of [...deferred.values()])if(r.loaded?(r.tile.content!==r.content||r.tile.contentReady===false||!matchesTransform(r)):now-r.created>loadTimeoutMs)dropDeferred(r);
-            const list=[...deferred.values()].filter(r=>!r.reloadOnly&&r.committed&&r.loaded&&r.tile.contentReady===true).map(r=>({r,score:priority(r.tile)})).sort((a,b)=>a.score-b.score).map(x=>x.r);
+            const list=[...deferred.values()].filter(r=>!r.reloadOnly&&r.committed&&r.loaded&&r.tile.contentReady===true&&(!r.waitingProtection||protectedTile(r.tile))).map(r=>({r,score:priority(r.tile)})).sort((a,b)=>a.score-b.score).map(x=>x.r);
             for(const r of list.slice(0,12)){
                 if(r.parked){
                     if(protectedTile(r.tile))grow(r.size,!building&&r.source.headerCorrected);
@@ -185,13 +185,18 @@
             const raw=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=raw?.headerCorrected===true;
             let s=header?{...raw,headerGeometryLimit}:raw;
             if(!s||!Array.isArray(s.sourceToEcef)||s.sourceToEcef.length!==16||!Array.isArray(s.enuToEcef)||s.enuToEcef.length!==16||!(b instanceof ArrayBuffer)||!Number.isSafeInteger(offset)||offset<0||b.byteLength-offset<28||b.byteLength-offset>16*1048576||!Number.isFinite(s.maxBoundM)||s.maxBoundM<0||s.maxBoundM>.1||!Number.isFinite(s.maxEncodingM)||s.maxEncodingM<0||s.maxEncodingM>.02||(!header&&(!Number.isInteger(s.vertices)||s.vertices<1||s.vertices>200000||!Number.isInteger(s.triangles)||s.triangles<1||s.triangles>200000))){counters.unsupported++;return null;}
-            const declaration=header&&!building&&!mobile&&protectedTile(tile)?declaredGeometry(b,offset):null;
+            const declaration=header&&!building&&!mobile?declaredGeometry(b,offset):null;
             if(declaration){
                 counters.headerDeclaredPreflights++;
                 counters.headerDeclaredMaxVertices=Math.max(counters.headerDeclaredMaxVertices,declaration.vertices);
                 counters.headerDeclaredMaxTriangles=Math.max(counters.headerDeclaredMaxTriangles,declaration.triangles);
                 const size=Math.max(declaration.vertices,declaration.triangles);
-                const extended=headerGeometryLimit===400000&&size>400000&&size<=600000;
+                const eligibleExtended=headerGeometryLimit===400000&&size>400000&&size<=600000;
+                const extended=eligibleExtended&&protectedTile(tile);
+                if(eligibleExtended&&!extended){
+                    if(!retry){counters.headerDeclaredDeferredForProtection++;const r=rememberDeferred(tile,url,s,b,offset);if(r)r.waitingProtection=true;return r;}
+                    return null;
+                }
                 if(size>headerGeometryLimit&&!extended){counters.headerDeclaredRejected++;return null;}
                 s={...s,headerGeometryLimit:extended?600000:headerGeometryLimit,declaredVertices:declaration.vertices,declaredTriangles:declaration.triangles};
             }
@@ -269,8 +274,8 @@
         const start=now(),deadline=start+budgetMs,stats={nodes:0,triangles:0};
         let candidates=0,tested=0,missing=0,unknownBounds=0,best=null,found=false,limited=false,headerTested=0,headerTriangles=0,headerHit=false,contact=null,broadRejected=0,preferredTileTested=false;
         const result=()=>({state:limited?'budget':!tested&&!found?'unavailable':missing||unknownBounds?'partial':'sampled',
-            candidates,tested,missing,unknownBounds,broadRejected,partitionRejects:stats.partitionRejects??0,preferredTileTested,nodes:stats.nodes,triangles:stats.triangles,headerTested,headerTriangles,headerHit,
-            hit:found?true:tested>0&&!limited?false:null,fraction:best,...(contact?{contact}:{}),completeCoverage:false,durationMs:Math.max(0,now()-start)});
+            candidates,tested,missing,unknownBounds,broadRejected,partitionRejects:stats.partitionRejects??0,partitionRootsTested:stats.partitionRootsTested??0,partitionRootsSelected:stats.partitionRootsSelected??0,preferredTileTested,nodes:stats.nodes,triangles:stats.triangles,headerTested,headerTriangles,headerHit,
+            hit:found?true:tested>0&&!limited?false:null,fraction:best,...(contact&&(positiveOnly||!limited)?{contact}:{}),completeCoverage:false,durationMs:Math.max(0,now()-start)});
         if(!Array.isArray(tiles)||!tiles.length||!from||!to||![from.x,from.y,from.z,to.x,to.y,to.z,radius].every(Number.isFinite)||radius<=0||radius>1)return result();
         const capped=tiles.length>maxTiles;
         if(capped&&!positiveOnly){limited=true;return result();}
@@ -301,7 +306,9 @@
             const local=a=>{const x=a[0]-m[12],y=a[1]-m[13],z=a[2]-m[14];return [m[0]*x+m[1]*y+m[2]*z,m[4]*x+m[5]*y+m[6]*z,m[8]*x+m[9]*y+m[10]*z];};
             const before=stats.triangles,hit=Collision.sweep(entry.mesh,local(p),local(q),radius,'double',stats,{now,deadline,nodes:maxNodes,triangles:maxTriangles,allowInitialEscape,positiveOnly});
             if(entry.headerCorrected){headerTriangles+=stats.triangles-before;if(hit)headerHit=true;}
-            if(hit){found=true;if(!positiveOnly)best=best===null?hit.fraction:Math.min(best,hit.fraction);}
+            if(hit){found=true;if(!positiveOnly&&(best===null||hit.fraction<best)){best=hit.fraction;
+                const tri=triangleAt(entry.mesh,hit.triangle);contact={key:tileKey(tile),triangle:hit.triangle,signature:triangleSignature(tri),world:worldPoint(m,tri[0].map((x,k)=>(x+tri[1][k]+tri[2][k])/3))};
+            }}
             if(hit&&positiveOnly){const tri=triangleAt(entry.mesh,hit.triangle);contact={key:tileKey(tile),triangle:hit.triangle,signature:triangleSignature(tri),world:worldPoint(m,tri[0].map((x,k)=>(x+tri[1][k]+tri[2][k])/3))};tested++;if(entry.headerCorrected)headerTested++;return result();}
             if(stats.incomplete){limited=true;break;}
             if(tile===preferredTile)preferredTileTested=true;
@@ -360,6 +367,25 @@
         // Millimetre signatures: every vertex within 5 mm of the other plane.
         return x.every(p=>Math.abs(dot(sub(p,y[0]),ny))<=5)&&y.every(p=>Math.abs(dot(sub(p,x[0]),nx))<=5);
     }
+    // Only the first surface among currently resident validated geometry.
+    // Filter the source bounds before applying the traversal cap. Unknown
+    // bounds remain candidates; a budget stop never identifies a first face.
+    function firstSurface(tiles,get,from,to,{radius=.25,now=()=>performance.now(),budgetMs=12,maxNodes=16384,maxTriangles=8192,maxTiles=512}={}){
+        const start=now(),d=[to.x-from.x,to.y-from.y,to.z-from.z],len2=d.reduce((s,v)=>s+v*v,0),near=[];
+        if(!Number.isFinite(len2)||len2>225||len2<=0)return {state:'unavailable',contact:null};
+        for(const tile of tiles){
+            if(now()-start>=budgetMs)return {state:'budget',contact:null};
+            const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
+            if(c&&[c.x,c.y,c.z,sphere.radius].every(Number.isFinite)&&sphere.radius>=0){
+                const delta=[c.x-from.x,c.y-from.y,c.z-from.z],f=Math.max(0,Math.min(1,delta.reduce((sum,v,i)=>sum+v*d[i],0)/len2));
+                if(Math.hypot(...delta.map((v,i)=>v-f*d[i]))>sphere.radius+radius+.1)continue;
+            }
+            near.push(tile);
+        }
+        near.sort((a,b)=>(tileKey(a)??'').localeCompare(tileKey(b)??''));
+        const report=shadowSweep(near,get,from,to,radius,{now,budgetMs:Math.max(0,budgetMs-(now()-start)),maxNodes,maxTriangles,maxTiles});
+        return {...report,contact:report.state==='budget'?null:report.contact??null};
+    }
     function targetContact(tiles,get,from,to,target,radius=.25){
         if(!target||!Number.isInteger(target.triangle)||target.triangle<0)return false;
         for(const tile of tiles){if(tileKey(tile)!==target.key)continue;const entry=get(tile),mesh=entry?.mesh,m=entry?.enuToEcef;
@@ -394,5 +420,5 @@
         if(!result.crossing&&(scanLimited||near.length>maxTiles))result.state='budget';
         result.nodes=maxNodes-budget.nodes;result.triangles=maxTriangles-budget.triangles;result.durationMs=Math.max(0,now()-start);return result;
     }
-    return {create,createSpatialIndex,meshWorldBounds,declaredGeometry,shadowSweep,targetCandidates,targetContact,adjacentSurfaceSignatures,rfShadow};
+    return {create,createSpatialIndex,meshWorldBounds,declaredGeometry,shadowSweep,firstSurface,targetCandidates,targetContact,adjacentSurfaceSignatures,rfShadow};
 });

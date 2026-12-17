@@ -80,5 +80,9 @@ test('large header geometry partitions into bounded complete FPC1 subtrees',()=>
     assert.equal(new Set(result.sourceTriangleOrder).size,count);
     for(let i=0;i<count;i++){const k=result.sourceTriangleOrder[i];assert.equal(mesh.indices[3*i],indices[3*k]);}
     assert.ok(S.sweep(mesh,[.2,.2,-1],[.2,.2,1],.01));
+    const stats={},budget={positiveOnly:true,now:()=>0,deadline:1,nodes:1024,triangles:256};
+    assert.ok(S.sweep(mesh,[.2,.2,-1],[.2,.2,1],.01,'double',stats,budget));
+    assert.ok(stats.partitionRootsTested>0);assert.ok(stats.partitionRootsSelected<stats.partitionRootsTested);
+    const stopped={};assert.equal(S.sweep(mesh,[.2,.2,-1],[.2,.2,1],.01,'double',stopped,{...budget,nodes:0}),null);assert.equal(stopped.incomplete,true);
     assert.deepEqual(result.sourceTriangleOrder,build({positions,indices},400000).sourceTriangleOrder);
 });

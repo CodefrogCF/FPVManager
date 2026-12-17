@@ -65,7 +65,8 @@
         if(!Number.isSafeInteger(capacity)||capacity<16||capacity>MAX_SAMPLES)throw Error('Invalid frame sample limit');
         const scene=viewer.scene;
         const render=new Float64Array(capacity),interval=new Float64Array(capacity),physics=new Float64Array(capacity),gpu=new Float64Array(capacity);
-        const update=new Float64Array(capacity),sceneCpu=new Float64Array(capacity),raf=new Float64Array(capacity);
+        const update=new Float64Array(capacity),sceneCpu=new Float64Array(capacity),raf=new Float64Array(capacity),between=new Float64Array(capacity);
+        let betweenCount=0,updateEnd=null;
         let gpuTimingEnabled=true,physicsPhaseTiming=true;
         let running=false,disposed=false,removePre=null,removePost=null,removeUpdate=null,removeUpdated=null,gpuSampler=null,gpuCount=0;
         let updateCount=0,sceneCount=0,rafCount=0,updateStart=null,sceneStart=null,lastRaf=null,rafHandle=null,rafGeneration=0,info=null;
@@ -79,14 +80,14 @@
         function reset(){
             renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
-            updateCount=sceneCount=rafCount=0;updateStart=sceneStart=lastRaf=null;
+            updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
             pendingTerrain=terrainSince=terrainLastMs=null;terrainPeak=terrainBatches=0;
             longSupported=false;longCount=longTotal=longMax=0;
         }
-        function beforeUpdate(){sceneStart=updateStart=now();}
+        function beforeUpdate(){sceneStart=updateStart=now();updateEnd=null;}
         function afterUpdate(){
             if(updateStart===null)return;
-            const elapsed=now()-updateStart;updateStart=null;
+            updateEnd=now();const elapsed=updateEnd-updateStart;updateStart=null;
             if(Number.isFinite(elapsed)&&elapsed>=0&&elapsed<60000)record(update,updateCount++,elapsed);
         }
         function watchRaf(generation){
@@ -113,6 +114,8 @@
             frameStart=now();
             if(!Number.isFinite(frameStart))frameStart=null;
             if(frameStart===null)return;
+            if(updateEnd!==null&&frameStart>=updateEnd&&frameStart-updateEnd<60000)record(between,betweenCount++,frameStart-updateEnd);
+            updateEnd=null;
             if(lastFrame!==null&&isForeground()){
                 const gap=frameStart-lastFrame;
                 // Request-render / background / paused periods must not be
@@ -190,14 +193,19 @@
             const gl=running?gpuContext():null;
             if(running&&resource.pendingTerrainTiles!==pendingTerrain)recordTerrainProgress(resource.pendingTerrainTiles);
             const finite=v=>Number.isFinite(v)?v:null;
+            const commands=scene.frameState?.commandList,passes={};
+            // Observed list, not executed draw calls; cap analysis cost.
+            if(Array.isArray(commands))for(let i=0;i<Math.min(8192,commands.length);i++){
+                const pass=commands[i]?.pass,key=Number.isInteger(pass)&&pass>=0&&pass<=32?String(pass):'unknown';passes[key]=(passes[key]??0)+1;
+            }
             return {running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
                 renderer:info,canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:percentile(rafMs,.95)},
-                cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),
+                cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
                 radioRenderer:resource.radioRenderer??null,adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
                 // Command list is an observed Cesium list, not actual GPU draw calls.
-                sceneCommands:{count:finite(scene.frameState?.commandList?.length)},
+                sceneCommands:{count:finite(commands?.length),observedPasses:passes,passScanTruncated:Array.isArray(commands)&&commands.length>8192},
                 terrainProvider:resource.terrainProvider??null,terrainRequests:resource.terrainRequests??null,layerStats:resource.layerStats??null,terrainStreaming:{pending:pendingTerrain,peak:terrainPeak,activeMs:terrainSince===null?null:Math.max(0,now()-terrainSince),lastBatchMs:terrainLastMs,batches:terrainBatches},
                 physicsStep:{count:physicsCount,samples:physicsMs.length,totalMs:physicsTotalMs,
                     p50Ms:percentile(physicsMs,.5),p95Ms:percentile(physicsMs,.95),maxMs:physicsMaxMs},

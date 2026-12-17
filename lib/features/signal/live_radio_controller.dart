@@ -117,6 +117,39 @@ class LiveRadioController extends ChangeNotifier {
   }
 
   double _terrainWallMs = 0, _publicationWallMs = 0, _poseWaitMs = 0;
+  double _lastPoseTransportMs = 0, _poseTransportMs = 0, _poseQueueMs = 0;
+  double? _publicationStartedMs, _terrainSampleStartedMs;
+  bool _requestFinished = false;
+  Map<String, Object?> _phaseTimings(double completedMs) => {
+    'poseTransportMs': _poseTransportMs,
+    'poseQueueMs': _poseQueueMs,
+    'poseWaitMs': _poseWaitMs,
+    'terrainWallMs':
+        _terrainWallMs +
+        (_terrainSampleStartedMs == null
+            ? 0.0
+            : math.max(0.0, completedMs - _terrainSampleStartedMs!)),
+    'profileComputeMs': _profileComputeMs,
+    'publicationWallMs': _publicationStartedMs == null
+        ? _publicationWallMs
+        : math.max(0.0, completedMs - _publicationStartedMs!),
+    'terminalPhase': _samplingTerrain
+        ? 'terrain'
+        : _publicationStartedMs != null
+        ? 'publication'
+        : 'profile',
+  };
+  void _finishRequest(double ms, {required bool success, String? error}) {
+    if (_requestFinished) return;
+    _requestFinished = true;
+    _diagnostics.finish(
+      ms,
+      success: success,
+      error: error,
+      timings: _phaseTimings(ms),
+    );
+  }
+
   int _overtakenProfiles = 0;
   int _expiredByMovement = 0,
       _expiredByAge = 0,
@@ -133,6 +166,8 @@ class LiveRadioController extends ChangeNotifier {
     'terrainWallMs': _terrainWallMs,
     'publicationWallMs': _publicationWallMs,
     'poseWaitMs': _poseWaitMs,
+    'poseTransportMs': _poseTransportMs,
+    'poseQueueMs': _poseQueueMs,
     'overtakenProfiles': _overtakenProfiles,
     'expiredByMovement': _expiredByMovement,
     'expiredByAge': _expiredByAge,
@@ -515,6 +550,7 @@ class LiveRadioController extends ChangeNotifier {
         _notify();
         return;
       }
+      _lastPoseTransportMs = ageMs.toDouble();
       _poseObservedAt = elapsed() - Duration(milliseconds: ageMs);
       ++_poseSequence;
       final station = settings.useSpawn ? _pose!.home : settings.signal.pilot;
@@ -863,7 +899,11 @@ class LiveRadioController extends ChangeNotifier {
   Future<void> _calculate(int request, Completer<void> cancel) async {
     final startedAt = elapsed(), poseObservedAt = _poseObservedAt!;
     _terrainWallMs = _publicationWallMs = _profileComputeMs = 0;
+    _publicationStartedMs = _terrainSampleStartedMs = null;
+    _requestFinished = false;
     _poseWaitMs = (startedAt - poseObservedAt).inMicroseconds / 1000;
+    _poseTransportMs = _lastPoseTransportMs;
+    _poseQueueMs = math.max(0.0, _poseWaitMs - _poseTransportMs);
     final capturedAt = now().subtract(startedAt - poseObservedAt);
     final generation = _terrainGeneration, pose = _pose!, config = settings;
     _inFlightPose = (position: pose.position, height: pose.height);
@@ -885,7 +925,7 @@ class LiveRadioController extends ChangeNotifier {
           ? 'Unknown: invalid RF path coordinates'
           : 'Unknown: beyond the 50 km terrain analysis limit';
       _invalidate(error: 'INVALID_RESULT');
-      _diagnostics.finish(
+      _finishRequest(
         elapsed().inMicroseconds / 1000,
         success: false,
         error: 'INVALID_RESULT',
@@ -929,6 +969,7 @@ class LiveRadioController extends ChangeNotifier {
             if (!valid()) throw const _SupersededRequest();
             _diagnostics.samples += positions.length;
             final terrainStarted = elapsed();
+            _terrainSampleStartedMs = terrainStarted.inMicroseconds / 1000;
             late final List<double> heights;
             try {
               heights = await sample(positions);
@@ -944,6 +985,7 @@ class LiveRadioController extends ChangeNotifier {
               if (valid()) {
                 _terrainWallMs +=
                     (elapsed() - terrainStarted).inMicroseconds / 1000;
+                _terrainSampleStartedMs = null;
               }
             }
             if (valid()) {
@@ -987,7 +1029,7 @@ class LiveRadioController extends ChangeNotifier {
       if (elapsed() - poseObservedAt >= const Duration(seconds: 5)) {
         status = 'Unknown: captured profile older than 5 seconds';
         _expirePosition();
-        _diagnostics.finish(
+        _finishRequest(
           elapsed().inMicroseconds / 1000,
           success: false,
           error: 'STALE',
@@ -1052,7 +1094,7 @@ class LiveRadioController extends ChangeNotifier {
               ? 'Updating: previous validated profile still within bounds'
               : 'Unknown: profile overtaken by flight';
           if (!retain) _expirePosition();
-          _diagnostics.finish(
+          _finishRequest(
             elapsed().inMicroseconds / 1000,
             success: false,
             error: 'STALE',
@@ -1122,6 +1164,11 @@ class LiveRadioController extends ChangeNotifier {
           : null;
       publishing = true;
       final publicationStarted = elapsed();
+      _publicationStartedMs = publicationStarted.inMicroseconds / 1000;
+      _profileComputeMs = math.max(
+        0.0,
+        (publicationStarted - startedAt).inMicroseconds / 1000 - _terrainWallMs,
+      );
       await _bounded(
         send({
           'type': 'set-live-radio-result',
@@ -1191,7 +1238,7 @@ class LiveRadioController extends ChangeNotifier {
           .clamp(20.0, 5000.0)
           .toDouble();
       _lastAttemptError = _diagnostics.errorCategory;
-      _diagnostics.finish(
+      _finishRequest(
         elapsed().inMicroseconds / 1000,
         success: _diagnostics.quality == 'valid',
         error: _diagnostics.errorCategory,
@@ -1251,7 +1298,7 @@ class LiveRadioController extends ChangeNotifier {
             error: category,
           );
         }
-        _diagnostics.finish(
+        _finishRequest(
           elapsed().inMicroseconds / 1000,
           success: false,
           error: category,
@@ -1259,13 +1306,22 @@ class LiveRadioController extends ChangeNotifier {
         if (retain) _diagnostics.errorCategory = null;
         _notify();
       } else {
-        _diagnostics.finish(
+        _finishRequest(
           elapsed().inMicroseconds / 1000,
           success: false,
           error: 'SUPERSEDED',
         );
       }
     } finally {
+      if (!_requestFinished) {
+        final previousError = _diagnostics.errorCategory;
+        _finishRequest(
+          elapsed().inMicroseconds / 1000,
+          success: false,
+          error: 'SUPERSEDED',
+        );
+        _diagnostics.errorCategory = previousError;
+      }
       if (valid()) {
         loading = false;
         _notify();
