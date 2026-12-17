@@ -1150,9 +1150,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': urbanStreaming
-          ? 'urban-streaming-profiles-v4'
+          ? 'urban-streaming-profiles-v5'
           : speedAcro
-          ? 'acro-speed-native-v7'
+          ? 'acro-speed-native-v8'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning
@@ -1723,8 +1723,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             check();
             if (physicsTuning) {
               result['radioRendererStart'] = initialRevisit['radioRenderer'];
-              result['rfRequestIdStart'] =
-                  globe.liveRadio.diagnostics['requestId'];
+              final rfStart = globe.liveRadio.diagnostics;
+              result['rfRequestIdStart'] = rfStart['requestId'];
+              result['rfOutcomesStart'] = rfStart['outcomes'];
               final layers = initialRevisit['layerStats'];
               final structures = layers is Map ? layers['structures'] : null;
               result['structureQualificationStart'] = structures is Map
@@ -2422,6 +2423,18 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 ];
                 result['rfRequestIdEnd'] = rfEnd['requestId'];
                 result['rfRequestHistoryCapacity'] = 64;
+                final startOutcomes = result['rfOutcomesStart'];
+                final endOutcomes = rfEnd['outcomes'];
+                if (startOutcomes is Map && endOutcomes is Map) {
+                  result['rfOutcomesDelta'] = {
+                    for (final entry in endOutcomes.entries)
+                      if (entry.value is int &&
+                          (startOutcomes[entry.key] ?? 0) is int)
+                        entry.key:
+                            (entry.value as int) -
+                            ((startOutcomes[entry.key] ?? 0) as int),
+                  };
+                }
               }
               final layers = finalScene['layerStats'];
               final structures = layers is Map ? layers['structures'] : null;

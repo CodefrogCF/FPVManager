@@ -11,6 +11,7 @@ class LiveRadioDiagnostics {
   double? startedMs, completedMs, durationMs;
   final List<double> _latencies = [];
   final List<Map<String, Object?>> _history = [];
+  final Map<String, int> _outcomes = {};
 
   void start(int id, int epoch, double ms) {
     requestId = id;
@@ -38,6 +39,8 @@ class LiveRadioDiagnostics {
       ++failures;
     }
     errorCategory = error;
+    final outcome = success ? 'valid' : error ?? 'unknown';
+    _outcomes.update(outcome, (count) => count + 1, ifAbsent: () => 1);
     _history.add({
       'requestId': requestId,
       'generation': generation,
@@ -78,6 +81,7 @@ class LiveRadioDiagnostics {
       'p50Ms': percentile(.5),
       'p95Ms': percentile(.95),
       'history': List<Map<String, Object?>>.unmodifiable(_history),
+      'outcomes': Map<String, int>.unmodifiable(_outcomes),
     };
   }
 }

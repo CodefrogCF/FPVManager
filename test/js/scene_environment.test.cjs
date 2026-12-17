@@ -617,7 +617,7 @@ test('scene collision manager integration keeps distant portal apertures from di
     // keep the production work caps and 1 ms deadline intact. A loaded CI
     // runner can otherwise exhaust the deadline before the first triangle.
     let expireSweep=false;
-    globalThis.FPVStructureCpuRegistry={...Registry,shadowSweep(tiles,get,from,to,radius,options){
+    globalThis.FPVStructureCpuRegistry={...Registry,firstSurface(tiles,get,from,to,options){return Registry.firstSurface(tiles,get,from,to,{...options,now:()=>0});},shadowSweep(tiles,get,from,to,radius,options){
         assert.equal(options.budgetMs,1);
         assert.equal(options.maxNodes,1024);assert.equal(options.maxTriangles,256);
         assert.equal(options.maxTiles,512);
@@ -644,6 +644,12 @@ test('scene collision manager integration keeps distant portal apertures from di
         assert.equal(deckSweep([0,3,-2],[0,3,6]).hit,true,'narrow deck contact from below');
         assert.equal(deckSweep([0,0,-2],[0,0,6]).hit,false,'gap between deck parts is not a solid envelope');
         assert.equal(deckSweep([-4,-3,0],[4,-3,0]).hit,false,'open volume beneath deck');
+        const corridor=f.manager.benchmarkNativeCorridorReport(pose(-2,0,0),pose(2,0,0));
+        assert.equal(corridor.blocked,true,'planning sees a resident wall across the runway');
+        assert.ok(corridor.tested>0);
+        const gap=f.manager.benchmarkNativeCorridorReport(pose(3,0,-2),pose(3,0,6));
+        assert.equal(gap.blocked,false,'planning preserves the open gap');
+
         expireSweep=true;
         for(const result of [wallSweep([-2,0,0],[2,0,0]),deckSweep([0,-3,6],[0,-3,-2])]){
             assert.equal(result.state,'budget');assert.equal(result.hit,null);

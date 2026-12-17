@@ -82,7 +82,7 @@
             // A short extrapolation only chooses which exact terrain tiles to
             // warm. It is never an observation, profile, or input to failsafe.
             const points=[];
-            for(let i=16;i>=1;i--){const f=i/16;points.push(C.Cartographic.fromDegrees(wrap(stationPosition.longitude+wrap(lon-stationPosition.longitude)*f),stationPosition.latitude+(lat-stationPosition.latitude)*f));}
+            for(let i=32;i>=1;i--){const f=i/32;points.push(C.Cartographic.fromDegrees(wrap(stationPosition.longitude+wrap(lon-stationPosition.longitude)*f),stationPosition.latitude+(lat-stationPosition.latitude)*f));}
             const ctrl=new AbortController();prefetchController=ctrl;lastPrefetch=clock();
             void Promise.resolve().then(()=>terrain.sample(p=>tileCache.prefetch(p,points,ctrl.signal,()=>!busy&&!quiescent&&active&&!paused&&canPrefetch()),ctrl.signal))
                 .catch(()=>{}).finally(()=>{if(prefetchController===ctrl)prefetchController=null;});
@@ -145,7 +145,7 @@
             // process it. Backpressure coalesces intermediate poses; it does
             // not increase the 5 s or spatial validity limits.
             const motionFloor=Math.min(350,Math.max(120,Math.round(lastSampleLatency*.6)));
-            const motionInterval=Math.min(interval,observationQuality==='valid'?motionFloor:120);
+            const motionInterval=speed>=30?120:Math.min(interval,observationQuality==='valid'?motionFloor:120);
             // Physics poses arrive more often than bridge publications. Track
             // actual drift even when the publication throttle suppresses a send.
             const pose=s.active&&!s.paused&&[s.position?.longitude,s.position?.latitude,s.height].every(Number.isFinite)?
@@ -157,7 +157,11 @@
             const verticalDrift=Math.abs((pose?.height??0)-(latestPose?.height??0));
             const moved=Number.isFinite(drift)&&((age>=motionInterval&&(drift>=6||verticalDrift>=3))||(age>=120&&(drift>=9||verticalDrift>=6)));
             const ordinaryInterval=Math.max(interval,Math.min(350,motionFloor));
-            if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;return;}
+            if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;
+                // Publication is commonly still in the scheduler grace window.
+                // Retry optional warming during a later quiet frame, even
+                // while the prior observation is stale. No extra live ray.
+                prefetchNext();return;}
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
             currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){

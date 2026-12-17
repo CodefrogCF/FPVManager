@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/core/geo/geo_coordinate_service.dart';
 import 'package:fpvmanager/features/routes/analysis/route_analysis.dart';
 import 'package:fpvmanager/features/signal/live_radio_controller.dart';
+import 'package:fpvmanager/features/signal/live_radio_diagnostics.dart';
 import 'package:fpvmanager/features/signal/live_sampling_policy.dart';
 
 const _pilot = Wgs84Coordinate(latitude: 47, longitude: 8);
@@ -41,6 +42,20 @@ double? _percentile(List<double> values, double p) {
 }
 
 void main() {
+  test('outcome counters include requests outside the bounded history', () {
+    final diagnostics = LiveRadioDiagnostics();
+    for (var id = 1; id <= 100; id++) {
+      diagnostics.start(id, 1, id * 10.0);
+      diagnostics.finish(
+        id * 10.0 + 1,
+        success: id.isEven,
+        error: id.isEven ? null : 'STALE',
+      );
+    }
+    final snapshot = diagnostics.snapshot();
+    expect(snapshot['outcomes'], {'valid': 50, 'STALE': 50});
+    expect(snapshot['history'], hasLength(64));
+  });
   test('load-aware scheduling coalesces only while a valid observation remains fresh', () {
     const urgent = Duration(milliseconds: 120);
     const normal = Duration(milliseconds: 200);
@@ -86,6 +101,20 @@ void main() {
     expect(
       LiveSamplingPolicy.motionInterval(0, 900, 250),
       LiveSamplingPolicy.interval(0, 900),
+    );
+  });
+  test('early supersession delay is bounded to fast near-field movement', () {
+    expect(
+      LiveSamplingPolicy.motionSupersessionDelay(50, 900),
+      const Duration(milliseconds: 750),
+    );
+    expect(
+      LiveSamplingPolicy.motionSupersessionDelay(50, 6001),
+      const Duration(milliseconds: 2500),
+    );
+    expect(
+      LiveSamplingPolicy.motionSupersessionDelay(12, 900),
+      const Duration(milliseconds: 2500),
     );
   });
   test(

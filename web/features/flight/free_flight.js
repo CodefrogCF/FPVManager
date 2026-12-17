@@ -89,7 +89,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkNativeCorridorBlocked=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -188,7 +188,25 @@
             const length=Math.hypot(distance(a,z),z.height-a.height),n=Math.max(1,Math.ceil(length/10));let last=a;
             const gap=distance(a,z),h=bearing(a,z);
             for(let i=1;i<=n;i++){const f=i/n,next=i===n?z:{...move(a,Math.cos(h)*gap*f,Math.sin(h)*gap*f),height:a.height+(z.height-a.height)*f};
-                if(benchmarkCorridorBlocked?.(last,next,null)||benchmarkNativeCorridorBlocked?.(last,next))return false;last=next;}
+                if(benchmarkCorridorBlocked?.(last,next,null))return false;
+                const report=benchmarkNativeCorridorReport?.(last,next),stats=benchmarkV2?.speedTest;
+                if(report){
+                    if(stats){stats.corridorChecks=(stats.corridorChecks??0)+1;stats.corridorPartialChecks=(stats.corridorPartialChecks??0)+(report.partial?1:0);stats.corridorBudgetChecks=(stats.corridorBudgetChecks??0)+(report.budget?1:0);stats.corridorMissingMeshes=(stats.corridorMissingMeshes??0)+(report.missing??0);}
+                    if(report.blocked||report.budget)return false;
+                }else if(benchmarkNativeCorridorBlocked?.(last,next))return false;
+                last=next;}
+            return true;
+        }
+        function nativeLaunchClear(start,direction){
+            const forward=(p,meters)=>({...move(p,Math.cos(direction)*meters,Math.sin(direction)*meters),height:p.height});
+            // The first twelve metres include acceleration/attitude settling.
+            // Screen the centre and two parallel offsets, not just a nominal
+            // ray from stand-off to target. This is a conservative planning
+            // envelope, not a change to the aircraft's collision radius.
+            for(const offset of [0,-1.25,1.25]){
+                const a={...move(start,-Math.sin(direction)*offset,Math.cos(direction)*offset),height:start.height};
+                if(!nativeApproachClear(a,forward(a,12)))return false;
+            }
             return true;
         }
         function nativeApproachEnd(t,plan){return plan.vertical?{...t,height:t.height+1.5}:{...move(t,-Math.cos(plan.direction)*1.5,-Math.sin(plan.direction)*1.5),height:t.height};}
@@ -378,6 +396,7 @@
                     const cruise=Math.max(height,t.height+25,standOff.height+8,Math.max(...heights)+25),direction=vertical?benchmarkScript.heading:bearing(standOff,t);
                     const approachEnd=vertical?{...t,height:t.height+1.5}:{...move(t,-Math.cos(direction)*1.5,-Math.sin(direction)*1.5),height:t.height};
                     if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){reject('known-geometry');continue;}
+                    if(fast&&!vertical&&benchmarkNativeCorridorReport&&!nativeLaunchClear(standOff,direction)){reject('launch-envelope');continue;}
                     // Provider/LOD may have changed during async terrain sampling.
                     if(!benchmarkNativeContact(t,t,t)?.verified){reject('target-not-resident');continue;}
                     if(vertical&&benchmarkNativeFirstSurface&&!sameSurface(firstSurface(t)?.contact,t)){reject('target-not-first-surface');continue;}
@@ -771,9 +790,17 @@
                     guidanceAt(plan.standOff,plan.standOff.height,4);if(Math.abs(height-plan.standOff.height)<.3&&Math.abs(velocity.up)<.8&&distance(position,plan.standOff)<1&&horizontal<1){b.nativeValidationStart=benchmarkSteps;benchmarkStage('native-revalidate');}
                 }else if(b.stage==='native-revalidate'){
                     guidanceAt(plan.standOff,plan.standOff.height,2);
+                    if(!plan.vertical&&fastContactBenchmark()){
+                        benchmarkGuidance.heading=plan.direction;
+                        const yawError=Math.abs(Math.atan2(Math.sin(heading-plan.direction),Math.cos(heading-plan.direction)));
+                        if(distance(position,plan.standOff)>.45||Math.abs(height-plan.standOff.height)>.2||horizontal>.35||Math.abs(velocity.up)>.35||yawError>8*rad){
+                            if(elapsed>=8)finish('launch-alignment-timeout');return;
+                        }
+                    }
                     if((benchmarkSteps-b.nativeValidationStart)%Math.max(1,Math.floor(config.physicsStepHz/4))!==0)return;
                     if(!benchmarkNativeContact(target,target,target)?.verified){if(elapsed>=3)finish('target-not-resident-before-approach');return;}
                     if(!nativeApproachClear({...position,height},nativeApproachEnd(target,plan))){finish('final-geometry-blocked');return;}
+                    if(!plan.vertical&&fastContactBenchmark()&&benchmarkNativeCorridorReport&&!nativeLaunchClear({...position,height},plan.direction)){finish('launch-envelope-blocked');return;}
                     if(plan.vertical&&benchmarkNativeFirstSurface){
                         const first=benchmarkNativeFirstSurface({...target,height:plan.standOff.height},{...target,height:target.height-.5},target),hit=first?.contact;
                         if(!hit||hit.key!==target.key||hit.kind!==target.kind||hit.signature!==target.signature){if(elapsed>=3)finish('target-not-first-surface-before-approach');return;}

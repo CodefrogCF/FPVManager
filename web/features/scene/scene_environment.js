@@ -725,6 +725,24 @@
             if(!geo)return {state:'unavailable',contact:null};
             return {state:partial?'partial':'sampled',contact:{...best,latitude:C.Math.toDegrees(geo.latitude),longitude:C.Math.toDegrees(geo.longitude),height:geo.height},completeCoverage:false};
         }
+        // Planning may spend more work than a 120 Hz physics step. Reuse the
+        // same resident/selected LOD contract but never interpret a missing
+        // mesh or a traversal deadline as a verified empty corridor.
+        function benchmarkNativeCorridorReport(from,to){
+            const registry=globalThis.FPVStructureCpuRegistry,p=nativePoint(from),q=nativePoint(to);
+            let blocked=false,partial=false,budget=false,missing=0,tested=0;
+            if(!registry?.firstSurface||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.75))return {blocked:false,partial:true,budget:false,missing:0,tested:0};
+            for(const key of ['buildings','structures']){
+                if(layers[key].tileset?.show!==true)continue;
+                const l=nativeGeometryLayer(key,true);if(!l){partial=true;continue;}
+                const report=registry.firstSurface(l.tiles,l.get,p,q,{radius:.75,budgetMs:8,maxNodes:8192,maxTriangles:4096});
+                blocked||=report.hit===true;budget||=report.state==='budget';
+                missing+=report.missing??0;tested+=report.tested??0;
+                partial||=report.state!=='sampled'||!!report.missing||!!report.unknownBounds;
+                if(blocked)break;
+            }
+            return {blocked,partial,budget,missing,tested};
+        }
         function benchmarkNativeContact(from,to,target,actual=null){
             const l=nativeGeometryLayer(target?.kind==='building'?'buildings':'structures',true),p=nativePoint(from),q=nativePoint(to);
             if(!l||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.25))return {verified:false};
@@ -986,7 +1004,7 @@
             setNativeFlightFocus,
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
-            benchmarkNativeTargets,benchmarkNativeContact,benchmarkNativeFirstSurface,nativeRfShadow,setNativeBenchmarkFocus,
+            benchmarkNativeTargets,benchmarkNativeContact,benchmarkNativeFirstSurface,benchmarkNativeCorridorReport,nativeRfShadow,setNativeBenchmarkFocus,
             nativeBuildingCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('buildings',from,to,radius,preferredTile);},
             nativeStructureCollisionSweep(from,to,radius,preferredTile){return nativeLayerCollisionSweep('structures',from,to,radius,preferredTile);},
             nativeStructureShadowSweep(from,to,radius){

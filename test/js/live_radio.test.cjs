@@ -787,3 +787,17 @@ test('moving terrain request has independent 3500 ms deadline and records timeou
     assert.equal(p.api.diagnostics().active,0);
     assert.equal(p.api.diagnostics().terrainRequestHistory.at(-1).outcome,'timeout');p.api.dispose();
 });
+
+test('fast valid observation does not delay a six-metre pose after a slow sample',async()=>{
+    const p=setup();try{
+        p.api.monitor({enabled:true,revision:1});p.defer=true;
+        const pending=p.api.sample(command,new AbortController().signal);
+        p.clock(2000);p.resolve();await pending;
+        const state={active:true,paused:false,flightId:1,position:{latitude:47,longitude:8},home:{latitude:47,longitude:8},height:1100,speed:50};
+        p.api.observe(state);
+        p.api.set({revision:2,flightId:1,expiresAtMs:105000,state:'noSampledObstruction',distanceMeters:100,observation:{quality:'valid',ageMs:0},pilot:{latitude:47,longitude:8,height:1000},rays:[{latitude:47,longitude:8,height:1100,state:'noSampledObstruction'}],assessment:{visibility:'clear',source:'sampledTerrain',confidence:'approximate',controlLink:'unknown',videoLink:'unknown',sampleCount:2,minimumClearanceMeters:2,minimumFresnelMarginMeters:2}});
+        assert.equal(p.api.assessment().observation.quality,'valid');
+        p.clock(2119);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,1);
+        p.clock(2120);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,2);
+    }finally{p.api.dispose();}
+});

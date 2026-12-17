@@ -162,6 +162,21 @@ class LiveSamplingPolicy {
     return Duration(milliseconds: math.max(requested.inMilliseconds, floor));
   }
 
+  /// A fast near-field ray can be materially obsolete long before the
+  /// four-second hard deadline. Keep the existing long-range delay and
+  /// cap the acceleration of cancellation to avoid starving slow providers.
+  static Duration motionSupersessionDelay(double speed, double distance) {
+    if (!speed.isFinite ||
+        speed < 30 ||
+        !distance.isFinite ||
+        distance < 0 ||
+        distance > 6000) {
+      return const Duration(milliseconds: 2500);
+    }
+    final driftMs = maximumStaleness(speed, distance) * 1.5 / speed * 1000;
+    return Duration(milliseconds: driftMs.ceil().clamp(750, 2500).toInt());
+  }
+
   /// Only the regular route planner creates candidate positions. Their actual
   /// terrain heights can be sampled much more sparsely, within a fixed budget.
   static double spacing(double distanceMeters) => distanceMeters <= 6000

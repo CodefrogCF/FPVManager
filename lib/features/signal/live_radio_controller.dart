@@ -94,6 +94,7 @@ class LiveRadioController extends ChangeNotifier {
   bool _samplingTerrain = false;
   int _motionSupersessions = 0;
   int _motionDeadlines = 0;
+  Duration? _lastEarlySupersession;
   bool get motionPriority {
     final pose = _pose;
     if (pose == null ||
@@ -235,7 +236,9 @@ class LiveRadioController extends ChangeNotifier {
     _notify();
   }
 
-  Map<String, Object?> _diagnosticPayload() => diagnostics..remove('history');
+  Map<String, Object?> _diagnosticPayload() => diagnostics
+    ..remove('history')
+    ..remove('outcomes');
 
   void _publishDiagnostics() {
     if (!diagnosticsEnabled || !_available || _disposed) return;
@@ -340,6 +343,7 @@ class LiveRadioController extends ChangeNotifier {
     ++_terrainGeneration;
     _terrainLatencyEstimateMs = _turnaroundEstimateMs = 100;
     _loadAwareIntervalMs = 0;
+    _lastEarlySupersession = null;
     _unsupportedTerrainGeneration = null;
     _wake?.cancel();
     _wake = null;
@@ -571,9 +575,24 @@ class LiveRadioController extends ChangeNotifier {
         final range = routeDistance(station, _pose!.position);
         final verticalDrift = (requested.height - _pose!.height).abs();
         final cancellation = _cancelRequest;
+        final attemptAge = _lastAttempt == null
+            ? Duration.zero
+            : elapsed() - _lastAttempt!;
+        const ordinarySupersession = Duration(milliseconds: 2500);
+        final earlySupersession =
+            attemptAge < ordinarySupersession &&
+            attemptAge >=
+                LiveSamplingPolicy.motionSupersessionDelay(
+                  _speedMetersPerSecond,
+                  range,
+                ) &&
+            (_lastEarlySupersession == null ||
+                elapsed() - _lastEarlySupersession! >=
+                    const Duration(milliseconds: 1500)) &&
+            ageMs <= 150;
         if (_samplingTerrain &&
             _lastAttempt != null &&
-            elapsed() - _lastAttempt! >= const Duration(milliseconds: 2500) &&
+            (attemptAge >= ordinarySupersession || earlySupersession) &&
             (_speedMetersPerSecond >= 12 ||
                 _verticalSpeedMetersPerSecond.abs() >= 3) &&
             !_previousObservationFresh() &&
@@ -586,6 +605,9 @@ class LiveRadioController extends ChangeNotifier {
                 verticalDrift > 18) &&
             cancellation != null &&
             !cancellation.isCompleted) {
+          if (earlySupersession) {
+            _lastEarlySupersession = elapsed();
+          }
           ++_motionSupersessions;
           _requestUrgentFollowup();
           cancellation.complete();

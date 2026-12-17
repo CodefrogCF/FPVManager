@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.33] - 2026-12-17
+
+### Native runway qualification and live RF recovery (+169)
+
+- Use a separate bounded native-geometry planning sweep instead of the 1 ms runtime collision probe. Report partial/missing geometry and budget stops; reject known obstructions or exhausted traversal budgets without treating resident geometry as complete geographic coverage.
+- Screen the initial 12 m of high-speed approaches on three parallel lanes; settle pose, speed and yaw at the stand-off before releasing the measured final acceleration. Recheck the launch envelope after transit. Retain the exact contact and velocity acceptance rules and the complete Acro matrix.
+- At speeds of at least 30 m/s, keep the 120 ms moving-pose floor even under high recent terrain latency. Allow an early, rate-limited cancellation of materially obsolete near-field terrain requests only when no previous observation is fresh, the latest pose is recent, and the existing drift threshold is exceeded. Preserve the 4 s hard moving deadline, terrain detail and freshness limits. Retry optional tile warming in quiet intervening frames with existing scheduler and two-tile admission caps.
+- Count completed RF outcomes beyond the 64-request history and export measurement-window deltas. Version Acro as v8 and urban as v5. Archive 66 build 168 runs with hashes. Leave rendering SSE, cache ceilings and production collision/RF authority unchanged.
+
+
 ## [0.21.32] - 2026-12-17
 
 ### Reachable native surfaces, shared streaming headroom and phase diagnostics (+168)
