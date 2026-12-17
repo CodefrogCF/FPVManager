@@ -186,14 +186,15 @@
         }
         function nativeApproachClear(a,z){
             const length=Math.hypot(distance(a,z),z.height-a.height),n=Math.max(1,Math.ceil(length/10));let last=a;
-            const gap=distance(a,z),h=bearing(a,z);
+            const gap=distance(a,z),h=bearing(a,z),scope={from:a,to:z};
+            const stats=benchmarkV2?.speedTest;if(stats)stats.corridorLastFailure=null;
             for(let i=1;i<=n;i++){const f=i/n,next=i===n?z:{...move(a,Math.cos(h)*gap*f,Math.sin(h)*gap*f),height:a.height+(z.height-a.height)*f};
-                if(benchmarkCorridorBlocked?.(last,next,null))return false;
-                const report=benchmarkNativeCorridorReport?.(last,next),stats=benchmarkV2?.speedTest;
+                if(benchmarkCorridorBlocked?.(last,next,null)){if(stats)stats.corridorLastFailure='physical-contact';return false;}
+                const report=benchmarkNativeCorridorReport?.(last,next,scope);
                 if(report){
                     if(stats){stats.corridorChecks=(stats.corridorChecks??0)+1;stats.corridorPartialChecks=(stats.corridorPartialChecks??0)+(report.partial?1:0);stats.corridorBudgetChecks=(stats.corridorBudgetChecks??0)+(report.budget?1:0);stats.corridorMissingMeshes=(stats.corridorMissingMeshes??0)+(report.missing??0);}
-                    if(report.blocked||report.budget)return false;
-                }else if(benchmarkNativeCorridorBlocked?.(last,next))return false;
+                    if(report.blocked||report.budget){if(stats)stats.corridorLastFailure=report.blocked?'native-contact':'budget';return false;}
+                }else if(benchmarkNativeCorridorBlocked?.(last,next)){if(stats)stats.corridorLastFailure='native-contact';return false;}
                 last=next;}
             return true;
         }
@@ -799,8 +800,15 @@
                     }
                     if((benchmarkSteps-b.nativeValidationStart)%Math.max(1,Math.floor(config.physicsStepHz/4))!==0)return;
                     if(!benchmarkNativeContact(target,target,target)?.verified){if(elapsed>=3)finish('target-not-resident-before-approach');return;}
-                    if(!nativeApproachClear({...position,height},nativeApproachEnd(target,plan))){finish('final-geometry-blocked');return;}
-                    if(!plan.vertical&&fastContactBenchmark()&&benchmarkNativeCorridorReport&&!nativeLaunchClear({...position,height},plan.direction)){finish('launch-envelope-blocked');return;}
+                    // A wall-clock budget stop is not a contact. Hold position and
+                    // repeat on a later physics interval, never fly an untested runway.
+                    const retryBudget=reason=>{
+                        if(stats.corridorLastFailure!=='budget'){finish(reason+'-blocked');return;}
+                        stats.finalCorridorBudgetRetries=(stats.finalCorridorBudgetRetries??0)+1;
+                        if(stats.finalCorridorBudgetRetries>=8)finish(reason+'-budget');
+                    };
+                    if(!nativeApproachClear({...position,height},nativeApproachEnd(target,plan))){retryBudget('final-geometry');return;}
+                    if(!plan.vertical&&fastContactBenchmark()&&benchmarkNativeCorridorReport&&!nativeLaunchClear({...position,height},plan.direction)){retryBudget('launch-envelope');return;}
                     if(plan.vertical&&benchmarkNativeFirstSurface){
                         const first=benchmarkNativeFirstSurface({...target,height:plan.standOff.height},{...target,height:target.height-.5},target),hit=first?.contact;
                         if(!hit||hit.key!==target.key||hit.kind!==target.kind||hit.signature!==target.signature){if(elapsed>=3)finish('target-not-first-surface-before-approach');return;}

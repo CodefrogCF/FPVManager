@@ -1853,7 +1853,7 @@ function postToFlutter(message) {
                 }return targets;
             },
             benchmarkNativeCorridorBlocked:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true&&(sceneEnvironment?.nativeBuildingCollisionSweep(from,to,.75)?.hit===true||sceneEnvironment?.nativeStructureCollisionSweep(from,to,.75)?.hit===true),
-            benchmarkNativeCorridorReport:(from,to)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeCorridorReport(from,to)??null:null,
+            benchmarkNativeCorridorReport:(from,to,scope)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeCorridorReport(from,to,scope)??null:null,
             benchmarkNativeFirstSurface:(from,to,target)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.benchmarkNativeFirstSurface(from,to,target)??null:null,
             benchmarkNativeContact:(from,to,target,actual)=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?(target?.kind==='bridge'?bridgeSupports?.benchmarkContact(from,to,target):sceneEnvironment?.benchmarkNativeContact(from,to,target,actual))??null:null,
             benchmarkModelTarget:point=>obstacleVectors?.benchmarkTarget(point)??null,

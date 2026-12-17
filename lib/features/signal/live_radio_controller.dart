@@ -743,24 +743,26 @@ class LiveRadioController extends ChangeNotifier {
     final requestedInterval = _urgentFollowup
         ? LiveSamplingPolicy.urgentInterval(distance)
         : motionInterval;
+    final previous = result;
+    final canCoalesce =
+        _previousObservationFresh() &&
+        !_urgentFollowup &&
+        previous != null &&
+        previous.altitude != null &&
+        LiveSamplingPolicy.hasCoalescingHeadroom(
+          speed: _speedMetersPerSecond,
+          verticalSpeed: _verticalSpeedMetersPerSecond,
+          distance: distance,
+          horizontalDrift: routeDistance(pose.position, previous.target),
+          verticalDrift: (pose.height - previous.altitude!).abs(),
+          turnaroundMs: _turnaroundEstimateMs,
+          normalInterval: normalInterval,
+        );
     final interval = LiveSamplingPolicy.loadAwareInterval(
       requestedInterval,
       normalInterval,
       _turnaroundEstimateMs,
-      previousFresh:
-          _previousObservationFresh() &&
-          !_urgentFollowup &&
-          (_speedMetersPerSecond *
-                  (_turnaroundEstimateMs + normalInterval.inMilliseconds) /
-                  1000 <
-              LiveSamplingPolicy.maximumStaleness(
-                _speedMetersPerSecond,
-                distance,
-              )) &&
-          (_verticalSpeedMetersPerSecond.abs() *
-                  (_turnaroundEstimateMs + normalInterval.inMilliseconds) /
-                  1000 <
-              12),
+      previousFresh: canCoalesce,
     );
     _loadAwareIntervalMs = interval.inMilliseconds;
     final motionDriven = interval < normalInterval && !_urgentFollowup;

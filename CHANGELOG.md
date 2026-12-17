@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.34] - 2026-12-17
+
+### Bounded runway recovery and streaming/RF stability (+170)
+
+- Distinguish a known blocked final corridor from an exhausted planning traversal budget. Hold the stand-off, retry budget stops on subsequent validation intervals (at most eight failed attempts), and retain the original contact and impact criteria. Share a synchronous, conservative native LOD shortlist across each straight corridor's subsegments; no cross-frame geometry snapshot reuse.
+- Keep motion request culling active through quiet moving windows; release after three stationary or five low-pressure windows. Preserve target SSE and cache ceilings. Record both hysteresis counters.
+- Publish exact high-speed poses at the existing 120 ms minimum interval even below the displacement gate; use a 200 ms cadence for fast vertical movement. Include already-consumed horizontal and vertical profile drift when deciding whether to coalesce RF work. No changes to RF freshness, resolution, timeout or authority.
+- Preserve full benchmark matrices, version Acro v9 and urban v6, and archive 66 build-169 runs with source hashes. Real-device render/RF and geographic qualification remain outstanding.
+
+
 ## [0.21.33] - 2026-12-17
 
 ### Native runway qualification and live RF recovery (+169)

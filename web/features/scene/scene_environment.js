@@ -511,8 +511,13 @@
                     const eligible=key==='structures'||['performance','compatibility'].includes(profile);
                     const movingChurn=eligible&&Number.isFinite(translation)&&translation>=12&&cycling&&occupancy>=.85;
                     l.movingChurnWindows=movingChurn?(l.movingChurnWindows??0)+1:0;
-                    l.cullQuietWindows=movingChurn?0:(l.cullQuietWindows??0)+1;
-                    const cull=eligible&&(l.movingRequestCull===true?l.cullQuietWindows<2:l.movingChurnWindows>=2);
+                    // Churn may subside because culling is working. Do not treat
+                    // that as an immediate reason to re-enable speculative requests.
+                    // Release promptly when stopped, or after sustained low pressure.
+                    const moving=Number.isFinite(translation)&&translation>=6;
+                    l.cullQuietWindows=!moving?(l.cullQuietWindows??0)+1:0;
+                    l.cullLowPressureWindows=occupancy<.65?(l.cullLowPressureWindows??0)+1:0;
+                    const cull=eligible&&(l.movingRequestCull===true?l.cullQuietWindows<3&&l.cullLowPressureWindows<5:l.movingChurnWindows>=2);
                     if(l.movingRequestCull!==cull){l.movingRequestCull=cull;if(t.cullRequestsWhileMoving!==cull){t.cullRequestsWhileMoving=cull;l.movingCullChanges=(l.movingCullChanges??0)+1;}}
                     const spare=key==='structures'?structureSpareMiB():0;
                     if(key==='structures'){
@@ -554,7 +559,7 @@
         function release(l){
             if(l===layers.structures){bridgeSupports?.setEnabled?.(false);bridgeSupports?.invalidateSource?.();}
             clearTimer(l.timer);l.timer=null;
-            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;for(const remove of l.removers)remove();l.removers=[];
+            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;for(const remove of l.removers)remove();l.removers=[];
             l.releaseVegetationModels?.();l.releaseVegetationModels=null;l.usesForestComposition=false;
             if(l.tileset){
                 if(l.detailShader&&l.tileset.customShader===l.detailShader)l.tileset.customShader=undefined;
@@ -728,13 +733,34 @@
         // Planning may spend more work than a 120 Hz physics step. Reuse the
         // same resident/selected LOD contract but never interpret a missing
         // mesh or a traversal deadline as a verified empty corridor.
-        function benchmarkNativeCorridorReport(from,to){
+        // One synchronous straight corridor shares its LOD snapshot and a
+        // conservative broad phase across all ten-metre subsegments. The scope
+        // is newly allocated by the planner on every call, never across frames.
+        const corridorScopes=new WeakMap();
+        function corridorLayer(key,scope){
+            if(!scope)return nativeGeometryLayer(key,true);
+            let snapshot=corridorScopes.get(scope);
+            if(!snapshot){snapshot={};corridorScopes.set(scope,snapshot);}
+            if(Object.hasOwn(snapshot,key))return snapshot[key];
+            const l=nativeGeometryLayer(key,true);
+            if(!l)return snapshot[key]=null;
+            const a=nativePoint(scope.from),b=nativePoint(scope.to);
+            // The planner interpolates a geographic arc, not a pure ECEF
+            // line. Include its conservative sagitta in the broad phase.
+            const length=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),padding=1.5+length*length/(8*6000000);
+            if(!Number.isFinite(padding))return snapshot[key]=l;
+            return snapshot[key]={get:l.get,tiles:l.tiles.filter(tile=>{
+                const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
+                return !c||![c.x,c.y,c.z,sphere.radius].every(Number.isFinite)||sphere.radius<0||segmentGap(sphere,a,b)<=padding;
+            })};
+        }
+        function benchmarkNativeCorridorReport(from,to,scope=null){
             const registry=globalThis.FPVStructureCpuRegistry,p=nativePoint(from),q=nativePoint(to);
             let blocked=false,partial=false,budget=false,missing=0,tested=0;
             if(!registry?.firstSurface||portalApertures.length&&nativePortalSweepOverlaps(portalCollisionBounds,p,q,.75))return {blocked:false,partial:true,budget:false,missing:0,tested:0};
             for(const key of ['buildings','structures']){
                 if(layers[key].tileset?.show!==true)continue;
-                const l=nativeGeometryLayer(key,true);if(!l){partial=true;continue;}
+                const l=corridorLayer(key,scope);if(!l){partial=true;continue;}
                 const report=registry.firstSurface(l.tiles,l.get,p,q,{radius:.75,budgetMs:8,maxNodes:8192,maxTriangles:4096});
                 blocked||=report.hit===true;budget||=report.state==='budget';
                 missing+=report.missing??0;tested+=report.tested??0;
@@ -940,7 +966,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.borrowedMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.borrowedMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -974,7 +1000,7 @@
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,tileReloads:l.residency?.reloads??0,tileRapidReloads:l.residency?.rapidReloads??0,tileUnidentifiedLoads:l.residency?.unidentifiedLoads??0,tileHistoryEvictions:l.residency?.historyEvictions??0,sharedCacheBorrowedMiB:key==='structures'&&t&&urbanBuildingPolicy(key)?Math.max(0,t.cacheBytes/1048576-urbanBuildingPolicy(key).maximum):0,sharedCacheReclaims:l.cacheReclaims??0,
                         residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
-                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,
+                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,cullQuietWindows:l.cullQuietWindows??0,cullLowPressureWindows:l.cullLowPressureWindows??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
                         urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureEffectiveCapMiB:key==='structures'&&urbanBuildingPolicy(key)?urbanBuildingPolicy(key).maximum+structureSpareMiB():null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,

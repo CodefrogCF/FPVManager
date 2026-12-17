@@ -156,7 +156,12 @@
             const drift=pose&&latestPose?Math.hypot((pose.latitude-latestPose.latitude)*111195,((pose.longitude-latestPose.longitude+540)%360-180)*111195*Math.cos(pose.latitude*Math.PI/180),pose.height-latestPose.height):0;
             const verticalDrift=Math.abs((pose?.height??0)-(latestPose?.height??0));
             const moved=Number.isFinite(drift)&&((age>=motionInterval&&(drift>=6||verticalDrift>=3))||(age>=120&&(drift>=9||verticalDrift>=6)));
-            const ordinaryInterval=Math.max(interval,Math.min(350,motionFloor));
+            // At speed, a 6 m position gate plus a long ordinary interval can
+            // leave the consumer with an old pose even though the next exact
+            // position is already available. Bound cadence, not distance, for
+            // fast flight. No predicted positions are emitted.
+            const verticalSpeed=Number.isFinite(s.verticalSpeed)?Math.abs(s.verticalSpeed):0;
+            const ordinaryInterval=pose&&speed>=30?120:pose&&verticalSpeed>=8?200:Math.max(interval,Math.min(350,motionFloor));
             if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;
                 // Publication is commonly still in the scheduler grace window.
                 // Retry optional warming during a later quiet frame, even

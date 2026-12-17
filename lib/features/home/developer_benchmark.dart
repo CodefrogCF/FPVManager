@@ -1150,9 +1150,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       'matrix': urbanStreaming
-          ? 'urban-streaming-profiles-v5'
+          ? 'urban-streaming-profiles-v6'
           : speedAcro
-          ? 'acro-speed-native-v8'
+          ? 'acro-speed-native-v9'
           : thermalAdaptive
           ? 'thermal-adaptive-continuous-v1'
           : physicsTuning

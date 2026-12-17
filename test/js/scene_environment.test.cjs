@@ -647,6 +647,8 @@ test('scene collision manager integration keeps distant portal apertures from di
         const corridor=f.manager.benchmarkNativeCorridorReport(pose(-2,0,0),pose(2,0,0));
         assert.equal(corridor.blocked,true,'planning sees a resident wall across the runway');
         assert.ok(corridor.tested>0);
+        const scope={from:pose(-10,0,0),to:pose(10,0,0)};
+        assert.equal(f.manager.benchmarkNativeCorridorReport(pose(-2,0,0),pose(2,0,0),scope).blocked,true);
         const gap=f.manager.benchmarkNativeCorridorReport(pose(3,0,-2),pose(3,0,6));
         assert.equal(gap.blocked,false,'planning preserves the open gap');
 
@@ -703,4 +705,18 @@ test('desktop native structure cache borrows only unused building allowance and 
     b.totalMemoryUsageInBytes=b.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
     stats=q.manager.resourceStats().layerStats.structures;assert.equal(t.cacheBytes,96*mb);assert.equal(stats.sharedCacheBorrowedMiB,0);assert.equal(stats.sharedCacheReclaims,1);
     q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);q.manager.dispose();
+});
+
+
+test('moving structure request culling survives quiet moving windows and releases when stationary',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({structures:true});await flush();const t=q.manager.structuresTileset();
+    const camera=q.viewer.camera;Object.assign(camera,{heading:0,pitch:0,roll:0});Object.assign(camera.positionCartographic,{longitude:0,latitude:.8});
+    const tick=(moving,cycling)=>{t.totalMemoryUsageInBytes=t.cacheBytes*.99;if(moving)camera.positionCartographic.longitude+=.00001;if(cycling)for(let i=0;i<4;i++){t.tileLoad.fire();t.tileUnload.fire();}clock+=1000;q.viewer.scene.preUpdate.fire();};
+    tick(false,false);tick(true,true);tick(true,true);assert.equal(t.cullRequestsWhileMoving,true);
+    for(let i=0;i<6;i++)tick(true,false);
+    assert.equal(t.cullRequestsWhileMoving,true,'quiet moving windows do not oscillate the request policy');
+    for(let i=0;i<3;i++)tick(false,false);
+    assert.equal(t.cullRequestsWhileMoving,false);assert.equal(t.maximumScreenSpaceError,24);q.manager.dispose();
 });

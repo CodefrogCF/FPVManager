@@ -143,6 +143,34 @@ class LiveSamplingPolicy {
     );
   }
 
+  /// Keep the actual drift already consumed by the previous observation in
+  /// the scheduling budget. This is only an admission decision, not a change
+  /// to the validity thresholds or to the sampled path.
+  static bool hasCoalescingHeadroom({
+    required double speed,
+    required double verticalSpeed,
+    required double distance,
+    required double horizontalDrift,
+    required double verticalDrift,
+    required double turnaroundMs,
+    required Duration normalInterval,
+  }) {
+    if (![
+      speed,
+      verticalSpeed,
+      distance,
+      horizontalDrift,
+      verticalDrift,
+      turnaroundMs,
+    ].every((v) => v.isFinite)) {
+      return false;
+    }
+    final seconds = (turnaroundMs + normalInterval.inMilliseconds) / 1000;
+    return horizontalDrift + speed.abs() * seconds <
+            maximumStaleness(speed, distance) &&
+        verticalDrift + verticalSpeed.abs() * seconds < 12;
+  }
+
   /// Coalesce acceleration requests under measured turnaround pressure while
   /// a verified result is still fresh. Urgent recovery of an unknown/stale
   /// observation must not be delayed by this policy.

@@ -256,9 +256,10 @@ test('fast flight uses bounded faster pose updates and reports modeled speed',()
     const state={active:true,paused:false,flightId:1,position:{latitude:47,longitude:8},
         home:{latitude:47,longitude:8},height:1100,speed:60};
     p.api.observe(state);assert.equal(p.events.length,1);assert.equal(p.events[0].speed,60);
-    p.clock(190);p.api.observe(state);assert.equal(p.events.length,1);
-    p.clock(230);p.api.observe(state);assert.equal(p.events.length,2);
-    p.clock(400);p.api.observe(state);assert.equal(p.events.length,2);
+    p.clock(119);p.api.observe(state);assert.equal(p.events.length,1);
+    p.clock(120);p.api.observe(state);assert.equal(p.events.length,2);
+    p.clock(239);p.api.observe(state);assert.equal(p.events.length,2);
+    p.clock(240);p.api.observe(state);assert.equal(p.events.length,3);
     p.api.dispose();
 });
 
@@ -799,5 +800,16 @@ test('fast valid observation does not delay a six-metre pose after a slow sample
         assert.equal(p.api.assessment().observation.quality,'valid');
         p.clock(2119);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,1);
         p.clock(2120);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,2);
+    }finally{p.api.dispose();}
+});
+
+
+test('fast exact poses are published at bounded cadence even below the six metre movement gate',()=>{
+    const p=setup();try{
+        p.api.monitor({enabled:true,revision:1});
+        const state={active:true,paused:false,flightId:1,position:{latitude:47,longitude:8},home:{latitude:47,longitude:8},height:1100,speed:30};
+        p.api.observe(state);p.clock(119);p.api.observe({...state,position:{latitude:47.00002,longitude:8}});assert.equal(p.events.length,1);
+        p.clock(120);p.api.observe({...state,position:{latitude:47.00003,longitude:8}});assert.equal(p.events.length,2);assert.equal(p.events.at(-1).latitude,47.00003);
+        p.clock(240);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,3);
     }finally{p.api.dispose();}
 });

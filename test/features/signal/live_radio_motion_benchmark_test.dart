@@ -87,6 +87,21 @@ void main() {
       urgent,
     );
   });
+  test('coalescing includes drift already consumed by a valid profile', () {
+    bool allowed(double drift, double heightDrift) =>
+        LiveSamplingPolicy.hasCoalescingHeadroom(
+          speed: 30,
+          verticalSpeed: 3,
+          distance: 1000,
+          horizontalDrift: drift,
+          verticalDrift: heightDrift,
+          turnaroundMs: 100,
+          normalInterval: const Duration(milliseconds: 200),
+        );
+    expect(allowed(0, 0), isTrue);
+    expect(allowed(4, 0), isFalse);
+    expect(allowed(0, 11.5), isFalse);
+  });
   test('motion scheduling remains bounded and preserves long-range policy', () {
     final urgent = LiveSamplingPolicy.motionInterval(65, 900, 250);
     expect(urgent.inMilliseconds, greaterThanOrEqualTo(120));
