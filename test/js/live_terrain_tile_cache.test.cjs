@@ -409,3 +409,18 @@ test('overlapping moving profiles share a bounded foreground admission pool',asy
     for(const [x,resolve] of pending)resolve({interpolateHeight:()=>100+x});
     assert.equal((await batches[2]).length,4);assert.equal(cache.diagnostics().foregroundPeak,8);assert.equal(cache.diagnostics().foregroundActive,0);cache.reset();
 });
+
+test('pending and failed foreground work does not evict decoded resident terrain',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:1}),signal=controller().signal;
+    await cache.sample(f.provider,[point(.1,0)],signal);
+    let reject;
+    f.provider.requestTileGeometry=()=>new Promise((_,fail)=>{reject=fail;});
+    const pending=cache.sample(f.provider,[point(1.1,0)],signal);
+    await flushMicrotasks();
+    assert.equal((await cache.sample(f.provider,[point(.2,0)],signal))[0].height,700);
+    reject(Error('unavailable'));
+    await pending;
+    assert.equal((await cache.sample(f.provider,[point(.3,0)],signal))[0].height,700);
+    assert.equal(cache.diagnostics().completedAdmissions,1);
+    cache.reset();
+});

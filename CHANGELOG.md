@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.36] - 2026-12-18
+
+### RF resident cache admission (+172)
+
+- Keep pending foreground terrain requests exclusively in the bounded in-flight pool; admit decoded tiles only after successful completion in the current provider generation. Failed requests no longer displace useful decoded terrain. Preserve cache TTL, byte limits, highest-available resolution and RF validity gates. Count completed admissions.
+- Archive all 66 build-171 run summaries and compressed source hashes. Preserve collision, rendering and benchmark matrix configuration.
+
+
 ## [0.21.35] - 2026-12-18
 
 ### Bounded geometry reuse, terrain worker and production qualification (+171)

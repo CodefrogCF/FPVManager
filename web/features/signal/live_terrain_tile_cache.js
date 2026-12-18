@@ -32,7 +32,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0};
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
         function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -210,13 +210,15 @@
             inFlight.set(group.key,work);counts.foregroundPeak=Math.max(counts.foregroundPeak,inFlight.size);
             const release=()=>{if(inFlight.get(group.key)===work)inFlight.delete(group.key);};
             work.then(release,release);
-            const entry={at:now,work,bytes:65536};
-            remember(group.key,entry,group.near&&group.stationEpoch===stationEpoch);
-            // Evict failed work even if all consumers have already cancelled.
+            // Pending work lives only in the bounded admission pool. Do not
+            // evict decoded terrain for a request that may fail or be cancelled.
             work.then(tile=>{
-                if(tiles.get(group.key)!==entry&&stationTiles.get(group.key)!==entry)return;
-                const bytes=estimateTileBytes(tile);residentBytes+=bytes-entry.bytes;entry.bytes=bytes;trim();
-            },()=>{if(tiles.get(group.key)===entry)remove(tiles,group.key);if(stationTiles.get(group.key)===entry)remove(stationTiles,group.key);});
+                if(epoch!==generation)return;
+                const bytes=estimateTileBytes(tile);
+                if(bytes>maxEstimatedBytes)return;
+                remember(group.key,{at:now,work,bytes},group.near&&group.stationEpoch===stationEpoch);
+                counts.completedAdmissions++;
+            },()=>{});
             return wait(work,[signal,generationController.signal]);
         }
         async function sample(provider,positions,signal){
