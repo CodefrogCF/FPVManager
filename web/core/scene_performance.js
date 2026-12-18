@@ -49,7 +49,7 @@
     // Actual Context.draw submissions, not selected command-list entries.
     // Sample one rendered frame out of 60; never reorder, suppress or mutate
     // commands. Restore the exact instance method on every exit path.
-    function drawSubmissionSampler(scene){
+    function drawSubmissionSampler(scene,now){
         let active=null,latest=null,sampledFrames=0;
         function finish(commit){
             if(!active)return;const sample=active;active=null;
@@ -57,7 +57,7 @@
                 if(sample.descriptor)Object.defineProperty(sample.context,'draw',sample.descriptor);
                 else delete sample.context.draw;
             }
-            if(commit){sampledFrames++;latest={draws:sample.draws,programSwitches:sample.programSwitches,vertexArraySwitches:sample.vertexArraySwitches,passes:sample.passes};}
+            if(commit){sampledFrames++;latest={frame:sample.frame,atMs:now(),draws:sample.draws,programSwitches:sample.programSwitches,vertexArraySwitches:sample.vertexArraySwitches,passes:sample.passes};}
         }
         function start(frame){
             finish(false);
@@ -66,7 +66,7 @@
             if(typeof original!=='function')return;
             const descriptor=Object.getOwnPropertyDescriptor(context,'draw');
             if(descriptor&&(!descriptor.configurable||!('value' in descriptor)))return;
-            const sample={context,descriptor,draws:0,programSwitches:0,vertexArraySwitches:0,passes:{},program:null,vertexArray:null};
+            const sample={context,descriptor,frame,draws:0,programSwitches:0,vertexArraySwitches:0,passes:{},program:null,vertexArray:null};
             sample.wrapper=function(command,passState,shaderProgram,uniformMap){
                 const program=shaderProgram??command?.shaderProgram,vao=command?.vertexArray,pass=command?.pass;
                 const key=Number.isInteger(pass)&&pass>=0&&pass<=32?String(pass):'unknown';
@@ -77,7 +77,7 @@
             };
             try{Object.defineProperty(context,'draw',{value:sample.wrapper,writable:true,configurable:true,enumerable:descriptor?.enumerable??false});active=sample;}catch(_){}
         }
-        return {start,finish,reset(){finish(false);latest=null;sampledFrames=0;},snapshot:()=>({sampledFrames,latest})};
+        return {start,finish,reset(){finish(false);latest=null;sampledFrames=0;},snapshot:frame=>({sampledFrames,latest,ageFrames:latest?Math.max(0,frame-latest.frame-1):null,ageMs:latest?Math.max(0,now()-latest.atMs):null})};
     }
     function rendererInfo(gl){
         let vendor=null,renderer=null,webglVersion=null,unmasked=false;
@@ -99,7 +99,7 @@
         Observer=globalThis.PerformanceObserver,
         requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{},onStart=()=>{}}={}){
         if(!Number.isSafeInteger(capacity)||capacity<16||capacity>MAX_SAMPLES)throw Error('Invalid frame sample limit');
-        const scene=viewer.scene,drawSampler=drawSubmissionSampler(scene);
+        const scene=viewer.scene,drawSampler=drawSubmissionSampler(scene,now);
         const render=new Float64Array(capacity),interval=new Float64Array(capacity),physics=new Float64Array(capacity),gpu=new Float64Array(capacity);
         const update=new Float64Array(capacity),sceneCpu=new Float64Array(capacity),raf=new Float64Array(capacity),between=new Float64Array(capacity);
         let betweenCount=0,updateEnd=null;
@@ -239,13 +239,13 @@
             }
             const commandScanMs=Math.max(0,now()-commandStart);
             const result={running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
-                renderer:info,canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
+                renderer:info,graphicsRaster:{resolutionScale:finite(viewer.resolutionScale),msaaSamples:finite(scene.msaaSamples)},canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:sortedPercentile(sortedRaf,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
                 radioRenderer:resource.radioRenderer??null,adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
                 // Command list is an observed Cesium list, not actual GPU draw calls.
-                sceneCommands:{count:finite(commands?.length),observedPasses:passes,executedSample:drawSampler.snapshot(),passScanTruncated:Array.isArray(commands)&&commands.length>8192},
+                sceneCommands:{count:finite(commands?.length),observedPasses:passes,executedSample:drawSampler.snapshot(allFrames),passScanTruncated:Array.isArray(commands)&&commands.length>8192},
                 terrainProvider:resource.terrainProvider??null,terrainRequests:resource.terrainRequests??null,layerStats:resource.layerStats??null,terrainStreaming:{pending:pendingTerrain,peak:terrainPeak,activeMs:terrainSince===null?null:Math.max(0,now()-terrainSince),lastBatchMs:terrainLastMs,batches:terrainBatches},
                 physicsStep:{count:physicsCount,samples:physicsMs.length,totalMs:physicsTotalMs,
                     p50Ms:physicsStats.p50,p95Ms:physicsStats.p95,maxMs:physicsMaxMs},

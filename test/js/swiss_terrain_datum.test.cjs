@@ -118,3 +118,15 @@ test('tagged RF-only mesh avoids render bounds and exactly matches corrected vis
  const root=await provider.requestTileGeometry(1,0,0,request);
  assert.equal(root.fpvRfOnlyQuantized,undefined,'never return a sampling record to root cache');
 });
+
+test('small Swiss terrain regrids avoid a worker roundtrip with exact synchronous conversion',async()=>{
+ const scheme=new C.GeographicTilingScheme(),pos=C.Cartographic.fromDegrees(8.17981,47.387235),xy=scheme.positionToTileXY(pos,14),rect=scheme.tileXYToRectangle(xy.x,xy.y,14),raw=tile(rect);
+ const provider={tilingScheme:scheme,requestTileGeometry:()=>Promise.resolve(raw)};
+ wrapSwissTerrainProvider(C,provider,grid,{factory:()=>{throw Error('small job must not create worker');}});
+ const sample=await provider.requestTileGeometry(xy.x,xy.y,14,{fpvLiveTerrain:true,fpvLiveTerrainSampleOnly:true});
+ const visual=correctSwissTile(C,raw,rect,scheme.ellipsoid,grid);
+ assert.equal(sample.interpolateHeight(rect,pos.longitude,pos.latitude),visual.interpolateHeight(rect,pos.longitude,pos.latitude));
+ assert.equal(provider.fpvSwissDatumTest.workerStats.workerCheapFallbacks,1);
+ assert.equal(provider.fpvSwissDatumTest.workerStats.workerJobs,0);
+ assert.notEqual(sample._indices,raw._indices,'RF snapshot owns its index buffer');
+});

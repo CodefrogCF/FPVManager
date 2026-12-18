@@ -445,11 +445,53 @@ test('real worker matches pinned Cesium quantized interpolation including shared
    const w=new Worker(`const {parentPort,workerData}=require('node:worker_threads');global.FPVLiveTerrainTileCache=require(workerData.kernel);global.importScripts=()=>{};global.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};require(workerData.entry);parentPort.on('message',data=>self.onmessage({data}));`,{eval:true,workerData:{kernel:require.resolve('../../web/features/signal/live_terrain_tile_cache.js'),entry:require.resolve('../../web/features/signal/live_terrain_interpolation_worker.js')}});
    const wrapper={postMessage:(...args)=>w.postMessage(...args),terminate:()=>w.terminate()};w.on('message',data=>wrapper.onmessage?.({data}));w.on('error',error=>wrapper.onerror?.(error));return wrapper;
  };
- const worker=createInterpolationWorker({C,workerFactory:factory});
+ const cheap=createInterpolationWorker({C,workerFactory:()=>{throw Error('must not dispatch cheap job');}});
+ assert.equal(cheap.run(tile,rect,points),null);assert.equal(cheap.stats.workerCheapFallbacks,1);
+ const worker=createInterpolationWorker({C,workerFactory:factory,minWork:1,maxMeshes:1,jobTimeoutMs:5000});
  try{
    assert.deepEqual([...await worker.run(tile,rect,points)],expected);
    assert.equal(worker.stats.workerCompleted,1);
    assert.equal(vertices.byteLength,24,'original tile buffers must not be detached');
+   const record=()=>Object.freeze({fpvRfOnlyQuantized:true,_quantizedVertices:vertices.slice(),
+       _indices:indices.slice(),_minimumHeight:400,_maximumHeight:900,
+       interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
+   const a=record(),b=record();
+   assert.deepEqual([...await worker.run(a,rect,points)],expected);
+   const copied=worker.stats.workerCopiedBytes;
+   assert.deepEqual([...await worker.run(a,rect,points)],expected);
+   assert.equal(worker.stats.workerCopiedBytes-copied,coordinates.byteLength);
+   assert.equal(worker.stats.workerMeshHits,1);
+   // Ordered eviction after a queued hit must not invalidate that hit.
+   const queued=worker.run(a,rect,points),next=worker.run(b,rect,points);
+   assert.deepEqual([...await queued],expected);assert.deepEqual([...await next],expected);
+   assert.equal(worker.stats.workerMeshEntries,1);assert.equal(worker.stats.workerMeshEvictions,1);
+   assert.deepEqual([...await worker.run(a,rect,points)],expected);
+   assert.equal(worker.stats.workerMeshUploads,3);
+   worker.reset();assert.equal(worker.stats.workerMeshEntries,0);assert.equal(worker.stats.workerMeshBytes,0);
+   assert.deepEqual([...await worker.run(a,rect,points)],expected);
+   assert.equal(worker.stats.workerMeshUploads,4);
    tile.interpolateHeight=()=>undefined;assert.equal(worker.run(tile,rect,points),null,'quarantine must not be bypassed');
  }finally{worker.reset();}
+});
+
+test('invalid worker reply clears resident mesh state and a later job reinstalls it',async()=>{
+    const {createInterpolationWorker}=require('../../web/features/signal/live_terrain_tile_cache.js');
+    const C={VERSION:'1.145.0',QuantizedMeshTerrainData:class{interpolateHeight(){return 10;}}};
+    const tile=Object.freeze({fpvRfOnlyQuantized:true,_quantizedVertices:new Uint16Array(9),
+        _indices:new Uint16Array([0,1,2]),_minimumHeight:0,_maximumHeight:10,
+        interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
+    let current,terminated=0;
+    const worker=createInterpolationWorker({C,minWork:1,workerFactory:()=>current={
+        postMessage(message){this.message=message;},terminate(){terminated++;}}});
+    const rect={west:0,south:0,width:1,height:1},points=[{longitude:.1,latitude:.1}];
+    try{
+        const pending=worker.run(tile,rect,points);
+        assert.equal(worker.stats.workerMeshEntries,1);
+        current.onmessage({data:{id:current.message.id,error:'bad mesh'}});
+        assert.equal(await pending,null);assert.equal(worker.stats.workerMeshEntries,0);assert.equal(terminated,1);
+        const retry=worker.run(tile,rect,points);
+        assert.ok(current.message.vertices instanceof Uint16Array);
+        current.onmessage({data:{id:current.message.id,heights:new Float64Array([10]),computeMs:1}});
+        assert.deepEqual([...await retry],[10]);assert.equal(worker.stats.workerMeshUploads,2);
+    }finally{worker.reset();}
 });

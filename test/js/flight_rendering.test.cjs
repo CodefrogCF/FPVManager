@@ -246,3 +246,12 @@ test('explicit resolution override preserves profile MSAA, terrain and map resto
     p.adapter.applyGraphics('balanced',null);assert.equal(p.viewer.resolutionScale,.85);
     p.adapter.restoreGraphics(saved);assert.equal(p.viewer.resolutionScale,.95);
 });
+
+test('desktop quality reduces MSAA only; raster scale, terrain detail and restore remain unchanged',()=>{
+    const f=fixture({desktopQualityMsaa:true}),saved=f.adapter.captureGraphics();
+    f.adapter.applyGraphics('quality');assert.equal(f.viewer.resolutionScale,1);
+    assert.equal(f.viewer.scene.msaaSamples,2);assert.equal(f.viewer.scene.globe.maximumScreenSpaceError,2);
+    f.adapter.applyGraphics('performance');assert.equal(f.viewer.scene.msaaSamples,1);
+    f.adapter.restoreGraphics(saved);assert.equal(f.viewer.scene.msaaSamples,8);
+    const mobile=fixture();mobile.adapter.applyGraphics('quality');assert.equal(mobile.viewer.scene.msaaSamples,4);
+});

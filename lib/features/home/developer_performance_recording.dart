@@ -147,6 +147,7 @@ class DeveloperPerformanceRecording {
       'terrainState',
       'terrainStreaming',
       'terrainRequests',
+      'graphicsRaster',
       'pendingTerrainTiles',
       'terrainWarning',
       'renderSamples',

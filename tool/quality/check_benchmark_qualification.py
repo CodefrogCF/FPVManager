@@ -92,11 +92,21 @@ def summarize(data, build, name, sha256):
         if case in COLLISIONS:
             require(evidence.get('verified') is True, label + ': contact not verified')
         gap = speed.get('rfMaxInvalidSteps')
-        gap_seconds = gap / 120 if number(gap) and gap >= 0 else None
+        valid_steps, invalid_steps = speed.get('rfValidSteps'), speed.get('rfInvalidSteps')
+        rf_accounted = (type(steps) is int and steps > 0 and
+                        type(valid_steps) is int and type(invalid_steps) is int and
+                        valid_steps >= 0 and invalid_steps >= 0 and
+                        valid_steps + invalid_steps == steps and
+                        type(gap) is int and 0 <= gap <= invalid_steps)
+        require(rf_accounted, label + ': inconsistent RF step accounting')
+        gap_seconds = gap / 120 if rf_accounted else None
         if case in COURSES or case in FPS_TARGETS:
             require(gap_seconds is not None and gap_seconds < 1 and
                     number(speed.get('rfValidSteps')) and speed['rfValidSteps'] > 0,
                     label + ': RF gap >= 1 s or missing evidence')
+            if build >= 174:
+                require(rf_accounted and valid_steps / steps >= .95,
+                        label + ': RF valid steps below 95% or missing evidence')
         stream = run.get('streamingDelta', {}).get('structures', {})
         loads = stream.get('tileLoads')
         stream_ok = stream.get('verified') is True and number(loads) and loads >= 0 and number(steps) and steps > 0
@@ -127,6 +137,28 @@ def summarize(data, build, name, sha256):
     if not acro:
         for case, target in FPS_TARGETS.items():
             require(case in medians and medians[case] >= target, f'{case}: FPS below {target} or missing')
+    # Build 174 changes desktop quality's AA, not the flight protocol.
+    # Require actual raster settings rather than trusting profile labels.
+    if build >= 174:
+        msaa = {'quality': 2, 'balanced': 2, 'performance': 1, 'compatibility': 1}
+        scale = {'quality': 1, 'balanced': .85, 'performance': .75, 'compatibility': .65}
+        def raster_ok(sample):
+            profile = (sample.get('benchmarkCase', '').removeprefix('urban-streaming-')
+                       if not acro else 'balanced')
+            actual = sample.get('graphicsRaster.resolutionScale')
+            return (profile in msaa and sample.get('graphicsProfile') == profile and
+                    sample.get('graphicsRaster.msaaSamples') == msaa[profile] and
+                    number(actual) and math.isclose(actual, scale[profile], abs_tol=1e-6))
+        require(all(raster_ok(s) for s in samples), 'effective raster settings missing/different')
+    rf_by_case = {}
+    for case in sorted(cases):
+        selected = [r for r in rows if r['case'] == case]
+        if selected and all(r['rfMaxGapSeconds'] is not None for r in selected):
+            steps = sum(r['steps'] for r in selected)
+            valid = sum(r['rfValidSteps'] for r in selected)
+            rf_by_case[case] = dict(validSteps=valid, totalSteps=steps,
+                                   validPercent=100*valid/steps,
+                                   maxGapSeconds=max(r['rfMaxGapSeconds'] for r in selected))
     qualification = ('terrainRequests.qualification.terrainRequested',
                      'terrainRequests.qualification.terrainActive',
                      'terrainRequests.qualification.buildingsRequested',
@@ -143,7 +175,7 @@ def summarize(data, build, name, sha256):
                 repetitions=b['repetitions'], samples=len(samples), runs=rows,
                 statusCounts=dict(Counter(r['status'] for r in rows)),
                 medianFpsByCase=medians, structuresLoadsPerSimSecond=rates,
-                rfOutcomes=dict(rf), blockers=problems)
+                rfOutcomes=dict(rf), rfByCase=rf_by_case, blockers=problems)
 
 
 def report(sources, build):

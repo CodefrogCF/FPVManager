@@ -695,13 +695,13 @@ test('desktop native structure cache borrows only unused building allowance and 
     q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event(),update(){return 42;}}),{urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
     q.set({structures:true,buildings:true});await flush();const t=q.manager.structuresTileset(),b=q.manager.buildingsTileset();
     b.totalMemoryUsageInBytes=32*mb;t.totalMemoryUsageInBytes=96*mb;t.memoryAdjustedScreenSpaceError=40;
-    for(let i=0;i<12;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}
-    assert.equal(t.cacheBytes,160*mb);assert.equal(b.cacheBytes,192*mb);assert.equal(t.maximumScreenSpaceError,24);
+    for(let i=0;i<15;i++){clock+=1000;q.viewer.scene.preUpdate.fire();}
+    assert.equal(t.cacheBytes,288*mb);assert.equal(b.cacheBytes,192*mb);assert.equal(t.maximumScreenSpaceError,24);
     q.manager.setDiagnosticsEnabled(true);assert.equal(t.update(),42);t.loadProgress.fire(2,1);
     const tile={_contentResource:{url:'https://test/one.b3dm'}};
     t.tileLoad.fire(tile);t.tileUnload.fire(tile);clock+=1000;t.tileLoad.fire(tile);
     let stats=q.manager.resourceStats().layerStats.structures;
-    assert.equal(stats.tileReloads,1);assert.equal(stats.tileRapidReloads,1);assert.equal(stats.sharedCacheBorrowedMiB,64);assert.equal(stats.cpuTilesetUpdate.calls,1);assert.equal(stats.peak,3);assert.equal(stats.progressEvents,1);
+    assert.equal(stats.tileReloads,1);assert.equal(stats.tileRapidReloads,1);assert.equal(stats.sharedCacheBorrowedMiB,192);assert.equal(stats.cpuTilesetUpdate.calls,1);assert.equal(stats.peak,3);assert.equal(stats.progressEvents,1);
     b.totalMemoryUsageInBytes=b.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
     stats=q.manager.resourceStats().layerStats.structures;assert.equal(t.cacheBytes,96*mb);assert.equal(stats.sharedCacheBorrowedMiB,0);assert.equal(stats.sharedCacheReclaims,1);
     q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);q.manager.dispose();

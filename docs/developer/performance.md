@@ -1684,3 +1684,99 @@ Swiss record; rendering, native fallback and quarantine behavior are retained.
 A worker failure or unsupported mesh falls back to the original interpolation.
 Provider scheduling, small mesh sampling and result publication still depend
 on the main thread. Native RF geometry remains in shadow mode.
+
+### Build 174: repair the worker latency regression
+
+The complete Build 173 qualification captures (all with the required Swiss flags)
+contain 66 technical completions, 66 reproduced/observed scenarios, 42/42
+verified target contacts, and 55 completely verified runs. Six runs were
+infrastructure-unverified and five had layer/global structure quarantine.
+Source hashes, per-run contact/plan/streaming and RF evidence and all failed
+gate conditions are in `tool/benchmarks/reference/desktop_build173_2026-12-18_summary.json`.
+Qualification remains **failed** (38 failed checks, not 38 failed flights).
+The affected infrastructure runs observed vectors/models/tunnels but had no
+fully complete model snapshot; e.g. 304 eligible batched models were still
+waiting at the end of Wassen slow contact repetition one, with no chunk failure.
+Do not replace full-population readiness with near-coverage alone. Lower RF
+roundtrip pressure may help scheduler admission but is not proof of readiness.
+
+| Reference | B172 valid RF steps | B173 valid RF steps | B172 max invalid gap | B173 max invalid gap |
+|---|---:|---:|---:|---:|
+| Wassen speed | 92.89% | 81.73% | 3.04 s | 5.79 s |
+| Wassen terrain speed | 86.41% | 62.05% | 1.93 s | 2.37 s |
+| Bern speed | 92.37% | 68.80% | 2.63 s | 6.78 s |
+| Bern terrain speed | 98.64% | 92.30% | 0.30 s | 1.61 s |
+
+RF timeout outcome deltas are zero, but stale outcomes are not: 162/86/253
+(Wassen Acro/Bern Acro/Bern urban). Within each export, the difference between
+the first and last sample's cumulative RF worker counters is:
+
+| Reference | Worker jobs completed | Copied bytes | Mean worker wall | Mean worker compute |
+|---|---:|---:|---:|---:|
+| Wassen Acro | 24,376 | 3,073,346,978 | 30.48 ms | 0.31 ms |
+| Bern Acro | 20,169 | 1,013,224,654 | 33.89 ms | 0.13 ms |
+| Bern urban | 29,403 | 1,753,455,286 | 32.36 ms | 0.15 ms |
+
+These are counter differences, including intervening warmup/cleanup, not
+exclusively measured-flight deltas or memory residency. Worker wall includes
+dispatch, scheduling and delivery, not merely CPU compute; overlapping jobs
+make the cumulative wall sum different from elapsed time. The discrepancy
+and the RF regression identify worker granularity/transport as a high-priority
+candidate; they do not prove every RF gap comes from the worker.
+
+Build 174 keeps the exact native synchronous interpolation for less than
+2,000,000 index-point operations (upper-bound work estimate) and exact
+synchronous Swiss requantization below 32,768 vertices. These initial
+thresholds are engineering choices from B173 timing, not device-tuned
+optimal cutoffs. Large jobs still use the existing bounded workers.
+Sample-only records own their index buffer; the RF worker keeps up to
+32 private snapshots or 8 MiB in a separate transient budget. Cache hits
+transfer coordinates only, and LRU eviction is ordered with the work messages.
+Native/non-sample-only records are not retained across worker jobs.
+The original generation, coverage, highest-detail, cancellation, RF freshness,
+native fallback and quarantine rules remain. Observe `workerCheapFallbacks`,
+`workerMeshHits`, `workerMeshUploads`, `workerMeshEvictions`, `workerMeshBytes`,
+`workerMeshPeakBytes`, `workerCopiedBytes`, and worker wall/compute timing.
+Synchronous work can increase CPU render contention; this is a latency recovery
+experiment, **not complete renderer-independent RF**. Native RF remains shadow-only.
+
+Structural loads/s fell from 12.23 to 11.82 in Wassen and 18.48 to 16.57 in
+Bern Acro, still above the <8 gate; Bern urban measured 5.88. The Wassen
+160 MiB resident structure allowance was essentially saturated while building
+occupancy was ~17%. B174 permits an up-to-192 MiB loan of unused building
+allowance (128 MiB if device memory is unknown), versus 64 MiB previously.
+The combined cache ceiling is unchanged. Bern's saturated building layer
+does not qualify for a loan; do not infer Bern churn will be solved by this.
+
+| Urban profile | B172 FPS (one rep) | B173 FPS (three reps) | Goal |
+|---|---:|---:|---:|
+| Quality | 19.24 | 21.85 | 40 |
+| Balanced | 37.03 | 35.36 | 50 |
+| Performance | 42.73 | 39.63 | 60 |
+| Compatibility | 63.63 | 60.96 | 60 |
+
+B173 quality reports median sampled P95 65.7 ms CPU render and 43.13 ms
+GPU; overlapping scopes are not additive. B174 tests reducing desktop
+quality MSAA from 4x to 2x at unchanged full render scale, geometry SSE
+and source textures. Edges may be less smooth. Mobile quality stays at 4x.
+The capture exports `graphicsRaster.msaaSamples` and
+`graphicsRaster.resolutionScale`; profile name alone is not sufficient.
+The executed-draw sample now carries frame/time and age so a repeated stale
+snapshot is not mistaken for an independent GPU measurement. No Cesium
+draw-command reordering, culling of collision geometry or GPU timing claims.
+
+Run the same complete Acro v10 and urban v7 matrices at Wassen/Bern with
+three repetitions, balanced/120 Hz, adaptive rendering disabled,
+`FPV_SWISS_QUALIFICATION=true`, no legacy/wide-header flags. Quality
+rendering is intentionally not identical in its AA setting. Use the gzip
+exports and verify:
+
+```sh
+python tool/quality/check_benchmark_qualification.py --build 174 --output qualification.json WASSEN.json.gz BERN.json.gz URBAN.json.gz
+```
+
+All existing targets remain, and B174 adds >=95% RF-valid physics steps per course/profile run to prevent frequent short gaps from passing. Require 42/42 verified contacts, no unverified
+infrastructure/layers, <1 s RF gaps, <8 structure loads per simulated second,
+and urban FPS 40/50/60/60. Inspect actual image clarity, RF validity and
+new counter deltas. Nationwide datum qualification, complete RF decoupling,
+native RF authority, and supported-platform integration remain open.

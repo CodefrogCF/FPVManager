@@ -303,7 +303,11 @@
             if(!['quality','balanced'].includes(profile))return 0;
             const buildings=layers.buildings.tileset,policy=urbanBuildingPolicy('buildings');
             if(!policy||!buildings?.show||!Number.isFinite(buildings.totalMemoryUsageInBytes)||buildings.totalMemoryUsageInBytes>buildings.cacheBytes*.7)return 0;
-            return Math.max(0,Math.min(64,policy.maximum-Math.ceil(buildings.cacheBytes/1048576)));
+            // Benchmarks show saturated infrastructure caches even with the
+            // old 64 MiB loan. Borrow more of the *unused* existing ceiling;
+            // this cannot increase the combined building+structure cap.
+            const loanLimit=Number.isFinite(deviceMemoryGiB)?192:128;
+            return Math.max(0,Math.min(loanLimit,policy.maximum-Math.ceil(buildings.cacheBytes/1048576)));
         }
         function observeTilesetUpdates(key,tileset){
             if(typeof tileset.update!=='function')return;

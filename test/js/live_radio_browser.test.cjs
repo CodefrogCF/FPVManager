@@ -39,3 +39,22 @@ test('real Chromium host timers sample terrain through the JSON bridge',
         await new Promise(resolve => server.close(resolve));
     }
 });
+
+test('real Chromium RF worker admits only costly jobs and reuses bounded exact mesh snapshots',
+    {skip:browser?false:'Chromium is not installed',timeout:90000},async()=>{
+    const host=http.createServer((request,response)=>{
+        const file=path.resolve(repo,'.'+decodeURIComponent(new URL(request.url,'http://localhost').pathname));
+        if(!file.startsWith(repo+path.sep)){response.writeHead(403).end();return;}
+        fs.readFile(file,(error,data)=>{
+            if(error){response.writeHead(404).end();return;}
+            response.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');
+            response.end(data);
+        });
+    });
+    try{
+        await new Promise(resolve=>host.listen(0,'127.0.0.1',resolve));
+        const result=await runPage('http://127.0.0.1:'+host.address().port+'/test/web/live_terrain_worker_smoke.html',
+            {timeoutMs:25000,disableGpu:true});
+        assert.equal(result.status,'pass',JSON.stringify(result));assert.equal(result.checks.length,5);
+    }finally{host.closeAllConnections();await new Promise(resolve=>host.close(resolve));}
+});

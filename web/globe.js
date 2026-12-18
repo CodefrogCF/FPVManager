@@ -1395,7 +1395,9 @@ function postToFlutter(message) {
             const height=viewer.scene.globe.getHeight.bind(viewer.scene.globe);
             viewer.scene.globe.getHeight=point=>mapProviders.containsTerrainPoint(point.longitude*180/Math.PI,point.latitude*180/Math.PI)?height(point):undefined;
         }
-        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{onProfile:value=>{sceneEnvironment?.performance(value);windLayer?.performance(value);
+        const mobileBridgeBudget=/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')||
+            (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
+        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,onProfile:value=>{sceneEnvironment?.performance(value);windLayer?.performance(value);
             tunnelVolumes?.setPerformanceProfile?.(value);},
             terrainIntervals:(from,to)=>sceneryReplacement?.terrainIntervals(from,to)??[[0,1]],
             terrainPassage:(from,to)=>tunnelVolumes?.segmentInside(from,to)===true||
@@ -1416,8 +1418,6 @@ function postToFlutter(message) {
             return heights.map(p=>p.height);
         };
         const bridgeFlightActive=()=>Boolean(navigationActive()||flyer?.pending||routePlayback?.active);
-        const mobileBridgeBudget=/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')||
-            (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
         let bridgeFrameMs=16.7,bridgeLastGap=16.7,bridgeLastFrame=null;
         viewer.scene.postRender?.addEventListener?.(()=>{
             const current=performance.now();

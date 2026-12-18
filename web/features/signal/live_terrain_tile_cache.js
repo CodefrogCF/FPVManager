@@ -41,13 +41,24 @@
         new URL('./live_terrain_interpolation_worker.js',document.currentScript.src).href:null;
     function createInterpolationWorker({C,workerFactory=interpolationWorkerUrl&&typeof Worker==='function'&&
         !/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')&&
-        !(globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1)?
-        ()=>new Worker(interpolationWorkerUrl):null,clock=()=>performance.now(),timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}={}){
-        let worker=null,sequence=0,idle=null;const pending=new Map();
-        const stats={workerSupported:!!workerFactory&&C?.VERSION==='1.145.0',workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerPoints:0,workerComputeMs:0,workerWallMs:0,workerCopiedBytes:0};
+        !(globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1)&&
+        !(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4)?
+        ()=>new Worker(interpolationWorkerUrl):null,minWork=2000000,maxMeshBytes=8*1024*1024,maxMeshes=32,jobTimeoutMs=500,clock=()=>performance.now(),timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}={}){
+        if(!Number.isSafeInteger(minWork)||minWork<1||!Number.isSafeInteger(maxMeshBytes)||maxMeshBytes<0||!Number.isSafeInteger(maxMeshes)||maxMeshes<0||!Number.isFinite(jobTimeoutMs)||jobTimeoutMs<=0)throw Error('Invalid interpolation worker budget');
+        let worker=null,sequence=0,idle=null,meshSequence=0,meshBytes=0;
+        const pending=new Map(),resident=new Map();let meshIdentity=new WeakMap();
+        // Keep only sample-only (immutable, provider-scoped) mesh snapshots.
+        // FIFO worker messages make eviction safe even for queued samples.
+        function forget(id,dropped){
+            const entry=resident.get(id);if(!entry)return;
+            resident.delete(id);meshBytes-=entry.bytes;dropped.push(id);stats.workerMeshEvictions++;
+            stats.workerMeshBytes=meshBytes;stats.workerMeshEntries=resident.size;
+        }
+        const stats={workerSupported:!!workerFactory&&C?.VERSION==='1.145.0',workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerPoints:0,workerComputeMs:0,workerWallMs:0,workerCopiedBytes:0,workerCheapFallbacks:0,workerMeshHits:0,workerMeshUploads:0,workerMeshEvictions:0,workerMeshBytes:0,workerMeshEntries:0,workerMeshPeakBytes:0};
         function stop(){
             if(idle!==null)timers.clearTimeout(idle);idle=null;
             const old=worker;worker=null;try{old?.terminate();}catch(_){}
+            resident.clear();meshIdentity=new WeakMap();meshBytes=0;stats.workerMeshBytes=stats.workerMeshEntries=0;
             for(const job of pending.values()){timers.clearTimeout(job.timer);stats.workerFallbacks++;job.resolve(null);}pending.clear();
         }
         function run(tile,rect,points){
@@ -56,8 +67,10 @@
             if(!stats.workerSupported||!C.QuantizedMeshTerrainData||(!(tile instanceof C.QuantizedMeshTerrainData)&&tile.fpvRfOnlyQuantized!==true)||
                 tile.interpolateHeight!==C.QuantizedMeshTerrainData.prototype.interpolateHeight||tile._mesh||
                 !(tile._quantizedVertices instanceof Uint16Array)||!(tile._indices instanceof Uint16Array||tile._indices instanceof Uint32Array)||
-                tile._quantizedVertices.length>750000||tile._indices.length>1500000||points.length>1024||
-                tile._indices.length*points.length<48000)return null;
+                tile._quantizedVertices.length>750000||tile._indices.length>1500000||points.length>1024)return null;
+            // Build 173 measured ~30 ms worker wall time per sub-ms compute
+            // job. Preserve the exact in-process Cesium path for small jobs.
+            if(tile._indices.length*points.length<minWork){stats.workerCheapFallbacks++;return null;}
             if(pending.size>=4){stats.workerBusyFallbacks++;return null;}
             if(idle!==null)timers.clearTimeout(idle);idle=null;
             try{
@@ -68,19 +81,40 @@
                         pending.delete(data.id);timers.clearTimeout(job.timer);
                         const heights=data.heights,valid=heights instanceof Float64Array&&heights.length===job.length&&heights.every(h=>Number.isFinite(h)&&Math.abs(h)<=100000);
                         if(valid){stats.workerCompleted++;stats.workerComputeMs+=Number.isFinite(data.computeMs)?Math.max(0,data.computeMs):0;stats.workerWallMs+=Math.max(0,clock()-job.start);}
-                        else stats.workerFallbacks++;
-                        job.resolve(valid?heights:null);
+                        else{
+                            stats.workerFallbacks++;job.resolve(null);
+                            // A malformed reply (including a cache miss) cannot
+                            // leave the mirrored residency table out of sync.
+                            stop();return;
+                        }
+                        job.resolve(heights);
                         if(!pending.size)idle=timers.setTimeout(stop,10000);
                     };
                     current.onerror=()=>{if(worker===current)stop();};
                     current.onmessageerror=current.onerror;
                 }
-                const vertices=tile._quantizedVertices.slice(),indices=tile._indices.slice(),coordinates=new Float64Array(points.length*2);
+                const coordinates=new Float64Array(points.length*2),dropped=[];
                 points.forEach((point,i)=>{coordinates[2*i]=point.longitude;coordinates[2*i+1]=point.latitude;});
-                const id=++sequence;stats.workerJobs++;stats.workerPoints+=points.length;stats.workerCopiedBytes+=vertices.byteLength+indices.byteLength+coordinates.byteLength;
+                const bytes=tile._quantizedVertices.byteLength+tile._indices.byteLength;
+                const cacheable=tile.fpvRfOnlyQuantized===true&&Object.isFrozen(tile)&&bytes<=maxMeshBytes&&maxMeshes>0;
+                let entry=cacheable?meshIdentity.get(tile):null,meshId=null,vertices,indices;
+                if(entry&&resident.has(entry.id)){
+                    meshId=entry.id;resident.delete(meshId);resident.set(meshId,entry);stats.workerMeshHits++;
+                }else{
+                    vertices=tile._quantizedVertices.slice();indices=tile._indices.slice();
+                    stats.workerCopiedBytes+=bytes;
+                    if(cacheable){
+                        while(resident.size>=maxMeshes||meshBytes+bytes>maxMeshBytes)forget(resident.keys().next().value,dropped);
+                        meshId=++meshSequence;entry={id:meshId,bytes};meshIdentity.set(tile,entry);
+                        resident.set(meshId,entry);meshBytes+=bytes;stats.workerMeshUploads++;
+                        stats.workerMeshBytes=meshBytes;stats.workerMeshEntries=resident.size;stats.workerMeshPeakBytes=Math.max(meshBytes,stats.workerMeshPeakBytes);
+                    }
+                }
+                const id=++sequence;stats.workerJobs++;stats.workerPoints+=points.length;stats.workerCopiedBytes+=coordinates.byteLength;
+                const transfer=[coordinates.buffer];if(vertices)transfer.push(vertices.buffer,indices.buffer);
                 return new Promise(resolve=>{
-                    pending.set(id,{resolve,length:points.length,start:clock(),timer:timers.setTimeout(stop,500)});
-                    try{worker.postMessage({id,vertices,indices,min:tile._minimumHeight,max:tile._maximumHeight,rect:{west:rect.west,south:rect.south,width:rect.width,height:rect.height},points:coordinates},[vertices.buffer,indices.buffer,coordinates.buffer]);}
+                    pending.set(id,{resolve,length:points.length,start:clock(),timer:timers.setTimeout(stop,jobTimeoutMs)});
+                    try{worker.postMessage({id,meshId,dropped,vertices,indices,min:tile._minimumHeight,max:tile._maximumHeight,rect:{west:rect.west,south:rect.south,width:rect.width,height:rect.height},points:coordinates},transfer);}
                     catch(_){stop();}
                 });
             }catch(_){stop();stats.workerFallbacks++;return null;}

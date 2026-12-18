@@ -359,13 +359,14 @@
         return {converted,min,max};
     }
     const regridWorkerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./terrain_regrid_worker.js',document.currentScript.src).href:null;
-    function createSwissRegridWorker(grid,{factory=regridWorkerUrl&&typeof Worker!=='undefined'&&!/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')&&!(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4)?()=>new Worker(regridWorkerUrl):null,timeoutMs=500,idleMs=10000,minVertices=8192}={}){
+    function createSwissRegridWorker(grid,{factory=regridWorkerUrl&&typeof Worker!=='undefined'&&!/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')&&!(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4)?()=>new Worker(regridWorkerUrl):null,timeoutMs=500,idleMs=10000,minVertices=32768}={}){
         let worker=null,pending=null,timer=null,idle=null,nextId=0,disabled=false;
-        const stats={workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerWallMs:0,workerComputeMs:0};
+        const stats={workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerWallMs:0,workerComputeMs:0,workerCheapFallbacks:0};
         function close(){clearTimeout(idle);idle=null;worker?.terminate();worker=null;}
         function fail(){disabled=true;const job=pending;pending=null;clearTimeout(timer);close();if(job){stats.workerFallbacks++;job.resolve(null);}}
         function run(vertices,rect,min,max){
-            if(!factory||disabled||typeof grid.copyBuffer!=='function'||!(vertices instanceof Uint16Array)||vertices.length/3<minVertices||vertices.length/3>250000)return null;
+            if(!factory||disabled||typeof grid.copyBuffer!=='function'||!(vertices instanceof Uint16Array)||vertices.length/3>250000)return null;
+            if(vertices.length/3<minVertices){stats.workerCheapFallbacks++;return null;}
             if(pending){stats.workerBusyFallbacks++;return null;}
             clearTimeout(idle);
             try{
@@ -405,7 +406,7 @@
         // these arrays before createMesh. Do not invent bounding volumes.
         return Object.freeze({fpvRfOnlyQuantized:true,_quantizedVertices:converted,
             _uValues:converted.subarray(0,count),_vValues:converted.subarray(count,count*2),
-            _heightValues:converted.subarray(count*2),_indices:tile._indices,_minimumHeight:min,_maximumHeight:max,
+            _heightValues:converted.subarray(count*2),_indices:tile._indices.slice(),_minimumHeight:min,_maximumHeight:max,
             interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
     }
     function correctSwissTile(C, tile, rect, ellipsoid, grid, regridded=null) {

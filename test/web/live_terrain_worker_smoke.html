@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>RF terrain worker regression</title>
+<body data-status="running"><pre id="result">Running</pre>
+<script src="../../web/cesium/Cesium.js"></script>
+<script src="../../web/features/signal/live_terrain_tile_cache.js"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result'),C=Cesium,checks=[];
+    const check=(ok,message)=>{if(!ok)throw Error(message);checks.push(message);};
+    let worker;
+    try{
+        const rect=C.Rectangle.fromDegrees(8,46,8.01,46.01);
+        const vertices=new Uint16Array([0,32767,0,32767,0,0,32767,32767,1,12345,23456,32767]);
+        const indices=new Uint16Array(6000);for(let i=0;i<indices.length;i+=6)indices.set([0,1,2,1,3,2],i);
+        const tile=Object.freeze({fpvRfOnlyQuantized:true,_quantizedVertices:vertices,_indices:indices,
+            _uValues:vertices.subarray(0,4),_vValues:vertices.subarray(4,8),_heightValues:vertices.subarray(8),
+            _minimumHeight:400,_maximumHeight:900,interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
+        const points=[];for(let i=0;i<=10;i++)for(let j=0;j<=10;j++)points.push({longitude:rect.west+rect.width*i/10,latitude:rect.south+rect.height*j/10});
+        const expected=points.map(p=>tile.interpolateHeight(rect,p.longitude,p.latitude));
+        const cheap=FPVLiveTerrainTileCache.createInterpolationWorker({C});
+        check(cheap.stats.workerSupported&&cheap.run(tile,rect,points)===null&&cheap.stats.workerCheapFallbacks===1,'Cheap interpolation stays synchronous');
+        cheap.reset();
+        worker=FPVLiveTerrainTileCache.createInterpolationWorker({C,minWork:1,jobTimeoutMs:5000});
+        const same=heights=>heights?.length===expected.length&&heights.every((h,i)=>h===expected[i]);
+        check(same(await worker.run(tile,rect,points)),'Real browser worker matches pinned Cesium');
+        const before=worker.stats.workerCopiedBytes;
+        check(same(await worker.run(tile,rect,points))&&worker.stats.workerMeshHits===1&&
+            worker.stats.workerCopiedBytes-before===points.length*16,'Second job transfers positions only');
+        worker.reset();
+        check(worker.stats.workerMeshBytes===0&&worker.stats.workerMeshEntries===0,'Reset releases mesh snapshots');
+        check(same(await worker.run(tile,rect,points))&&worker.stats.workerMeshUploads===2,'New worker reinstalls exact mesh');
+        document.body.dataset.status='pass';result.textContent=JSON.stringify({status:'pass',checks});
+    }catch(error){document.body.dataset.status='fail';result.textContent=JSON.stringify({status:'fail',error:error.message,checks});}
+    finally{worker?.reset();}
+})();
+</script></body></html>

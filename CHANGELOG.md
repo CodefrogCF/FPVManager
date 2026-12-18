@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.38] - 2026-12-18
+
+### RF latency recovery and desktop raster/streaming optimization (+174)
+
+- Avoid per-tile worker dispatch for small exact RF interpolation and Swiss datum conversion jobs. Larger RF jobs reuse private immutable Swiss sample-only snapshots in a bounded 32-mesh/8 MiB worker cache; reset, timeout and worker errors discard that cache. Preserve highest available LOD, native fallback and RF freshness/authority.
+- Allow native structures to borrow up to 192 MiB (128 MiB if memory is not reported) of genuinely unused desktop building allowance; reclaim on building pressure, without increasing the combined budget ceiling or changing SSE.
+- Use 2x instead of 4x MSAA for desktop quality flights at full resolution, retaining all other quality settings and restoring normal map settings on exit. This is an explicit antialiasing/performance tradeoff, not a geometry or texture reduction.
+- Record actual raster settings and the age of sampled CPU draw submissions. Require effective raster settings, consistent RF step accounting and at least 95% valid RF steps per course/profile run for future desktop reference qualification. Archive all 66 Build 173 measured runs, including their failed release gates. Do not promote native RF authority or nationwide vertical qualification.
+
+
 ## [0.21.37] - 2026-12-18
 
 ### Exact RF sampling worker, renderer hot paths and release evidence (+173)

@@ -434,7 +434,7 @@
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -472,7 +472,11 @@
                 viewer.scene.globe.maximumScreenSpaceError=2;
                 streaming.start();
                 meshPicker.start();
-                viewer.resolutionScale=renderScale??settings.resolutionScale;viewer.scene.msaaSamples=settings.msaaSamples;
+                viewer.resolutionScale=renderScale??settings.resolutionScale;
+                // Desktop quality uses 2x rather than 4x MSAA to reduce
+                // framebuffer/resolve cost, independent of geometry or LOD.
+                // Keep mobile and non-flight settings untouched.
+                viewer.scene.msaaSamples=desktopQualityMsaa&&profile==='quality'?2:settings.msaaSamples;
                 viewer.scene.globe.tileCacheSize=Math.max(viewer.scene.globe.tileCacheSize,flightTileCacheSize);
                 onProfile(profile);
                 viewer.scene.requestRender();

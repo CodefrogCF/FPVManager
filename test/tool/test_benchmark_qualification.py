@@ -70,3 +70,27 @@ class BenchmarkQualificationTest(unittest.TestCase):
         reasons = summarize(data)['blockers']
         self.assertIn('reference requires three repetitions', reasons)
         self.assertEqual(sum('FPS below' in r for r in reasons), 4)
+
+    def test_inconsistent_rf_steps_rejected(self):
+        data = export()
+        speed = data['benchmark']['runs'][0]['activeFlight']['speedTest']
+        speed['rfValidSteps'] = 1
+        self.assertTrue(any('inconsistent RF step accounting' in s for s in summarize(data)['blockers']))
+
+    def test_build174_requires_actual_raster_evidence(self):
+        data = export('Bern Altstadt', gate.URBAN)
+        data['benchmark']['applicationBuildNumber'] = 174
+        for sample in data['samples']:
+            sample['applicationBuildNumber'] = 174
+            profile = sample['benchmarkCase'].removeprefix('urban-streaming-')
+            sample['graphicsProfile'] = profile
+            sample['graphicsRaster.msaaSamples'] = dict(quality=2, balanced=2, performance=1, compatibility=1)[profile]
+            sample['graphicsRaster.resolutionScale'] = dict(quality=1, balanced=.85, performance=.75, compatibility=.65)[profile]
+        def checks():
+            return gate.summarize(data, 174, 'test.json', 'test-hash')['blockers']
+        self.assertEqual(checks(), [])
+        speed = data['benchmark']['runs'][0]['activeFlight']['speedTest']
+        speed.update(rfValidSteps=100, rfInvalidSteps=20, rfMaxInvalidSteps=10)
+        self.assertTrue(any('RF valid steps below 95%' in s for s in checks()))
+        data['samples'][0].pop('graphicsRaster.msaaSamples')
+        self.assertIn('effective raster settings missing/different', checks())
