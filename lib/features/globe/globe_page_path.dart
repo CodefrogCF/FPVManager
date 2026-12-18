@@ -3,9 +3,11 @@ String globePagePath({
   bool cachedMaps = false,
   bool floatingControls = false,
 }) {
-  const nationwideDatum = bool.fromEnvironment(
-    'FPV_SWISS_NATIONWIDE_DATUM_TEST',
-  );
+  // A single opt-in qualification profile, not a production approval.
+  const swissQualification = bool.fromEnvironment('FPV_SWISS_QUALIFICATION');
+  const nationwideDatum =
+      swissQualification ||
+      bool.fromEnvironment('FPV_SWISS_NATIONWIDE_DATUM_TEST');
   const sceneryPreset = String.fromEnvironment('FPV_SCENERY_PRESET');
   final parameters = {
     if (const ['low', 'balanced', 'high'].contains(sceneryPreset))
@@ -36,7 +38,8 @@ String globePagePath({
       'fpvLegacySceneRendering': '1',
     if (const bool.fromEnvironment('FPV_WIDE_SCENE_HEADERS_TEST'))
       'fpvWideSceneHeadersTest': '1',
-    if (const bool.fromEnvironment('FPV_SWISS_LN02_STRUCTURES_TEST'))
+    if (swissQualification ||
+        const bool.fromEnvironment('FPV_SWISS_LN02_STRUCTURES_TEST'))
       'swissStructuresDatumTest': '1',
     if (const bool.fromEnvironment('FPV_REGIONAL_3D_TEST'))
       'regional3DTest': '1',

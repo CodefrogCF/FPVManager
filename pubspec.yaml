@@ -3,7 +3,7 @@ description: "Open-source FPV flight planning and situational awareness app with
 
 publish_to: 'none'
 
-version: 0.21.34+170
+version: 0.21.35+171
 
 environment:
   sdk: ^3.13.0
@@ -110,6 +110,7 @@ flutter:
     - web/core/swiss_geospatial_sources.generated.js
     - web/core/vertical_reference.js
     - web/features/terrain/terrain_service.js
+    - web/features/terrain/terrain_regrid_worker.js
     - web/features/map/map_providers.js
     - web/features/scenery/scenery_alignment.js
     - web/features/scenery/scenery_collision.js

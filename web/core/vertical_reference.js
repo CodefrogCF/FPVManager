@@ -63,7 +63,7 @@
             if(y+1<height&&valid(at(x,y+1)))dy=Math.max(dy,Math.abs(a-at(x,y+1)));
         }
         const angular=step*Math.PI/180,meshSlopeBound=(dx/angular+60)/3.9e6+(dy/angular+60)/6e6;
-        return Object.freeze({reference:"ln02", model:"CHGeo2004+HTRANS", offset,covers,meshSlopeBound});
+        return Object.freeze({reference:"ln02", model:"CHGeo2004+HTRANS", offset,covers,meshSlopeBound,copyBuffer:()=>buffer.slice(0)});
     }
 
     // Reuse the version-pinned Cesium Draco worker in both the viewer and the

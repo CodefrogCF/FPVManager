@@ -348,8 +348,9 @@ class LiveRadioController extends ChangeNotifier {
     _wake?.cancel();
     _wake = null;
     final cancellation = _cancelRequest;
-    if (cancellation != null && !cancellation.isCompleted)
+    if (cancellation != null && !cancellation.isCompleted) {
       cancellation.complete();
+    }
     _cancelRequest = null;
     _retryLatestPose = false;
     _urgentFollowup = false;

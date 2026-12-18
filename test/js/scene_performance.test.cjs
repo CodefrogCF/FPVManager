@@ -179,3 +179,14 @@ test('coarse physics profiling keeps step timing but skips phase timers',()=>{
     f.profiler.stop();f.profiler.start();assert.equal(f.profiler.detailedPhysics,true);
     f.profiler.measurePhysicsPhase('terrain',()=>f.setTime(6));assert.equal(f.profiler.snapshot().physicsPhases.terrain.count,1);f.profiler.dispose();
 });
+
+test('diagnostic collection measures its own resource and command work and resets between recordings',()=>{
+    const preRender=new Event(),postRender=new Event();let time=0;
+    const scene={preRender,postRender,frameState:{commandList:Array.from({length:8200},()=>({pass:1}))}};
+    const profiler=create({scene},{now:()=>time,resources:()=>{time+=2;return {};}});
+    profiler.start();const a=profiler.snapshot(),b=profiler.snapshot();
+    assert.equal(a.sceneCommands.observedPasses['1'],8192);assert.equal(a.sceneCommands.passScanTruncated,true);
+    assert.equal(a.diagnosticCollection.count,1);assert.equal(a.diagnosticCollection.resourceMs,2);
+    assert.equal(b.diagnosticCollection.count,2);assert.equal(b.diagnosticCollection.totalMs,4);
+    profiler.stop();profiler.start();assert.equal(profiler.snapshot().diagnosticCollection.count,1);profiler.dispose();
+});

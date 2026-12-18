@@ -84,3 +84,17 @@ test('official adapter opt-in loads only a local grid; default, custom and prepa
   const prepared=await createAdapters(engine,{swissTerrainDatumTest:true,cacheRoot:'https://example.invalid/offline/maps/',prepared:{packageId:'a'.repeat(64),includeTerrain:true,west:8,south:47,east:9,north:48}}).terrain();assert.equal(prepared.fpvSwissDatumTest,undefined);assert.equal(calls.length,1);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test('real worker requantization matches synchronous Swiss conversion and shares the same raw tile',async()=>{
+ const {Worker}=require('node:worker_threads');
+ const factory=()=>{
+   const w=new Worker(`const {parentPort,workerData}=require('node:worker_threads');global.FPVVerticalReference=require(workerData.vertical);global.FPVTerrain=require(workerData.terrain);global.importScripts=()=>{};global.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};require(workerData.worker);parentPort.on('message',data=>self.onmessage({data}));`,{eval:true,workerData:{vertical:require.resolve('../../web/core/vertical_reference.js'),terrain:require.resolve('../../web/features/terrain/terrain_service.js'),worker:require.resolve('../../web/features/terrain/terrain_regrid_worker.js')}});
+   const wrapper={postMessage:(...args)=>w.postMessage(...args),terminate:()=>w.terminate()};w.on('message',data=>wrapper.onmessage?.({data}));w.on('error',error=>wrapper.onerror?.(error));return wrapper;
+ };
+ const scheme=new C.GeographicTilingScheme(),pos=C.Cartographic.fromDegrees(8.17981,47.387235),xy=scheme.positionToTileXY(pos,14),rect=scheme.tileXYToRectangle(xy.x,xy.y,14),raw=tile(rect),original=raw._quantizedVertices.slice();
+ const expected=correctSwissTile(C,raw,rect,scheme.ellipsoid,grid),provider={tilingScheme:scheme,requestTileGeometry:()=>Promise.resolve(raw)};
+ wrapSwissTerrainProvider(C,provider,grid,{factory,minVertices:3,timeoutMs:5000,idleMs:10});
+ const [a,b]=await Promise.all([provider.requestTileGeometry(xy.x,xy.y,14),provider.requestTileGeometry(xy.x,xy.y,14)]);
+ assert.equal(a,b);assert.deepEqual(a._quantizedVertices,expected._quantizedVertices);assert.equal(a._minimumHeight,expected._minimumHeight);assert.equal(a._maximumHeight,expected._maximumHeight);assert.deepEqual(raw._quantizedVertices,original);
+ assert.equal(provider.fpvSwissDatumTest.stats.correctedTiles,1);assert.equal(provider.fpvSwissDatumTest.workerStats.workerCompleted,1);
+});

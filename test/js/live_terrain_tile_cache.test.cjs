@@ -385,3 +385,27 @@ test('foreground promotes matching in-flight predictive terrain request without 
     assert.ok(Math.abs((await foreground)[0].height-703.7)<1e-8);
     await speculative;assert.equal(calls,1);assert.equal(cache.diagnostics().prefetchPromotions,1);
 });
+
+test('foreground tile work survives resident LRU eviction and is shared by overlapping profiles',async()=>{
+    const f=fixture(),pending=new Map();let calls=0;
+    f.provider.requestTileGeometry=x=>{calls++;return new Promise(resolve=>pending.set(x,resolve));};
+    const cache=create({C:f.C,capacity:1}),signal=controller().signal;
+    const a=cache.sample(f.provider,[point(.1,0),point(1.1,0)],signal);
+    await flushMicrotasks();assert.equal(calls,2);
+    const b=cache.sample(f.provider,[point(.2,0)],signal);
+    await flushMicrotasks();assert.equal(calls,2);assert.equal(cache.diagnostics().foregroundJoins,1);
+    for(const [x,resolve] of pending)resolve({interpolateHeight:()=>100+x});
+    assert.deepEqual((await a).map(p=>p.height),[100,101]);assert.equal((await b)[0].height,100);
+    assert.equal(cache.diagnostics().foregroundActive,0);cache.reset();
+});
+test('overlapping moving profiles share a bounded foreground admission pool',async()=>{
+    const f=fixture(),pending=new Map();
+    f.provider.requestTileGeometry=x=>new Promise(resolve=>pending.set(x,resolve));
+    const cache=create({C:f.C}),signal=controller().signal;
+    const batches=[0,4,8].map(start=>cache.sample(f.provider,Array.from({length:4},(_,i)=>point(start+i+.1,0)),signal));
+    await flushMicrotasks();assert.equal(pending.size,8);assert.ok(cache.diagnostics().foregroundWaits>0);
+    for(const [x,resolve] of pending)resolve({interpolateHeight:()=>100+x});
+    await Promise.all(batches.slice(0,2));await flushMicrotasks();assert.equal(pending.size,12);
+    for(const [x,resolve] of pending)resolve({interpolateHeight:()=>100+x});
+    assert.equal((await batches[2]).length,4);assert.equal(cache.diagnostics().foregroundPeak,8);assert.equal(cache.diagnostics().foregroundActive,0);cache.reset();
+});

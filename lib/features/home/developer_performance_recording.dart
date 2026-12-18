@@ -126,6 +126,7 @@ class DeveloperPerformanceRecording {
       'cpuBetweenUpdateAndRenderMs',
       'mainThreadLongTasks',
       'sceneCommands',
+      'diagnosticCollection',
       'sceneTileLoading',
       'bridgeSupports',
       'infrastructure',

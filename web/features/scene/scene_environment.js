@@ -109,6 +109,11 @@
                     float tint=1.0-smoothstep(350.0,650.0,materialDistance);
                     vec3 p=v_fpv_grid;
                     float roof=smoothstep(0.55,0.82,v_fpv_roof);
+                    // No procedural contribution at or beyond 650 m. The
+                    // close-detail derivative path below is only used in the
+                    // uniform quality/detail mode, where derivatives must be
+                    // evaluated before any non-uniform branch.
+                    if(u_fpv_close<=0.5 && tint<=0.0)return;
                     float seed=0.5;
                     if(tint>0.0)seed=fpvField(p.xy/37.0);
                     // Representative synthetic plaster, concrete, wood, brick,
@@ -154,7 +159,7 @@
                             shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
                         }
                     }
-                    material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail*tint);
+                    if(tint>0.0)material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail*tint);
                     #endif
                 }`
         };
@@ -3279,6 +3284,11 @@
             float roadGrade = along < 0.0 ? bounds.w : apertureRoof.w;
             float roadRelativeHeight = local.z - roadGrade * along;
             float roof = apertureRoof.y;
+            // These are necessary terms of both final predicates. Reject
+            // remote fragments before the six/sixteen facet loop, without
+            // changing the strict aperture boundaries or normal test.
+            if (!(along > -bounds.y && along < bounds.z && roadRelativeHeight > -apertureRoof.x)) return false;
+            if (apertureRoof.z >= 0.0 && !(abs(across) < bounds.x && roadRelativeHeight < apertureRoof.y)) return false;
             // A negative shape marker selects the same sixteen-sided round
             // profile as the CPU aperture. Do not remove the lower corners.
             if (apertureRoof.z < 0.0) {

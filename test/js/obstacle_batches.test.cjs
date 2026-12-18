@@ -233,3 +233,15 @@ test('physical obstacle index keeps unchanged records on population changes',()=
  models.remove(b.entity);models.sync(new Set([a.entity.id]));h.settle();const after=models.diagnostics().physical;
  assert.equal(after.objects,1);assert.equal(after.builds,before.builds);assert.ok(after.reusedRecords>before.reusedRecords);models.dispose();
 });
+
+test('desktop model pipeline admits at most two pending chunks and no premature commands',()=>{
+    const h=harness(),original=h.C.Primitive.prototype.update;let release=false;
+    h.C.Primitive.prototype.update=function(frame){if(release)original.call(this,frame);};
+    const models=Models.create(h.C,h.viewer,{maxPending:2});models.setDiagnosticsEnabled(true);
+    try{
+        const ids=new Set([h.add(models,'a',8.4),h.add(models,'b',8.8),h.add(models,'c',9.2)].map(x=>x.entity.id));models.sync(ids);
+        h.frame();assert.equal(models.diagnostics(ids).pendingChunks,1);h.frame();assert.equal(models.diagnostics(ids).pendingChunks,2);
+        h.frame();assert.equal(models.diagnostics(ids).pendingChunks,2);assert.equal(h.scene.frameState.commandList.length,0);
+        release=true;h.settle();assert.equal(models.diagnostics(ids).ready,3);
+    }finally{models.dispose();}
+});

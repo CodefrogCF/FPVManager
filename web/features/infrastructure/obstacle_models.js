@@ -88,7 +88,7 @@
     }
     // Batch publication is driven by committed source/terrain changes. The
     // legacy per-model visualizer remains a fallback for unsupported/failed batches.
-    function create(C,viewer,{now=()=>performance.now(),visualLod=true,scheduler=null}={}) {
+    function create(C,viewer,{now=()=>performance.now(),visualLod=true,scheduler=null,maxPending=1}={}) {
         const entries = new Map();
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
         const physical=Batches?.createPhysicalIndex(C,C.Matrix4?.inverse&&C.Cartesian3?.fromDegrees?collisionKernel?.():null);
@@ -123,7 +123,7 @@
             return {items,changed};
         }
         let activeIds=new Set();
-        const batches=Batches?.create(C,viewer,{now,scheduler,buildInterval:()=>adaptivePressure>1?120:adaptivePressure?80:0,onReady(item){
+        const batches=Batches?.create(C,viewer,{now,scheduler,maxPending,buildInterval:()=>adaptivePressure>1?120:adaptivePressure?80:0,onReady(item){
             const e=entries.get(item.id);if(e!==item.entry)return;
             e.batchedReady=true;e.failed=false;e.entity.model.show=false;
             e.marker.point.distanceDisplayCondition=new C.DistanceDisplayCondition(e.range,Number.MAX_VALUE);
@@ -168,14 +168,19 @@
             if(!metrics)return null;
             let primitives=0,ready=0,failed=0,requested=0,triangles=0,bytes=0,known=0,eligible=0,readyEligible=0,legacyRequested=0,legacyReady=0;
             const owners=new Set();const batched=batches?.diagnostics();
+            let eligibleFailed=0,eligibleBatchWaiting=0,eligibleLegacyWaiting=0;
             for(const [id,e] of entries){if(ids&&!ids.has(id))continue;requested++;if(e.entity.show)eligible++;if(e.legacy)legacyRequested++;if(e.primitive){primitives++;owners.add(e.primitive);}
                 if(e.primitive?.ready&&!e.failed){ready++;legacyReady++;if(e.entity.show)readyEligible++;const stats=e.primitive.statistics;
                     if(Number.isFinite(stats?.trianglesLength)&&Number.isFinite(stats?.geometryByteLength)){known++;triangles+=stats.trianglesLength;bytes+=stats.geometryByteLength;}}
                 if(e.batchedReady){ready++;if(e.entity.show)readyEligible++;const t=Batches.template(e.asset);if(t){known++;}}
-                if(e.failed)failed++;}
+                if(e.failed)failed++;
+                if(e.entity.show&&!e.batchedReady&&!(e.primitive?.ready&&!e.failed)){
+                    if(e.failed)eligibleFailed++;else if(e.legacy)eligibleLegacyWaiting++;else eligibleBatchWaiting++;
+                }}
             const list=viewer.scene.frameState?.commandList;
-            const ownerMatchedCommands=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length+(batched?.ownerMatchedCommands??0):null;
-            return {...metrics,...(batched??{}),requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),
+            let ownerMatchedCommands=null;
+            if(Array.isArray(list)&&list.length<=8192){ownerMatchedCommands=batched?.ownerMatchedCommands??0;for(const command of list)if(owners.has(command.owner))ownerMatchedCommands++;}
+            return {...metrics,...(batched??{}),requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),eligibleFailed,eligibleBatchWaiting,eligibleLegacyWaiting,
                 statsKnownModels:known,triangles:known===ready?triangles+(batched?.triangles??0):null,estimatedBytes:known===ready?bytes+(batched?.estimatedBytes??0):null,
                 physical:physical?.diagnostics()??null,sourceTriangles:physicalItems.reduce((n,i)=>n+i.triangles,0),
                 rendered:null,culled:null,instances:batched?.instances??null,vertices:batched?.vertices??null,commands:null,ownerMatchedCommands,spatialChunks:batched?.spatialChunks??null,gpuMs:null};

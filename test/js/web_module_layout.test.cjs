@@ -42,7 +42,7 @@ test('all moved CommonJS dependencies resolve without legacy root shims', () => 
     }
   };
   for (const folder of features) visit(folder);
-  assert.equal(checked, 77);
+  assert.equal(checked, 78);
 });
 
 test('offline preparation HTML and workers resolve moved helpers from web root', () => {
@@ -68,6 +68,18 @@ test('native structure CPU worker and its local dependencies are bundled', () =>
   assert.ok(assets.has(entry));
   const deps=[...read(entry).matchAll(/['"](\.{1,2}\/[^'"]+\.js)['"]/g)].map(m=>m[1]);
   assert.equal(deps.length,3);
+  for(const dep of deps){
+    const relative=path.posix.normalize(path.posix.join(path.posix.dirname(entry),dep));
+    assert.ok(fs.existsSync(path.join(root,relative)),relative);
+    assert.ok(assets.has(relative),relative);
+  }
+});
+
+test('Swiss terrain regrid worker and local dependencies are bundled', () => {
+  const entry='web/features/terrain/terrain_regrid_worker.js';
+  assert.ok(assets.has(entry));
+  const deps=[...read(entry).matchAll(/['"](\.{1,2}\/[^'"]+\.js)['"]/g)].map(m=>m[1]);
+  assert.equal(deps.length,2);
   for(const dep of deps){
     const relative=path.posix.normalize(path.posix.join(path.posix.dirname(entry),dep));
     assert.ok(fs.existsSync(path.join(root,relative)),relative);

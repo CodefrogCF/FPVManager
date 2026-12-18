@@ -41,6 +41,33 @@
         }
         return {add,remove,near,status:()=>({...counters,spatialCells:levels.reduce((n,l)=>n+l.cells.size,0),spatialIndexed:members.size,spatialOverflow:overflow.size,spatialLevels:Object.fromEntries(levels.map(l=>[l.size,{members:l.members.size,cells:l.cells.size}]))})};
     }
+    // A separate global index for a complete depth-four cut of each large
+    // validated tree. Bounds are transformed conservatively; when admission
+    // fails, the original mesh-level candidate remains. No coverage claim.
+    function createSegmentSpatialIndex({limit=2048,minTriangles=50000}={}){
+        const grid=createSpatialIndex(),members=new Map();let count=0,rejected=0,queries=0,filtered=0;
+        function remove(tile){const old=members.get(tile);if(!old)return;for(const entry of old)grid.remove(entry);count-=old.length;members.delete(tile);}
+        function add(tile,mesh,m){
+            remove(tile);
+            if(!mesh||mesh.triangleCount<minTriangles||!mesh.children||!mesh.bounds)return false;
+            const roots=[];
+            function visit(node,depth){const l=mesh.children[2*node],r=mesh.children[2*node+1];
+                if(!Number.isInteger(node)||node<0||node>=mesh.nodeCount||!Number.isInteger(l)||!Number.isInteger(r))return false;
+                if(depth===4||l<0){roots.push(node);return true;}return visit(l,depth+1)&&visit(r,depth+1);
+            }
+            if(!visit(0,0)||count+roots.length>limit){rejected++;return false;}
+            const entries=roots.map(node=>({tile,bounds:mesh.bounds.subarray(6*node,6*node+6)}));
+            if(entries.some(entry=>!meshWorldBounds(entry,m))){rejected++;return false;}
+            for(const entry of entries)grid.add(entry,entry,m);
+            members.set(tile,entries);count+=entries.length;return true;
+        }
+        function filter(tiles,point,radius){
+            if(!members.size||!tiles.length)return tiles;
+            queries++;const nearby=new Set(grid.near(point,radius).map(entry=>entry.tile));
+            const result=tiles.filter(tile=>!members.has(tile)||nearby.has(tile));filtered+=tiles.length-result.length;return result;
+        }
+        return {add,remove,filter,status:()=>({segmentIndexedTiles:members.size,segmentEntries:count,segmentAdmissionRejected:rejected,segmentQueries:queries,segmentFilteredTiles:filtered,segmentCells:grid.status().spatialCells})};
+    }
     function declaredGeometry(buffer,offset=0){
         try{
             const v=new DataView(buffer,offset),u=n=>v.getUint32(n,true);let start=0;
@@ -63,8 +90,8 @@
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
         budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false}={}){
         headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
-        const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex(),segments=createSegmentSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
+        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,exactReloadProofBytes:0,exactReloadProofAdmissions:0,exactCrossTileReloadReuses:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         function grow(required,header=false){
             if(disposed||!prioritized)return;
             const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
@@ -88,8 +115,8 @@
         function account(delta){bytes+=delta;counters.peakBytes=Math.max(counters.peakBytes,bytes);}
         function stop(r,reuse=false){if(r.timer!=null)clearTimeout(r.timer);r.timer=null;if(r.worker){r.worker.onmessage=r.worker.onerror=r.worker.onmessageerror=null;
             if(reuse&&reuseWorker&&!disposed)idleWorker=r.worker;else r.worker.terminate();r.worker=null;}if(active===r)active=null;}
-        function remove(r,cancel=false){if(records.get(r.tile)!==r)return;records.delete(r.tile);spatial.remove(r.tile);const i=queue.indexOf(r);if(i>=0)queue.splice(i,1);stop(r);clearTimeout(r.loadTimer);account(-r.bytes);r.bytes=0;r.buffer=null;r.mesh=null;r.proof=null;if(cancel){counters.cancelled++;if(r.source.headerCorrected)counters.headerCancelled++;}}
-        function publish(r){if(r.committed&&r.loaded&&r.mesh&&!r.published){r.published=true;r.worldBounds=meshWorldBounds(r.mesh,r.source.enuToEcef);spatial.add(r.tile,r.mesh,r.source.enuToEcef);clearTimeout(r.loadTimer);r.loadTimer=null;counters.published++;if(r.source.headerCorrected)counters.headerPublished++;}}
+        function remove(r,cancel=false){if(records.get(r.tile)!==r)return;records.delete(r.tile);spatial.remove(r.tile);segments.remove(r.tile);const i=queue.indexOf(r);if(i>=0)queue.splice(i,1);stop(r);clearTimeout(r.loadTimer);account(-r.bytes);r.bytes=0;r.buffer=null;r.mesh=null;r.proof=null;if(cancel){counters.cancelled++;if(r.source.headerCorrected)counters.headerCancelled++;}}
+        function publish(r){if(r.committed&&r.loaded&&r.mesh&&!r.published){r.published=true;r.worldBounds=meshWorldBounds(r.mesh,r.source.enuToEcef);spatial.add(r.tile,r.mesh,r.source.enuToEcef);if(!mobile)segments.add(r.tile,r.mesh,r.source.enuToEcef);clearTimeout(r.loadTimer);r.loadTimer=null;counters.published++;if(r.source.headerCorrected)counters.headerPublished++;}}
         function fail(r,error){counters.failed++;if(r.source.headerCorrected)counters.headerFailed++;counters.lastError=String(error?.message??error).slice(0,512);const reason=counters.lastError.toLowerCase();const reasons=counters.workerFailureReasons,key=/timeout/.test(reason)?'timeout':/draco|decoder|wasm/.test(reason)?'decoder':/precision|encoding/.test(reason)?'precision':/limit|size|budget|too large/.test(reason)?'size':/unsupported|extension|format/.test(reason)?'unsupported':/header|gltf|glb|b3dm|index|vertex|triangle|buffer/.test(reason)?'invalidGeometry':/unavailable|message invalid/.test(reason)?'worker':'other';reasons[key]=(reasons[key]??0)+1;if(key==='size'){const detail=/worker output size/.test(reason)?'outputReserve':/declared geometry budget/.test(reason)?'declaredGeometry':/geometry budget/.test(reason)?'bvhGeometry':/b3dm size/.test(reason)?'sourceBytes':/precision/.test(reason)?'precision':'other';counters.workerSizeFailureReasons[detail]=(counters.workerSizeFailureReasons[detail]??0)+1;}remove(r);drain();}
         function drain(){if(disposed||active)return;const index=building||prioritized?queue.reduce((best,r,i)=>best<0||(!building&&r.source.headerCorrected!==queue[best].source.headerCorrected?!r.source.headerCorrected:priority(r.tile)<priority(queue[best].tile))?i:best,-1):queue.findIndex(r=>!r.source.headerCorrected),r=queue.splice(index<0?0:index,1)[0];if(!r)return;if(records.get(r.tile)!==r){drain();return;}
             active=r;counters.started++;if(r.source.headerCorrected)counters.headerStarted++;r.startedAt=performance.now();
@@ -169,7 +196,7 @@
                     if(!fits())for(const far of [...records.values()].filter(x=>x.published&&x.mesh&&(building||x.source.headerCorrected)&&(!protectedTile(x.tile)||protectedTile(r.tile))&&priority(x.tile)>priority(r.tile)+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){if(fits())break;victims.push(far);total-=far.bytes;if(far.source.headerCorrected)header-=far.bytes;}
                     if(!fits())continue;
                     dropDeferred(r,false);for(const far of victims){park(far);remove(far);counters.evictedForNear++;}
-                    records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null,worldBounds:meshWorldBounds(r.mesh,r.source.enuToEcef)});account(r.size);spatial.add(r.tile,r.mesh,r.source.enuToEcef);counters.deferredRestored++;break;
+                    records.set(r.tile,{...r,deferred:false,parked:false,published:true,bytes:r.size,buffer:null,worldBounds:meshWorldBounds(r.mesh,r.source.enuToEcef)});account(r.size);spatial.add(r.tile,r.mesh,r.source.enuToEcef);if(!mobile)segments.add(r.tile,r.mesh,r.source.enuToEcef);counters.deferredRestored++;break;
                 }
                 if(pending()>=maxPending)continue;
                 const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
@@ -179,7 +206,7 @@
         function stage(tile,url,result,retry=false){
             if(disposed||!workerFactory){counters.unsupported++;return null;}
             // A reload may reuse a decoded mesh only after exact byte and source-frame comparison.
-            const previous=!retry?deferred.get(tile):null;
+            let previous=!retry?deferred.get(tile):null;
             if(previous)dropDeferred(previous,false);
             if(records.has(tile)){if(retry)return null;remove(records.get(tile),true);drain();}
             const raw=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=raw?.headerCorrected===true;
@@ -200,11 +227,22 @@
                 if(size>headerGeometryLimit&&!extended){counters.headerDeclaredRejected++;return null;}
                 s={...s,headerGeometryLimit:extended?600000:headerGeometryLimit,declaredVertices:declaration.vertices,declaredTriangles:declaration.triangles};
             }
+            // The streamed hierarchy can recreate a tile object. The deferred
+            // store already caps the search at 64/256 records. Never reuse by
+            // URL alone, and only adopt an unloaded, fully proven mesh.
+            if(!previous&&!retry&&!mobile&&!building&&prioritized&&protectedTile(tile)){
+                const signature=JSON.stringify(s);
+                for(const candidate of deferred.values()){
+                    if(!candidate.reloadOnly||!candidate.proof||candidate.url!==url||candidate.proof.byteLength!==b.byteLength-offset||JSON.stringify(candidate.source)!==signature)continue;
+                    previous=candidate;break;
+                }
+            }
             if(previous?.reloadOnly&&previous.proof&&previous.url===url&&previous.proof.byteLength===b.byteLength-offset&&JSON.stringify(previous.source)===JSON.stringify(s)){
                 const input=new Uint8Array(b,offset),proof=previous.proof;
                 let same=true;for(let i=0;i<input.length;i++)if(input[i]!==proof[i]){same=false;break;}
                 const headerBytes=!building&&header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
                 if(same&&bytes+previous.size<=budgetBytes&&(building||!header||headerBytes+previous.size<=budgetBytes/2)){
+                    if(previous.tile!==tile){dropDeferred(previous,false);counters.exactCrossTileReloadReuses++;}
                     const r={tile,url,source:s,mesh:previous.mesh,proof,bytes:previous.size,maxCollisionEncodingM:previous.maxCollisionEncodingM,loaded:false,committed:false,published:false};
                     records.set(tile,r);account(r.bytes);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published)remove(r,true);},loadTimeoutMs);counters.exactReloadReuses++;return r;
                 }
@@ -217,7 +255,11 @@
             const outputReserve=16+12*v+12*t+32*n;
             // Retain a small byte-for-byte proof only when budgeted, never rely
             // on URL identity or a hash collision to reuse changed source data.
-            const proofBytes=!mobile&&prioritized&&deferredBudgetBytes>0&&protectedTile(tile)&&b.byteLength-offset<=256*1024?b.byteLength-offset:0;
+            // Native infrastructure tiles frequently exceed the old 256 KiB
+            // proof limit. Only protected desktop tiles qualify, and their
+            // complete source proof is charged to the existing memory budget.
+            const proofLimit=building?256*1024:1024*1024;
+            const proofBytes=!mobile&&prioritized&&deferredBudgetBytes>0&&protectedTile(tile)&&b.byteLength-offset<=proofLimit?b.byteLength-offset:0;
             const reserve=b.byteLength-offset+outputReserve+proofBytes;
             if(pending()<maxPending&&protectedTile(tile))grow(reserve,!building&&header);
             if(reserve>budgetBytes||prioritized&&!building&&header&&reserve>budgetBytes/2){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
@@ -245,7 +287,7 @@
             if(pending()>=maxPending||bytes+reserve>budgetBytes||!building&&header&&(headerRecords.filter(r=>!r.mesh).length>=headerLimit||pending()>=Math.max(1,maxPending-1)||headerBytes+reserve>budgetBytes/2)){
                 if(!retry){counters.budgetDeferred++;if(header)counters.headerDeferred++;return rememberDeferred(tile,url,s,b,offset);}return null;
             }
-            try{const copyStart=performance.now(),copy=b.slice(offset),copyMs=performance.now()-copyStart;counters.copyTotalMs+=copyMs;counters.copyMaxMs=Math.max(counters.copyMaxMs,copyMs);const r={tile,url,source:s,buffer:copy,proof:proofBytes?new Uint8Array(copy.slice(0)):null,bytes:reserve,outputReserve,loaded:false,mesh:null,committed:false,published:false};records.set(tile,r);account(reserve);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published){remove(r,true);drain();}},loadTimeoutMs);counters.staged++;if(header)counters.headerStaged++;if(s.headerGeometryLimit===600000)counters.headerExtendedAdmissions++;counters.peakPending=Math.max(counters.peakPending,pending());return r;}
+            try{const copyStart=performance.now(),copy=b.slice(offset),copyMs=performance.now()-copyStart;counters.copyTotalMs+=copyMs;counters.copyMaxMs=Math.max(counters.copyMaxMs,copyMs);const r={tile,url,source:s,buffer:copy,proof:proofBytes?new Uint8Array(copy.slice(0)):null,bytes:reserve,outputReserve,loaded:false,mesh:null,committed:false,published:false};records.set(tile,r);account(reserve);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published){remove(r,true);drain();}},loadTimeoutMs);counters.staged++;if(proofBytes){counters.exactReloadProofAdmissions++;counters.exactReloadProofBytes+=proofBytes;}if(header)counters.headerStaged++;if(s.headerGeometryLimit===600000)counters.headerExtendedAdmissions++;counters.peakPending=Math.max(counters.peakPending,pending());return r;}
             catch(error){counters.failed++;counters.lastError=String(error);return null;}
         }
         function commit(r){if(r?.deferred){if(deferred.get(r.tile)===r)r.committed=true;return;}if(!r||records.get(r.tile)!==r||r.committed)return;r.committed=true;if(r.mesh){publish(r);return;}queue.push(r);drain();}
@@ -263,9 +305,9 @@
             return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,worldBounds:r.worldBounds,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
         }
         function status(){let resident=0,headerResident=0,awaitingLoad=0,triangles=0,retainedBytes=0;for(const r of records.values())if(r.mesh){retainedBytes+=r.bytes;if(get(r.tile)){resident++;if(r.source.headerCorrected)headerResident++;triangles+=r.mesh.triangleCount;}else awaitingLoad++;}
-            return {...counters,...spatial.status(),workerFailureReasons:{...counters.workerFailureReasons},workerSizeFailureReasons:{...counters.workerSizeFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
+            return {...counters,...spatial.status(),...segments.status(),workerFailureReasons:{...counters.workerFailureReasons},workerSizeFailureReasons:{...counters.workerSizeFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
         function dispose(){if(disposed)return;disposed=true;for(const r of [...deferred.values()])dropDeferred(r);idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
-        return {stage,commit,cancel,residency,failed,get,status,dispose,pump,configureBudget,nearResidentTiles:(point,radius)=>spatial.near(point,radius).filter(tile=>!!get(tile)),residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
+        return {stage,commit,cancel,residency,failed,get,status,dispose,pump,configureBudget,nearResidentTiles:(point,radius)=>segments.filter(spatial.near(point,radius),point,radius).filter(tile=>!!get(tile)),residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
     }
     // Bounded sweep of the supplied native tiles. Positive-only callers can
     // hard-stop on a proven triangle contact; no mode infers complete coverage
@@ -420,5 +462,5 @@
         if(!result.crossing&&(scanLimited||near.length>maxTiles))result.state='budget';
         result.nodes=maxNodes-budget.nodes;result.triangles=maxTriangles-budget.triangles;result.durationMs=Math.max(0,now()-start);return result;
     }
-    return {create,createSpatialIndex,meshWorldBounds,declaredGeometry,shadowSweep,firstSurface,targetCandidates,targetContact,adjacentSurfaceSignatures,rfShadow};
+    return {create,createSpatialIndex,createSegmentSpatialIndex,meshWorldBounds,declaredGeometry,shadowSweep,firstSurface,targetCandidates,targetContact,adjacentSurfaceSignatures,rfShadow};
 });

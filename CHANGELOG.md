@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.35] - 2026-12-18
+
+### Bounded geometry reuse, terrain worker and production qualification (+171)
+
+- Preserve build-170 collision acceptance and archive all 66 reference runs with exact export hashes. Add a conservative secondary global ECEF index for a complete depth-four BVH cut of large resident desktop meshes; retain mesh-level fallback and existing coverage gates.
+- Reuse protected desktop structure CPU meshes across recreated tile objects only with byte-identical source and frame, fresh commit and load. Allow up to 1 MiB source proof within existing CPU/deferred budgets; never make unloaded meshes authoritative.
+- Share foreground RF terrain jobs independently of the resident LRU, cap admitted jobs at eight across overlapping profiles and defer optional warming while foreground I/O is active. Keep actual position, freshness, resolution and authority requirements. Distinguish tagged live terrain requests in provider diagnostics.
+- Offload exact Swiss LN02 quantized vertex height conversion to a bounded desktop worker with synchronous fallback and shared same-object conversion. Preserve original quantized geometry and corrected bounds; package the worker with native assets. No changes to requested SSE, visual cache ceilings or mobile budgets.
+- Avoid unnecessary far procedural tint work and reject impossible tunnel portal matches earlier. Reduce diagnostic sorting and temporary command arrays; measure collection, resource and bounded command-scan overhead. No private Cesium draw-command rewriting.
+- Allow two pending desktop obstacle model chunks with one new admission per frame, retaining scheduler gates and strict readiness; add eligible-model readiness breakdown. Add opt-in `FPV_SWISS_QUALIFICATION` aggregating Swiss datum experiments, not production approval. Retain existing flags and shadow-only native RF. Full Acro v10 and urban v7 matrices remain available.
+
+
 ## [0.21.34] - 2026-12-17
 
 ### Bounded runway recovery and streaming/RF stability (+170)

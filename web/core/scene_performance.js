@@ -6,10 +6,13 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
     const MAX_SAMPLES=600;
-    function percentile(values,p){
-        if(!values.length)return null;
+    function sortedPercentile(sorted,p){
+        return sorted.length?Math.round(sorted[Math.ceil((sorted.length-1)*p)]*100)/100:null;
+    }
+    function percentile(values,p){return sortedPercentile(values.slice().sort((a,b)=>a-b),p);}
+    function summarize(values){
         const sorted=values.slice().sort((a,b)=>a-b);
-        return Math.round(sorted[Math.ceil((sorted.length-1)*p)]*100)/100;
+        return {p50:sortedPercentile(sorted,.5),p95:sortedPercentile(sorted,.95),max:sortedPercentile(sorted,1),samples:sorted.length};
     }
     // Optional WebGL2 timer query. Never wait on the GPU; skip frames when the
     // driver is busy or another consumer owns the TIME_ELAPSED query target.
@@ -75,10 +78,11 @@
         let physicsCount=0,physicsTotalMs=0,physicsMaxMs=0;
         const physicsPhases=new Map();
         let renderCount=0,intervalCount=0,allFrames=0,lastFrame=null,frameStart=null;
+        let snapshotCount=0,snapshotTotalMs=0,snapshotMaxMs=0;
         const record=(buffer,count,value)=>{buffer[count%capacity]=value;};
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
-            renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
+            snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
             pendingTerrain=terrainSince=terrainLastMs=null;terrainPeak=terrainBatches=0;
@@ -182,25 +186,28 @@
             }
         }
         function snapshot(){
+            const snapshotStart=now();
             if(longObserver)recordLongTasks(longObserver.takeRecords?.()??[]);
             const renderMs=samples(render,renderCount),intervalMs=samples(interval,intervalCount);
-            const resource=resources(),physicsMs=samples(physics,physicsCount),gpuMs=samples(gpu,gpuCount);
+            const resourceStart=now(),resource=resources(),resourceMs=Math.max(0,now()-resourceStart),physicsMs=samples(physics,physicsCount),gpuMs=samples(gpu,gpuCount);
             const totalIntervalMs=intervalMs.reduce((sum,ms)=>sum+ms,0);
             const updateMs=samples(update,updateCount),sceneMs=samples(sceneCpu,sceneCount),rafMs=samples(raf,rafCount);
-            const rafFast=percentile(rafMs,.1),rafMedian=percentile(rafMs,.5);
-            const stats=values=>({p50:percentile(values,.5),p95:percentile(values,.95),max:percentile(values,1),samples:values.length});
+            const sortedRaf=rafMs.slice().sort((a,b)=>a-b),rafFast=sortedPercentile(sortedRaf,.1),rafMedian=sortedPercentile(sortedRaf,.5);
+            const stats=summarize,physicsStats=stats(physicsMs),renderStats=stats(renderMs),gpuStats=stats(gpuMs),intervalStats=stats(intervalMs);
             const canvas=scene.canvas??viewer.canvas;
             const gl=running?gpuContext():null;
             if(running&&resource.pendingTerrainTiles!==pendingTerrain)recordTerrainProgress(resource.pendingTerrainTiles);
             const finite=v=>Number.isFinite(v)?v:null;
             const commands=scene.frameState?.commandList,passes={};
             // Observed list, not executed draw calls; cap analysis cost.
-            if(Array.isArray(commands))for(let i=0;i<Math.min(8192,commands.length);i++){
+            const commandStart=now();
+            if(Array.isArray(commands))for(let i=0,n=Math.min(8192,commands.length);i<n;i++){
                 const pass=commands[i]?.pass,key=Number.isInteger(pass)&&pass>=0&&pass<=32?String(pass):'unknown';passes[key]=(passes[key]??0)+1;
             }
-            return {running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
+            const commandScanMs=Math.max(0,now()-commandStart);
+            const result={running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
                 renderer:info,canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
-                animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:percentile(rafMs,.95)},
+                animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:sortedPercentile(sortedRaf,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
                 radioRenderer:resource.radioRenderer??null,adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
@@ -208,18 +215,21 @@
                 sceneCommands:{count:finite(commands?.length),observedPasses:passes,passScanTruncated:Array.isArray(commands)&&commands.length>8192},
                 terrainProvider:resource.terrainProvider??null,terrainRequests:resource.terrainRequests??null,layerStats:resource.layerStats??null,terrainStreaming:{pending:pendingTerrain,peak:terrainPeak,activeMs:terrainSince===null?null:Math.max(0,now()-terrainSince),lastBatchMs:terrainLastMs,batches:terrainBatches},
                 physicsStep:{count:physicsCount,samples:physicsMs.length,totalMs:physicsTotalMs,
-                    p50Ms:percentile(physicsMs,.5),p95Ms:percentile(physicsMs,.95),maxMs:physicsMaxMs},
-                cpuRenderMs:{p50:percentile(renderMs,.5),p95:percentile(renderMs,.95),max:percentile(renderMs,1)},
-                gpuRenderMs:{enabled:gpuTimingEnabled,supported:gpuSampler?.supported??false,samples:gpuMs.length,p50:percentile(gpuMs,.5),p95:percentile(gpuMs,.95),max:percentile(gpuMs,1)},
+                    p50Ms:physicsStats.p50,p95Ms:physicsStats.p95,maxMs:physicsMaxMs},
+                cpuRenderMs:{p50:renderStats.p50,p95:renderStats.p95,max:renderStats.max},
+                gpuRenderMs:{enabled:gpuTimingEnabled,supported:gpuSampler?.supported??false,samples:gpuMs.length,p50:gpuStats.p50,p95:gpuStats.p95,max:gpuStats.max},
                 physicsPhaseTiming,physicsHeightCache:resource.physicsHeightCache??null,activeFlightBenchmark:resource.activeFlightBenchmark??null,physicsPhases:Object.fromEntries([...physicsPhases].map(([name,p])=>[name,{...p}])),flightStartup:resource.flightStartup??null,
                 pendingTerrainTiles:resource.pendingTerrainTiles??null,scenery:resource.scenery??null,flightPhysics:resource.flightPhysics??null,
-                framePacingMs:{p50:percentile(intervalMs,.5),p95:percentile(intervalMs,.95),max:percentile(intervalMs,1)},
+                framePacingMs:{p50:intervalStats.p50,p95:intervalStats.p95,max:intervalStats.max},
                 over33Ms:intervalMs.filter(ms=>ms>33.34).length,
                 over100Ms:intervalMs.filter(ms=>ms>100).length,
                 // Cesium's tileset estimate does not include terrain or full GPU allocations.
                 tilesets:{resident:resource.resident??0,visible:resource.visible??0,pending:resource.pending??0,
                     estimatedBytes:resource.estimatedTilesetBytes??0},
                 caveat:'CPU callback timing is not GPU time; scene timing covers observed Cesium callbacks only, rAF cadence is not physical display refresh, terrain busy time is wall time not processing time; GPU samples require WebGL2 timer-query support. Frame pacing is not idle FPS. Memory is not full GPU allocation.'};
+            const wallMs=Math.max(0,now()-snapshotStart);snapshotCount++;snapshotTotalMs+=wallMs;snapshotMaxMs=Math.max(snapshotMaxMs,wallMs);
+            result.diagnosticCollection={count:snapshotCount,totalMs:snapshotTotalMs,maxMs:snapshotMaxMs,lastMs:wallMs,resourceMs,commandScanMs};
+            return result;
         }
         return {start,stop,snapshot,measurePhysicsStep,measurePhysicsPhase,recordTerrainProgress,get running(){return running;},get detailedPhysics(){return running&&physicsPhaseTiming;},dispose(){if(disposed)return;stop();disposed=true;reset();}};
     }

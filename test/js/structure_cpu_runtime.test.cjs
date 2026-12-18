@@ -426,3 +426,25 @@ test('first resident surface selects upper layer regardless of tile order and re
     assert.equal(stopped.state,'budget');assert.equal(stopped.contact,null);
     entries.delete(lower);assert.equal(Registry.firstSurface([lower,upper],get,from,to,options).state,'partial');
 });
+
+test('complete segment index cut excludes a disjoint interior gap but retains unknown and nonadmitted tiles',()=>{
+    const mesh={triangleCount:50000,nodeCount:3,children:new Int32Array([1,2,-1,-1,-1,-1]),bounds:new Float32Array([0,0,0,1001,1,1,0,0,0,1,1,1,1000,0,0,1001,1,1])};
+    const index=Registry.createSegmentSpatialIndex(),a=tile(),unknown=tile();
+    assert.equal(index.add(a,mesh,identity),true);assert.equal(index.status().segmentEntries,2);
+    assert.deepEqual(index.filter([a,unknown],{x:500,y:0,z:0},2),[unknown]);
+    assert.deepEqual(index.filter([a,unknown],{x:1000,y:0,z:0},2),[a,unknown]);
+    index.remove(a);assert.deepEqual(index.filter([a],{x:500,y:0,z:0},2),[a]);
+    const limited=Registry.createSegmentSpatialIndex({limit:1});assert.equal(limited.add(a,mesh,identity),false);assert.deepEqual(limited.filter([a],{x:500,y:0,z:0},2),[a]);
+});
+test('protected desktop structures can reuse exact larger source proofs on new tile objects only after fresh commit and load',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,prioritized:true,budgetBytes:2*1048576,deferredBudgetBytes:2*1048576,protectedTile:()=>true});
+    const a=tile(),b=tile(),c=tile(),sourceResult=()=>({...result(),buffer:new ArrayBuffer(300*1024)});
+    try{
+        r.commit(r.stage(a,'https://test/structure',sourceResult()));r.residency(a,true);w.workers[0].finish();assert.ok(r.get(a));
+        r.residency(a,false);assert.equal(r.get(a),null);assert.equal(r.status().exactReloadRetained,1);
+        const same=r.stage(b,'https://test/structure',sourceResult());assert.ok(same);assert.equal(r.get(b),null);assert.equal(r.status().exactCrossTileReloadReuses,1);
+        r.commit(same);assert.equal(r.get(b),null);r.residency(b,true);assert.ok(r.get(b));assert.equal(r.status().built,1);
+        r.residency(b,false);const changed=sourceResult();new Uint8Array(changed.buffer)[0]=1;r.commit(r.stage(c,'https://test/structure',changed));r.residency(c,true);
+        assert.equal(r.get(c),null);w.workers.at(-1).finish();assert.ok(r.get(c));assert.equal(r.status().built,2);assert.equal(r.status().exactCrossTileReloadReuses,1);
+    }finally{r.dispose();}
+});

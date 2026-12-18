@@ -14,7 +14,10 @@
             throw Error('Invalid live terrain tile cache limits');
         if(!Number.isFinite(tileTimeoutMs)||tileTimeoutMs<=0)throw Error('Invalid live terrain tile timeout');
         if(!Number.isFinite(maxEstimatedBytes)||maxEstimatedBytes<65536)throw Error('Invalid live terrain cache byte budget');
-        const tiles=new Map(),stationTiles=new Map(),speculativeTiles=new Map();
+        const tiles=new Map(),stationTiles=new Map(),speculativeTiles=new Map(),inFlight=new Map();
+        // Four workers per profile; at most eight admitted foreground tile jobs
+        // across overlapping/cancelled profiles of this provider generation.
+        const foregroundLimit=8;
         let residentBytes=0;
         const stationCapacity=Math.min(32,Math.floor(capacity/4)),stationRadiusM=500;
         let station=null,stationEpoch=0;
@@ -29,8 +32,8 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0};
-        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();residentBytes=0;source=null;}
+        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0};
+        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
         function terrainError(category,message){const error=Error(`${category}: ${message}`);error.category=category;return error;}
@@ -119,24 +122,25 @@
         // foreground tile. Only completed highest-available tiles are admitted.
         let prefetchBusy=false;
         async function prefetch(provider,positions,signal,canContinue=()=>true){
-            if(prefetchBusy||source!==provider||!supported(provider)||signal?.aborted){counts.prefetchSkipped++;return 0;}
+            if(prefetchBusy||inFlight.size||source!==provider||!supported(provider)||signal?.aborted){counts.prefetchSkipped++;return 0;}
             const epoch=generation,stationVersion=stationEpoch;
             const room=()=>usable()<capacity-2&&residentBytes+2*1024*1024<=maxEstimatedBytes;
             if(!room()){counts.prefetchSkipped++;return 0;}
             prefetchBusy=true;let stored=0,attempts=0;
             try{
                 for(const point of positions.slice(0,32)){
-                    if(attempts>=2||!room()||signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch)break;
+                    if(attempts>=2||inFlight.size||!room()||signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch)break;
                     const level=provider.availability.computeMaximumLevelAtPosition(point);
                     if(!Number.isInteger(level)||level<=0)continue;
                     const xy=provider.tilingScheme.positionToTileXY(point,level);
                     if(!xy||!Number.isInteger(xy.x)||!Number.isInteger(xy.y))continue;
                     const key=`${level}/${xy.x}/${xy.y}`;
-                    if(tiles.has(key)||stationTiles.has(key)||speculativeTiles.has(key))continue;
+                    if(tiles.has(key)||stationTiles.has(key)||speculativeTiles.has(key)||inFlight.has(key))continue;
                     attempts++;counts.prefetchRequests++;
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.
                     const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;
+                    if(request)request.fpvLiveTerrain=true;
                     let speculative;
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
@@ -158,11 +162,20 @@
         }
         async function getTile(provider,group,epoch,signal){
             check(signal,epoch);
+            // A pending tile may have been evicted by the resident LRU. Do not
+            // start duplicate I/O, even when the previous profile was cancelled.
+            const shared=inFlight.get(group.key);
+            if(shared){counts.foregroundJoins++;return wait(shared,[signal,generationController.signal]);}
             const now=clock();
             const cached=stationTiles.get(group.key)??tiles.get(group.key);
             if(cached&&now-cached.at<ttlMs){
                 counts.tileCacheHits++;if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
                 return wait(cached.work,[signal,generationController.signal]);
+            }
+            if(inFlight.size>=foregroundLimit){
+                counts.foregroundWaits++;
+                await wait(Promise.race([...inFlight.values()].map(work=>work.then(()=>null,()=>null))),[signal,generationController.signal]);
+                return getTile(provider,group,epoch,signal);
             }
             remove(tiles,group.key);remove(stationTiles,group.key);
             let activeRequest=null;
@@ -181,6 +194,7 @@
                     check(tileController.signal,epoch);
                     counts.tileRequests++;
                     activeRequest=typeof C?.Request==='function'?new C.Request({throttle:false,throttleByServer:false,type:C.RequestType?.TERRAIN}):null;
+                    if(activeRequest)activeRequest.fpvLiveTerrain=true;
                     const request=provider.requestTileGeometry(group.x,group.y,group.level,activeRequest??undefined);
                     if(request!==undefined){tile=await request;break;}
                     // Cesium returns undefined while its request scheduler is full.
@@ -193,6 +207,9 @@
             })();
             const work=wait(raw,[generationController.signal],tileTimeoutMs);
             work.catch(error=>{tileController.abort(error);if(activeRequest?.cancel){try{activeRequest.cancel();counts.requestCancels++;}catch(_){}}});
+            inFlight.set(group.key,work);counts.foregroundPeak=Math.max(counts.foregroundPeak,inFlight.size);
+            const release=()=>{if(inFlight.get(group.key)===work)inFlight.delete(group.key);};
+            work.then(release,release);
             const entry={at:now,work,bytes:65536};
             remember(group.key,entry,group.near&&group.stationEpoch===stationEpoch);
             // Evict failed work even if all consumers have already cancelled.
@@ -288,7 +305,7 @@
                 throw Error('Incomplete detailed terrain profile');
             return result;
         }
-        return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation}),get cachedTiles(){return usable();}};
+        return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation,foregroundActive:inFlight.size,foregroundLimit}),get cachedTiles(){return usable();}};
     }
     return {create};
 });

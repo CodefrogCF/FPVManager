@@ -168,7 +168,8 @@
                 next.requestTileGeometry = (...args) => {
                     const key = `${args[2]}/${args[0]}/${args[1]}`;
                     const diagnosticSession = requestDiagnostics;
-                    const metric = diagnosticSession?.[args[3] ? 'render' : 'sample'];
+                    const sampleRequest = !args[3] || args[3].fpvLiveTerrain === true;
+                    const metric = diagnosticSession?.[sampleRequest ? 'sample' : 'render'];
                     if (rootTiles.has(key)) {if(metric)metric.rootCacheHits++;return Promise.resolve(rootTiles.get(key));}
                     const response = requestTile(...args);
                     if (response === undefined) {if(metric)metric.deferred++;return undefined;}
@@ -192,7 +193,7 @@
                         // They propagate their own errors, not a global visual
                         // warning. Rendered tile failures go through Cesium's
                         // errorEvent; only a real transport stall warns here.
-                        if (args[3] && !cancelled(args[3]) && current() &&
+                        if (!sampleRequest && !cancelled(args[3]) && current() &&
                             error.name === "TerrainTimeoutError") {
                             const record = failure(key); record.warned = true; record.category = "timeout"; updateWarning();
                         }
@@ -336,7 +337,59 @@
         throw Error('Swiss LN02 correction grid unavailable');
     }
 
-    function correctSwissTile(C, tile, rect, ellipsoid, grid) {
+    // Pure, worker-safe conversion of the exact source quantized vertices.
+    // Same grid, arithmetic and rounding as the original synchronous path.
+    function requantizeSwissVertices(vertices,rect,minimumHeight,maximumHeight,grid){
+        const count=vertices?.length/3;
+        if(!(vertices instanceof Uint16Array)||!Number.isInteger(count)||count<3||count>250000||
+            ![rect.west,rect.south,rect.width,rect.height,minimumHeight,maximumHeight].every(Number.isFinite)||maximumHeight<minimumHeight)
+            throw Error('Invalid decoded Swiss terrain mesh');
+        const heights=new Float64Array(count);let min=Infinity,max=-Infinity;
+        const degrees=180/Math.PI;
+        for(let i=0;i<count;i++){
+            const u=vertices[i]/32767,v=vertices[count+i]/32767,q=vertices[count*2+i]/32767;
+            if(u>1||v>1||q>1)throw Error('Invalid Swiss quantized terrain vertex');
+            const lon=rect.west+rect.width*u,lat=rect.south+rect.height*v;
+            const raw=minimumHeight+(maximumHeight-minimumHeight)*q;
+            const h=Vertical.transform(raw,'ln02','wgs84Ellipsoid',lon*degrees,lat*degrees,grid);
+            heights[i]=h;min=Math.min(min,h);max=Math.max(max,h);
+        }
+        const converted=vertices.slice();
+        for(let i=0;i<count;i++)converted[count*2+i]=Math.round((heights[i]-min)/(max-min||1)*32767);
+        return {converted,min,max};
+    }
+    const regridWorkerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./terrain_regrid_worker.js',document.currentScript.src).href:null;
+    function createSwissRegridWorker(grid,{factory=regridWorkerUrl&&typeof Worker!=='undefined'&&!/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')&&!(Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4)?()=>new Worker(regridWorkerUrl):null,timeoutMs=500,idleMs=10000,minVertices=8192}={}){
+        let worker=null,pending=null,timer=null,idle=null,nextId=0,disabled=false;
+        const stats={workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerWallMs:0,workerComputeMs:0};
+        function close(){clearTimeout(idle);idle=null;worker?.terminate();worker=null;}
+        function fail(){disabled=true;const job=pending;pending=null;clearTimeout(timer);close();if(job){stats.workerFallbacks++;job.resolve(null);}}
+        function run(vertices,rect,min,max){
+            if(!factory||disabled||typeof grid.copyBuffer!=='function'||!(vertices instanceof Uint16Array)||vertices.length/3<minVertices||vertices.length/3>250000)return null;
+            if(pending){stats.workerBusyFallbacks++;return null;}
+            clearTimeout(idle);
+            try{
+                if(!worker){worker=factory();const copy=grid.copyBuffer();worker.postMessage({type:'init',grid:copy},[copy]);
+                    worker.onmessage=({data})=>{
+                        if(!pending||data?.id!==pending.id)return;
+                        const job=pending;const value=data.result;
+                        if(!value||!(value.converted instanceof Uint16Array)||value.converted.length!==job.length||!Number.isFinite(value.min)||!Number.isFinite(value.max)||value.max<value.min){fail();return;}
+                        clearTimeout(timer);pending=null;stats.workerCompleted++;stats.workerWallMs+=performance.now()-job.start;
+                        if(Number.isFinite(data.computeMs)&&data.computeMs>=0)stats.workerComputeMs+=data.computeMs;
+                        job.resolve(value);idle=setTimeout(close,idleMs);
+                    };
+                    worker.onerror=worker.onmessageerror=fail;
+                }
+                const id=++nextId,copy=vertices.slice(),start=performance.now();stats.workerJobs++;
+                return new Promise(resolve=>{
+                    pending={id,resolve,length:vertices.length,start};timer=setTimeout(fail,timeoutMs);
+                    try{worker.postMessage({type:'convert',id,vertices:copy,rect:{west:rect.west,south:rect.south,width:rect.width,height:rect.height},min,max},[copy.buffer]);}catch(_){fail();}
+                });
+            }catch(_){fail();return null;}
+        }
+        return {run,stats};
+    }
+    function correctSwissTile(C, tile, rect, ellipsoid, grid, regridded=null) {
         // Cesium 1.145: the decoded quantized mesh fields are private. Pin this
         // adapter to the reviewed layout; do not attempt a guessed conversion
         // after a Cesium upgrade or on heightmap terrain.
@@ -347,19 +400,10 @@
         if (!(vertices instanceof Uint16Array) || !Number.isInteger(count) || count < 3 || count > 250000 ||
             !Number.isFinite(tile._minimumHeight) || !Number.isFinite(tile._maximumHeight) || tile._maximumHeight < tile._minimumHeight || !tile._indices)
             throw Error('Invalid decoded Swiss terrain mesh');
-        const heights = new Float64Array(count), positions = new Array(count);
-        let min=Infinity,max=-Infinity;
+        const {converted,min,max}=regridded??requantizeSwissVertices(vertices,rect,tile._minimumHeight,tile._maximumHeight,grid);
+        const positions=new Array(count);
         for(let i=0;i<count;i++){
-            const u=vertices[i]/32767,v=vertices[count+i]/32767,q=vertices[count*2+i]/32767;
-            if(u>1||v>1||q>1)throw Error('Invalid Swiss quantized terrain vertex');
-            const lon=rect.west+rect.width*u,lat=rect.south+rect.height*v;
-            const raw=tile._minimumHeight+(tile._maximumHeight-tile._minimumHeight)*q;
-            const h=Vertical.transform(raw,'ln02','wgs84Ellipsoid',C.Math.toDegrees(lon),C.Math.toDegrees(lat),grid);
-            heights[i]=h;min=Math.min(min,h);max=Math.max(max,h);
-        }
-        const converted=vertices.slice();
-        for(let i=0;i<count;i++){
-            const q=converted[count*2+i]=Math.round((heights[i]-min)/(max-min||1)*32767);
+            const q=converted[count*2+i];
             // Reconstruct the exact re-quantized positions used by the mesh worker.
             const lon=rect.west+rect.width*converted[i]/32767;
             const lat=rect.south+rect.height*converted[count+i]/32767;
@@ -379,12 +423,13 @@
             credits:tile._credits,waterMask:tile._waterMask,encodedNormals:tile._encodedNormals});
     }
 
-    function wrapSwissTerrainProvider(C, provider, grid) {
+    function wrapSwissTerrainProvider(C, provider, grid, workerOptions) {
         if(C.VERSION!=='1.145.0')throw Error('Swiss datum experiment requires Cesium 1.145.0');
         if(provider.fpvSwissDatumTest)return provider;
         const read=provider.requestTileGeometry.bind(provider), converted=new WeakMap();
         const stats={correctedTiles:0,unqualifiedTiles:0,failedTiles:0};
-        provider.fpvSwissDatumTest={stats};
+        const regrid=createSwissRegridWorker(grid,workerOptions);
+        provider.fpvSwissDatumTest={stats,workerStats:regrid.stats};
         provider.requestTileGeometry=(x,y,level,request)=>{
             const result=read(x,y,level,request);
             if(result===undefined)return undefined;
@@ -400,13 +445,22 @@
                     converted.set(tile,tile);stats.unqualifiedTiles++;return tile;
                 }
                 try{
-                    const corrected=correctSwissTile(C,tile,rect,provider.tilingScheme.ellipsoid,grid);
-                    converted.set(tile,corrected);converted.set(corrected,corrected);stats.correctedTiles++;return corrected;
+                    const pending=C.VERSION==='1.145.0'&&tile instanceof C.QuantizedMeshTerrainData?
+                        regrid.run(tile._quantizedVertices,rect,tile._minimumHeight,tile._maximumHeight):null;
+                    const finish=value=>{
+                        const corrected=correctSwissTile(C,tile,rect,provider.tilingScheme.ellipsoid,grid,value);
+                        converted.set(tile,corrected);converted.set(corrected,corrected);stats.correctedTiles++;return corrected;
+                    };
+                    if(!pending)return finish(null);
+                    // Share pending conversion of the same original object. A
+                    // failed worker falls back to the same synchronous math.
+                    const work=pending.then(finish).catch(error=>{converted.delete(tile);stats.failedTiles++;throw error;});
+                    converted.set(tile,work);return work;
                 }catch(error){stats.failedTiles++;throw error;}
             });
         };
         return provider;
     }
 
-    return { createTerrainManager, probeRootTiles, swissHeightGrid, loadSwissHeightGrid, wrapSwissTerrainProvider, correctSwissTile };
+    return { createTerrainManager, probeRootTiles, swissHeightGrid, loadSwissHeightGrid, wrapSwissTerrainProvider, correctSwissTile, requantizeSwissVertices, createSwissRegridWorker };
 });

@@ -171,7 +171,7 @@
 
     function createVectors(C, viewer, {yieldBatch = () => new Promise(r => setTimeout(r,0)),
         isTerrainReady = () => true, now = () => performance.now(), terrainBatchSize = 128,
-        onFeatures = () => {}, batchLines = false,scheduler=null} = {}) {
+        onFeatures = () => {}, batchLines = false,scheduler=null,maxPendingModelChunks=1} = {}) {
         let source = null, sourceReady = null, revision = -1, disposed = false;
         let records = new Map(), hasLoadedModels = false;
         let protectedIds=[],coverageState='unknown',protectedRevision=-1,protectedReportId=0,publishedRevision=-1,populationHash=0x811c9dc5;
@@ -236,7 +236,7 @@
         }
         const heightCache = new Map(), pendingRecords = new Set();
         let terrainProvider = viewer.terrainProvider, heightGeneration = 0, terrainReady=isTerrainReady();
-        const models = Models.create(C,viewer,{now,scheduler});
+        const models = Models.create(C,viewer,{now,scheduler,maxPending:maxPendingModelChunks});
         if (!Number.isInteger(terrainBatchSize) || terrainBatchSize < 1 || terrainBatchSize > 512) throw new Error('Invalid terrain batch size');
         let terrain = null, terrainEpoch = 0, forceTerrainEpoch=0, refinementDelay=200, lastTileEvent=-Infinity, lastTileCount=null, cameraAnchor=null,lastUnknownMotion=-Infinity;
         let selection = new Map();

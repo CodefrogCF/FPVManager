@@ -220,7 +220,8 @@
             flush();
         }return result;
     }
-    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null}={}){
+    function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null,maxPending=1}={}){
+        maxPending=kind==='model'&&maxPending===2?2:1;
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
         let priorityIds=new Set();
         const cache=new Map(),cacheLimit=32,cacheBytesLimit=24*1024*1024;let cacheBytes=0;
@@ -306,7 +307,8 @@
         let lastBuild=-Infinity;
         function update(){
             if(disposed||!enabled)return;
-            // At most one new chunk in flight. Other chunks retain their last valid geometry.
+            // At most one new admission per frame, with a bounded desktop
+            // pipeline of two async chunks. Existing valid visuals stay alive.
             for(const g of groups.values()){
                 const p=g.pending;
                 if(p&&now()-p.started>20000&&!p.primitive.ready)p.failed=true;
@@ -319,13 +321,14 @@
                 }
                 if(g.active?.failed){const a=g.active;remove(a);g.active=null;g.failed=a.items;if(metrics)metrics.chunkFailures++;for(const i of a.items)if(!a.hidden.has(i.id))onFallback(i,true);dirty=true;}
             }
-            if([...groups.values()].some(g=>g.pending)){scene.requestRender?.();return;}
-            if(!dirty)return;
+            let pendingCount=0;for(const g of groups.values())if(g.pending)pendingCount++;
+            if(pendingCount>=maxPending){scene.requestRender?.();return;}
+            if(!dirty){if(pendingCount)scene.requestRender?.();return;}
             if(now()-lastBuild<buildInterval()){scene.requestRender?.();return;}
             dirty=false;
             for(const [key,items] of desired){
                 let g=groups.get(key);if(!g){g={key,active:null,pending:null,failed:null};groups.set(key,g);}
-                if(matches(g.active,items)||same(g.failed,items))continue;
+                if(g.pending||matches(g.active,items)||same(g.failed,items))continue;
                 // Cached visual swaps also publish geometry and can occupy
                 // the main thread. Admit them through the same fair RF gate.
                 if(scheduler&&!scheduler.admit('obstacleGeometry')){dirty=true;scene.requestRender?.();return;}
@@ -340,11 +343,11 @@
         function diagnostics(){
             if(!metrics)return null;const active=[...groups.values()].map(g=>g.active).filter(Boolean),pending=[...groups.values()].map(g=>g.pending).filter(Boolean);
             const owners=new Set([...active,...pending].map(b=>b.primitive));const list=scene.frameState?.commandList;
-            const matched=Array.isArray(list)&&list.length<=8192?list.filter(c=>owners.has(c.owner)).length:null;
+            let matched=null;if(Array.isArray(list)&&list.length<=8192){matched=0;for(const command of list)if(owners.has(command.owner))matched++;}
             const expected=[...desired.values()].flat(),current=new Map(expected.map(i=>[i.id,i]));
             const admitted=active.flatMap(b=>b.items.filter(i=>!b.hidden.has(i.id)&&(current.get(i.id)?.physicalSignature??current.get(i.id)?.signature)===(i.physicalSignature??i.signature)));
             return {...metrics,batchSupported:enabled,batchedRequested:expected.length,batchedReady:admitted.length,spatialChunks:active.length,primitives:active.length+pending.length,instances:admitted.length,
-                lodCachedChunks:cache.size,lodCacheEstimatedBytes:cacheBytes,residentPrimitives:active.length+pending.length+cache.size,pendingChunks:pending.length,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
+                lodCachedChunks:cache.size,lodCacheEstimatedBytes:cacheBytes,residentPrimitives:active.length+pending.length+cache.size,pendingChunks:pending.length,pendingChunkLimit:maxPending,queuedChunks:[...desired.keys()].filter(k=>!matches(groups.get(k)?.active,desired.get(k))&&!same(groups.get(k)?.failed,desired.get(k))).length,
                 vertices:admitted.reduce((n,i)=>n+i.vertices,0),triangles:kind==='model'?admitted.reduce((n,i)=>n+i.triangles,0):null,
                 estimatedBytes:kind==='model'?admitted.reduce((n,i)=>n+i.bytes,0):null,ownerMatchedCommands:matched,
                 lodFull:kind==='model'?admitted.filter(i=>!i.lod).length:null,lodMedium:kind==='model'?admitted.filter(i=>i.lod===1).length:null,lodFar:kind==='model'?admitted.filter(i=>i.lod===2).length:null,lodUltraFar:kind==='model'?admitted.filter(i=>i.lod===3).length:null};
