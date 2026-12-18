@@ -331,7 +331,7 @@ test('opt-in renderer command timing excludes profiler polling and resets per se
         assert.equal(p.bridge.diagnostics(),null);p.bridge.setDiagnosticsEnabled(true);
         p.send(1,'scene-performance');p.send(2,'work');p.send(3,'failed');await tick();
         const d=p.bridge.diagnostics();assert.equal(d.completed,2);assert.equal(d.failed,1);assert.equal(d.active,0);
-        assert.ok(d.totalMs>=d.maxMs);p.bridge.setDiagnosticsEnabled(false);assert.equal(p.bridge.diagnostics(),null);
+        assert.ok(d.totalMs>=d.maxMs);assert.equal(d.serializationCount,3);assert.equal(d.snapshotSerializationCount,1);assert.ok(d.serializedChars>0);p.bridge.setDiagnosticsEnabled(false);assert.equal(p.bridge.diagnostics(),null);
         p.bridge.setDiagnosticsEnabled(true);assert.equal(p.bridge.diagnostics().completed,0);
     }finally{p.bridge.dispose();}
 });

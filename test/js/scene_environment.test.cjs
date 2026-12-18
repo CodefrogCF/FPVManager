@@ -720,3 +720,20 @@ test('moving structure request culling survives quiet moving windows and release
     for(let i=0;i<3;i++)tick(false,false);
     assert.equal(t.cullRequestsWhileMoving,false);assert.equal(t.maximumScreenSpaceError,24);q.manager.dispose();
 });
+
+test('native portal shader receives eye-space axes, without per-fragment world rotations',async()=>{
+    const actual=require('../../web/cesium/index.cjs');let specs=[],revision=0;
+    const p=fixture(null,{getTunnelApertures:()=>specs,getTunnelApertureRevision:()=>revision});
+    for(const name of ['CustomShader','UniformType','VaryingType','Cartesian3','Cartesian4','Matrix4','EncodedCartesian3','Transforms'])p.C[name]=actual[name];
+    p.viewer.camera.viewMatrix=actual.Matrix4.clone(actual.Matrix4.IDENTITY);
+    p.set({structures:true});await flush();
+    specs=[{longitude:8.6,latitude:46.7,floor:500,forward:{east:0,north:1},halfWidth:3.5,before:8,after:26,below:1,above:6,shape:'rectangular',grade:0}];
+    revision++;p.viewer.scene.preUpdate.fire();const shader=p.primitives[0].customShader;
+    assert.doesNotMatch(shader.fragmentShaderText,/czm_viewRotation \* (east|north|up)/);
+    const world=actual.Cartesian3.clone(shader.uniforms.fpvApertureEast.value);
+    const view=actual.Matrix4.fromRotationTranslation(actual.Matrix3.fromRotationZ(Math.PI/3),new actual.Cartesian3(-100,30,20));
+    p.viewer.camera.viewMatrix=view;p.viewer.scene.preUpdate.fire();
+    const expected=actual.Matrix4.multiplyByPointAsVector(view,world,new actual.Cartesian3());
+    assert.ok(actual.Cartesian3.equalsEpsilon(shader.uniforms.fpvApertureEast.value,expected,1e-12));
+    assert.equal(p.primitives[0].customShader,shader);p.manager.dispose();
+});

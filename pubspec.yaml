@@ -3,7 +3,7 @@ description: "Open-source FPV flight planning and situational awareness app with
 
 publish_to: 'none'
 
-version: 0.21.36+172
+version: 0.21.37+173
 
 environment:
   sdk: ^3.13.0
@@ -173,6 +173,7 @@ flutter:
     - web/features/navigation/route_editor.js
     - web/features/signal/signal_analysis.js
     - web/features/signal/live_terrain_tile_cache.js
+    - web/features/signal/live_terrain_interpolation_worker.js
     - web/features/signal/live_radio.js
     - web/features/infrastructure/obstacle_layers.js
     - web/features/infrastructure/obstacle_batch_meshes.generated.js

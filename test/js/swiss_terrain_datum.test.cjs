@@ -98,3 +98,23 @@ test('real worker requantization matches synchronous Swiss conversion and shares
  assert.equal(a,b);assert.deepEqual(a._quantizedVertices,expected._quantizedVertices);assert.equal(a._minimumHeight,expected._minimumHeight);assert.equal(a._maximumHeight,expected._maximumHeight);assert.deepEqual(raw._quantizedVertices,original);
  assert.equal(provider.fpvSwissDatumTest.stats.correctedTiles,1);assert.equal(provider.fpvSwissDatumTest.workerStats.workerCompleted,1);
 });
+
+test('tagged RF-only mesh avoids render bounds and exactly matches corrected visual terrain',async()=>{
+ const scheme=new C.GeographicTilingScheme(),pos=C.Cartographic.fromDegrees(8.17981,47.387235),xy=scheme.positionToTileXY(pos,14),rect=scheme.tileXYToRectangle(xy.x,xy.y,14),raw=tile(rect);
+ const provider={tilingScheme:scheme,requestTileGeometry:()=>Promise.resolve(raw)};
+ wrapSwissTerrainProvider(C,provider,grid);
+ const request={fpvLiveTerrain:true,fpvLiveTerrainSampleOnly:true};
+ const sample=await provider.requestTileGeometry(xy.x,xy.y,14,request);
+ assert.equal(sample.fpvRfOnlyQuantized,true);assert.equal(sample.createMesh,undefined);assert.equal(sample._boundingSphere,undefined);
+ assert.equal(await provider.requestTileGeometry(xy.x,xy.y,14,request),sample);
+ const visual=await provider.requestTileGeometry(xy.x,xy.y,14);
+ assert.ok(visual instanceof C.QuantizedMeshTerrainData);assert.ok(visual._boundingSphere.radius>0);assert.notEqual(sample,visual);
+ for(let x=0;x<=10;x++)for(let y=0;y<=10;y++){
+   const lon=rect.west+rect.width*x/10,lat=rect.south+rect.height*y/10;
+   assert.equal(sample.interpolateHeight(rect,lon,lat),visual.interpolateHeight(rect,lon,lat));
+ }
+ assert.equal(provider.fpvSwissDatumTest.stats.correctedTiles,1);assert.equal(provider.fpvSwissDatumTest.rfStats.sampleOnlyTiles,1);
+ assert.equal(provider.fpvSwissDatumTest.rfStats.sharedRequests,1);
+ const root=await provider.requestTileGeometry(1,0,0,request);
+ assert.equal(root.fpvRfOnlyQuantized,undefined,'never return a sampling record to root cache');
+});

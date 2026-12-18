@@ -62,7 +62,7 @@
         let highestRequest = 0;
         let diagnostics = null;
         function setDiagnosticsEnabled(enabled) {
-            if(enabled) diagnostics ??= {completed:0,failed:0,cancelled:0,active:0,totalMs:0,maxMs:0};
+            if(enabled) diagnostics ??= {completed:0,failed:0,cancelled:0,active:0,totalMs:0,maxMs:0,serializationCount:0,serializationMs:0,serializationMaxMs:0,serializedChars:0,snapshotSerializationCount:0,snapshotSerializationMs:0,snapshotSerializationMaxMs:0};
             else diagnostics=null;
         }
         function emit(type, payload = {}) {
@@ -75,6 +75,7 @@
             const envelope = { requestId: id, commandType: type, ok,
                 source: "fpvmanager-globe", version: VERSION, sessionId: session,
                 eventSequence: ++sequence, type: "command-result" };
+            const d=diagnostics,started=d?performance.now():0;
             let raw = JSON.stringify({ ...envelope,
                 ...(ok ? { result: value ?? {} } : { error: String(value).slice(0, 2000) }) });
             // Flutter/WebView rejects oversized frames. Return a bounded error
@@ -82,6 +83,11 @@
             if (raw.length > limits.frame) {
                 ok = false;
                 raw = JSON.stringify({ ...envelope, ok: false, error: 'Globe response exceeds frame limit' });
+            }
+            if(d){
+                const elapsed=Math.max(0,performance.now()-started);
+                d.serializationCount++;d.serializationMs+=elapsed;d.serializationMaxMs=Math.max(d.serializationMaxMs,elapsed);d.serializedChars+=raw.length;
+                if(type==='scene-performance'){d.snapshotSerializationCount++;d.snapshotSerializationMs+=elapsed;d.snapshotSerializationMaxMs=Math.max(d.snapshotSerializationMaxMs,elapsed);}
             }
             send(raw);
             return ok;

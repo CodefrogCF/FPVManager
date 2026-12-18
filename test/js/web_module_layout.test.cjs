@@ -42,7 +42,7 @@ test('all moved CommonJS dependencies resolve without legacy root shims', () => 
     }
   };
   for (const folder of features) visit(folder);
-  assert.equal(checked, 78);
+  assert.equal(checked, 79);
 });
 
 test('offline preparation HTML and workers resolve moved helpers from web root', () => {
@@ -96,4 +96,11 @@ test('browser smoke pages only load scripts at existing web-root URLs', () => {
       assert.ok(found(script.slice(1)), `${name}: missing script ${script}`);
     }
   }
+});
+
+test('RF interpolation worker and pinned kernel are bundled',()=>{
+  const entry='web/features/signal/live_terrain_interpolation_worker.js';
+  assert.ok(assets.has(entry));
+  assert.ok(assets.has('web/features/signal/live_terrain_tile_cache.js'));
+  assert.match(read(entry),/importScripts\('\.\/live_terrain_tile_cache\.js'\)/);
 });

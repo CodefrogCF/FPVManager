@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.37] - 2026-12-18
+
+### Exact RF sampling worker, renderer hot paths and release evidence (+173)
+
+- Offload eligible unmeshed quantized terrain interpolation to a bounded desktop worker using the pinned Cesium 1.145.0 algorithm. Preserve exact height, tile LOD, generation, quarantine and RF freshness checks. For tagged Swiss RF sample-only requests, reuse corrected quantized data without constructing render bounding volumes. Keep synchronous/native fallback and mobile behavior.
+- Move portal axis transforms out of fragment shaders, reject distant fragments before normal-length tests and skip fully faded building tint work. Deduplicate model shader warmup by base program for pinned Cesium. Preserve actual draw order, geometry, textures, SSE and cache ceilings.
+- Sample Context.draw submissions once per 60 rendered frames and expose program/vertex-array changes and bridge reply serialization costs. This is not GPU-execution telemetry.
+- Export Swiss qualification configuration and add a fail-closed desktop benchmark gate for three repetitions at both reference sites, exact contact and plan verification, layer/infrastructure readiness, RF gaps, structure churn and FPS targets. Archive the 58 actual build-172 runs, including the incomplete urban repetition set. No nationwide or native-RF production promotion.
+
+
 ## [0.21.36] - 2026-12-18
 
 ### RF resident cache admission (+172)

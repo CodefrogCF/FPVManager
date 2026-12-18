@@ -1650,3 +1650,37 @@ Build 170 completed 66/66 runs with 54/54 observed Acro scenarios and 12/12 obse
 - **Qualification:** `--dart-define=FPV_SWISS_QUALIFICATION=true` is an explicit opt-in equivalent to nationwide Swiss datum plus native structure LN02 experiments (terrain/building/vegetation/structures). Existing separate flags remain supported; legacy/wide-header flags are independent. This is not a production default or approval. Native RF remains shadow-only.
 
 Run full Acro `acro-speed-native-v10` in Wassen and Bern and `urban-streaming-profiles-v7` in Bern, three repetitions each; retain gzip and checkpoints. Check new timing/reuse/index/worker diagnostics, actual visible detail and exact contacts, rather than assuming improvement. Browser worker/shader execution, Flutter integration, device performance and geographic qualification require local runs. No measured build-171 FPS or RF improvement is claimed.
+
+### Desktop reference qualification (build 173)
+
+Run the complete Acro matrix in Wassen and Bern Altstadt (balanced, 120 Hz,
+no adaptive rendering), and the complete urban profile matrix in Bern, each
+with three repetitions. Use `FPV_SWISS_QUALIFICATION=true` for a qualification
+run and do not enable legacy rendering or wide scene headers. Existing single
+flags remain supported. The matrix identifiers are unchanged because the
+flight protocol is unchanged.
+
+```sh
+python tool/quality/check_benchmark_qualification.py --build 173 --output qualification.json WASSEN.json.gz BERN.json.gz URBAN.json.gz
+```
+
+The report deliberately fails on missing/duplicate repetitions, non-reproduced
+plans, unverified contacts or layers, incomplete configuration evidence,
+course RF gaps of one second or more, structure loads of eight or more per
+simulated second, or urban median FPS below 40/50/60/60. Status and source hashes
+are retained. The check is for this desktop reference suite only, not a
+nationwide or multi-platform release approval. A global structure quarantine
+remains a blocker, even when a local contact was verified. The actual build-172
+reference has 58 rather than 66 runs because the urban export has one repetition.
+
+`sceneCommands.executedSample` counts sampled CPU Context.draw submissions and
+changes of observed program/vertex-array identity; it is not GPU completion or
+an exclusive layer time measurement. One in 60 rendered frames is sampled.
+Bridge reply serialization counters exclude Dart decoding and transport.
+
+The RF interpolation worker is pinned to Cesium 1.145.0's unmeshed quantized
+terrain algorithm. Only eligible desktop requests use the separate sample-only
+Swiss record; rendering, native fallback and quarantine behavior are retained.
+A worker failure or unsupported mesh falls back to the original interpolation.
+Provider scheduling, small mesh sampling and result publication still depend
+on the main thread. Native RF geometry remains in shadow mode.

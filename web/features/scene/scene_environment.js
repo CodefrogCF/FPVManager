@@ -59,12 +59,18 @@
                 const origin=C.Cartesian3.add(values[high],values[low],new C.Cartesian3());
                 values[high]=C.Matrix4.multiplyByPoint(viewMatrix,origin,new C.Cartesian3());
                 values[low]=new C.Cartesian3();
+                // Transform the three directions once per camera change,
+                // not in every fragment for each possible portal.
+                for(const field of ['East','North','Up']){
+                    const name=`fpvAperture${field}${suffix}`;
+                    values[name]=C.Matrix4.multiplyByPointAsVector(viewMatrix,values[name],new C.Cartesian3());
+                }
             }
             for(const [name,value] of Object.entries(values))uniforms[name]={
                 type:name.includes('Bounds')||name.includes('Roof')?C.UniformType.VEC4:C.UniformType.VEC3,value};
         }
         const helper=tunnel.portalClipShaderSource({uniformPrefix:'fpvAperture',count:tunnel.MAX_PORTAL_APERTURES,
-            declareUniforms:false,originInEyeCoordinates:true});
+            declareUniforms:false,originInEyeCoordinates:true,axesInEyeCoordinates:true});
         return {...(detail||{}),uniforms,fragmentShaderText:helper+
             (detail?.fragmentShaderText||'').replace('void fragmentMain(', 'void fpvBuildingDetail(')+`
             void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
@@ -113,7 +119,10 @@
                     // close-detail derivative path below is only used in the
                     // uniform quality/detail mode, where derivatives must be
                     // evaluated before any non-uniform branch.
-                    if(u_fpv_close<=0.5 && tint<=0.0)return;
+                    // At 650 m both tint and close detail are exactly zero,
+                    // also in the quality profile. The derivative-dependent
+                    // 110 m detail region is far inside this outer gate.
+                    if(tint<=0.0)return;
                     float seed=0.5;
                     if(tint>0.0)seed=fpvField(p.xy/37.0);
                     // Representative synthetic plaster, concrete, wood, brick,
@@ -241,7 +250,7 @@
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
         let buildingAppearance='legacy';
         let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null,adaptiveSse=null;
-        let portalApertures=[],portalCollisionBounds=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null;
+        let portalApertures=[],portalWorldFrames=[],portalCollisionBounds=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null;
         const mapLayers={buildings:false,vegetation:false,structures:false},navigationLayers={buildings:null,vegetation:null};
         function publish(key){
             if(disposed)return;
@@ -447,7 +456,16 @@
             // Aperture shaders change resident visual picking, not the
             // source-identified native bridge profiles. Do not cancel a road
             // discovery scan each time a tunnel enters/leaves the view.
-            portalApertures=next;try{portalCollisionBounds=nativePortalCollisionBounds(C,next);}catch(_){portalCollisionBounds=null;}portalSignature=signature;bridgeSupports?.invalidateVisualPicking?.();
+            portalApertures=next;portalWorldFrames=[];
+            try{
+                const tunnel=typeof module==='object'&&module.exports?module.exports.FPVTunnelFlythrough:globalThis.FPVTunnelFlythrough;
+                portalWorldFrames=next.map((spec,i)=>{
+                    const prefix='fpvAperture',suffix=i||'',u=tunnel.apertureUniforms(C,spec,i,{uniformPrefix:prefix});
+                    return u?{origin:C.Cartesian3.add(u[`${prefix}OriginHigh${suffix}`],u[`${prefix}OriginLow${suffix}`],new C.Cartesian3()),
+                        axes:Object.fromEntries(['East','North','Up'].map(field=>[field,u[`${prefix}${field}${suffix}`]]))}:null;
+                });
+            }catch(_){portalWorldFrames=[];}
+            try{portalCollisionBounds=nativePortalCollisionBounds(C,next);}catch(_){portalCollisionBounds=null;}portalSignature=signature;bridgeSupports?.invalidateVisualPicking?.();
             lastPortalView=null;
             applyModelShader('structures');applyBuildingDetail();
         }
@@ -459,12 +477,15 @@
             // aperture origins in eye coordinates on the CPU instead, avoiding
             // both that coordinate mismatch and cancellation at Earth radius.
             for(let i=0;i<portalApertures.length;i++){
-                const spec=portalApertures[i],name=`fpvApertureOriginHigh${i||''}`;
-                const eye=C.Matrix4.multiplyByPoint(view,C.Cartesian3.fromDegrees(spec.longitude,spec.latitude,spec.floor),new C.Cartesian3());
+                const frame=portalWorldFrames[i];if(!frame)continue;
+                const values={OriginHigh:C.Matrix4.multiplyByPoint(view,frame.origin,new C.Cartesian3())};
+                for(const field of ['East','North','Up'])values[field]=C.Matrix4.multiplyByPointAsVector(view,frame.axes[field],new C.Cartesian3());
                 for(const key of ['structures','buildings']){
                     const layer=layers[key];
-                    if(layer.detailShader&&layer.tileset?.customShader===layer.detailShader&&layer.detailShader.uniforms[name])
-                        layer.detailShader.setUniform(name,eye);
+                    if(layer.detailShader&&layer.tileset?.customShader===layer.detailShader)for(const [field,value] of Object.entries(values)){
+                        const name=`fpvAperture${field}${i||''}`;
+                        if(layer.detailShader.uniforms[name])layer.detailShader.setUniform(name,value);
+                    }
                 }
             }
             lastPortalView=C.Matrix4.clone(view,lastPortalView||new C.Matrix4());
@@ -3256,7 +3277,7 @@
     // Cesium detects normal-dependent Globe materials by scanning the entire
     // emitted GLSL, including comments, for /slope/ or "normalEC". Avoid these
     // tokens here: this geometric derivative mask requires no vertex normals.
-    function portalClipShaderSource({uniformPrefix='aperture',count=1,declareUniforms=true,originInEyeCoordinates=false}={}){
+    function portalClipShaderSource({uniformPrefix='aperture',count=1,declareUniforms=true,originInEyeCoordinates=false,axesInEyeCoordinates=false}={}){
         if(!Number.isInteger(count)||count<1||count>MAX_PORTAL_APERTURES||
             !/^[A-Za-z_][A-Za-z0-9_]*$/.test(uniformPrefix))throw Error('Invalid portal shader budget or uniform prefix');
         const fields={OriginHigh:'vec3',OriginLow:'vec3',East:'vec3',North:'vec3',Up:'vec3',Bounds:'vec4',Roof:'vec4'};
@@ -3269,16 +3290,11 @@
         bool fpvPortalContains(vec3 positionEC, vec3 face, vec3 originHigh,
             vec3 originLow, vec3 east, vec3 north, vec3 up, vec4 bounds, vec4 apertureRoof) {
             if (bounds.x < 0.5) return false;
-            vec3 upEC = czm_viewRotation * up;
-            float normalLength = length(face);
-            // 65 degrees: horizontal roads and ordinary inclines always survive.
-            bool steep = normalLength > 0.0000001 &&
-                abs(dot(face, upEC)) < 0.422618262 * normalLength;
-            if (!steep) return false;
+            vec3 upEC = ${axesInEyeCoordinates?'up':'czm_viewRotation * up'};
             vec3 originEC = ${originInEyeCoordinates?'originHigh':'czm_viewRotation * czm_translateRelativeToEye(originHigh, originLow).xyz'};
             vec3 relativeEC = positionEC - originEC;
-            vec3 local = vec3(dot(relativeEC, czm_viewRotation * east),
-                dot(relativeEC, czm_viewRotation * north), dot(relativeEC, upEC));
+            vec3 local = vec3(dot(relativeEC, ${axesInEyeCoordinates?'east':'czm_viewRotation * east'}),
+                dot(relativeEC, ${axesInEyeCoordinates?'north':'czm_viewRotation * north'}), dot(relativeEC, upEC));
             float across = local.x;
             float along = local.y;
             float roadGrade = along < 0.0 ? bounds.w : apertureRoof.w;
@@ -3289,6 +3305,11 @@
             // changing the strict aperture boundaries or normal test.
             if (!(along > -bounds.y && along < bounds.z && roadRelativeHeight > -apertureRoof.x)) return false;
             if (apertureRoof.z >= 0.0 && !(abs(across) < bounds.x && roadRelativeHeight < apertureRoof.y)) return false;
+            // Only nearby fragments need the normal-length calculation.
+            float normalLength = length(face);
+            bool steep = normalLength > 0.0000001 &&
+                abs(dot(face, upEC)) < 0.422618262 * normalLength;
+            if (!steep) return false;
             // A negative shape marker selects the same sixteen-sided round
             // profile as the CPU aperture. Do not remove the lower corners.
             if (apertureRoof.z < 0.0) {

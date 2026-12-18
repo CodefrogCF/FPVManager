@@ -424,3 +424,32 @@ test('pending and failed foreground work does not evict decoded resident terrain
     assert.equal(cache.diagnostics().completedAdmissions,1);
     cache.reset();
 });
+
+test('real worker matches pinned Cesium quantized interpolation including shared edges',async()=>{
+ const C=require('../../web/cesium/index.cjs');
+ const {Worker}=require('node:worker_threads');
+ const {createInterpolationWorker,interpolateQuantized}=require('../../web/features/signal/live_terrain_tile_cache.js');
+ const rect=C.Rectangle.fromDegrees(8,46,8.01,46.01),vertices=new Uint16Array([0,32767,0,32767,0,0,32767,32767,1,12345,23456,32767]);
+ // Repeated triangles create enough work for the off-thread admission threshold.
+ const indices=new Uint16Array(6000);for(let i=0;i<indices.length;i+=6)indices.set([0,1,2,1,3,2],i);
+ const box=C.OrientedBoundingBox.fromRectangle(rect,400,900,C.Ellipsoid.WGS84);
+ const tile=new C.QuantizedMeshTerrainData({quantizedVertices:vertices,indices,minimumHeight:400,maximumHeight:900,
+   boundingSphere:C.BoundingSphere.fromOrientedBoundingBox(box),orientedBoundingBox:box,horizonOcclusionPoint:new C.Cartesian3(1,1,1),
+   westIndices:[0,2],southIndices:[0,1],eastIndices:[1,3],northIndices:[2,3],westSkirtHeight:10,southSkirtHeight:10,eastSkirtHeight:10,northSkirtHeight:10,childTileMask:15});
+ const points=[];for(let i=0;i<=10;i++)for(let j=0;j<=10;j++)points.push({longitude:rect.west+rect.width*i/10,latitude:rect.south+rect.height*j/10});
+ const coordinates=Float64Array.from(points.flatMap(p=>[p.longitude,p.latitude]));
+ const expected=points.map(p=>tile.interpolateHeight(rect,p.longitude,p.latitude));
+ const args={vertices,indices,min:400,max:900,rect,points:coordinates};
+ assert.deepEqual([...interpolateQuantized(args)],expected);
+ const factory=()=>{
+   const w=new Worker(`const {parentPort,workerData}=require('node:worker_threads');global.FPVLiveTerrainTileCache=require(workerData.kernel);global.importScripts=()=>{};global.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};require(workerData.entry);parentPort.on('message',data=>self.onmessage({data}));`,{eval:true,workerData:{kernel:require.resolve('../../web/features/signal/live_terrain_tile_cache.js'),entry:require.resolve('../../web/features/signal/live_terrain_interpolation_worker.js')}});
+   const wrapper={postMessage:(...args)=>w.postMessage(...args),terminate:()=>w.terminate()};w.on('message',data=>wrapper.onmessage?.({data}));w.on('error',error=>wrapper.onerror?.(error));return wrapper;
+ };
+ const worker=createInterpolationWorker({C,workerFactory:factory});
+ try{
+   assert.deepEqual([...await worker.run(tile,rect,points)],expected);
+   assert.equal(worker.stats.workerCompleted,1);
+   assert.equal(vertices.byteLength,24,'original tile buffers must not be detached');
+   tile.interpolateHeight=()=>undefined;assert.equal(worker.run(tile,rect,points),null,'quarantine must not be bypassed');
+ }finally{worker.reset();}
+});

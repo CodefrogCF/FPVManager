@@ -389,17 +389,30 @@
         }
         return {run,stats};
     }
+    function swissTileInput(C,tile){
+        if(C.VERSION!=='1.145.0'||!(tile instanceof C.QuantizedMeshTerrainData))throw Error('Unsupported terrain data for Swiss LN02 test');
+        const vertices=tile._quantizedVertices,count=vertices?.length/3;
+        if(!(vertices instanceof Uint16Array)||!Number.isInteger(count)||count<3||count>250000||
+            !Number.isFinite(tile._minimumHeight)||!Number.isFinite(tile._maximumHeight)||tile._maximumHeight<tile._minimumHeight||!tile._indices)
+            throw Error('Invalid decoded Swiss terrain mesh');
+        return {vertices,count};
+    }
+    function correctSwissSampleTile(C,tile,rect,grid,regridded=null){
+        const {vertices,count}=swissTileInput(C,tile);
+        const {converted,min,max}=regridded??requantizeSwissVertices(vertices,rect,tile._minimumHeight,tile._maximumHeight,grid);
+        // Sample-only representation. Never returned to Cesium's renderer or
+        // native fallback sampler. The pinned interpolation method only reads
+        // these arrays before createMesh. Do not invent bounding volumes.
+        return Object.freeze({fpvRfOnlyQuantized:true,_quantizedVertices:converted,
+            _uValues:converted.subarray(0,count),_vValues:converted.subarray(count,count*2),
+            _heightValues:converted.subarray(count*2),_indices:tile._indices,_minimumHeight:min,_maximumHeight:max,
+            interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
+    }
     function correctSwissTile(C, tile, rect, ellipsoid, grid, regridded=null) {
         // Cesium 1.145: the decoded quantized mesh fields are private. Pin this
         // adapter to the reviewed layout; do not attempt a guessed conversion
         // after a Cesium upgrade or on heightmap terrain.
-        if (C.VERSION !== '1.145.0' || !(tile instanceof C.QuantizedMeshTerrainData))
-            throw Error('Unsupported terrain data for Swiss LN02 test');
-        const vertices = tile._quantizedVertices;
-        const count = vertices?.length / 3;
-        if (!(vertices instanceof Uint16Array) || !Number.isInteger(count) || count < 3 || count > 250000 ||
-            !Number.isFinite(tile._minimumHeight) || !Number.isFinite(tile._maximumHeight) || tile._maximumHeight < tile._minimumHeight || !tile._indices)
-            throw Error('Invalid decoded Swiss terrain mesh');
+        const {vertices,count}=swissTileInput(C,tile);
         const {converted,min,max}=regridded??requantizeSwissVertices(vertices,rect,tile._minimumHeight,tile._maximumHeight,grid);
         const positions=new Array(count);
         for(let i=0;i<count;i++){
@@ -426,21 +439,25 @@
     function wrapSwissTerrainProvider(C, provider, grid, workerOptions) {
         if(C.VERSION!=='1.145.0')throw Error('Swiss datum experiment requires Cesium 1.145.0');
         if(provider.fpvSwissDatumTest)return provider;
-        const read=provider.requestTileGeometry.bind(provider), converted=new WeakMap();
+        const read=provider.requestTileGeometry.bind(provider), converted=new WeakMap(),rfConverted=new WeakMap();
         const stats={correctedTiles:0,unqualifiedTiles:0,failedTiles:0};
         const regrid=createSwissRegridWorker(grid,workerOptions);
-        provider.fpvSwissDatumTest={stats,workerStats:regrid.stats};
+        const rfStats={sampleOnlyTiles:0,unqualifiedTiles:0,failedTiles:0,sharedRequests:0};
+        provider.fpvSwissDatumTest={stats,rfStats,workerStats:regrid.stats};
         provider.requestTileGeometry=(x,y,level,request)=>{
             const result=read(x,y,level,request);
             if(result===undefined)return undefined;
             return Promise.resolve(result).then(tile=>{
                 if(!tile)return tile;
-                if(converted.has(tile))return converted.get(tile);
+                const sampleOnly=level>0&&request?.fpvLiveTerrain===true&&request.fpvLiveTerrainSampleOnly===true;
+                const cache=sampleOnly?rfConverted:converted;
+                if(cache.has(tile)){if(sampleOnly)rfStats.sharedRequests++;return cache.get(tile);}
                 const rect=provider.tilingScheme.tileXYToRectangle(x,y,level);
                 const bounds=[rect.west,rect.south,rect.east,rect.north].map(C.Math.toDegrees);
                 if(!grid.covers(bounds)){
                     // Coarse global/border tiles still render for context, but
                     // must never supply a falsely canonical RF/sample height.
+                    if(sampleOnly){const unavailable=Object.freeze({interpolateHeight:()=>undefined});cache.set(tile,unavailable);rfStats.unqualifiedTiles++;return unavailable;}
                     tile.interpolateHeight=()=>undefined;
                     converted.set(tile,tile);stats.unqualifiedTiles++;return tile;
                 }
@@ -448,15 +465,16 @@
                     const pending=C.VERSION==='1.145.0'&&tile instanceof C.QuantizedMeshTerrainData?
                         regrid.run(tile._quantizedVertices,rect,tile._minimumHeight,tile._maximumHeight):null;
                     const finish=value=>{
-                        const corrected=correctSwissTile(C,tile,rect,provider.tilingScheme.ellipsoid,grid,value);
-                        converted.set(tile,corrected);converted.set(corrected,corrected);stats.correctedTiles++;return corrected;
+                        const corrected=sampleOnly?correctSwissSampleTile(C,tile,rect,grid,value):correctSwissTile(C,tile,rect,provider.tilingScheme.ellipsoid,grid,value);
+                        cache.set(tile,corrected);cache.set(corrected,corrected);
+                        if(sampleOnly)rfStats.sampleOnlyTiles++;else stats.correctedTiles++;return corrected;
                     };
                     if(!pending)return finish(null);
                     // Share pending conversion of the same original object. A
                     // failed worker falls back to the same synchronous math.
-                    const work=pending.then(finish).catch(error=>{converted.delete(tile);stats.failedTiles++;throw error;});
-                    converted.set(tile,work);return work;
-                }catch(error){stats.failedTiles++;throw error;}
+                    const work=pending.then(finish).catch(error=>{cache.delete(tile);(sampleOnly?rfStats:stats).failedTiles++;throw error;});
+                    cache.set(tile,work);return work;
+                }catch(error){(sampleOnly?rfStats:stats).failedTiles++;throw error;}
             });
         };
         return provider;

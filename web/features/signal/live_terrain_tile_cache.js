@@ -7,13 +7,94 @@
     else root.FPVLiveTerrainTileCache=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    // Pinned Cesium 1.145 unmeshed QuantizedMeshTerrainData interpolation.
+    // Same triangle order, UV clamp, barycentric epsilon and height lerp as
+    // interpolateHeight. No approximation, extrapolation or lower LOD.
+    // Cesium is Apache-2.0 licensed; see web/cesium/LICENSE.md.
+    function interpolateQuantized({vertices,indices,min,max,rect,points}){
+        const n=vertices?.length/3;
+        if(!(vertices instanceof Uint16Array)||!Number.isInteger(n)||n<3||n>250000||
+            !(indices instanceof Uint16Array||indices instanceof Uint32Array)||indices.length%3||indices.length>1500000||
+            !Number.isFinite(min)||!Number.isFinite(max)||max<min||!rect||
+            ![rect.west,rect.south,rect.width,rect.height].every(Number.isFinite)||rect.width<=0||rect.height<=0||
+            !(points instanceof Float64Array)||points.length%2||points.length>2048)throw Error('Unsupported quantized RF tile');
+        const result=new Float64Array(points.length/2);result.fill(NaN);
+        for(let i=0;i<points.length;i+=2){
+            if(!Number.isFinite(points[i])||!Number.isFinite(points[i+1]))continue;
+            const u=Math.min(Math.max((points[i]-rect.west)/rect.width,0),1)*32767;
+            const v=Math.min(Math.max((points[i+1]-rect.south)/rect.height,0),1)*32767;
+            for(let j=0;j<indices.length;j+=3){
+                const a=indices[j],b=indices[j+1],c=indices[j+2];
+                const ax=vertices[a],ay=vertices[n+a],bx=vertices[b],by=vertices[n+b],cx=vertices[c],cy=vertices[n+c];
+                if(!(u>=Math.min(ax,bx,cx)&&u<=Math.max(ax,bx,cx)&&v>=Math.min(ay,by,cy)&&v<=Math.max(ay,by,cy)))continue;
+                const l=ax-cx,f=cx-bx,d=by-cy,p=ay-cy,g=1/(d*l+f*p),m=v-cy,y=u-cx;
+                const wa=(d*y+f*m)*g,wb=(-p*y+l*m)*g,wc=1-wa-wb;
+                if(wa>=-1e-15&&wb>=-1e-15&&wc>=-1e-15){
+                    const t=(wa*vertices[2*n+a]+wb*vertices[2*n+b]+wc*vertices[2*n+c])/32767;
+                    result[i/2]=(1-t)*min+t*max;break;
+                }
+            }
+        }
+        return result;
+    }
+    const interpolationWorkerUrl=typeof document!=='undefined'&&document.currentScript?.src?
+        new URL('./live_terrain_interpolation_worker.js',document.currentScript.src).href:null;
+    function createInterpolationWorker({C,workerFactory=interpolationWorkerUrl&&typeof Worker==='function'&&
+        !/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')&&
+        !(globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1)?
+        ()=>new Worker(interpolationWorkerUrl):null,clock=()=>performance.now(),timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}={}){
+        let worker=null,sequence=0,idle=null;const pending=new Map();
+        const stats={workerSupported:!!workerFactory&&C?.VERSION==='1.145.0',workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerPoints:0,workerComputeMs:0,workerWallMs:0,workerCopiedBytes:0};
+        function stop(){
+            if(idle!==null)timers.clearTimeout(idle);idle=null;
+            const old=worker;worker=null;try{old?.terminate();}catch(_){}
+            for(const job of pending.values()){timers.clearTimeout(job.timer);stats.workerFallbacks++;job.resolve(null);}pending.clear();
+        }
+        function run(tile,rect,points){
+            // Never bypass a quarantine/custom interpolation override or use
+            // pre-mesh heights for a tile Cesium has already meshed.
+            if(!stats.workerSupported||!C.QuantizedMeshTerrainData||(!(tile instanceof C.QuantizedMeshTerrainData)&&tile.fpvRfOnlyQuantized!==true)||
+                tile.interpolateHeight!==C.QuantizedMeshTerrainData.prototype.interpolateHeight||tile._mesh||
+                !(tile._quantizedVertices instanceof Uint16Array)||!(tile._indices instanceof Uint16Array||tile._indices instanceof Uint32Array)||
+                tile._quantizedVertices.length>750000||tile._indices.length>1500000||points.length>1024||
+                tile._indices.length*points.length<48000)return null;
+            if(pending.size>=4){stats.workerBusyFallbacks++;return null;}
+            if(idle!==null)timers.clearTimeout(idle);idle=null;
+            try{
+                if(!worker){
+                    const current=worker=workerFactory();
+                    current.onmessage=({data})=>{
+                        if(worker!==current)return;const job=pending.get(data?.id);if(!job)return;
+                        pending.delete(data.id);timers.clearTimeout(job.timer);
+                        const heights=data.heights,valid=heights instanceof Float64Array&&heights.length===job.length&&heights.every(h=>Number.isFinite(h)&&Math.abs(h)<=100000);
+                        if(valid){stats.workerCompleted++;stats.workerComputeMs+=Number.isFinite(data.computeMs)?Math.max(0,data.computeMs):0;stats.workerWallMs+=Math.max(0,clock()-job.start);}
+                        else stats.workerFallbacks++;
+                        job.resolve(valid?heights:null);
+                        if(!pending.size)idle=timers.setTimeout(stop,10000);
+                    };
+                    current.onerror=()=>{if(worker===current)stop();};
+                    current.onmessageerror=current.onerror;
+                }
+                const vertices=tile._quantizedVertices.slice(),indices=tile._indices.slice(),coordinates=new Float64Array(points.length*2);
+                points.forEach((point,i)=>{coordinates[2*i]=point.longitude;coordinates[2*i+1]=point.latitude;});
+                const id=++sequence;stats.workerJobs++;stats.workerPoints+=points.length;stats.workerCopiedBytes+=vertices.byteLength+indices.byteLength+coordinates.byteLength;
+                return new Promise(resolve=>{
+                    pending.set(id,{resolve,length:points.length,start:clock(),timer:timers.setTimeout(stop,500)});
+                    try{worker.postMessage({id,vertices,indices,min:tile._minimumHeight,max:tile._maximumHeight,rect:{west:rect.west,south:rect.south,width:rect.width,height:rect.height},points:coordinates},[vertices.buffer,indices.buffer,coordinates.buffer]);}
+                    catch(_){stop();}
+                });
+            }catch(_){stop();stats.workerFallbacks++;return null;}
+        }
+        return {run,reset:stop,stats};
+    }
     // Closures preserve native Window timer receiver semantics; injected clocks still work.
     function create({C,capacity=128,ttlMs=120000,clock=()=>performance.now(),tileTimeoutMs=12000,maxEstimatedBytes=48*1024*1024,
-        timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}={}){
+        timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)},interpolationWorker=null}={}){
         if(!Number.isInteger(capacity)||capacity<1||capacity>256||!Number.isFinite(ttlMs)||ttlMs<1000)
             throw Error('Invalid live terrain tile cache limits');
         if(!Number.isFinite(tileTimeoutMs)||tileTimeoutMs<=0)throw Error('Invalid live terrain tile timeout');
         if(!Number.isFinite(maxEstimatedBytes)||maxEstimatedBytes<65536)throw Error('Invalid live terrain cache byte budget');
+        const interpolator=interpolationWorker??createInterpolationWorker({C,clock,timers});
         const tiles=new Map(),stationTiles=new Map(),speculativeTiles=new Map(),inFlight=new Map();
         // Four workers per profile; at most eight admitted foreground tile jobs
         // across overlapping/cancelled profiles of this provider generation.
@@ -33,7 +114,7 @@
         }
         let generation=0,source=null,generationController=new AbortController();
         const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
-        function reset(){++generation;generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
+        function reset(){++generation;interpolator.reset();generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
         function terrainError(category,message){const error=Error(`${category}: ${message}`);error.category=category;return error;}
@@ -140,7 +221,7 @@
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.
                     const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;
-                    if(request)request.fpvLiveTerrain=true;
+                    if(request){request.fpvLiveTerrain=true;if(interpolator.stats.workerSupported)request.fpvLiveTerrainSampleOnly=true;}
                     let speculative;
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
@@ -194,7 +275,7 @@
                     check(tileController.signal,epoch);
                     counts.tileRequests++;
                     activeRequest=typeof C?.Request==='function'?new C.Request({throttle:false,throttleByServer:false,type:C.RequestType?.TERRAIN}):null;
-                    if(activeRequest)activeRequest.fpvLiveTerrain=true;
+                    if(activeRequest){activeRequest.fpvLiveTerrain=true;if(interpolator.stats.workerSupported)activeRequest.fpvLiveTerrainSampleOnly=true;}
                     const request=provider.requestTileGeometry(group.x,group.y,group.level,activeRequest??undefined);
                     if(request!==undefined){tile=await request;break;}
                     // Cesium returns undefined while its request scheduler is full.
@@ -262,9 +343,15 @@
                         const tile=await getTile(provider,group,epoch,signal);
                         check(signal,epoch);
                         const rect=provider.tilingScheme.tileXYToRectangle(group.x,group.y,group.level);
-                        for(const i of group.indices){
-                            const point=positions[i];
-                            const height=tile.interpolateHeight(rect,point.longitude,point.latitude);
+                        const offthread=interpolator.stats.workerSupported?interpolator.run(tile,rect,group.indices.map(i=>positions[i])):null;
+                        const heights=offthread?await wait(offthread,[signal,generationController.signal]):null;
+                        check(signal,epoch);
+                        for(let j=0;j<group.indices.length;j++){
+                            const i=group.indices[j],point=positions[i];
+                            // If Cesium created a mesh while the worker was
+                            // running, honor its current interpolation path.
+                            const height=heights&&!tile._mesh&&tile.interpolateHeight===C.QuantizedMeshTerrainData?.prototype.interpolateHeight?
+                                heights[j]:tile.interpolateHeight(rect,point.longitude,point.latitude);
                             if(!Number.isFinite(height)||Math.abs(height)>100000)
                                 throw Error('Incomplete detailed terrain tile interpolation');
                             result[i]={...point,height};sampledLevels[i]=group.level;
@@ -307,7 +394,7 @@
                 throw Error('Incomplete detailed terrain profile');
             return result;
         }
-        return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation,foregroundActive:inFlight.size,foregroundLimit}),get cachedTiles(){return usable();}};
+        return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,...interpolator.stats,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation,foregroundActive:inFlight.size,foregroundLimit}),get cachedTiles(){return usable();}};
     }
-    return {create};
+    return {create,interpolateQuantized,createInterpolationWorker};
 });

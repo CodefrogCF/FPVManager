@@ -190,3 +190,16 @@ test('diagnostic collection measures its own resource and command work and reset
     assert.equal(b.diagnosticCollection.count,2);assert.equal(b.diagnosticCollection.totalMs,4);
     profiler.stop();profiler.start();assert.equal(profiler.snapshot().diagnosticCollection.count,1);profiler.dispose();
 });
+
+test('actual draw submissions are sampled without changing commands and restore the context method',()=>{
+    const f=fixture(),calls=[];const original=function(...args){calls.push(args);return 123;};
+    f.scene.context=Object.create({draw:original});f.profiler.start();
+    const program={},vao={},command={pass:6,shaderProgram:program,vertexArray:vao};
+    f.preRender.fire();assert.notEqual(f.scene.context.draw,original);
+    assert.equal(f.scene.context.draw(command),123);f.scene.context.draw(command);f.scene.context.draw({...command,pass:2,shaderProgram:{}});
+    f.postRender.fire();assert.equal(f.scene.context.draw,original);assert.equal(Object.hasOwn(f.scene.context,'draw'),false);
+    const s=f.profiler.snapshot().sceneCommands.executedSample;
+    assert.equal(s.sampledFrames,1);assert.deepEqual(s.latest,{draws:3,programSwitches:2,vertexArraySwitches:1,passes:{2:1,6:2}});assert.equal(calls.length,3);
+    f.preRender.fire();assert.equal(f.scene.context.draw,original,'ordinary frames use the unwrapped context');f.postRender.fire();
+    f.profiler.stop();f.profiler.start();f.preRender.fire();assert.notEqual(f.scene.context.draw,original);f.profiler.stop();assert.equal(f.scene.context.draw,original);
+});

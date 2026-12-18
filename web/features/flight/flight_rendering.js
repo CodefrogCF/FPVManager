@@ -30,7 +30,7 @@
         if(!set||typeof set.getShaderProgram!=='function'||!C.DerivedCommand?.createLogDepthCommand||!C.DrawCommand)return noop;
         const original=set.getShaderProgram;
         let seed=null,completed=0,total=0,preparing=false,elapsed=0;
-        let cachedTerrain=null,reusedTerrain=0;
+        let cachedTerrain=null,reusedTerrain=0,modelCommandsSeen=0,uniqueModelPrograms=0;
         function shaderKey(options){
             const scalar=Object.keys(options).sort().filter(k=>!['enableFog','showUndergroundColor','numberOfDayTextures'].includes(k)&&['boolean','number','string'].includes(typeof options[k]));
             const enc=options.surfaceTile.renderedMesh.encoding;
@@ -78,7 +78,7 @@
             const abortModels=()=>modelAbort.abort();
             signal?.addEventListener('abort',abortModels,{once:true});
             try{
-                preparing=true;completed=total=0;onProgress({completed,total});
+                preparing=true;completed=total=modelCommandsSeen=uniqueModelPrograms=0;onProgress({completed,total});
                 // Let the pending flight pose reach terrain selection before
                 // collecting the normal surface-shader options.
                 let modelCommands=[];
@@ -97,8 +97,15 @@
                 // terrain variant cannot consume the whole preparation budget.
                 while(!modelsReady&&check())await pause(16);
                 if(!check())return;
+                const seenPrograms=new Set();
                 for(const command of modelCommands){
                     if(!command?.shaderProgram)continue;
+                    modelCommandsSeen++;
+                    // In pinned Cesium 1.145 both derived shader functions
+                    // key exclusively on the base ShaderProgram. Do not clone
+                    // hundreds of identical draw commands or yield for each.
+                    if(C.VERSION==='1.145.0'&&seenPrograms.has(command.shaderProgram))continue;
+                    seenPrograms.add(command.shaderProgram);uniqueModelPrograms++;
                     const logDepth=scene.logarithmicDepthBuffer
                         ?C.DerivedCommand.createLogDepthCommand(command,context).command:command;
                     const draw=scene.highDynamicRange&&C.DerivedCommand.createHdrCommand
@@ -185,7 +192,7 @@
                 preparing=false;elapsed=now()-start;
             }
         }
-        return {prepare,status:()=>({supported:true,preparing,completed,total,elapsed,reusedTerrain})};
+        return {prepare,status:()=>({supported:true,preparing,completed,total,elapsed,reusedTerrain,modelCommandsSeen,uniqueModelPrograms})};
     }
     const terrainPickerOwners=new WeakMap();
     let sweepLimit=Infinity;

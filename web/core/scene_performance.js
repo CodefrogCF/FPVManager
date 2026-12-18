@@ -46,6 +46,39 @@
         }
         return {supported,pre,post,clear};
     }
+    // Actual Context.draw submissions, not selected command-list entries.
+    // Sample one rendered frame out of 60; never reorder, suppress or mutate
+    // commands. Restore the exact instance method on every exit path.
+    function drawSubmissionSampler(scene){
+        let active=null,latest=null,sampledFrames=0;
+        function finish(commit){
+            if(!active)return;const sample=active;active=null;
+            if(sample.context.draw===sample.wrapper){
+                if(sample.descriptor)Object.defineProperty(sample.context,'draw',sample.descriptor);
+                else delete sample.context.draw;
+            }
+            if(commit){sampledFrames++;latest={draws:sample.draws,programSwitches:sample.programSwitches,vertexArraySwitches:sample.vertexArraySwitches,passes:sample.passes};}
+        }
+        function start(frame){
+            finish(false);
+            if(frame%60!==0)return;
+            const context=scene.context,original=context?.draw;
+            if(typeof original!=='function')return;
+            const descriptor=Object.getOwnPropertyDescriptor(context,'draw');
+            if(descriptor&&(!descriptor.configurable||!('value' in descriptor)))return;
+            const sample={context,descriptor,draws:0,programSwitches:0,vertexArraySwitches:0,passes:{},program:null,vertexArray:null};
+            sample.wrapper=function(command,passState,shaderProgram,uniformMap){
+                const program=shaderProgram??command?.shaderProgram,vao=command?.vertexArray,pass=command?.pass;
+                const key=Number.isInteger(pass)&&pass>=0&&pass<=32?String(pass):'unknown';
+                sample.draws++;sample.passes[key]=(sample.passes[key]??0)+1;
+                if(program!==sample.program){sample.programSwitches++;sample.program=program;}
+                if(vao!==sample.vertexArray){sample.vertexArraySwitches++;sample.vertexArray=vao;}
+                return original.apply(this,arguments);
+            };
+            try{Object.defineProperty(context,'draw',{value:sample.wrapper,writable:true,configurable:true,enumerable:descriptor?.enumerable??false});active=sample;}catch(_){}
+        }
+        return {start,finish,reset(){finish(false);latest=null;sampledFrames=0;},snapshot:()=>({sampledFrames,latest})};
+    }
     function rendererInfo(gl){
         let vendor=null,renderer=null,webglVersion=null,unmasked=false;
         try{
@@ -66,7 +99,7 @@
         Observer=globalThis.PerformanceObserver,
         requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{},onStart=()=>{}}={}){
         if(!Number.isSafeInteger(capacity)||capacity<16||capacity>MAX_SAMPLES)throw Error('Invalid frame sample limit');
-        const scene=viewer.scene;
+        const scene=viewer.scene,drawSampler=drawSubmissionSampler(scene);
         const render=new Float64Array(capacity),interval=new Float64Array(capacity),physics=new Float64Array(capacity),gpu=new Float64Array(capacity);
         const update=new Float64Array(capacity),sceneCpu=new Float64Array(capacity),raf=new Float64Array(capacity),between=new Float64Array(capacity);
         let betweenCount=0,updateEnd=null;
@@ -82,7 +115,7 @@
         const record=(buffer,count,value)=>{buffer[count%capacity]=value;};
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
-            snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
+            drawSampler.reset();snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
             pendingTerrain=terrainSince=terrainLastMs=null;terrainPeak=terrainBatches=0;
@@ -114,7 +147,7 @@
             if(pending===0&&terrainSince!==null){terrainLastMs=Math.max(0,now()-terrainSince);terrainSince=null;terrainBatches++;}
         }
         function pre(){
-            gpuSampler?.pre();
+            drawSampler.start(allFrames);gpuSampler?.pre();
             frameStart=now();
             if(!Number.isFinite(frameStart))frameStart=null;
             if(frameStart===null)return;
@@ -129,7 +162,7 @@
             lastFrame=isForeground()?frameStart:null;
         }
         function post(){
-            gpuSampler?.post();
+            drawSampler.finish(true);gpuSampler?.post();
             if(frameStart===null)return;
             const elapsed=now()-frameStart;frameStart=null;
             if(Number.isFinite(elapsed)&&elapsed>=0&&elapsed<60000){
@@ -146,7 +179,7 @@
         }
         function stop(){
             if(!running)return;
-            running=false;if(longObserver){recordLongTasks(longObserver.takeRecords?.()??[]);longObserver.disconnect();longObserver=null;}removePre?.();removePost?.();removeUpdate?.();removeUpdated?.();
+            running=false;drawSampler.finish(false);if(longObserver){recordLongTasks(longObserver.takeRecords?.()??[]);longObserver.disconnect();longObserver=null;}removePre?.();removePost?.();removeUpdate?.();removeUpdated?.();
             removePre=removePost=removeUpdate=removeUpdated=null;frameStart=updateStart=sceneStart=null;gpuSampler?.clear();
             rafGeneration++;if(rafHandle!==null)cancelFrame?.(rafHandle);rafHandle=null;lastRaf=null;
         }
@@ -212,7 +245,7 @@
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
                 radioRenderer:resource.radioRenderer??null,adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
                 // Command list is an observed Cesium list, not actual GPU draw calls.
-                sceneCommands:{count:finite(commands?.length),observedPasses:passes,passScanTruncated:Array.isArray(commands)&&commands.length>8192},
+                sceneCommands:{count:finite(commands?.length),observedPasses:passes,executedSample:drawSampler.snapshot(),passScanTruncated:Array.isArray(commands)&&commands.length>8192},
                 terrainProvider:resource.terrainProvider??null,terrainRequests:resource.terrainRequests??null,layerStats:resource.layerStats??null,terrainStreaming:{pending:pendingTerrain,peak:terrainPeak,activeMs:terrainSince===null?null:Math.max(0,now()-terrainSince),lastBatchMs:terrainLastMs,batches:terrainBatches},
                 physicsStep:{count:physicsCount,samples:physicsMs.length,totalMs:physicsTotalMs,
                     p50Ms:physicsStats.p50,p95Ms:physicsStats.p95,maxMs:physicsMaxMs},

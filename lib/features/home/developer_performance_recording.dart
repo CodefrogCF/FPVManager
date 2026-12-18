@@ -79,6 +79,7 @@ class DeveloperPerformanceRecording {
             'renderer.renderer',
             'renderer.chromiumVersion',
             'terrainProvider',
+            'terrainRequests.qualification.cesiumVersion',
             'terrainState',
             'flightPhysics.model',
             'flightStartup.state',
