@@ -134,7 +134,11 @@ class LiveSamplingPolicy {
     final verticalBudget = verticalSpeed.abs() >= 3
         ? 12 / verticalSpeed.abs() * 1000
         : double.infinity;
-    final available = math.min(horizontalBudget, verticalBudget) - latencyMs;
+    // Turnaround starts at request dispatch. Reserve a separate pose
+    // interval for fast near-field flight before dispatch.
+    final poseReserveMs = speed >= 40 && distance <= 6000 ? 80 : 0;
+    final available =
+        math.min(horizontalBudget, verticalBudget) - latencyMs - poseReserveMs;
     return Duration(
       milliseconds: available
           .round()

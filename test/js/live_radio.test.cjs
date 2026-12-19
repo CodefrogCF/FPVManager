@@ -813,3 +813,18 @@ test('fast exact poses are published at bounded cadence even below the six metre
         p.clock(240);p.api.observe({...state,position:{latitude:47.00006,longitude:8}});assert.equal(p.events.length,3);
     }finally{p.api.dispose();}
 });
+
+test('fast exact pose can use 80 ms only with terrain headroom and real displacement',async()=>{
+    const p=setup();try{
+        p.api.monitor({enabled:true,revision:1});
+        const pose=longitude=>p.api.observe({active:true,paused:false,flightId:1,
+            position:{latitude:47,longitude},home:{latitude:47,longitude:8},height:1100,speed:50});
+        pose(8);await p.api.sample(command,new AbortController().signal);
+        p.clock(79);pose(8.00005);assert.equal(p.events.length,1);
+        p.clock(80);pose(8.00001);assert.equal(p.events.length,1);
+        pose(8.00005);assert.equal(p.events.length,2);
+        assert.equal(p.api.rendererDiagnostics().fastPoseUpdates,1);
+        p.clock(159);pose(8.0001);assert.equal(p.events.length,2);
+        p.clock(160);pose(8.0001);assert.equal(p.events.length,3);
+    }finally{p.api.dispose();}
+});

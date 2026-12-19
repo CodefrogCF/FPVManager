@@ -1844,11 +1844,17 @@ function postToFlutter(message) {
             benchmarkContactCounters:()=>{const d=modelCollisions?.diagnostics(),b=bridgeSupports?.diagnostics?.();return {model:d?Object.fromEntries(Object.entries(d).filter(([k,v])=>Number.isFinite(v)&&(/^(buildingCpu|structureCpu|ray)/.test(k)))):null,bridge:b?{physicalQueries:b.physicalQueries,physicalContacts:b.physicalContacts}:null};},
             benchmarkNativeTargets:async(point,options,signal)=>{
                 if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
-                let targets=[];
+                let targets=[],lastSupports=null,stable=0;
                 for(let attempt=0;attempt<6;attempt++){
                     signal?.throwIfAborted();if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];
                     targets=options.kind==='bridge'?bridgeSupports?.benchmarkTargets(point)??[]:sceneEnvironment?.benchmarkNativeTargets(point,options)??[];
-                    if(targets.length>=(options.kind==='structure'?12:4)||attempt===5)return targets;
+                    if(options.kind==='bridge'){
+                        // A single provisional OSM pier already supplies four
+                        // faces. Wait for discovery to settle before ranking.
+                        const supports=JSON.stringify(targets.map(t=>[t.key,t.side,t.signature]));
+                        stable=supports===lastSupports?stable+1:0;lastSupports=supports;
+                        if(attempt===5||(targets.length>=4&&attempt>=3&&stable>=2))return targets;
+                    }else if(targets.length>=(options.kind==='structure'?12:4)||attempt===5)return targets;
                     await new Promise(resolve=>setTimeout(resolve,300));
                 }return targets;
             },

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.39] - 2026-12-19
+
+### Fast-flight radio scheduling and course recovery (+175)
+
+- Account for pose delivery in fast near-field RF scheduling and allow earlier exact motion telemetry under low sampling latency.
+- Recover incomplete benchmark terrain profiles in ordered batches and wait for stable bridge support identities before selecting pier targets.
+- Permit 64 MiB additional Balanced structure residency on eligible desktops under sustained rapid reloads and simultaneous building pressure.
+- Archive Build 174 qualification evidence and retain the existing failure criteria.
+
+
 ## [0.21.38] - 2026-12-18
 
 ### RF latency recovery and desktop raster/streaming optimization (+174)

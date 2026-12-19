@@ -13,7 +13,7 @@
         let detailMessage='Aus',rfSettings=rfEstimation.configuration();
         let stationKey='',quiescent=false;
         let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
-        let lastSampleLatency=100,telemetrySent=0,telemetryCoalesced=0;
+        let lastSampleLatency=100,telemetrySent=0,telemetryCoalesced=0,fastPoseUpdates=0;
         const sampleHistory=[],requestOutcomes={success:0,timeout:0,superseded:0,pending:0,error:0};
         let latestRequestId=-1;
         // Finish a captured ray between incoming position publications. These
@@ -161,13 +161,17 @@
             // position is already available. Bound cadence, not distance, for
             // fast flight. No predicted positions are emitted.
             const verticalSpeed=Number.isFinite(s.verticalSpeed)?Math.abs(s.verticalSpeed):0;
-            const ordinaryInterval=pose&&speed>=30?120:pose&&verticalSpeed>=8?200:Math.max(interval,Math.min(350,motionFloor));
+            // Shorten the pose queue only when the terrain pipeline has
+            // headroom and the last exact position has materially changed.
+            const fastPose=pose&&speed>=40&&drift>=3&&!busy&&lastSampleLatency<100;
+            const ordinaryInterval=fastPose?80:pose&&speed>=30?120:pose&&verticalSpeed>=8?200:Math.max(interval,Math.min(350,motionFloor));
             if(mode===lastMode&&age<ordinaryInterval&&!moved){telemetryCoalesced++;
                 // Publication is commonly still in the scheduler grace window.
                 // Retry optional warming during a later quiet frame, even
                 // while the prior observation is stale. No extra live ray.
                 prefetchNext();return;}
             if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
+            if(fastPose&&age<120&&mode===lastMode)fastPoseUpdates++;
             currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
                 previousPose=latestPose;latestPose={...s.position,height:s.height,speed,at:clock()};
@@ -196,7 +200,7 @@
                 quiescent,trainingOverride:trainingRc!==null,
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
-                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,telemetryLatencyEstimateMs:lastSampleLatency,
+                sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,fastPoseUpdates,telemetryLatencyEstimateMs:lastSampleLatency,
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};

@@ -1780,3 +1780,62 @@ infrastructure/layers, <1 s RF gaps, <8 structure loads per simulated second,
 and urban FPS 40/50/60/60. Inspect actual image clarity, RF validity and
 new counter deltas. Nationwide datum qualification, complete RF decoupling,
 native RF authority, and supported-platform integration remain open.
+
+### Build 175 — RF scheduling and reproducible course preparation
+
+The Build 174 reference report is in
+`tool/benchmarks/reference/desktop_build174_2026-12-19_summary.json`.
+Of 66 recorded runs, 64 reproduced the scenario and 42/42 targeted contacts
+were verified. The export status was completed for 55 runs. One of those
+55 changed pier between warmup and measurement. The first Wassen elevated
+course ended after one step without a sample. Its warmup used 193 terrain
+points. Infrastructure was unverified in six runs including that failed
+start. Five Bern urban runs reported global structure quarantine.
+
+| Course | Valid steps (%) | Longest gap (s) | Measured runs |
+|---|---:|---:|---:|
+| Wassen elevated | 91.58 | 1.99 | 2 |
+| Wassen terrain | 85.63 | 2.43 | 3 |
+| Bern elevated | 87.22 | 2.08 | 3 |
+| Bern terrain | 96.07 | 0.61 | 3 |
+| Bern urban Quality | 85.26 | 1.70 | 3 |
+| Bern urban Balanced | 94.96 | 0.93 | 3 |
+| Bern urban Performance | 97.15 | 0.77 | 3 |
+| Bern urban Compatibility | 95.44 | 0.89 | 3 |
+
+Urban FPS medians were 25.64, 40.16, 46.18 and 62.36 respectively.
+All improved versus Build 173. Only Compatibility met the FPS goal.
+Quality GPU P95 median remained 42.02 ms at configured 2x MSAA.
+The captures changed several factors together and cannot isolate the MSAA effect.
+The interpolation worker counters showed zero dispatches between the first
+and last samples of each export. The large-job cache was therefore untested
+in these device captures. The terrain regrid worker is separate.
+
+Build 175 retains all graphics settings and qualification thresholds.
+Fast flight at 40 m/s or more reserves 80 ms for pose delivery in the
+near-field motion scheduler, preserving the 120 ms request floor. Exact
+poses may be sent every 80 ms after 3 m of displacement when terrain latency
+is below 100 ms and no tile query is busy. Compare radioRenderer.fastPoseUpdates,
+pose wait, stale outcomes, and RF gaps. More bridge traffic is possible.
+No predicted terrain, altered RF validity, or native RF authority is introduced.
+
+A failed course profile gets one ordered retry in batches of at most 48
+points. Cancellation or provider changes prevent reuse. A complete profile
+is still mandatory. Inspect speedTest.courseProfileFailure, courseRetryBatches
+and courseProfileRecovered. Pier selection now waits for identical support
+signatures across three polls after at least 900 ms, subject to the existing
+six-poll cap. Exact warmup comparison remains required.
+
+Structure loads per simulated second were 8.32 in Wassen Acro, 19.32 in
+Bern Acro and 6.77 in Bern urban. Wassen's missing course limits comparison.
+Bern Acro had 14,062 reloads among 14,073 loads, including 5,244 rapid reloads.
+On desktops reporting at least 8 GiB, Balanced may add 64 MiB after three
+consecutive pressure windows with at least two rapid reloads per second,
+a full nominal structure budget, structure occupancy >=95%, building
+occupancy >=90% and no spare loan. Growth persists until profile change or
+layer release. The building allowance stays intact. The extra 64 MiB counts
+against any later loan. Compare rapidReserveMiB, tileRapidReloads and memory.
+
+Repeat the three full matrices (three repetitions each) with Build 174's
+settings and use --build 175 in the qualification command. No desktop or
+nationwide approval is implied.

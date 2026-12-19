@@ -118,6 +118,20 @@ void main() {
       LiveSamplingPolicy.interval(0, 900),
     );
   });
+  test(
+    'fast near-field scans reserve pose time without changing freshness',
+    () {
+      expect(
+        LiveSamplingPolicy.motionInterval(50, 900, 110),
+        const Duration(milliseconds: 160),
+      );
+      expect(LiveSamplingPolicy.maximumStaleness(50, 900), 17.5);
+      expect(
+        LiveSamplingPolicy.motionInterval(50, 900, 400),
+        const Duration(milliseconds: 120),
+      );
+    },
+  );
   test('early supersession delay is bounded to fast near-field movement', () {
     expect(
       LiveSamplingPolicy.motionSupersessionDelay(50, 900),

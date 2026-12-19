@@ -737,3 +737,27 @@ test('native portal shader receives eye-space axes, without per-fragment world r
     assert.ok(actual.Cartesian3.equalsEpsilon(shader.uniforms.fpvApertureEast.value,expected,1e-12));
     assert.equal(p.primitives[0].customShader,shader);p.manager.dispose();
 });
+
+test('balanced structure reserve requires repeated rapid reloads and pressure on both layers',async()=>{
+    let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({structures:true,buildings:true});await flush();
+    const t=q.manager.structuresTileset(),b=q.manager.buildingsTileset(),mb=1048576;
+    b.totalMemoryUsageInBytes=b.cacheBytes;t.memoryAdjustedScreenSpaceError=40;
+    const tick=()=>{t.totalMemoryUsageInBytes=t.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();};
+    for(let i=0;i<8;i++)tick();
+    assert.equal(t.cacheBytes,96*mb);
+    const churn=()=>{for(let i=0;i<3;i++){
+        const tile={_contentResource:{url:'https://test/reload'+i}};
+        t.tileUnload.fire(tile);t.tileLoad.fire(tile);
+    }tick();};
+    churn();churn();assert.equal(t.cacheBytes,96*mb);
+    churn();assert.equal(t.cacheBytes,160*mb);
+    q.manager.setDiagnosticsEnabled(true);
+    assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,64);
+    assert.equal(t.maximumScreenSpaceError,24);
+    q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);
+    assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,0);
+    q.manager.dispose();
+});

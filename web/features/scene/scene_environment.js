@@ -272,7 +272,10 @@
             // WebView2 deviceMemory may not be exposed; use bounded mid-tier growth.
             if(Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB<8)return null;
             const [initial,maximum,overflow]=(key==='buildings'?urbanBuildingBudgets:urbanStructureBudgets)[profile];
-            return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum:Math.ceil((initial+maximum)/2),overflow};
+            // B174 Bern had 5,244 rapid reloads with both caches saturated.
+            // Reserve extra capacity only after repeated measured churn.
+            const extra=key==='structures'&&profile==='balanced'&&deviceMemoryGiB>=8&&layers[key].rapidReserve?64:0;
+            return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum+extra:Math.ceil((initial+maximum)/2),overflow};
         }
         function cpuBudget(key){
             const mb=1048576,large=!mobile&&urbanBuildingStreaming&&(!Number.isFinite(deviceMemoryGiB)||deviceMemoryGiB>=8);
@@ -306,7 +309,7 @@
             // Benchmarks show saturated infrastructure caches even with the
             // old 64 MiB loan. Borrow more of the *unused* existing ceiling;
             // this cannot increase the combined building+structure cap.
-            const loanLimit=Number.isFinite(deviceMemoryGiB)?192:128;
+            const loanLimit=(Number.isFinite(deviceMemoryGiB)?192:128)-(layers.structures.rapidReserve?64:0);
             return Math.max(0,Math.min(loanLimit,policy.maximum-Math.ceil(buildings.cacheBytes/1048576)));
         }
         function observeTilesetUpdates(key,tileset){
@@ -521,7 +524,8 @@
                 const point=[camera.longitude,camera.latitude,camera.height,viewer.camera.heading,viewer.camera.pitch,viewer.camera.roll];
                 const previous=l.budgetSample,loads=l.residency?.loads??0,unloads=l.residency?.unloads??0;
                 const stationary=!!previous&&point.every((v,i)=>Number.isFinite(v)&&Number.isFinite(previous.point[i])&&Math.abs(v-previous.point[i])< (i===2?.5:1e-7));
-                l.budgetSample={point,loads,unloads,at:lastBudgetCheck};
+                const rapid=l.residency?.rapidReloads??0;
+                l.budgetSample={point,loads,unloads,rapid,at:lastBudgetCheck};
                 const dt=previous?Math.max(1,(lastBudgetCheck-previous.at)/1000):1;
                 const churn=stationary&&loads-previous.loads>=2*dt&&unloads-previous.unloads>=2*dt;
                 const occupancy=(t.totalMemoryUsageInBytes??0)/Math.max(1,t.cacheBytes);
@@ -550,6 +554,17 @@
                     const cull=eligible&&(l.movingRequestCull===true?l.cullQuietWindows<3&&l.cullLowPressureWindows<5:l.movingChurnWindows>=2);
                     if(l.movingRequestCull!==cull){l.movingRequestCull=cull;if(t.cullRequestsWhileMoving!==cull){t.cullRequestsWhileMoving=cull;l.movingCullChanges=(l.movingCullChanges??0)+1;}}
                     const spare=key==='structures'?structureSpareMiB():0;
+                    if(key==='structures'&&profile==='balanced'&&Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB>=8&&!l.rapidReserve){
+                        const saturated=cycling&&occupancy>=.95&&rapid-previous.rapid>=2*dt&&
+                            spare===0&&t.cacheBytes>=urban.maximum*mb&&layers.buildings.tileset?.show&&
+                            layers.buildings.tileset.totalMemoryUsageInBytes>=.9*layers.buildings.tileset.cacheBytes;
+                        l.rapidWindows=saturated?(l.rapidWindows??0)+1:0;
+                        if(l.rapidWindows>=3){
+                            l.rapidReserve=true;l.adaptiveCacheMiB=urban.maximum+64;l.borrowedMiB=0;
+                            t.cacheBytes=l.adaptiveCacheMiB*mb;l.cacheGrowths=(l.cacheGrowths??0)+1;
+                            l.cachePressure=0;scene.requestRender();continue;
+                        }
+                    }
                     if(key==='structures'){
                         const borrowed=Math.max(0,t.cacheBytes/mb-urban.maximum);
                         // Release capacity before further borrowing, including
@@ -589,7 +604,7 @@
         function release(l){
             if(l===layers.structures){bridgeSupports?.setEnabled?.(false);bridgeSupports?.invalidateSource?.();}
             clearTimer(l.timer);l.timer=null;
-            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;for(const remove of l.removers)remove();l.removers=[];
+            l.revision++;l.pending=null;l.budgetSample=null;l.churnPressure=0;l.cachePressure=0;l.rapidWindows=0;l.rapidReserve=false;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;for(const remove of l.removers)remove();l.removers=[];
             l.releaseVegetationModels?.();l.releaseVegetationModels=null;l.usesForestComposition=false;
             if(l.tileset){
                 if(l.detailShader&&l.tileset.customShader===l.detailShader)l.tileset.customShader=undefined;
@@ -996,7 +1011,7 @@
             performance(value='balanced'){
                 if(!Object.hasOwn(budgets,value))throw Error('Unknown scene graphics profile');
                 if(profile===value)return;
-                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.borrowedMiB=0;l.cachePressure=0;l.churnPressure=0;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
+                profile=value;for(const l of Object.values(layers)){l.adaptiveCacheMiB=0;l.borrowedMiB=0;l.cachePressure=0;l.churnPressure=0;l.rapidWindows=0;l.rapidReserve=false;l.movingRequestCull=false;l.movingChurnWindows=0;l.cullQuietWindows=0;l.cullLowPressureWindows=0;l.budgetSample=null;l.cacheOccupancy=null;l.loadRate=null;l.unloadRate=null;}applyBuildingDetail();
                 bridgeSupports?.performance?.(navigating?'navigation':value);
                 let changed=false;
                 for(const key of Object.keys(layers)){
@@ -1030,7 +1045,7 @@
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,tileReloads:l.residency?.reloads??0,tileRapidReloads:l.residency?.rapidReloads??0,tileUnidentifiedLoads:l.residency?.unidentifiedLoads??0,tileHistoryEvictions:l.residency?.historyEvictions??0,sharedCacheBorrowedMiB:key==='structures'&&t&&urbanBuildingPolicy(key)?Math.max(0,t.cacheBytes/1048576-urbanBuildingPolicy(key).maximum):0,sharedCacheReclaims:l.cacheReclaims??0,
                         residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
-                        cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,cullQuietWindows:l.cullQuietWindows??0,cullLowPressureWindows:l.cullLowPressureWindows??0,
+                        rapidReserveMiB:l.rapidReserve?64:0,rapidWindows:l.rapidWindows??0,cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,cullQuietWindows:l.cullQuietWindows??0,cullLowPressureWindows:l.cullLowPressureWindows??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
                         urbanBuildingCacheCapMiB:key==='buildings'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureCacheCapMiB:key==='structures'?urbanBuildingPolicy(key)?.maximum??null:null,urbanStructureEffectiveCapMiB:key==='structures'&&urbanBuildingPolicy(key)?urbanBuildingPolicy(key).maximum+structureSpareMiB():null,
                         pending:d.pending??null,processing:d.processing??null,peak:d.peak??0,progressEvents:d.events??0,

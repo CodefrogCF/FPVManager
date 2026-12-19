@@ -247,6 +247,29 @@
                 const b=benchmarkV2,fast=fastContactBenchmark(),vertical=verticalContactBenchmark(),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
                 b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:4};
                 if(courseBenchmark()){
+                    // Retry a failed full profile in smaller ordered batches.
+                    // Never substitute warmup heights or relax corridor checks.
+                    const courseProfile=async points=>{
+                        const provider=benchmarkTerrainIdentity();
+                        const failed=reason=>{b.speedTest.courseProfileFailure=reason;};
+                        const values=await profile(points,signal,failed);
+                        signal?.throwIfAborted();
+                        if(provider!==benchmarkTerrainIdentity()){failed('provider-changed');return null;}
+                        if(values)return values;
+                        const retry=[];
+                        b.speedTest.courseRetryBatches=0;
+                        for(let i=0;i<points.length;i+=48){
+                            signal?.throwIfAborted();
+                            b.speedTest.courseRetryBatches++;
+                            const batch=await profile(points.slice(i,i+48),signal,failed);
+                            signal?.throwIfAborted();
+                            if(provider!==benchmarkTerrainIdentity()){failed('provider-changed');return null;}
+                            if(!batch)return null;
+                            retry.push(...batch);
+                        }
+                        b.speedTest.courseProfileRecovered=true;
+                        return retry;
+                    };
                     if(scenario==='speed-terrain-course'){
                         // Plan six deterministic orientations of the same speed
                         // schedule. A nominal kinematic corridor selects the
@@ -265,7 +288,7 @@
                             // collision at its own position in every step.
                             return {course,points:points.flatMap((p,i)=>{const h=i+1<points.length?bearing(p,points[i+1]):course;return [p,move(p,Math.cos(h+Math.PI/2)*45,Math.sin(h+Math.PI/2)*45),move(p,Math.cos(h-Math.PI/2)*45,Math.sin(h-Math.PI/2)*45)];})};
                         });
-                        const points=paths.flatMap(p=>p.points),heights=await profile(points);
+                        const points=paths.flatMap(p=>p.points),heights=await courseProfile(points);
                         if(heights){let offset=0;const plans=[];
                             for(const path of paths){const values=heights.slice(offset,offset+path.points.length);offset+=values.length;
                                 const floors=Array.from({length:values.length/3},(_,i)=>Math.max(...values.slice(i*3,i*3+3)));
@@ -287,7 +310,7 @@
                     }else{
                         // Fixed radial terrain probes cover the elevated course.
                         const points=[spawn,...Array.from({length:16},(_,i)=>Array.from({length:12},(_,j)=>move(spawn,Math.cos(i*Math.PI/8)*100*(j+1),Math.sin(i*Math.PI/8)*100*(j+1)))).flat()];
-                        const heights=await profile(points);
+                        const heights=await courseProfile(points);
                         if(heights)b.speedPlan={cruise:Math.max(height,Math.max(...heights)+90),heading:benchmarkScript.heading,sampleCount:points.length};
                     }
                     benchmarkStage(b.speedPlan?'speed-climb':'no-safe-course');return;
