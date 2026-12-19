@@ -194,6 +194,7 @@
             const band=report=>report?Object.fromEntries(
                 ['complete','pendingTraversals','reusedTraversals','nodes','triangles','durationMs','obstructions','lossDb','fresnelIntrusion']
                     .filter(key=>typeof report[key]==='boolean'||Number.isFinite(report[key])).map(key=>[key,report[key]])):null;
+            const cacheStats=tileCache.diagnostics();
             const monitorPoseKnown=enabled&&!quiescent&&lastMode!==null;
             return {monitorEnabled:enabled,diagnosticsEnabled,monitorPoseKnown,
                 flightActive:monitorPoseKnown?active:null,flightPaused:monitorPoseKnown?paused:null,
@@ -201,6 +202,9 @@
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
                 observationAgeMs:age,los:badge.dataset.state??'unknown',
                 sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,fastPoseUpdates,telemetryLatencyEstimateMs:lastSampleLatency,
+                terrainSampling:Object.fromEntries(['tileRequests','tileCacheHits','fallbackSamples','workerSupported',
+                    'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',
+                    'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks'].map(key=>[key,cacheStats[key]])),
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};

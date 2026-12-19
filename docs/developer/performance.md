@@ -1839,3 +1839,35 @@ against any later loan. Compare rapidReserveMiB, tileRapidReloads and memory.
 Repeat the three full matrices (three repetitions each) with Build 174's
 settings and use --build 175 in the qualification command. No desktop or
 nationwide approval is implied.
+
+## Build 176 desktop retest
+
+The Build 175 qualification summary in
+`tool/benchmarks/reference/desktop_build175_2026-12-19_summary.json`
+covers all 66 flights and all 42 expected contacts. Only 53 flights had
+completed status. Five infrastructure snapshots still had 3–37 queued
+chunks and eight layer snapshots reported global vertical quarantine.
+Across Wassen Acro, Bern Acro and Bern urban, structure loads per
+simulated second were 8.11, 15.82 and 6.47. The target remains below 8.
+Urban Quality, Balanced, Performance and Compatibility sample medians
+were 28.39, 42.54, 45.52 and 67.13 FPS respectively. Wassen speed had
+a 2.94 s RF gap. Urban Quality had 84.91% valid RF steps in aggregate.
+Check each run independently for >=95% validity and gaps below 1 s.
+
+Repeat all three matrices unchanged with three repetitions each and
+use --build 176 in the qualification command. Compare these fields.
+
+- Compare radioRendererEnd.terrainSampling counter differences within
+  one renderer lifetime. workerIndexedJobs counts successful indexed
+  replies. The worker keeps up to 4 MiB of additional index data across
+  immutable meshes. It scans in original triangle order when indexing is
+  unsuitable. A zero count gives no evidence of an in-flight index benefit.
+- Compare pendingChunkLimit, queuedChunks, readyEligible and eligible.
+  Non-mobile desktops reporting at least 8 GiB and eight logical processors
+  may prepare three chunks concurrently. Only one starts per frame.
+- Inspect structureQualificationEnd.meshPending and meshStageFailures.
+  Pending includes national candidates outside the current view. It is
+  neither evidence of a local hole nor proof of local completeness.
+  Quarantine, native RF authority and release thresholds remain unchanged.
+- Check nearby roofs, facades, tunnel edges and roads on real hardware.
+  Compare GPU and CPU timings at identical resolution and MSAA settings.

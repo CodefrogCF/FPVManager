@@ -470,6 +470,11 @@ test('real worker matches pinned Cesium quantized interpolation including shared
    worker.reset();assert.equal(worker.stats.workerMeshEntries,0);assert.equal(worker.stats.workerMeshBytes,0);
    assert.deepEqual([...await worker.run(a,rect,points)],expected);
    assert.equal(worker.stats.workerMeshUploads,4);
+   assert.equal(worker.stats.workerIndexedJobs,0,'full-span repetitions exceed the reference cap');
+   const compact=record();
+   compact._indices.fill(0,6);
+   for(let i=0;i<2;i++)assert.deepEqual([...await worker.run(compact,rect,points)],expected);
+   assert.equal(worker.stats.workerIndexedJobs,2);
    tile.interpolateHeight=()=>undefined;assert.equal(worker.run(tile,rect,points),null,'quarantine must not be bypassed');
  }finally{worker.reset();}
 });
@@ -494,4 +499,38 @@ test('invalid worker reply clears resident mesh state and a later job reinstalls
         current.onmessage({data:{id:current.message.id,heights:new Float64Array([10]),computeMs:1}});
         assert.deepEqual([...await retry],[10]);assert.equal(worker.stats.workerMeshUploads,2);
     }finally{worker.reset();}
+});
+
+test('resident hits avoid pending request listeners and still respect abort and TTL',async()=>{
+    const f=fixture(),a=controller(),points=[point(1,2)];
+    await f.cache.sample(f.provider,points,a.signal);
+    let subscriptions=0;
+    const original=a.signal.addEventListener.bind(a.signal);
+    a.signal.addEventListener=(...args)=>{subscriptions++;return original(...args);};
+    await f.cache.sample(f.provider,points,a.signal);
+    assert.equal(subscriptions,0);
+    f.tick(2001);await f.cache.sample(f.provider,points,a.signal);
+    assert.equal(f.calls,2);assert.ok(subscriptions>0);
+    a.abort();await assert.rejects(f.cache.sample(f.provider,points,a.signal));
+});
+
+test('worker bands preserve exact heights, boundaries, overlaps, gaps and budget fallback',()=>{
+    const {indexQuantized,interpolateQuantized}=require('../../web/features/signal/live_terrain_tile_cache.js');
+    const x=[],y=[],h=[],tri=[],coords=[];
+    for(let i=0;i<512;i++){
+        const lo=i*64,hi=Math.min(32767,lo+64);
+        for(const z of [i,30000]){
+            tri.push(x.length,x.length+1,x.length+2);
+            x.push(0,32767,0);y.push(lo,lo,hi);h.push(z,z+1,z+2);
+        }
+        coords.push(0,lo,100,lo+1,32767,hi,0,hi);
+    }
+    const vertices=new Uint16Array([...x,...y,...h]),indices=new Uint32Array(tri);
+    const args={vertices,indices,rect:{west:0,south:0,width:32767,height:32767},min:-10,max:2000,points:new Float64Array(coords.slice(0,2048))};
+    const index=indexQuantized(vertices,indices,65536);
+    assert.ok(index);assert.equal(indexQuantized(vertices,indices,index.bytes-1),null);
+    for(let i=0;i<coords.length;i+=2048){
+        args.points=new Float64Array(coords.slice(i,i+2048));
+        assert.deepEqual(interpolateQuantized({...args,index}),interpolateQuantized(args));
+    }
 });

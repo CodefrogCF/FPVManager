@@ -7,11 +7,39 @@
     else root.FPVLiveTerrainTileCache=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
+    // A worker-local latitude index for immutable meshes. Store triangle
+    // offsets in source order so shared edges and overlaps keep first-hit
+    // semantics. Oversized or very long triangles can defeat subdivision.
+    function indexQuantized(vertices,indices,budget){
+        const n=vertices.length/3,offsets=new Uint32Array(17);
+        if(!Number.isInteger(n)||indices.length%3||indices.length<1536||
+            budget<offsets.byteLength+indices.length/3*4)return null;
+        const limit=Math.min(indices.length,Math.floor((budget-offsets.byteLength)/4));
+        let total=0,refs;
+        for(let pass=0;pass<2;pass++){
+            const cursor=pass?offsets.slice():null;
+            for(let j=0;j<indices.length;j+=3){
+                const a=vertices[n+indices[j]],b=vertices[n+indices[j+1]],c=vertices[n+indices[j+2]];
+                const lo=Math.min(a,b,c)>>>11,hi=Math.max(a,b,c)>>>11;
+                if(hi>15)return null;
+                if(!pass&&(total+=hi-lo+1)>limit)return null;
+                for(let k=lo;k<=hi;k++){
+                    if(pass)refs[cursor[k]++]=j;
+                    else offsets[k+1]++;
+                }
+            }
+            if(!pass){
+                for(let k=1;k<=16;k++)offsets[k]+=offsets[k-1];
+                refs=new Uint32Array(total);
+            }
+        }
+        return {offsets,refs,bytes:offsets.byteLength+refs.byteLength};
+    }
     // Pinned Cesium 1.145 unmeshed QuantizedMeshTerrainData interpolation.
     // Same triangle order, UV clamp, barycentric epsilon and height lerp as
     // interpolateHeight. No approximation, extrapolation or lower LOD.
     // Cesium is Apache-2.0 licensed; see web/cesium/LICENSE.md.
-    function interpolateQuantized({vertices,indices,min,max,rect,points}){
+    function interpolateQuantized({vertices,indices,min,max,rect,points,index=null}){
         const n=vertices?.length/3;
         if(!(vertices instanceof Uint16Array)||!Number.isInteger(n)||n<3||n>250000||
             !(indices instanceof Uint16Array||indices instanceof Uint32Array)||indices.length%3||indices.length>1500000||
@@ -23,7 +51,9 @@
             if(!Number.isFinite(points[i])||!Number.isFinite(points[i+1]))continue;
             const u=Math.min(Math.max((points[i]-rect.west)/rect.width,0),1)*32767;
             const v=Math.min(Math.max((points[i+1]-rect.south)/rect.height,0),1)*32767;
-            for(let j=0;j<indices.length;j+=3){
+            const band=v>>>11,end=index?index.offsets[band+1]:indices.length;
+            for(let k=index?index.offsets[band]:0;k<end;k+=index?1:3){
+                const j=index?index.refs[k]:k;
                 const a=indices[j],b=indices[j+1],c=indices[j+2];
                 const ax=vertices[a],ay=vertices[n+a],bx=vertices[b],by=vertices[n+b],cx=vertices[c],cy=vertices[n+c];
                 if(!(u>=Math.min(ax,bx,cx)&&u<=Math.max(ax,bx,cx)&&v>=Math.min(ay,by,cy)&&v<=Math.max(ay,by,cy)))continue;
@@ -54,7 +84,7 @@
             resident.delete(id);meshBytes-=entry.bytes;dropped.push(id);stats.workerMeshEvictions++;
             stats.workerMeshBytes=meshBytes;stats.workerMeshEntries=resident.size;
         }
-        const stats={workerSupported:!!workerFactory&&C?.VERSION==='1.145.0',workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerPoints:0,workerComputeMs:0,workerWallMs:0,workerCopiedBytes:0,workerCheapFallbacks:0,workerMeshHits:0,workerMeshUploads:0,workerMeshEvictions:0,workerMeshBytes:0,workerMeshEntries:0,workerMeshPeakBytes:0};
+        const stats={workerSupported:!!workerFactory&&C?.VERSION==='1.145.0',workerIndexedJobs:0,workerJobs:0,workerCompleted:0,workerFallbacks:0,workerBusyFallbacks:0,workerPoints:0,workerComputeMs:0,workerWallMs:0,workerCopiedBytes:0,workerCheapFallbacks:0,workerMeshHits:0,workerMeshUploads:0,workerMeshEvictions:0,workerMeshBytes:0,workerMeshEntries:0,workerMeshPeakBytes:0};
         function stop(){
             if(idle!==null)timers.clearTimeout(idle);idle=null;
             const old=worker;worker=null;try{old?.terminate();}catch(_){}
@@ -80,7 +110,7 @@
                         if(worker!==current)return;const job=pending.get(data?.id);if(!job)return;
                         pending.delete(data.id);timers.clearTimeout(job.timer);
                         const heights=data.heights,valid=heights instanceof Float64Array&&heights.length===job.length&&heights.every(h=>Number.isFinite(h)&&Math.abs(h)<=100000);
-                        if(valid){stats.workerCompleted++;stats.workerComputeMs+=Number.isFinite(data.computeMs)?Math.max(0,data.computeMs):0;stats.workerWallMs+=Math.max(0,clock()-job.start);}
+                        if(valid){if(data.indexed)stats.workerIndexedJobs++;stats.workerCompleted++;stats.workerComputeMs+=Number.isFinite(data.computeMs)?Math.max(0,data.computeMs):0;stats.workerWallMs+=Math.max(0,clock()-job.start);}
                         else{
                             stats.workerFallbacks++;job.resolve(null);
                             // A malformed reply (including a cache miss) cannot
@@ -267,7 +297,7 @@
                         if(typeof tile?.interpolateHeight!=='function'||provider.availability.computeMaximumLevelAtPosition(point)!==level||tiles.has(key)||stationTiles.has(key))continue;
                         const bytes=estimateTileBytes(tile);
                         if(!room()||residentBytes+bytes>maxEstimatedBytes)continue;
-                        remember(key,{at:clock(),work:Promise.resolve(tile),bytes,prefetched:true},false);
+                        remember(key,{at:clock(),tile,bytes,prefetched:true},false);
                         stored++;counts.prefetchStored++;
                     }catch(_){if(!speculative?.claimed)request?.cancel?.();if(signal?.aborted||epoch!==generation){counts.prefetchCancelled++;break;}}
                     finally{if(speculativeTiles.get(key)===speculative)speculativeTiles.delete(key);}
@@ -275,7 +305,7 @@
             }finally{prefetchBusy=false;}
             return stored;
         }
-        async function getTile(provider,group,epoch,signal){
+        function getTile(provider,group,epoch,signal){
             check(signal,epoch);
             // A pending tile may have been evicted by the resident LRU. Do not
             // start duplicate I/O, even when the previous profile was cancelled.
@@ -285,12 +315,12 @@
             const cached=stationTiles.get(group.key)??tiles.get(group.key);
             if(cached&&now-cached.at<ttlMs){
                 counts.tileCacheHits++;if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
-                return wait(cached.work,[signal,generationController.signal]);
+                return cached.tile;
             }
             if(inFlight.size>=foregroundLimit){
                 counts.foregroundWaits++;
-                await wait(Promise.race([...inFlight.values()].map(work=>work.then(()=>null,()=>null))),[signal,generationController.signal]);
-                return getTile(provider,group,epoch,signal);
+                return wait(Promise.race([...inFlight.values()].map(work=>work.then(()=>null,()=>null))),[signal,generationController.signal])
+                    .then(()=>getTile(provider,group,epoch,signal));
             }
             remove(tiles,group.key);remove(stationTiles,group.key);
             let activeRequest=null;
@@ -331,7 +361,7 @@
                 if(epoch!==generation)return;
                 const bytes=estimateTileBytes(tile);
                 if(bytes>maxEstimatedBytes)return;
-                remember(group.key,{at:now,work,bytes},group.near&&group.stationEpoch===stationEpoch);
+                remember(group.key,{at:now,tile,bytes},group.near&&group.stationEpoch===stationEpoch);
                 counts.completedAdmissions++;
             },()=>{});
             return wait(work,[signal,generationController.signal]);
@@ -374,7 +404,8 @@
                     check(signal,epoch);
                     const group=pending[cursor++];
                     try{
-                        const tile=await getTile(provider,group,epoch,signal);
+                        const value=getTile(provider,group,epoch,signal);
+                        const tile=typeof value.interpolateHeight==='function'?value:await value;
                         check(signal,epoch);
                         const rect=provider.tilingScheme.tileXYToRectangle(group.x,group.y,group.level);
                         const offthread=interpolator.stats.workerSupported?interpolator.run(tile,rect,group.indices.map(i=>positions[i])):null;
@@ -430,5 +461,5 @@
         }
         return {sample,prefetch,reset,setStation,diagnostics:()=>({...counts,...interpolator.stats,cachedTiles:usable(),stationCachedTiles:stationTiles.size,estimatedBytes:estimatedBytes(),capacity,maxEstimatedBytes,generation,foregroundActive:inFlight.size,foregroundLimit}),get cachedTiles(){return usable();}};
     }
-    return {create,interpolateQuantized,createInterpolationWorker};
+    return {create,indexQuantized,interpolateQuantized,createInterpolationWorker};
 });

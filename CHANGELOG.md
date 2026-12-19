@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.21.40] - 2026-12-19
+
+### RF terrain sampling and desktop obstacle preparation (+176)
+
+- Index immutable quantized meshes in the RF worker and reuse decoded terrain without waiting on settled requests.
+- Skip redundant roof, facade and portal shader work. Keep raster settings and clipping boundaries unchanged.
+- Allow three concurrent model chunks on eligible desktops while retaining scheduler admission and readiness checks.
+- Record RF worker use and outstanding vertical corrections. Archive Build 175 desktop qualification results.
+
 ## [0.21.39] - 2026-12-19
 
 ### Fast-flight radio scheduling and course recovery (+175)

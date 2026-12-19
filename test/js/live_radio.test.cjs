@@ -681,6 +681,7 @@ test('renderer RF diagnostics distinguish monitor, optional diagnostics, current
     const p=setup({sceneryPath:()=>({complete,obstructions:0,lossDb:0,nodes:3,triangles:2,
         pendingTraversals:0,reason:'private URL',position:{latitude:46,longitude:8}})});
     try{
+        assert.equal(p.api.rendererDiagnostics().terrainSampling.workerIndexedJobs,0);
         assert.equal(p.api.rendererDiagnostics().monitorEnabled,false);
         assert.equal(p.api.rendererDiagnostics().flightActive,null);
         p.api.monitor({enabled:true,revision:1});

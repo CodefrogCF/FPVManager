@@ -1557,7 +1557,8 @@ function postToFlutter(message) {
         obstacleWms = FPVObstacles.createWms(Cesium,viewer,sendToFlutter);
         hazardAreas = FPVObstacles.createHazards(Cesium,viewer);
         obstacleVectors = FPVObstacles.createVectors(Cesium,viewer,
-            {scheduler:infrastructureScheduler,maxPendingModelChunks:mobileBridgeBudget||Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4?1:2,isTerrainReady:terrainAvailable,onFeatures:features=>bridgeSupports?.setSourceFeatures(features,{
+            {scheduler:infrastructureScheduler,maxPendingModelChunks:mobileBridgeBudget||Number.isFinite(globalThis.navigator?.deviceMemory)&&globalThis.navigator.deviceMemory<=4?1:
+                globalThis.navigator?.deviceMemory>=8&&globalThis.navigator?.hardwareConcurrency>=8?3:2,isTerrainReady:terrainAvailable,onFeatures:features=>bridgeSupports?.setSourceFeatures(features,{
                 sourceId:'aviation-obstacles',visible:true,elevationReference:'WGS84_ELLIPSOID',
                 source:'BAZL aviation obstacles'})});
         obstacleViewportTracker = FPVObstacles.createViewportTracker(viewer);

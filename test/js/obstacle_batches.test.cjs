@@ -245,3 +245,19 @@ test('desktop model pipeline admits at most two pending chunks and no premature 
         release=true;h.settle();assert.equal(models.diagnostics(ids).ready,3);
     }finally{models.dispose();}
 });
+
+test('three desktop slots still admit only one model chunk per frame',()=>{
+    const h=harness(),original=h.C.Primitive.prototype.update;
+    const models=Models.create(h.C,h.viewer,{maxPending:3});models.setDiagnosticsEnabled(true);
+    try{
+        h.C.Primitive.prototype.update=()=>{};
+        const ids=new Set([8,8.4,8.8,9.2].map((lon,i)=>h.add(models,'slot'+i,lon).entity.id));
+        models.sync(ids);
+        for(const count of [1,2,3,3]){
+            h.frame();assert.equal(models.diagnostics(ids).pendingChunks,count);
+            assert.equal(h.scene.frameState.commandList.length,0);
+        }
+        h.C.Primitive.prototype.update=original;
+        h.settle();assert.equal(models.diagnostics(ids).readyEligible,4);
+    }finally{h.C.Primitive.prototype.update=original;models.dispose();}
+});

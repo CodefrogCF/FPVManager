@@ -299,6 +299,9 @@ test('loaded structures and building walls follow shared tunnel apertures and re
     assert.match(buildings.customShader.fragmentShaderText,/fpvPortalClips/);
     p.set({buildings:true,structures:true,buildingAppearance:'detail'});
     assert.match(buildings.customShader.fragmentShaderText,/fpvMaterialHash/);
+    const code=buildings.customShader.fragmentShaderText;
+    assert.match(code,/fwidth\(brickUv\)[\s\S]*if\(roof<1\.0\)[\s\S]*float grain=[\s\S]*if\(roof>0\.0\)[\s\S]*float seam=/);
+    assert.match(code,/float along = dot[^;]+;\s*if .*return false;\s*float across = dot/);
     assert.match(buildings.customShader.fragmentShaderText,/fpvPortalClips/);
     p.set({buildings:true,structures:true,buildingAppearance:'source'});
     assert.doesNotMatch(buildings.customShader.fragmentShaderText,/fpvBuildingDetail/);
@@ -562,9 +565,10 @@ test('layer profiler exposes only bounded numeric vertical qualification and dis
     try{
         const t=f.manager.structuresTileset();let d=f.manager.resourceStats().layerStats.structures;
         assert.equal(d.verticalQualification,null);assert.equal(d.layerFailed,false);
-        t.fpvVerticalExperiment={corrected:2463,quarantined:568,meshCandidates:570,meshAttempts:2,meshReady:2,
+        t.fpvVerticalExperiment={corrected:2463,quarantined:568,meshCandidates:570,meshAccepted:2,meshStageFailures:{"private URL":1},meshAttempts:2,meshReady:2,
             meshResident:1,meshFailed:0,failedManifests:[],meshErrors:[{uri:'private URL'}]};
         d=f.manager.resourceStats().layerStats.structures;
+        assert.equal(d.verticalQualification.meshPending,568);assert.deepEqual(d.verticalQualification.meshStageFailures,{});
         assert.equal(d.verticalQualification.corrected,2463);assert.equal(d.verticalQualification.meshReady,2);
         assert.equal(d.verticalQualification.meshResident,1);assert.equal(d.verticalQualification.meshFailed,0);
         assert.equal(d.verticalQualification.meshMaxBoundM,null);assert.equal(d.verticalQualification.meshErrors,undefined);

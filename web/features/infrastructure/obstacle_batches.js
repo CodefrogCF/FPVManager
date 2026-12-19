@@ -221,7 +221,7 @@
         }return result;
     }
     function create(C,viewer,{kind='model',onReady=()=>{},onFallback=()=>{},now=()=>performance.now(),buildInterval=()=>0,scheduler=null,maxPending=1}={}){
-        maxPending=kind==='model'&&maxPending===2?2:1;
+        maxPending=kind==='model'&&[2,3].includes(maxPending)?maxPending:1;
         const scene=viewer.scene,groups=new Map();let desired=new Map(),disposed=false,dirty=false,metrics=null;
         let priorityIds=new Set();
         const cache=new Map(),cacheLimit=32,cacheBytesLimit=24*1024*1024;let cacheBytes=0;
@@ -308,7 +308,7 @@
         function update(){
             if(disposed||!enabled)return;
             // At most one new admission per frame, with a bounded desktop
-            // pipeline of two async chunks. Existing valid visuals stay alive.
+            // pipeline of up to three async chunks. Existing valid visuals stay alive.
             for(const g of groups.values()){
                 const p=g.pending;
                 if(p&&now()-p.started>20000&&!p.primitive.ready)p.failed=true;

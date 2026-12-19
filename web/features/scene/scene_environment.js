@@ -155,17 +155,25 @@
                         float woodAA=clamp(fwidth(woodUv),0.005,0.25);
                         float grainFade=1.0-smoothstep(0.04,0.18,max(fwidth(horizontal),fwidth(p.z)));
                         if(detail>0.0){
-                            vec2 f=abs(fract(uv)-0.5);
-                            vec2 windowMask=1.0-smoothstep(vec2(0.22,0.25)-aa,vec2(0.22,0.25)+aa,f);
-                            float windows=windowMask.x*windowMask.y*(1.0-roof)*(1.0-smoothstep(0.20,0.45,v_fpv_roof));
-                            float seam=1.0-smoothstep(0.04,0.10+roofAA,abs(fract(roofUv)-0.5));
-                            vec2 mortar=1.0-smoothstep(vec2(0.025),vec2(0.025)+mortarAA,abs(fract(brickUv)-0.5));
-                            float brickWeight=smoothstep(0.40,0.52,seed)*(1.0-smoothstep(0.57,0.65,seed));
-                            float woodWeight=smoothstep(0.25,0.36,seed)*(1.0-smoothstep(0.39,0.47,seed));
-                            float board=1.0-smoothstep(0.025,0.025+woodAA,abs(fract(woodUv)-0.5));
-                            float grain=fpvMaterialHash(floor(wallUv*8.0));
-                            float wallPattern=0.07*brickWeight*max(mortar.x,mortar.y)+0.06*woodWeight*board+0.035*grain*grainFade;
-                            shade*=1.0-detail*(0.25*windows+0.10*roof*seam+(1.0-roof)*wallPattern);
+                            // All derivatives are available before surface selection.
+                            float wallDetail=0.0, roofDetail=0.0;
+                            if(roof<1.0){
+                                vec2 f=abs(fract(uv)-0.5);
+                                vec2 windowMask=1.0-smoothstep(vec2(0.22,0.25)-aa,vec2(0.22,0.25)+aa,f);
+                                float windows=windowMask.x*windowMask.y*(1.0-roof)*(1.0-smoothstep(0.20,0.45,v_fpv_roof));
+                                vec2 mortar=1.0-smoothstep(vec2(0.025),vec2(0.025)+mortarAA,abs(fract(brickUv)-0.5));
+                                float brickWeight=smoothstep(0.40,0.52,seed)*(1.0-smoothstep(0.57,0.65,seed));
+                                float woodWeight=smoothstep(0.25,0.36,seed)*(1.0-smoothstep(0.39,0.47,seed));
+                                float board=1.0-smoothstep(0.025,0.025+woodAA,abs(fract(woodUv)-0.5));
+                                float grain=fpvMaterialHash(floor(wallUv*8.0));
+                                float wallPattern=0.07*brickWeight*max(mortar.x,mortar.y)+0.06*woodWeight*board+0.035*grain*grainFade;
+                                wallDetail=0.25*windows+(1.0-roof)*wallPattern;
+                            }
+                            if(roof>0.0){
+                                float seam=1.0-smoothstep(0.04,0.10+roofAA,abs(fract(roofUv)-0.5));
+                                roofDetail=0.10*roof*seam;
+                            }
+                            shade*=1.0-detail*(wallDetail+roofDetail);
                         }
                     }
                     if(tint>0.0)material.diffuse*=mix(vec3(1.0),shade,u_fpv_detail*tint);
@@ -1040,6 +1048,11 @@
                     const verticalQualification=experiment?{...Object.fromEntries(
                         ['corrected','skipped','quarantined','meshCandidates','meshAttempts','meshDecoded','meshTransformed','meshAccepted','meshReady','meshResident','meshFailed','meshLargeTiles','meshMaxVertices','meshMaxOutputBytes','meshMaxBoundM','meshCacheHits','meshQueueRejected']
                             .map(name=>[name,Number.isFinite(experiment[name])?experiment[name]:null])),
+                        meshPending:[experiment.meshCandidates,experiment.meshAccepted,experiment.meshFailed].every(Number.isInteger)?experiment.meshCandidates-experiment.meshAccepted-experiment.meshFailed:null,
+                        meshStageFailures:Object.fromEntries(['cesium-import','cesium-content','draco-decode','draco-init','draco-layout',
+                            'mesh-budget','mesh-queue-budget','mesh-transform','source-revision-mismatch']
+                            .filter(stage=>Number.isSafeInteger(experiment.meshStageFailures?.[stage]))
+                            .map(stage=>[stage,experiment.meshStageFailures[stage]])),
                         failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
                     return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,cpuTilesetUpdate:updateTiming(d),
                         layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
@@ -3309,20 +3322,19 @@
         bool fpvPortalContains(vec3 positionEC, vec3 face, vec3 originHigh,
             vec3 originLow, vec3 east, vec3 north, vec3 up, vec4 bounds, vec4 apertureRoof) {
             if (bounds.x < 0.5) return false;
-            vec3 upEC = ${axesInEyeCoordinates?'up':'czm_viewRotation * up'};
             vec3 originEC = ${originInEyeCoordinates?'originHigh':'czm_viewRotation * czm_translateRelativeToEye(originHigh, originLow).xyz'};
             vec3 relativeEC = positionEC - originEC;
-            vec3 local = vec3(dot(relativeEC, ${axesInEyeCoordinates?'east':'czm_viewRotation * east'}),
-                dot(relativeEC, ${axesInEyeCoordinates?'north':'czm_viewRotation * north'}), dot(relativeEC, upEC));
-            float across = local.x;
-            float along = local.y;
+            float along = dot(relativeEC, ${axesInEyeCoordinates?'north':'czm_viewRotation * north'});
+            if (!(along > -bounds.y && along < bounds.z)) return false;
+            float across = dot(relativeEC, ${axesInEyeCoordinates?'east':'czm_viewRotation * east'});
+            vec3 upEC = ${axesInEyeCoordinates?'up':'czm_viewRotation * up'};
             float roadGrade = along < 0.0 ? bounds.w : apertureRoof.w;
-            float roadRelativeHeight = local.z - roadGrade * along;
+            float roadRelativeHeight = dot(relativeEC, upEC) - roadGrade * along;
             float roof = apertureRoof.y;
             // These are necessary terms of both final predicates. Reject
             // remote fragments before the six/sixteen facet loop, without
             // changing the strict aperture boundaries or normal test.
-            if (!(along > -bounds.y && along < bounds.z && roadRelativeHeight > -apertureRoof.x)) return false;
+            if (!(roadRelativeHeight > -apertureRoof.x)) return false;
             if (apertureRoof.z >= 0.0 && !(abs(across) < bounds.x && roadRelativeHeight < apertureRoof.y)) return false;
             // Only nearby fragments need the normal-length calculation.
             float normalLength = length(face);
