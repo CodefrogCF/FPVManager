@@ -89,7 +89,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkRayBlocked=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -261,7 +261,19 @@
                         for(let i=0;i<points.length;i+=48){
                             signal?.throwIfAborted();
                             b.speedTest.courseRetryBatches++;
-                            const batch=await profile(points.slice(i,i+48),signal,failed);
+                            const chunk=points.slice(i,i+48);
+                            let batch=await profile(chunk,signal,failed);
+                            // A busy provider can still reject the first small
+                            // request. Bound the total backoff for this course.
+                            while(!batch&&b.speedTest.courseProfileFailure==='terrain-provider-error'&&
+                                (b.speedTest.providerRetries??0)<2&&provider===benchmarkTerrainIdentity()){
+                                signal?.throwIfAborted();
+                                const attempt=b.speedTest.providerRetries=(b.speedTest.providerRetries??0)+1;
+                                await new Promise(resolve=>setTimeout(resolve,150*attempt));
+                                signal?.throwIfAborted();
+                                if(provider!==benchmarkTerrainIdentity()){failed('provider-changed');return null;}
+                                batch=await profile(chunk,signal,failed);
+                            }
                             signal?.throwIfAborted();
                             if(provider!==benchmarkTerrainIdentity()){failed('provider-changed');return null;}
                             if(!batch)return null;
@@ -419,7 +431,20 @@
                     if(t.height<Math.max(...heights.slice(p1.length))+2||standOff.height<heights[p1.length-1]+2){reject('terrain-clearance');continue;}
                     const cruise=Math.max(height,t.height+25,standOff.height+8,Math.max(...heights)+25),direction=vertical?benchmarkScript.heading:bearing(standOff,t);
                     const approachEnd=vertical?{...t,height:t.height+1.5}:{...move(t,-Math.cos(direction)*1.5,-Math.sin(direction)*1.5),height:t.height};
+                    const partialBefore=b.speedTest.corridorPartialChecks??0;
                     if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){reject('known-geometry');continue;}
+                    if(benchmarkRayBlocked&&b.speedTest.corridorPartialChecks>partialBefore){
+                        // Screen the descent and approach, never the intended
+                        // contact itself. Limit synchronous picks during setup.
+                        const veto=(a,z)=>{
+                            if((b.speedTest.planningRays??0)>=16)return false;
+                            b.speedTest.planningRays=(b.speedTest.planningRays??0)+1;
+                            return benchmarkRayBlocked(a,z);
+                        };
+                        if(veto({...standOff,height:cruise},standOff)||veto(standOff,approachEnd)){
+                            reject('rendered-obstruction');continue;
+                        }
+                    }
                     if(fast&&!vertical&&benchmarkNativeCorridorReport&&!nativeLaunchClear(standOff,direction)){reject('launch-envelope');continue;}
                     // Provider/LOD may have changed during async terrain sampling.
                     if(!benchmarkNativeContact(t,t,t)?.verified){reject('target-not-resident');continue;}
@@ -1072,6 +1097,26 @@
                 }
                 stage='activation';
                 if(!remoteRf)await initTargetedBenchmark(request.signal);
+                if(speedBenchmark()&&prepareGraphics){
+                    // The rendered globe can briefly report a coarse parent
+                    // hundreds of metres above the validated reference ground.
+                    // Give Cesium time to refine before measured integration.
+                    const stats=benchmarkV2.speedTest;
+                    let stable=0;
+                    for(let i=0;i<32;i++){
+                        request.signal.throwIfAborted();signal.throwIfAborted();
+                        if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
+                        const floor=renderedHeight({...spawn,height});
+                        const delta=Number.isFinite(floor)?Math.abs(floor-sampled):null;
+                        if(i===0)stats.spawnInitialGroundDeltaM=delta;
+                        stats.spawnGroundDeltaM=delta;stats.spawnGroundChecks=i+1;
+                        stable=delta!==null&&delta<=8?stable+1:0;
+                        if(stable>=3||i===31)break;
+                        pose();await new Promise(resolve=>setTimeout(resolve,80));
+                    }
+                    // Timeout keeps normal terrain collision authoritative.
+                    stats.spawnGroundStable=stable>=3;
+                }
                 signal.throwIfAborted();request.signal.throwIfAborted();
                 if(token!==operation||!isTerrainReady())throw new Error('Simulation cancelled');
                 active=true;pending=false;pose();publish();return {};

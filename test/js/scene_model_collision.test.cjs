@@ -402,3 +402,14 @@ test('qualified structure CPU positives use a separate hard-stop path and report
         allowed=false;p.beginPhysicsFrame();assert.equal(p.collision(a,b),false);p.endPhysicsFrame();assert.equal(p.diagnostics().structureCpuSkipped,1);
     }finally{p.dispose();}
 });
+
+test('benchmark veto uses a bounded segment without seeding live collision evidence',()=>{
+    const f=directionalFixture({hitDistance:2});
+    try{
+        assert.equal(f.probe.benchmarkRayBlocked(f.pos(0),f.pos(1)),false);
+        assert.equal(f.probe.benchmarkRayBlocked(f.pos(0),f.pos(3)),true);
+        assert.equal(f.probe.diagnostics().rayCached,false);
+        assert.equal(f.probe.collision(f.pos(1.9),f.pos(2.1)),false);
+        f.unload();assert.equal(f.probe.benchmarkRayBlocked(f.pos(0),f.pos(3)),false);
+    }finally{f.probe.dispose();}
+});

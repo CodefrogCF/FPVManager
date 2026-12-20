@@ -204,7 +204,8 @@
                 sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,fastPoseUpdates,telemetryLatencyEstimateMs:lastSampleLatency,
                 terrainSampling:Object.fromEntries(['tileRequests','tileCacheHits','fallbackSamples','workerSupported',
                     'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',
-                    'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks'].map(key=>[key,cacheStats[key]])),
+                    'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks',
+                    'localIndexBuilds','localIndexedGroups','localIndexedPoints','localIndexRejected'].map(key=>[key,cacheStats[key]])),
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},
                 scenery:currentAssessment.scenery?{control:band(currentAssessment.scenery.control),video:band(currentAssessment.scenery.video)}:null};

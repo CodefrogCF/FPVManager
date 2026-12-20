@@ -1871,3 +1871,74 @@ use --build 176 in the qualification command. Compare these fields.
   Quarantine, native RF authority and release thresholds remain unchanged.
 - Check nearby roofs, facades, tunnel edges and roads on real hardware.
   Compare GPU and CPU timings at identical resolution and MSAA settings.
+
+## Build 177 desktop and Android retest
+
+The Build 176 summaries are in `tool/benchmarks/reference/` under
+`desktop_build176_2026-12-20_summary.json` and
+`android_build176_2026-12-20_summary.json`. Device names were supplied
+by the pilot. Keep the Windows gate separate from Android observations.
+
+### Windows
+
+Only 51 of 66 scenarios were observed. Contact evidence verified 32 of 42
+targets. Five Wassen flights hit terrain within five steps. The reference
+ground was 967.43 m and four early contacts ended at approximately 1182.99 m.
+Seven Bern building runs hit other surfaces or lacked a target witness.
+Five of those seven stopped during descent. Two Bern Urban courses failed
+during provider sampling. These two runs had no measured samples. Urban
+Quality and Balanced FPS therefore represent two repetitions each.
+
+| Urban profile | Build 175 median FPS | Build 176 median FPS | Build 176 measured repetitions |
+| --- | ---: | ---: | ---: |
+| Quality | 28.39 | 31.05 | 2 |
+| Balanced | 42.54 | 41.82 | 2 |
+| Performance | 45.52 | 46.25 | 3 |
+| Compatibility | 67.13 | 67.80 | 3 |
+
+Repeat Wassen Acro, Bern Acro and Bern Urban with three repetitions each.
+Use --build 177 for desktop qualification. Inspect spawnGroundStable,
+spawnInitialGroundDeltaM, spawnGroundDeltaM, providerRetries, planningRays
+and rendered-obstruction rejections. Three observations within 8 m of
+provider ground terminate the spawn wait early. The wait is limited to 31
+intervals of 80 ms. Normal terrain collision remains active after timeout.
+A preliminary ray can reject an approach but cannot verify a target.
+Build 176 structure loads per simulated second were 9.50, 10.99 and 5.93
+respectively. Short or failed flights limit comparisons with earlier runs.
+
+The RF worker counters reported zero jobs in all three desktop exports.
+The existing worker threshold avoids overhead for small queries. Build 177
+can index repeated small queries in the resident terrain cache. Check
+localIndexBuilds, localIndexedGroups, localIndexedPoints and localIndexRejected
+in radioRenderer.terrainSampling. Index storage counts toward the existing
+byte limit. The worker remains available for large groups.
+
+### Android
+
+Both Wassen free flights on the S25 Ultra used 120 Hz physics. Only active,
+unpaused observations are counted. Quality had 70.80 median FPS and 151/155
+valid RF observations. Balanced had 86.78 median FPS and 105/108 valid RF
+observations. The second recording also includes idle Quality samples.
+These are different manual flights. Sample counts cannot establish RF step
+coverage or maximum continuous outage.
+
+All 12 Bern Urban scenarios on the S22 were observed at a fixed 0.85 scale.
+Eleven recorded severe or higher thermal status. Eight lacked tunnel admission
+despite 24 loaded routes. All 12 reported global structure quarantine.
+Build 176 does not establish why the tunnel models were absent.
+
+| S22 Urban profile | Median FPS | Valid RF steps | Longest RF gap (s) |
+| --- | ---: | ---: | ---: |
+| Quality | 18.46 | 80.32% | 1.70 |
+| Balanced | 36.03 | 92.30% | 1.36 |
+| Performance | 48.87 | 95.65% | 0.49 |
+| Compatibility | 50.80 | 93.53% | 1.36 |
+
+Run the S22 Urban matrix with thermal control enabled. Check urbanThermal,
+thermalClassification, originalRenderScale, graphicsRaster.resolutionScale
+and schematicTunnels candidate, sampling and retry fields. Automatic retries
+require a matching scan after 2.5 seconds and a prior empty terrain failure.
+Confirmed elevation conflicts continue to reject the geometry. Profile scales
+are now 1.00, 0.85, 0.75 and 0.65 respectively. Only Balanced matches the
+earlier raster scale. Keep thermal conditions and MSAA in the comparison.
+No production approval follows from these observations.

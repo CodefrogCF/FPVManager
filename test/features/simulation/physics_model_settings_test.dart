@@ -2,6 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
+  test('profile raster overrides are scoped to the benchmark copy', () {
+    const saved = SimulationSettings(renderScale: 0.85);
+    final matrix = saved.withCameraTilt(0, useProfileRenderScale: true);
+    expect(matrix.renderScale, isNull);
+    expect(matrix.withCameraTilt(15).renderScale, isNull);
+    expect(saved.withCameraTilt(15).renderScale, 0.85);
+    expect(saved.renderScale, 0.85);
+  });
+
   test('advanced is the new default with explicit legacy fallback', () {
     const original = SimulationSettings();
     final payload = original.toCommand();

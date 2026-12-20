@@ -620,7 +620,7 @@ test('thermal comparison explicitly permits adaptive rendering only for continuo
 test('speed Acro matrix executes physical turns and native contact runs; no target is explicitly not exercised',async()=>{
     const wallTarget={latitude:a.latitude+80/6378137*180/Math.PI,longitude:a.longitude,height:1015,kind:'building',key:'https://test/wall.b3dm',triangle:0,signature:'fixture',world:{x:1,y:2,z:3},normal:{x:-Math.sin(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:-Math.sin(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.cos(a.latitude*Math.PI/180)}};
     async function run(scenario,fps,available=true,wrongTriangle=false,promote=false,budgetMode=null){
-        let budgetAttempts=0,profileCalls=0;
+        let budgetAttempts=0,profileCalls=0,groundChecks=0,planningPicks=0;
         const vertical=['native-roof-contact','native-deck-contact'].includes(scenario),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
         const target={...wallTarget,kind};
         if(promote)target.signature=JSON.stringify([[0,0,200],[1000,0,200],[0,1000,200]]);
@@ -630,7 +630,12 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         const wall=(from,to)=>!scenario.startsWith('speed-')&&available&&!vertical&&Math.min(from.latitude,to.latitude)<=target.latitude+.25/6378137*180/Math.PI&&Math.max(from.latitude,to.latitude)>=target.latitude-.25/6378137*180/Math.PI&&Math.abs(to.height-target.height)<2&&Math.abs(to.longitude-target.longitude)<.00015;
         const horizontalSurface=(from,to)=>vertical&&available&&Math.min(from.height,to.height)<=target.height+.25&&Math.max(from.height,to.height)>=target.height-.25&&Math.abs(to.latitude-target.latitude)<.000015&&Math.abs(to.longitude-target.longitude)<.00002;
         const contact=(from,to)=>wall(from,to)||horizontalSurface(from,to);
-        const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,benchmarkTerrainProfile:async points=>{
+        const sim=createSimulator({sampleHeight:async()=>1000,
+            prepareGraphics:budgetMode==='coarse'?async()=>{}:null,
+            renderedHeight:()=>budgetMode==='coarse'&&groundChecks++<2?1215:1000,
+            benchmarkRayBlocked:budgetMode==='veto'?()=>planningPicks++===0:null,
+            benchmarkTerrainProfile:async points=>{
+            if(budgetMode==='busy'&&profileCalls++<2)throw Error('provider busy');
             if(budgetMode==='retry'&&profileCalls++===0)return [];
             if(budgetMode==='missing')return points.map(()=>NaN);
             if(budgetMode==='retry')assert.ok(points.length<=48);
@@ -657,6 +662,15 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     assert.equal(retry.speedTest.courseRetryBatches,5);
     assert.equal(retry.speedTest.courseProfileRecovered,true);
     assert.deepEqual(retry.speedPlan,course.speedPlan);
+    const busy=await run('speed-course',60,true,false,false,'busy');
+    assert.equal(busy.speedTest.providerRetries,1);assert.deepEqual(busy.speedPlan,course.speedPlan);
+    const settled=await run('speed-course',60,true,false,false,'coarse');
+    assert.equal(settled.speedTest.spawnInitialGroundDeltaM,215);
+    assert.equal(settled.speedTest.spawnGroundChecks,5);assert.equal(settled.speedTest.spawnGroundStable,true);
+    assert.equal(settled.terminalReason,'speed-course-completed');assert.equal(settled.contacts,0);
+    const screened=await run('native-slow-contact',60,true,false,false,'veto');
+    assert.equal(screened.speedTest.rejectionReasons['rendered-obstruction'],1);
+    assert.ok(screened.speedTest.planningRays>1&&screened.speedTest.planningRays<=16);
     const missingCourse=await run('speed-course',60,true,false,false,'missing');
     assert.equal(missingCourse.terminalReason,'no-safe-course');
     assert.equal(missingCourse.speedScenarioVerified,false);

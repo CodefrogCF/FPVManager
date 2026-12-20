@@ -1615,3 +1615,20 @@ test('explicit open galleries share physical and visible faces, never clip terra
         fx.service.dispose();
     }
 });
+
+test('empty elevation conflict retries with provider centreline and still rejects confirmed ravine',async()=>{
+    const f=fake();f.service.dispose();let clock=0,verified=false;
+    const bore={...source,id:'refine-empty',kind:'tunnel'};
+    const target=bore.coordinates[1][0],center={longitude:8.2,latitude:46.8};
+    f.viewer.scene.globe.getHeight=p=>Math.abs(p.longitude-target)<.000001?700:1000;
+    const svc=T.create(f.C,f.viewer,()=>{},{now:()=>clock,sampleTerrain:async points=>points.map(p=>
+        Math.abs(p.longitude-target)<.000001?(verified?1120:700):1000)});
+    svc.setAutomaticEnabled(true);svc.setDiagnosticsEnabled(true);
+    try{
+        const scan=()=>svc.setAutomaticRoutes([bore],center);
+        assert.equal((await scan()).count,0);
+        clock+=2600;assert.equal((await scan()).count,0);
+        assert.equal(svc.performanceDiagnostics().visual.refinedCenterline,true);
+        verified=true;clock+=2600;assert.equal((await scan()).count,1);
+    }finally{svc.dispose();}
+});

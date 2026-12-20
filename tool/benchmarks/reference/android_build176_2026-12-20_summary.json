@@ -1,0 +1,371 @@
+{
+  "build": 176,
+  "scope": "Android observations only. Device names and manual flight site supplied by pilot. Free-flight RF observations are sample counts, not physics steps.",
+  "sources": [
+    {
+      "file": "fpv-performance-1797730187087.json",
+      "sha256": "c1a469dee5e679c3494a93576b582514515270c60bc5591b1865530c09d6ba61",
+      "device": "Galaxy S25 Ultra",
+      "site": "Wassen",
+      "matrix": "manual",
+      "samples": 202,
+      "profiles": {
+        "quality": {
+          "activeSamples": 155,
+          "medianFps": 70.8,
+          "medianFrameP95Ms": 32.1,
+          "renderScales": [
+            1
+          ],
+          "msaaSamples": [
+            4
+          ],
+          "rfObservationQuality": {
+            "valid": 151,
+            "error": 1,
+            "stale": 3
+          }
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797730396596.json",
+      "sha256": "ce755e0c1144c51329f577b86cca1f5c0b04887e21e08c1a27a84ffae36d9f78",
+      "device": "Galaxy S25 Ultra",
+      "site": "Wassen",
+      "matrix": "manual",
+      "samples": 164,
+      "profiles": {
+        "balanced": {
+          "activeSamples": 108,
+          "medianFps": 86.78,
+          "medianFrameP95Ms": 25.5,
+          "renderScales": [
+            0.85
+          ],
+          "msaaSamples": [
+            2
+          ],
+          "rfObservationQuality": {
+            "error": 2,
+            "valid": 105,
+            "stale": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797737934024.json.gz",
+      "sha256": "05182f9759330bb48d87997cb9d05983d6a251780d6d9d829a4471bac507b80a",
+      "device": "Galaxy S22",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 345,
+      "profiles": {
+        "quality": {
+          "activeSamples": 84,
+          "medianFps": 18.46,
+          "medianFrameP95Ms": 115.0,
+          "renderScales": [
+            0.85
+          ],
+          "msaaSamples": [
+            4
+          ],
+          "rfObservationQuality": {
+            "valid": 65,
+            "stale": 8,
+            "pending": 11
+          },
+          "runs": [
+            {
+              "repetition": 1,
+              "status": "completed-layers-unverified",
+              "medianFps": 16.50463373639617,
+              "thermal": "none-or-light",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": true
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 28
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 2,
+              "steps": 5772,
+              "rfValidSteps": 4559,
+              "maxGapSeconds": 1.2916666666666667
+            },
+            {
+              "repetition": 2,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 19.94013297323781,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 28
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 4712,
+              "maxGapSeconds": 1.7
+            },
+            {
+              "repetition": 3,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 18.640562991162625,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 28
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 4638,
+              "maxGapSeconds": 1.0083333333333333
+            }
+          ],
+          "rfValidPercent": 80.32455532455532
+        },
+        "balanced": {
+          "activeSamples": 87,
+          "medianFps": 36.03,
+          "medianFrameP95Ms": 63.7,
+          "renderScales": [
+            0.85
+          ],
+          "msaaSamples": [
+            2
+          ],
+          "rfObservationQuality": {
+            "valid": 81,
+            "stale": 3,
+            "pending": 3
+          },
+          "runs": [
+            {
+              "repetition": 1,
+              "status": "completed-layers-unverified",
+              "medianFps": 39.81900452488688,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": true
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 3,
+              "steps": 5772,
+              "rfValidSteps": 5602,
+              "maxGapSeconds": 0.18333333333333332
+            },
+            {
+              "repetition": 2,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 35.58186819758501,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5316,
+              "maxGapSeconds": 1.2083333333333333
+            },
+            {
+              "repetition": 3,
+              "status": "completed-layers-unverified",
+              "medianFps": 30.235458634112447,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": true
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 4,
+              "steps": 5772,
+              "rfValidSteps": 5065,
+              "maxGapSeconds": 1.3583333333333334
+            }
+          ],
+          "rfValidPercent": 92.3019173019173
+        },
+        "performance": {
+          "activeSamples": 87,
+          "medianFps": 48.87,
+          "medianFrameP95Ms": 47.3,
+          "renderScales": [
+            0.85
+          ],
+          "msaaSamples": [
+            1
+          ],
+          "rfObservationQuality": {
+            "valid": 85,
+            "stale": 2
+          },
+          "runs": [
+            {
+              "repetition": 1,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 52.97896293679942,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5652,
+              "maxGapSeconds": 0.2
+            },
+            {
+              "repetition": 2,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 47.57459877751881,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5523,
+              "maxGapSeconds": 0.49166666666666664
+            },
+            {
+              "repetition": 3,
+              "status": "completed-layers-unverified",
+              "medianFps": 42.360151415008126,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": true
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 3,
+              "steps": 5772,
+              "rfValidSteps": 5388,
+              "maxGapSeconds": 0.2833333333333333
+            }
+          ],
+          "rfValidPercent": 95.65142065142065
+        },
+        "compatibility": {
+          "activeSamples": 87,
+          "medianFps": 50.8,
+          "medianFrameP95Ms": 45,
+          "renderScales": [
+            0.85
+          ],
+          "msaaSamples": [
+            1
+          ],
+          "rfObservationQuality": {
+            "valid": 78,
+            "stale": 8,
+            "pending": 1
+          },
+          "runs": [
+            {
+              "repetition": 1,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 50.80225223318033,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5199,
+              "maxGapSeconds": 1.3583333333333334
+            },
+            {
+              "repetition": 2,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 50.29021645747039,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5489,
+              "maxGapSeconds": 0.38333333333333336
+            },
+            {
+              "repetition": 3,
+              "status": "completed-infrastructure-unverified",
+              "medianFps": 52.270499836654686,
+              "thermal": "severe-or-higher",
+              "infrastructure": {
+                "vectors": true,
+                "modelsReady": true,
+                "tunnels": false
+              },
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "loadedRoutes": 24,
+              "admittedTunnels": 0,
+              "steps": 5772,
+              "rfValidSteps": 5508,
+              "maxGapSeconds": 0.49166666666666664
+            }
+          ],
+          "rfValidPercent": 93.53199353199354
+        }
+      }
+    }
+  ]
+}

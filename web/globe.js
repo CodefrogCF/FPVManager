@@ -1839,6 +1839,7 @@ function postToFlutter(message) {
             },onState:state=>modeState('ground',state)});
         const benchmarkCollisionEvidence=(hit,source,evidence=null)=>hit&&benchmarkSession&&flyer?.isSpeedBenchmark?.()?{...(typeof hit==='object'?hit:{kind:typeof hit==='string'?hit:'model'}),contactEvidence:evidence??{source}}:hit;
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
+            benchmarkRayBlocked:(a,b)=>modelCollisions?.benchmarkRayBlocked(a,b)===true,
             benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
             benchmarkNativeFocus:plan=>sceneEnvironment?.setNativeBenchmarkFocus(plan),

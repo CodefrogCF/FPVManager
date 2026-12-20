@@ -177,7 +177,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
+        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
         function reset(){++generation;interpolator.reset();generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -285,7 +285,7 @@
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.
                     const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;
-                    if(request){request.fpvLiveTerrain=true;if(interpolator.stats.workerSupported)request.fpvLiveTerrainSampleOnly=true;}
+                    if(request){request.fpvLiveTerrain=true;if(sampleOnly)request.fpvLiveTerrainSampleOnly=true;}
                     let speculative;
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
@@ -339,7 +339,7 @@
                     check(tileController.signal,epoch);
                     counts.tileRequests++;
                     activeRequest=typeof C?.Request==='function'?new C.Request({throttle:false,throttleByServer:false,type:C.RequestType?.TERRAIN}):null;
-                    if(activeRequest){activeRequest.fpvLiveTerrain=true;if(interpolator.stats.workerSupported)activeRequest.fpvLiveTerrainSampleOnly=true;}
+                    if(activeRequest){activeRequest.fpvLiveTerrain=true;if(sampleOnly)activeRequest.fpvLiveTerrainSampleOnly=true;}
                     const request=provider.requestTileGeometry(group.x,group.y,group.level,activeRequest??undefined);
                     if(request!==undefined){tile=await request;break;}
                     // Cesium returns undefined while its request scheduler is full.
@@ -365,6 +365,41 @@
                 counts.completedAdmissions++;
             },()=>{});
             return wait(work,[signal,generationController.signal]);
+        }
+        // The Swiss provider can hand us an immutable, RF-only tile even
+        // without Worker support. Never index a mutable Cesium render tile.
+        const sampleOnly=C?.VERSION==='1.145.0'&&typeof C.QuantizedMeshTerrainData?.prototype.interpolateHeight==='function';
+        function indexedHeights(tile,rect,group,positions,admission){
+            if(!sampleOnly||tile.fpvRfOnlyQuantized!==true||!Object.isFrozen(tile)||tile._mesh||
+                tile.interpolateHeight!==C.QuantizedMeshTerrainData.prototype.interpolateHeight)return null;
+            const entry=stationTiles.get(group.key)??tiles.get(group.key);
+            if(!entry||entry.tile!==tile||entry.index===null)return null;
+            const vertices=tile._quantizedVertices,indices=tile._indices;
+            if(!entry.index){
+                entry.uses=(entry.uses??0)+1;
+                if(entry.uses<3||admission.used)return null;
+                if(!(vertices instanceof Uint16Array)||!(indices instanceof Uint16Array||indices instanceof Uint32Array)||
+                    indices.length<1536||indices.length>49152||vertices.length>750000)return null;
+                // At most one build per profile. Index bytes share the LRU
+                // budget, and building an index cannot displace terrain.
+                admission.used=true;
+                entry.index=indexQuantized(vertices,indices,Math.min(131072,maxEstimatedBytes-residentBytes));
+                if(!entry.index){counts.localIndexRejected++;return null;}
+                entry.bytes+=entry.index.bytes;residentBytes+=entry.index.bytes;counts.localIndexBuilds++;
+            }
+            if(group.indices.length>1024)return null;
+            const points=new Float64Array(group.indices.length*2);
+            for(let j=0;j<group.indices.length;j++){
+                const point=positions[group.indices[j]];
+                points[2*j]=point.longitude;points[2*j+1]=point.latitude;
+            }
+            try{
+                const heights=interpolateQuantized({vertices,indices,rect,points,index:entry.index,
+                    min:tile._minimumHeight,max:tile._maximumHeight});
+                if(!heights.every(Number.isFinite))return null;
+                counts.localIndexedGroups++;counts.localIndexedPoints+=heights.length;
+                return heights;
+            }catch(_){return null;}
         }
         async function sample(provider,positions,signal){
             if(!provider?.availability||typeof C?.sampleTerrainMostDetailed!=='function')
@@ -396,7 +431,7 @@
             const pending=[...groups.values()].sort((a,b)=>
                 Number(tiles.has(b.key)||stationTiles.has(b.key))-Number(tiles.has(a.key)||stationTiles.has(a.key)));
             let cursor=0;
-            const fallbackGroups=[];
+            const fallbackGroups=[],indexAdmission={used:false};
             // Four workers cap request pressure. A batch of 256 positions on
             // one terrain tile creates only one tile request, not 256.
             const worker=async()=>{
@@ -409,7 +444,8 @@
                         check(signal,epoch);
                         const rect=provider.tilingScheme.tileXYToRectangle(group.x,group.y,group.level);
                         const offthread=interpolator.stats.workerSupported?interpolator.run(tile,rect,group.indices.map(i=>positions[i])):null;
-                        const heights=offthread?await wait(offthread,[signal,generationController.signal]):null;
+                        const heights=offthread?await wait(offthread,[signal,generationController.signal]):
+                            indexedHeights(tile,rect,group,positions,indexAdmission);
                         check(signal,epoch);
                         for(let j=0;j<group.indices.length;j++){
                             const i=group.indices[j],point=positions[i];

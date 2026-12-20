@@ -1056,6 +1056,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final fixed = settings.withCameraTilt(
       standardized ? 0.0 : settings.cameraTiltDegrees,
       cameraFovDegrees: standardized ? 100.0 : settings.cameraFovDegrees,
+      // Compare the actual profile raster settings, even if the user's
+      // manual flight preference pins every profile to the same scale.
+      useProfileRenderScale: urbanStreaming,
       adaptiveRendering: false,
       physicsModel: physicsTuning ? SimulationPhysicsModel.advanced : null,
       sceneTime: SceneTime(
@@ -1189,6 +1192,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             .convert(utf8.encode(jsonEncode(fixed.toJson())))
             .toString(),
       'renderScale': fixed.renderScale,
+      if (urbanStreaming) 'originalRenderScale': settings.renderScale,
       'adaptiveTargetFps': fixed.adaptiveTargetFps,
       'adaptiveMaxStructuresSse': fixed.adaptiveMaxStructuresSse,
       'adaptiveMinRenderScale': fixed.adaptiveMinRenderScale,
@@ -2281,7 +2285,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 final resource = await resources.sample();
                 if (resource != null) {
                   measuredResources.add(resource);
-                  if (thermalAdaptive) recordThermal(resource);
+                  recordThermal(resource);
                   if (variant.adaptive) {
                     await globe.setAdaptiveThermalStatus(
                       resource['thermalStatus'] as int?,
@@ -2588,6 +2592,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 .map((s) => s['thermalStatus'])
                 .whereType<num>()
                 .toList();
+            if (urbanStreaming) {
+              result['urbanThermal'] = {
+                'samples': thermalStates.length,
+                'severeSamples': thermalStates.where((s) => s >= 3).length,
+                'firstModerateMs': firstModerateMs,
+                'firstSevereMs': firstSevereMs,
+              };
+            }
             result['thermalClassification'] = thermalStates.isEmpty
                 ? 'unavailable'
                 : thermalStates.any((s) => s >= 3)

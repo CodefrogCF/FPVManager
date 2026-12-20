@@ -147,3 +147,22 @@ test('collision preparation uses the final junction lining and keeps the residen
         assert.ok(opportunities>=3);
     }finally{f.service.dispose();}
 });
+
+test('empty terrain failures get a bounded provider retry on the next matching scan',async()=>{
+    let clock=0,ready=false;const sizes=[];
+    const f=fixture({now:()=>clock,sampleTerrain:async points=>{
+        sizes.push(points.length);if(!ready)throw Error('temporary');return points.map(()=>500);
+    }});
+    f.viewer.scene.globe.getHeight=()=>ready?500:undefined;
+    f.service.setDiagnosticsEnabled(true);
+    try{
+        const refresh=()=>f.service.setAutomaticRoutes([routes[0]],pose(20));
+        const first=await refresh();assert.equal(first.count,0);
+        assert.equal(f.service.performanceDiagnostics().visual.retryableTerrain,true);
+        ready=true;clock=1000;assert.equal((await refresh()).reused,true);
+        clock=2600;assert.equal((await refresh()).count,1);
+        assert.equal(f.service.performanceDiagnostics().visual.refinedCenterline,false);
+        assert.deepEqual(sizes,[17,14]);
+        clock=6000;assert.equal((await refresh()).reused,true);
+    }finally{f.service.dispose();}
+});

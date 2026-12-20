@@ -107,6 +107,7 @@ class SimulationSettings {
     double degrees, {
     double? cameraFovDegrees,
     SimulationGraphicsProfile? graphicsProfile,
+    bool useProfileRenderScale = false,
     bool? adaptiveRendering,
     int? adaptiveTargetFps,
     SimulationHudStyle? hudStyle,
@@ -140,7 +141,7 @@ class SimulationSettings {
     cameraTiltDegrees: degrees,
     cameraFovDegrees: cameraFovDegrees ?? this.cameraFovDegrees,
     graphicsProfile: graphicsProfile ?? this.graphicsProfile,
-    renderScale: renderScale,
+    renderScale: useProfileRenderScale ? null : renderScale,
     adaptiveRendering: adaptiveRendering ?? this.adaptiveRendering,
     adaptiveTargetFps: adaptiveTargetFps ?? this.adaptiveTargetFps,
     adaptiveMaxStructuresSse: adaptiveMaxStructuresSse,

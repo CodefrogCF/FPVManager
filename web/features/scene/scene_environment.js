@@ -3706,6 +3706,9 @@
             return {visual:{builds:perf.builds,buildMs:perf.buildMs,disposals:perf.disposals,disposeMs:perf.disposeMs,
                 routeUpdates:perf.routeUpdates,routeUpdateWallMs:perf.routeUpdateWallMs,reusedUpdates:perf.reusedUpdates,
                 replacedWindows:perf.replacedWindows,reusedWindows:perf.reusedWindows,newWindows:perf.newWindows,
+                candidates:autoDiagnostics.candidateCount??0,skipped:autoDiagnostics.skipped,
+                sampleFailed:autoDiagnostics.sampleFailed??0,retryableTerrain:!!autoDiagnostics.retryableTerrain,
+                refinedCenterline:!!autoDiagnostics.refinedCenterline,
                 loadedRoutes:lastRequestedRoutes?.length??0,admitted,ready:readyCount,pending:!!autoInFlightSignature||pending,
                 spatialChunks:entries.length,primitives,instances:unknown?null:instances,vertices:unknown?null:vertices,
                 triangles:unknown?null:triangles,estimatedBytes:unknown?null:bytes,rendered:null,culled:null,commands,gpuMs:null,
@@ -4265,7 +4268,7 @@
                 }));
             });
         }
-        async function elevations(routeBatch,signal){
+        async function elevations(routeBatch,signal,refineCenterline=false){
             const sourceEndpoints=route=>{
                 if(!route.partial)return [];
                 const ends=(route.originalEndpoints||[]).map(p=>({longitude:p[0],latitude:p[1]}));
@@ -4293,6 +4296,11 @@
             const requested=new Set(),reused=new Set();let probeOffset=0;
             for(const {route} of routeBatch){
                 const count=route.coordinates.length;
+                // A failed fit can be caused by a coarse rendered centreline.
+                // Retry the same window with one consistent provider profile.
+                if(refineCenterline)for(let i=0;i<count;i++){
+                    requested.add(probeOffset+i);heights[probeOffset+i]=null;
+                }
                 const extras=14+(route.partial?(route.originalPortalSegments?12:2):0);
                 for(let i=0;i<extras;i++){
                     const index=probeOffset+count+i;
@@ -4547,7 +4555,9 @@
             // restart a multi-batch rebuild, causing tunnels to disappear.
             if(signature===autoInFlightSignature)
                 return {count:autoModels.length,pending:true};
-            if(signature===lastAutoSignature&&now()-autoCompletedAt<20000)
+            const retryEmpty=signature===lastAutoSignature&&!autoModels.length&&autoDiagnostics.retryableTerrain;
+            const refine=!!retryEmpty&&autoDiagnostics.elevationConflict;
+            if(signature===lastAutoSignature&&now()-autoCompletedAt<(retryEmpty?2500:20000))
                 return {count:autoModels.length,reused:true};
             const token=++autoRevision;
             autoInFlightSignature=signature;
@@ -4612,7 +4622,7 @@
                 };
                 const pending=batch.filter(entry=>!cachedFor(entry));
                 let result={heights:[],terrainError:null};
-                if(pending.length)result=await elevations(pending);
+                if(pending.length)result=await elevations(pending,undefined,refine);
                 if(token!==autoRevision||disposed){
                     for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
@@ -4815,7 +4825,10 @@
             autoInFlightSignature=null;
             for(const entry of autoModels)entry.primitive.show=!model||entry.id!==model.identity;
             const firstError=errors.entries().next().value;
+            const retryableTerrain=[...errors.keys()].some(reason=>reason.startsWith('Terrain:')||reason.startsWith('Elevation:'));
             autoDiagnostics={considered:routes.length,skipped,clipped:0,
+                candidateCount:candidates.length,sampleFailed,retryableTerrain,refinedCenterline:refine,
+                elevationConflict:[...errors.keys()].some(reason=>reason.startsWith('Elevation:')),
                 reason:pinnedForFlight?'Current flight corridor retained; next segment is not ready':
                     firstError?`${firstError[0]} (${firstError[1]}×)`:
                     (!autoModels.length&&candidates.length?'Unable to create tunnel geometry':null),
@@ -5565,6 +5578,21 @@
         const xyz=p=>[p.x,p.y,p.z];
         const sub=(a,b)=>a.map((v,i)=>v-b[i]);
         const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+        // Planning only. A positive native pick can veto a candidate when
+        // CPU coverage is partial. Never publish or cache it as flight contact.
+        function benchmarkRayBlocked(from,to){
+            if(disposed||!enabled||!raySupported())return false;
+            try{
+                const p=xyz(ecef(from)),delta=sub(xyz(ecef(to)),p),length=Math.hypot(...delta);
+                if(!Number.isFinite(length)||length<.01||length>650)return false;
+                const dir=delta.map(v=>v/length),revision=nativeRayRevision();
+                const ray=new C.Ray(new C.Cartesian3(...p),new C.Cartesian3(...dir));
+                const hit=scene.pickFromRay(ray,[...nativeRayExclusions(),...visualOnlyExclusions()],.1);
+                if(!hit?.position||nativeRayRevision()!==revision||!nativeRaySource(hit.object,false))return false;
+                const offset=sub(xyz(hit.position),p),along=dot(offset,dir);
+                return along>=0&&along<=length&&Math.hypot(...offset.map((v,i)=>v-dir[i]*along))<=.25;
+            }catch(_){return false;}
+        }
         function sampleRay(target){
             if(!raySupported()||!target.from||!target.to||now()<nextRayAt)return;
             const start=now(),d=metrics;
@@ -5843,7 +5871,7 @@
             finally{if(attempted){const cost=Math.max(0,now()-start);m.totalMs+=cost;m.maxMs=Math.max(m.maxMs,cost);scheduler?.critical(cost);}}
             return contact;
         }
-        return {setEnabled,resetContacts,collision,lastContactEvidence:()=>lastContactEvidence,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
+        return {setEnabled,resetContacts,collision,benchmarkRayBlocked,lastContactEvidence:()=>lastContactEvidence,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;resetContacts();removePost?.();
         },
             status(){return {enabled,samples,lastSampleMs,approximate:true,method:nativeRaySource?'rendered-depth-and-directional-ray':'rendered-top-surface-depth',

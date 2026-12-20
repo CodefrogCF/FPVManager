@@ -534,3 +534,33 @@ test('worker bands preserve exact heights, boundaries, overlaps, gaps and budget
         assert.deepEqual(interpolateQuantized({...args,index}),interpolateQuantized(args));
     }
 });
+
+test('small repeated Swiss RF queries reuse a bounded index without a worker',async()=>{
+    const C=require('../../web/cesium/index.cjs');
+    const rect=new C.Rectangle(0,0,1,1);
+    const indices=new Uint16Array(1800);indices.set([0,1,2,1,3,2]);
+    const v=new Uint16Array([0,32767,0,32767,0,0,32767,32767,0,10000,23000,32767]);
+    const tile=Object.freeze({fpvRfOnlyQuantized:true,_indices:indices,_quantizedVertices:v,
+        _uValues:v.subarray(0,4),_vValues:v.subarray(4,8),_heightValues:v.subarray(8),
+        _minimumHeight:310,_maximumHeight:710,interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight});
+    let current=tile,sampleOnly=false;
+    const provider={availability:{computeMaximumLevelAtPosition:()=>12},
+        tilingScheme:{positionToTileXY:()=>({x:1,y:2}),tileXYToRectangle:()=>rect},
+        requestTileGeometry(x,y,level,request){sampleOnly=request.fpvLiveTerrainSampleOnly;return Promise.resolve(current);}};
+    const cache=create({C,maxEstimatedBytes:131072});
+    async function check(p){
+        const expected=current.interpolateHeight(rect,p.longitude,p.latitude);
+        assert.equal((await cache.sample(provider,[p],controller().signal))[0].height,expected);
+    }
+    await check(point(.3,.7));const before=cache.diagnostics().estimatedBytes;
+    await check(point(.8,.7));assert.equal(cache.diagnostics().localIndexBuilds,0);
+    await check(point(.1,.2));await check(point(1,1));
+    const d=cache.diagnostics();
+    assert.equal(sampleOnly,true);assert.equal(d.workerSupported,false);
+    assert.equal(d.localIndexBuilds,1);assert.equal(d.localIndexedGroups,2);
+    assert.ok(d.estimatedBytes>before&&d.estimatedBytes<=131072);
+    cache.reset();assert.equal(cache.diagnostics().estimatedBytes,0);
+    current=Object.freeze({...tile,interpolateHeight:()=>123});
+    for(let i=0;i<5;i++)await check(point(.2,.8));
+    assert.equal(cache.diagnostics().localIndexedGroups,2);
+});
