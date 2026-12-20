@@ -1,0 +1,5672 @@
+{
+  "build": 177,
+  "scope": "Mixed-device observations. Mobile labels inferred from pilot context, GPU and memory. Each recording remains independent.",
+  "productionApproved": false,
+  "sources": [
+    {
+      "file": "fpv-performance-1797768978378.json.gz",
+      "sha256": "3f35de098af43c45462cdbc1ee77a7cf0a8b2856b0e029710f69d922ee9878df",
+      "startedUtc": "2026-12-20T12:16:18.378271Z",
+      "platform": "android",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "canvasCSS": [
+        360,
+        738
+      ],
+      "appearance": "legacy",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "89f0bd9d574d6e4ffc178a65f782500e31f260a3c1430be62c814ea440f57f61",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 346,
+      "thermalControl": true,
+      "thermalClasses": {
+        "none-or-light": 6,
+        "moderate": 6
+      },
+      "observed": 12,
+      "verifiedContacts": 0,
+      "stableSpawns": 12,
+      "infrastructureUnverified": 9,
+      "layerUnverified": 12,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1364,
+        "localIndexedGroups": 59783,
+        "localIndexedPoints": 510613,
+        "localIndexRejected": 0,
+        "tileRequests": 1393,
+        "tileCacheHits": 62308,
+        "prefetchRequests": 8,
+        "prefetchStored": 4,
+        "prefetchHits": 4
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "medianFps": 18.48,
+          "medianFrameP95Ms": 107.8,
+          "medianCpuRenderP95Ms": 29.8,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 1,
+          "msaa": 4,
+          "validRfStepsPercent": 85.805,
+          "worstRfGapSeconds": 2.0416666666666665,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "medianFps": 38.1,
+          "medianFrameP95Ms": 60.6,
+          "medianCpuRenderP95Ms": 17.3,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 91.644,
+          "worstRfGapSeconds": 0.9333333333333333,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "medianFps": 48.29,
+          "medianFrameP95Ms": 48.65,
+          "medianCpuRenderP95Ms": 12.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.75,
+          "msaa": 1.0,
+          "validRfStepsPercent": 93.035,
+          "worstRfGapSeconds": 1.4916666666666667,
+          "passesBothRfThresholds": 1
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "medianFps": 55.13,
+          "medianFrameP95Ms": 43.0,
+          "medianCpuRenderP95Ms": 11.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.65,
+          "msaa": 1.0,
+          "validRfStepsPercent": 93.428,
+          "worstRfGapSeconds": 1.1416666666666666,
+          "passesBothRfThresholds": 0
+        }
+      },
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "sampleCount": 28,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 26
+          },
+          "tunnels": {
+            "loadedRoutes": 92,
+            "admitted": 5,
+            "candidates": 52,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5245,
+          "maxRfGapSeconds": 1.075,
+          "medianFps": 20.19546887809715
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "sampleCount": 29,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 22,
+            "admitted": 3,
+            "candidates": 12,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5405,
+          "maxRfGapSeconds": 0.49166666666666664,
+          "medianFps": 33.78283269052464
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "sampleCount": 28,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 28
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5374,
+          "maxRfGapSeconds": 0.6,
+          "medianFps": 42.54789104285324
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5302,
+          "maxRfGapSeconds": 1.1416666666666666,
+          "medianFps": 50.19345393704904
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5441,
+          "maxRfGapSeconds": 0.9333333333333333,
+          "medianFps": 50.091835030897755
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5497,
+          "maxRfGapSeconds": 0.4166666666666667,
+          "medianFps": 47.775455359808895
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 5074,
+          "maxRfGapSeconds": 0.9333333333333333,
+          "medianFps": 47.87647868500695
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 92,
+            "admitted": 3,
+            "candidates": 52,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 4820,
+          "maxRfGapSeconds": 2.0416666666666665,
+          "medianFps": 17.65601665550711
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 5239,
+          "maxRfGapSeconds": 1.4916666666666667,
+          "medianFps": 56.498505143737894
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 5435,
+          "maxRfGapSeconds": 0.5916666666666667,
+          "medianFps": 72.8339514629414
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "sampleCount": 28,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 28
+          },
+          "tunnels": {
+            "loadedRoutes": 92,
+            "admitted": 3,
+            "candidates": 52,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 4793,
+          "maxRfGapSeconds": 1.05,
+          "medianFps": 17.691753194519123
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 3,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 5772,
+          "rfValidSteps": 5390,
+          "maxRfGapSeconds": 0.7916666666666666,
+          "medianFps": 35.78084234066343
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797769231053.json(1).gz",
+      "sha256": "eda056bc2015ac7ac2c11b4e654635a9f47473088f6cc29999e91fdfcce72ce0",
+      "startedUtc": "2026-12-20T12:20:31.053349Z",
+      "platform": "windows",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvasCSS": [
+        2560,
+        1377
+      ],
+      "appearance": "detail",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "5ade55e2ff7d13ffd0fc71a492881ec7dc1facbc05980156c58aa62bdb7dd7c0",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 369,
+      "thermalControl": false,
+      "thermalClasses": {
+        "unavailable": 12
+      },
+      "observed": 12,
+      "verifiedContacts": 0,
+      "stableSpawns": 12,
+      "infrastructureUnverified": 1,
+      "layerUnverified": 3,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1530,
+        "localIndexedGroups": 64256,
+        "localIndexedPoints": 548856,
+        "localIndexRejected": 0,
+        "tileRequests": 1457,
+        "tileCacheHits": 67220,
+        "prefetchRequests": 148,
+        "prefetchStored": 115,
+        "prefetchHits": 114
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "medianFps": 20.72,
+          "medianFrameP95Ms": 99.8,
+          "medianCpuRenderP95Ms": 66.3,
+          "medianGpuRenderP95Ms": 43.5,
+          "renderScale": 1,
+          "msaa": 2,
+          "validRfStepsPercent": 83.957,
+          "worstRfGapSeconds": 2.3,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "medianFps": 36.58,
+          "medianFrameP95Ms": 58.7,
+          "medianCpuRenderP95Ms": 39,
+          "medianGpuRenderP95Ms": 26.01,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 91.869,
+          "worstRfGapSeconds": 1.075,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "medianFps": 41.22,
+          "medianFrameP95Ms": 46.15,
+          "medianCpuRenderP95Ms": 24.45,
+          "medianGpuRenderP95Ms": 16.7,
+          "renderScale": 0.75,
+          "msaa": 1.0,
+          "validRfStepsPercent": 95.028,
+          "worstRfGapSeconds": 0.6833333333333333,
+          "passesBothRfThresholds": 1
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "medianFps": 62.25,
+          "medianFrameP95Ms": 27.1,
+          "medianCpuRenderP95Ms": 12.6,
+          "medianGpuRenderP95Ms": 8.56,
+          "renderScale": 0.65,
+          "msaa": 1,
+          "validRfStepsPercent": 91.834,
+          "worstRfGapSeconds": 1.55,
+          "passesBothRfThresholds": 0
+        }
+      },
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "sampleCount": 30,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 4894,
+          "maxRfGapSeconds": 1.0166666666666666,
+          "medianFps": 20.342983234396478
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 3
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5061,
+          "maxRfGapSeconds": 1.075,
+          "medianFps": 34.07929115071522
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "sampleCount": 32,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 9
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5367,
+          "maxRfGapSeconds": 0.5416666666666666,
+          "medianFps": 39.61834511750321
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5368,
+          "maxRfGapSeconds": 1.55,
+          "medianFps": 63.1944810151263
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 5,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5178,
+          "maxRfGapSeconds": 0.7916666666666666,
+          "medianFps": 64.76858723519094
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5463,
+          "maxRfGapSeconds": 0.6833333333333333,
+          "medianFps": 37.93206998470485
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "sampleCount": 30,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5448,
+          "maxRfGapSeconds": 0.7416666666666667,
+          "medianFps": 37.67847276563323
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "sampleCount": 30,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 12,
+            "admitted": 0,
+            "candidates": 6,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5138,
+          "maxRfGapSeconds": 1.5916666666666666,
+          "medianFps": 22.57779681855647
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5625,
+          "maxRfGapSeconds": 0.275,
+          "medianFps": 42.912315834781744
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5356,
+          "maxRfGapSeconds": 0.95,
+          "medianFps": 56.289138541799616
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 4506,
+          "maxRfGapSeconds": 2.3,
+          "medianFps": 19.034325233152487
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 4
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5399,
+          "maxRfGapSeconds": 0.9333333333333333,
+          "medianFps": 37.40201746944054
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797770827309.json(1).gz",
+      "sha256": "2c5488df43f991115385dc5527fb63b4cf1365e018b0cdeebdd971ef36889e3a",
+      "startedUtc": "2026-12-20T12:47:07.309108Z",
+      "platform": "windows",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvasCSS": [
+        2560,
+        1377
+      ],
+      "appearance": "detail",
+      "site": "Wassen",
+      "simulationConfigurationSha256": "5ade55e2ff7d13ffd0fc71a492881ec7dc1facbc05980156c58aa62bdb7dd7c0",
+      "matrix": "acro-speed-native-v10",
+      "samples": 556,
+      "thermalControl": false,
+      "thermalClasses": {
+        "unavailable": 27
+      },
+      "observed": 27,
+      "verifiedContacts": 21,
+      "stableSpawns": 27,
+      "infrastructureUnverified": 2,
+      "layerUnverified": 0,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 2025,
+        "localIndexedGroups": 86738,
+        "localIndexedPoints": 734082,
+        "localIndexRejected": 0,
+        "tileRequests": 2339,
+        "tileCacheHits": 100494,
+        "prefetchRequests": 174,
+        "prefetchStored": 126,
+        "prefetchHits": 125
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "medianFps": 34.07,
+          "medianFrameP95Ms": 50.9,
+          "medianCpuRenderP95Ms": 23.7,
+          "medianGpuRenderP95Ms": 17.9,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 89.45,
+          "worstRfGapSeconds": 2.325,
+          "passesBothRfThresholds": 0
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "medianFps": 41.93,
+          "medianFrameP95Ms": 58.5,
+          "medianCpuRenderP95Ms": 24.9,
+          "medianGpuRenderP95Ms": 19.69,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 80.825,
+          "worstRfGapSeconds": 2.225,
+          "passesBothRfThresholds": 0
+        },
+        "acro-native-slow-contact": {
+          "observed": 3,
+          "medianFps": 28.39,
+          "medianFrameP95Ms": 68.1,
+          "medianCpuRenderP95Ms": 27.4,
+          "medianGpuRenderP95Ms": 20.52,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 99.348,
+          "worstRfGapSeconds": 0.24166666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 3,
+          "medianFps": 39.07,
+          "medianFrameP95Ms": 61.1,
+          "medianCpuRenderP95Ms": 21.1,
+          "medianGpuRenderP95Ms": 17.32,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.311,
+          "worstRfGapSeconds": 0.375,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "medianFps": 29.37,
+          "medianFrameP95Ms": 70.4,
+          "medianCpuRenderP95Ms": 27.6,
+          "medianGpuRenderP95Ms": 22.4,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 97.146,
+          "worstRfGapSeconds": 0.625,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "medianFps": 31.8,
+          "medianFrameP95Ms": 69.45,
+          "medianCpuRenderP95Ms": 27.65,
+          "medianGpuRenderP95Ms": 21.54,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 93.137,
+          "worstRfGapSeconds": 0.8416666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "medianFps": 25.85,
+          "medianFrameP95Ms": 67.8,
+          "medianCpuRenderP95Ms": 23.85,
+          "medianGpuRenderP95Ms": 18.3,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "medianFps": 30.72,
+          "medianFrameP95Ms": 63.8,
+          "medianCpuRenderP95Ms": 27.7,
+          "medianGpuRenderP95Ms": 22.49,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.514,
+          "worstRfGapSeconds": 0.6416666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 3,
+          "medianFps": 37.93,
+          "medianFrameP95Ms": 54.6,
+          "medianCpuRenderP95Ms": 21.6,
+          "medianGpuRenderP95Ms": 16.7,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.867,
+          "worstRfGapSeconds": 0.5083333333333333,
+          "passesBothRfThresholds": null
+        }
+      },
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "sampleCount": 61,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 27,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 11280,
+          "rfValidSteps": 10286,
+          "maxRfGapSeconds": 2.091666666666667,
+          "medianFps": 33.43270275543968
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 51,
+            "admitted": 29,
+            "candidates": 40,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 4304,
+          "maxRfGapSeconds": 1.425,
+          "medianFps": 44.11218851253132
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1482,
+          "rfValidSteps": 1482,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2999,
+          "rfValidSteps": 2946,
+          "maxRfGapSeconds": 0.375,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3446,
+          "rfValidSteps": 3287,
+          "maxRfGapSeconds": 0.625,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3084,
+          "rfValidSteps": 2894,
+          "maxRfGapSeconds": 0.7333333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "sampleCount": 6,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1193,
+          "rfValidSteps": 1193,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3342,
+          "rfValidSteps": 3256,
+          "maxRfGapSeconds": 0.6416666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2883,
+          "rfValidSteps": 2862,
+          "maxRfGapSeconds": 0.175,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2883,
+          "rfValidSteps": 2818,
+          "maxRfGapSeconds": 0.5083333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3342,
+          "rfValidSteps": 3332,
+          "maxRfGapSeconds": 0.041666666666666664,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "sampleCount": 6,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1193,
+          "rfValidSteps": 1193,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3084,
+          "rfValidSteps": 2841,
+          "maxRfGapSeconds": 0.5916666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3446,
+          "rfValidSteps": 3338,
+          "maxRfGapSeconds": 0.4583333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2999,
+          "rfValidSteps": 2999,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1482,
+          "rfValidSteps": 1482,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 51,
+            "admitted": 29,
+            "candidates": 40,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 4484,
+          "maxRfGapSeconds": 2.225,
+          "medianFps": 40.51684152176144
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "sampleCount": 61,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 29,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 11280,
+          "rfValidSteps": 9820,
+          "maxRfGapSeconds": 1.8833333333333333,
+          "medianFps": 35.03496197240739
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3446,
+          "rfValidSteps": 3418,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3084,
+          "rfValidSteps": 2882,
+          "maxRfGapSeconds": 0.8416666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "sampleCount": 6,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1193,
+          "rfValidSteps": 1193,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "sampleCount": 17,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3342,
+          "rfValidSteps": 3289,
+          "maxRfGapSeconds": 0.4,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2883,
+          "rfValidSteps": 2871,
+          "maxRfGapSeconds": 0.1,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "sampleCount": 61,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 11280,
+          "rfValidSteps": 10164,
+          "maxRfGapSeconds": 2.325,
+          "medianFps": 33.81996505267437
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 51,
+            "admitted": 30,
+            "candidates": 40,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 4308,
+          "maxRfGapSeconds": 2.0166666666666666,
+          "medianFps": 40.70004070016412
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "sampleCount": 7,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 1482,
+          "rfValidSteps": 1453,
+          "maxRfGapSeconds": 0.24166666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 57,
+            "admitted": 30,
+            "candidates": 42,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2999,
+          "rfValidSteps": 2900,
+          "maxRfGapSeconds": 0.30833333333333335,
+          "medianFps": null
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797772289161.json.gz",
+      "sha256": "7305ccb4102ebde2acad09987d8c2a8aa4a63a5de33e2f785aba7873dfeb243a",
+      "startedUtc": "2026-12-20T13:11:29.161518Z",
+      "platform": "android",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "canvasCSS": [
+        360,
+        738
+      ],
+      "appearance": "legacy",
+      "site": "Wassen",
+      "simulationConfigurationSha256": "89f0bd9d574d6e4ffc178a65f782500e31f260a3c1430be62c814ea440f57f61",
+      "matrix": "acro-speed-native-v10",
+      "samples": 535,
+      "thermalControl": true,
+      "thermalClasses": {
+        "none-or-light": 23,
+        "moderate": 4
+      },
+      "observed": 27,
+      "verifiedContacts": 21,
+      "stableSpawns": 27,
+      "infrastructureUnverified": 0,
+      "layerUnverified": 2,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 527,
+        "localIndexedGroups": 21463,
+        "localIndexedPoints": 177047,
+        "localIndexRejected": 0,
+        "tileRequests": 1001,
+        "tileCacheHits": 31899,
+        "prefetchRequests": 0,
+        "prefetchStored": 0,
+        "prefetchHits": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "medianFps": 27.93,
+          "medianFrameP95Ms": 85.5,
+          "medianCpuRenderP95Ms": 13.9,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 87.722,
+          "worstRfGapSeconds": 2.5166666666666666,
+          "passesBothRfThresholds": 0
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "medianFps": 21.58,
+          "medianFrameP95Ms": 116.3,
+          "medianCpuRenderP95Ms": 16.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 69.592,
+          "worstRfGapSeconds": 8.233333333333333,
+          "passesBothRfThresholds": 0
+        },
+        "acro-native-slow-contact": {
+          "observed": 3,
+          "medianFps": 27.45,
+          "medianFrameP95Ms": 89.8,
+          "medianCpuRenderP95Ms": 14.8,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.803,
+          "worstRfGapSeconds": 0.05,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 3,
+          "medianFps": 28.29,
+          "medianFrameP95Ms": 82.1,
+          "medianCpuRenderP95Ms": 13.9,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 99.357,
+          "worstRfGapSeconds": 0.15,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "medianFps": 27.38,
+          "medianFrameP95Ms": 99.7,
+          "medianCpuRenderP95Ms": 13.85,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 97.697,
+          "worstRfGapSeconds": 0.5166666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "medianFps": 28.55,
+          "medianFrameP95Ms": 87.8,
+          "medianCpuRenderP95Ms": 14.8,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 92.634,
+          "worstRfGapSeconds": 0.6916666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "medianFps": 25.9,
+          "medianFrameP95Ms": 95.3,
+          "medianCpuRenderP95Ms": 14.3,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "medianFps": 28.93,
+          "medianFrameP95Ms": 96.75,
+          "medianCpuRenderP95Ms": 14.05,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 96.027,
+          "worstRfGapSeconds": 0.9666666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 3,
+          "medianFps": 26.71,
+          "medianFrameP95Ms": 88.8,
+          "medianCpuRenderP95Ms": 15.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.527,
+          "worstRfGapSeconds": 0.475,
+          "passesBothRfThresholds": null
+        }
+      },
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "sampleCount": 57,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 6
+          },
+          "tunnels": {
+            "loadedRoutes": 43,
+            "admitted": 18,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 11280,
+          "rfValidSteps": 9880,
+          "maxRfGapSeconds": 1.1916666666666667,
+          "medianFps": 29.042329194798803
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 5401,
+          "rfValidSteps": 3753,
+          "maxRfGapSeconds": 8.233333333333333,
+          "medianFps": 21.20797066230725
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1687,
+          "maxRfGapSeconds": 0.03333333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3110,
+          "rfValidSteps": 3092,
+          "maxRfGapSeconds": 0.15,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3564,
+          "maxRfGapSeconds": 0.5166666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3249,
+          "rfValidSteps": 2896,
+          "maxRfGapSeconds": 0.6916666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 3089,
+          "maxRfGapSeconds": 0.20833333333333334,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2869,
+          "maxRfGapSeconds": 0.475,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2922,
+          "maxRfGapSeconds": 0.075,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 3104,
+          "maxRfGapSeconds": 0.19166666666666668,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3249,
+          "rfValidSteps": 2968,
+          "maxRfGapSeconds": 0.6416666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3560,
+          "maxRfGapSeconds": 0.3,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3111,
+          "rfValidSteps": 3088,
+          "maxRfGapSeconds": 0.1,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1691,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 5401,
+          "rfValidSteps": 3718,
+          "maxRfGapSeconds": 1.6166666666666667,
+          "medianFps": 20.84998436251038
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "sampleCount": 58,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 11280,
+          "rfValidSteps": 9960,
+          "maxRfGapSeconds": 2.091666666666667,
+          "medianFps": 31.073495760107853
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3609,
+          "maxRfGapSeconds": 0.15833333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3249,
+          "rfValidSteps": 3165,
+          "maxRfGapSeconds": 0.6,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 2919,
+          "maxRfGapSeconds": 0.9666666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2905,
+          "maxRfGapSeconds": 0.25833333333333336,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "sampleCount": 58,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 18
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 11280,
+          "rfValidSteps": 9845,
+          "maxRfGapSeconds": 2.5166666666666666,
+          "medianFps": 25.160392686897538
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 5401,
+          "rfValidSteps": 3805,
+          "maxRfGapSeconds": 2.2416666666666667,
+          "medianFps": 23.434753739797824
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1685,
+          "maxRfGapSeconds": 0.05,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3110,
+          "rfValidSteps": 3091,
+          "maxRfGapSeconds": 0.08333333333333333,
+          "medianFps": null
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797773722536.json(1).gz",
+      "sha256": "065ca7ded61fd2aecd1f5ff3cf628bfd237bb61455eb9d23507ed5add97a3fe3",
+      "startedUtc": "2026-12-20T13:35:22.536012Z",
+      "platform": "windows",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvasCSS": [
+        2560,
+        1377
+      ],
+      "appearance": "detail",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "5ade55e2ff7d13ffd0fc71a492881ec7dc1facbc05980156c58aa62bdb7dd7c0",
+      "matrix": "acro-speed-native-v10",
+      "samples": 496,
+      "thermalControl": false,
+      "thermalClasses": {
+        "unavailable": 27
+      },
+      "observed": 21,
+      "verifiedContacts": 15,
+      "stableSpawns": 27,
+      "infrastructureUnverified": 2,
+      "layerUnverified": 7,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 2957,
+        "localIndexedGroups": 127752,
+        "localIndexedPoints": 1088641,
+        "localIndexRejected": 0,
+        "tileRequests": 3273,
+        "tileCacheHits": 143539,
+        "prefetchRequests": 223,
+        "prefetchStored": 160,
+        "prefetchHits": 159
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "medianFps": 33.08,
+          "medianFrameP95Ms": 62,
+          "medianCpuRenderP95Ms": 42,
+          "medianGpuRenderP95Ms": 27.68,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 89.83,
+          "worstRfGapSeconds": 1.125,
+          "passesBothRfThresholds": 0
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "medianFps": 36.53,
+          "medianFrameP95Ms": 56.6,
+          "medianCpuRenderP95Ms": 37.45,
+          "medianGpuRenderP95Ms": 23.18,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 98.457,
+          "worstRfGapSeconds": 0.5166666666666667,
+          "passesBothRfThresholds": 3
+        },
+        "acro-native-slow-contact": {
+          "observed": 0,
+          "medianFps": 28.34,
+          "medianFrameP95Ms": 54.5,
+          "medianCpuRenderP95Ms": 36.45,
+          "medianGpuRenderP95Ms": 23.56,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 0,
+          "medianFps": 30.53,
+          "medianFrameP95Ms": 68.95,
+          "medianCpuRenderP95Ms": 38.2,
+          "medianGpuRenderP95Ms": 28.05,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "medianFps": 31.02,
+          "medianFrameP95Ms": 67.2,
+          "medianCpuRenderP95Ms": 38.05,
+          "medianGpuRenderP95Ms": 24.56,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.475,
+          "worstRfGapSeconds": 0.2,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "medianFps": 30.74,
+          "medianFrameP95Ms": 71.7,
+          "medianCpuRenderP95Ms": 42.2,
+          "medianGpuRenderP95Ms": 27.57,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.265,
+          "worstRfGapSeconds": 0.39166666666666666,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "medianFps": 36.24,
+          "medianFrameP95Ms": 54.25,
+          "medianCpuRenderP95Ms": 37.8,
+          "medianGpuRenderP95Ms": 24.78,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.94,
+          "worstRfGapSeconds": 0.041666666666666664,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "medianFps": 35.98,
+          "medianFrameP95Ms": 41.15,
+          "medianCpuRenderP95Ms": 24.95,
+          "medianGpuRenderP95Ms": 16.8,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.615,
+          "worstRfGapSeconds": 0.16666666666666666,
+          "passesBothRfThresholds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 3,
+          "medianFps": 31.7,
+          "medianFrameP95Ms": 68.7,
+          "medianCpuRenderP95Ms": 37.1,
+          "medianGpuRenderP95Ms": 24.3,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 99.628,
+          "worstRfGapSeconds": 0.13333333333333333,
+          "passesBothRfThresholds": null
+        }
+      },
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5355,
+          "maxRfGapSeconds": 0.975,
+          "medianFps": 33.18997109695741
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 5258,
+          "maxRfGapSeconds": 0.5166666666666667,
+          "medianFps": 40.06078284251076
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "sampleCount": 12,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "unexpected-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": false,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 45,
+            "admitted": 7,
+            "candidates": 21,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2251,
+          "rfValidSteps": 2251,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "sampleCount": 0,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "no-search-budget",
+          "speedPlanReproduced": false,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": false,
+            "modelsReady": false,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": null,
+            "admitted": null,
+            "candidates": null,
+            "sampleFailed": null
+          },
+          "thermal": "unavailable",
+          "steps": 1,
+          "rfValidSteps": 1,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "sampleCount": 14,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 10,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2791,
+          "maxRfGapSeconds": 0.041666666666666664,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "sampleCount": 19,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 10,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3766,
+          "rfValidSteps": 3714,
+          "maxRfGapSeconds": 0.39166666666666666,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 10,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2796,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "sampleCount": 28,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 9
+          },
+          "tunnels": {
+            "loadedRoutes": 113,
+            "admitted": 10,
+            "candidates": 61,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5364,
+          "rfValidSteps": 5316,
+          "maxRfGapSeconds": 0.16666666666666666,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "sampleCount": 12,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 113,
+            "admitted": 13,
+            "candidates": 61,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2417,
+          "rfValidSteps": 2417,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "sampleCount": 13,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 113,
+            "admitted": 13,
+            "candidates": 61,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2417,
+          "rfValidSteps": 2401,
+          "maxRfGapSeconds": 0.13333333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 113,
+            "admitted": 13,
+            "candidates": 61,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5364,
+          "rfValidSteps": 5364,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2796,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "sampleCount": 20,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3766,
+          "rfValidSteps": 3744,
+          "maxRfGapSeconds": 0.15,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "sampleCount": 14,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2772,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "sampleCount": 0,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "no-search-budget",
+          "speedPlanReproduced": false,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": false,
+            "modelsReady": false,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": null,
+            "admitted": null,
+            "candidates": null,
+            "sampleFailed": null
+          },
+          "thermal": "unavailable",
+          "steps": 1,
+          "rfValidSteps": 1,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "sampleCount": 12,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "unexpected-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": false,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 160,
+            "admitted": 11,
+            "candidates": 85,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2251,
+          "rfValidSteps": 2204,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 40,
+            "admitted": 3,
+            "candidates": 18,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 5354,
+          "maxRfGapSeconds": 0.16666666666666666,
+          "medianFps": 34.21885147252168
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 40,
+            "admitted": 4,
+            "candidates": 18,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5080,
+          "maxRfGapSeconds": 1.125,
+          "medianFps": 33.08382614443924
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "sampleCount": 14,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 9,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2781,
+          "maxRfGapSeconds": 0.08333333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "sampleCount": 19,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 2
+          },
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 9,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3766,
+          "rfValidSteps": 3757,
+          "maxRfGapSeconds": 0.06666666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2796,
+          "rfValidSteps": 2791,
+          "maxRfGapSeconds": 0.041666666666666664,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "sampleCount": 28,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 16
+          },
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5364,
+          "rfValidSteps": 5350,
+          "maxRfGapSeconds": 0.058333333333333334,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "sampleCount": 12,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 13,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2417,
+          "rfValidSteps": 2406,
+          "maxRfGapSeconds": 0.09166666666666666,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 5
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5120,
+          "maxRfGapSeconds": 1.0666666666666667,
+          "medianFps": 30.74227460974833
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "sampleCount": 28,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5401,
+          "rfValidSteps": 5341,
+          "maxRfGapSeconds": 0.4,
+          "medianFps": 37.675526988769086
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "sampleCount": 12,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "unexpected-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": false,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 1
+          },
+          "tunnels": {
+            "loadedRoutes": 45,
+            "admitted": 7,
+            "candidates": 21,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 2251,
+          "rfValidSteps": 2251,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "not-exercised",
+          "terminalReason": "unexpected-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": false,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 110,
+            "admitted": 9,
+            "candidates": 59,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 3048,
+          "rfValidSteps": 3048,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797775109578.json.gz",
+      "sha256": "5e72ee4dcb50e9ec6a080d52478a5810f4d6f641a8e7a59ad25d9a9b94a6c97b",
+      "startedUtc": "2026-12-20T13:58:29.578482Z",
+      "platform": "android",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "canvasCSS": [
+        360,
+        738
+      ],
+      "appearance": "legacy",
+      "site": "Wassen",
+      "simulationConfigurationSha256": "89f0bd9d574d6e4ffc178a65f782500e31f260a3c1430be62c814ea440f57f61",
+      "matrix": "acro-speed-native-v10",
+      "samples": 535,
+      "thermalControl": true,
+      "thermalClasses": {
+        "none-or-light": 22,
+        "moderate": 5
+      },
+      "observed": 27,
+      "verifiedContacts": 21,
+      "stableSpawns": 27,
+      "infrastructureUnverified": 0,
+      "layerUnverified": 2,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1071,
+        "localIndexedGroups": 43538,
+        "localIndexedPoints": 359303,
+        "localIndexRejected": 0,
+        "tileRequests": 2026,
+        "tileCacheHits": 64686,
+        "prefetchRequests": 0,
+        "prefetchStored": 0,
+        "prefetchHits": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "medianFps": 34.8,
+          "medianFrameP95Ms": 68.7,
+          "medianCpuRenderP95Ms": 12.7,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 88.446,
+          "worstRfGapSeconds": 2.066666666666667,
+          "passesBothRfThresholds": 0
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "medianFps": 22.95,
+          "medianFrameP95Ms": 102.3,
+          "medianCpuRenderP95Ms": 17.4,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 72.622,
+          "worstRfGapSeconds": 1.725,
+          "passesBothRfThresholds": 0
+        },
+        "acro-native-slow-contact": {
+          "observed": 3,
+          "medianFps": 30.42,
+          "medianFrameP95Ms": 80.75,
+          "medianCpuRenderP95Ms": 15.3,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 99.901,
+          "worstRfGapSeconds": 0.041666666666666664,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 3,
+          "medianFps": 31.22,
+          "medianFrameP95Ms": 73.1,
+          "medianCpuRenderP95Ms": 14.9,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 97.256,
+          "worstRfGapSeconds": 0.4,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "medianFps": 27.33,
+          "medianFrameP95Ms": 94.6,
+          "medianCpuRenderP95Ms": 16.65,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 98.079,
+          "worstRfGapSeconds": 0.3416666666666667,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "medianFps": 28.46,
+          "medianFrameP95Ms": 85.6,
+          "medianCpuRenderP95Ms": 16.35,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 97.158,
+          "worstRfGapSeconds": 0.4,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "medianFps": 33.39,
+          "medianFrameP95Ms": 71.1,
+          "medianCpuRenderP95Ms": 15.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0,
+          "passesBothRfThresholds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "medianFps": 30.05,
+          "medianFrameP95Ms": 87.3,
+          "medianCpuRenderP95Ms": 15.8,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 96.575,
+          "worstRfGapSeconds": 0.8583333333333333,
+          "passesBothRfThresholds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 3,
+          "medianFps": 32.4,
+          "medianFrameP95Ms": 71.9,
+          "medianCpuRenderP95Ms": 16.2,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.64,
+          "worstRfGapSeconds": 0.20833333333333334,
+          "passesBothRfThresholds": null
+        }
+      },
+      "runs": [
+        {
+          "case": "acro-speed-course",
+          "repetition": 1,
+          "sampleCount": 58,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 11280,
+          "rfValidSteps": 9783,
+          "maxRfGapSeconds": 2.025,
+          "medianFps": 31.22831436011874
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 1,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 5401,
+          "rfValidSteps": 3780,
+          "maxRfGapSeconds": 1.4833333333333334,
+          "medianFps": 20.18299246501741
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 1,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1686,
+          "maxRfGapSeconds": 0.041666666666666664,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3110,
+          "rfValidSteps": 3052,
+          "maxRfGapSeconds": 0.2916666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 1,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3614,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 4
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3249,
+          "rfValidSteps": 3174,
+          "maxRfGapSeconds": 0.325,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 1,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 1,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 3123,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 1,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2904,
+          "maxRfGapSeconds": 0.20833333333333334,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 2,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2924,
+          "maxRfGapSeconds": 0.09166666666666666,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 3021,
+          "maxRfGapSeconds": 0.8583333333333333,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 2,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 3249,
+          "rfValidSteps": 3162,
+          "maxRfGapSeconds": 0.35833333333333334,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 2,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3616,
+          "maxRfGapSeconds": 0.25833333333333336,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 2,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 3110,
+          "rfValidSteps": 3019,
+          "maxRfGapSeconds": 0.4,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 2,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1691,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 2,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 5401,
+          "rfValidSteps": 3993,
+          "maxRfGapSeconds": 1.725,
+          "medianFps": 24.607812980621347
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 2,
+          "sampleCount": 58,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 11280,
+          "rfValidSteps": 10063,
+          "maxRfGapSeconds": 2.066666666666667,
+          "medianFps": 36.333704841016264
+        },
+        {
+          "case": "acro-native-structure-slow-contact",
+          "repetition": 3,
+          "sampleCount": 18,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3662,
+          "rfValidSteps": 3545,
+          "maxRfGapSeconds": 0.3416666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-structure-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "moderate",
+          "steps": 3249,
+          "rfValidSteps": 3134,
+          "maxRfGapSeconds": 0.4,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-roof-contact",
+          "repetition": 3,
+          "sampleCount": 5,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1036,
+          "rfValidSteps": 1036,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-deck-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3163,
+          "rfValidSteps": 3020,
+          "maxRfGapSeconds": 0.8166666666666667,
+          "medianFps": null
+        },
+        {
+          "case": "acro-bridge-pier-contact",
+          "repetition": 3,
+          "sampleCount": 15,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 2942,
+          "rfValidSteps": 2878,
+          "maxRfGapSeconds": 0.20833333333333334,
+          "medianFps": null
+        },
+        {
+          "case": "acro-speed-course",
+          "repetition": 3,
+          "sampleCount": 57,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 1
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 11280,
+          "rfValidSteps": 10084,
+          "maxRfGapSeconds": 1.3583333333333334,
+          "medianFps": 37.76553894571204
+        },
+        {
+          "case": "acro-speed-terrain-course",
+          "repetition": 3,
+          "sampleCount": 27,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 1
+          },
+          "thermal": "moderate",
+          "steps": 5401,
+          "rfValidSteps": 3994,
+          "maxRfGapSeconds": 1.6833333333333333,
+          "medianFps": 25.855660773728573
+        },
+        {
+          "case": "acro-native-slow-contact",
+          "repetition": 3,
+          "sampleCount": 8,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 1691,
+          "rfValidSteps": 1691,
+          "maxRfGapSeconds": 0.0,
+          "medianFps": null
+        },
+        {
+          "case": "acro-native-fast-contact",
+          "repetition": 3,
+          "sampleCount": 16,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "native-target-contact",
+          "speedPlanReproduced": true,
+          "targetVerified": true,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 23,
+            "candidates": 32,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 3110,
+          "rfValidSteps": 3003,
+          "maxRfGapSeconds": 0.2916666666666667,
+          "medianFps": null
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797777543555.json.gz",
+      "sha256": "f7922f9aea01d200d4ae3fa295a8379a8ebbce09a7322fb46933ad6b2d5c3f58",
+      "startedUtc": "2026-12-20T14:39:03.555107Z",
+      "platform": "android",
+      "renderer": "Adreno (TM) 830",
+      "canvasCSS": [
+        384,
+        783
+      ],
+      "appearance": "materials",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "3ccd6ccc940dfbb22b2461ec998608cce829acec04059826d1ea94d4fea4c2ed",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 359,
+      "thermalControl": false,
+      "thermalClasses": {
+        "none-or-light": 12
+      },
+      "observed": 12,
+      "verifiedContacts": 0,
+      "stableSpawns": 12,
+      "infrastructureUnverified": 8,
+      "layerUnverified": 12,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1298,
+        "localIndexedGroups": 59536,
+        "localIndexedPoints": 509931,
+        "localIndexRejected": 0,
+        "tileRequests": 1202,
+        "tileCacheHits": 61788,
+        "prefetchRequests": 178,
+        "prefetchStored": 97,
+        "prefetchHits": 95
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "medianFps": 45.07,
+          "medianFrameP95Ms": 45.6,
+          "medianCpuRenderP95Ms": 10.5,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 1,
+          "msaa": 4,
+          "validRfStepsPercent": 93.503,
+          "worstRfGapSeconds": 0.8333333333333334,
+          "passesBothRfThresholds": 2
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "medianFps": 80.31,
+          "medianFrameP95Ms": 27.7,
+          "medianCpuRenderP95Ms": 5.9,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 97.927,
+          "worstRfGapSeconds": 0.31666666666666665,
+          "passesBothRfThresholds": 3
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "medianFps": 102.66,
+          "medianFrameP95Ms": 19.4,
+          "medianCpuRenderP95Ms": 5.2,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.75,
+          "msaa": 1,
+          "validRfStepsPercent": 98.527,
+          "worstRfGapSeconds": 0.7333333333333333,
+          "passesBothRfThresholds": 3
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "medianFps": 111.92,
+          "medianFrameP95Ms": 15.15,
+          "medianCpuRenderP95Ms": 5.1,
+          "medianGpuRenderP95Ms": null,
+          "renderScale": 0.65,
+          "msaa": 1.0,
+          "validRfStepsPercent": 99.815,
+          "worstRfGapSeconds": 0.15,
+          "passesBothRfThresholds": 3
+        }
+      },
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "sampleCount": 29,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 2,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5544,
+          "maxRfGapSeconds": 0.49166666666666664,
+          "medianFps": 55.69608502933722
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 3,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5677,
+          "maxRfGapSeconds": 0.18333333333333332,
+          "medianFps": 83.9061132994613
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5757,
+          "maxRfGapSeconds": 0.075,
+          "medianFps": 105.99770338330265
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5754,
+          "maxRfGapSeconds": 0.15,
+          "medianFps": 113.26097215667768
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "sampleCount": 30,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5771,
+          "maxRfGapSeconds": 0.008333333333333333,
+          "medianFps": 110.60162682435381
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "sampleCount": 30,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5586,
+          "maxRfGapSeconds": 0.7333333333333333,
+          "medianFps": 101.29052821386048
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5599,
+          "maxRfGapSeconds": 0.175,
+          "medianFps": 80.91978825972477
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5137,
+          "maxRfGapSeconds": 0.55,
+          "medianFps": 43.92225760401689
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 2,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5718,
+          "maxRfGapSeconds": 0.23333333333333334,
+          "medianFps": 97.30871458799461
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5759,
+          "maxRfGapSeconds": 0.10833333333333334,
+          "medianFps": 112.33325532412825
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed-infrastructure-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": false
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 29
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 0,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5510,
+          "maxRfGapSeconds": 0.8333333333333334,
+          "medianFps": 44.14361389054803
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 24,
+            "admitted": 3,
+            "candidates": 13,
+            "sampleFailed": 0
+          },
+          "thermal": "none-or-light",
+          "steps": 5772,
+          "rfValidSteps": 5681,
+          "maxRfGapSeconds": 0.31666666666666665,
+          "medianFps": 74.6853974951909
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797777611777.json.gz",
+      "sha256": "23bae09a7874b572b60aa6ca1a5560635d61cfd8fa0c1ee0e615d2e5a1a4ea18",
+      "startedUtc": "2026-12-20T14:40:11.777152Z",
+      "platform": "windows",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvasCSS": [
+        1264,
+        681
+      ],
+      "appearance": "detail",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "5ade55e2ff7d13ffd0fc71a492881ec7dc1facbc05980156c58aa62bdb7dd7c0",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 372,
+      "thermalControl": false,
+      "thermalClasses": {
+        "unavailable": 12
+      },
+      "observed": 12,
+      "verifiedContacts": 0,
+      "stableSpawns": 12,
+      "infrastructureUnverified": 0,
+      "layerUnverified": 7,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1326,
+        "localIndexedGroups": 60743,
+        "localIndexedPoints": 520211,
+        "localIndexRejected": 0,
+        "tileRequests": 1223,
+        "tileCacheHits": 63080,
+        "prefetchRequests": 166,
+        "prefetchStored": 127,
+        "prefetchHits": 126
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "medianFps": 43.28,
+          "medianFrameP95Ms": 42.8,
+          "medianCpuRenderP95Ms": 27.8,
+          "medianGpuRenderP95Ms": 17.96,
+          "renderScale": 1,
+          "msaa": 2,
+          "validRfStepsPercent": 99.145,
+          "worstRfGapSeconds": 0.30833333333333335,
+          "passesBothRfThresholds": 3
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "medianFps": 58.87,
+          "medianFrameP95Ms": 26.4,
+          "medianCpuRenderP95Ms": 17.3,
+          "medianGpuRenderP95Ms": 11.48,
+          "renderScale": 0.85,
+          "msaa": 2,
+          "validRfStepsPercent": 98.487,
+          "worstRfGapSeconds": 0.4,
+          "passesBothRfThresholds": 3
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "medianFps": 73.2,
+          "medianFrameP95Ms": 21.2,
+          "medianCpuRenderP95Ms": 10.9,
+          "medianGpuRenderP95Ms": 8.32,
+          "renderScale": 0.75,
+          "msaa": 1,
+          "validRfStepsPercent": 98.545,
+          "worstRfGapSeconds": 0.7416666666666667,
+          "passesBothRfThresholds": 3
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "medianFps": 109.74,
+          "medianFrameP95Ms": 15.5,
+          "medianCpuRenderP95Ms": 7.3,
+          "medianGpuRenderP95Ms": 6.06,
+          "renderScale": 0.65,
+          "msaa": 1,
+          "validRfStepsPercent": 98.816,
+          "worstRfGapSeconds": 0.8083333333333333,
+          "passesBothRfThresholds": 3
+        }
+      },
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5743,
+          "maxRfGapSeconds": 0.10833333333333334,
+          "medianFps": 45.869806200173315
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5684,
+          "maxRfGapSeconds": 0.4,
+          "medianFps": 57.06405440090345
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 5
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5637,
+          "maxRfGapSeconds": 0.7416666666666667,
+          "medianFps": 71.65676409970614
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5717,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": 110.98265895953757
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5643,
+          "maxRfGapSeconds": 0.8083333333333333,
+          "medianFps": 111.4481667123827
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 17
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5687,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": 74.90870501631947
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 3
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5667,
+          "maxRfGapSeconds": 0.2,
+          "medianFps": 63.33957931972699
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5735,
+          "maxRfGapSeconds": 0.1,
+          "medianFps": 41.94630872465743
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5740,
+          "maxRfGapSeconds": 0.1,
+          "medianFps": 72.36762754781348
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 31
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5751,
+          "maxRfGapSeconds": 0.075,
+          "medianFps": 106.7378252168112
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5690,
+          "maxRfGapSeconds": 0.30833333333333335,
+          "medianFps": 42.32729581493312
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "sampleCount": 31,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 2
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5703,
+          "maxRfGapSeconds": 0.3333333333333333,
+          "medianFps": 58.87403409787808
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797777712033.json.gz",
+      "sha256": "e41cbbfebcb4702e9c6b4d0d13d439ea924482eae84b28441067665f10ded780",
+      "startedUtc": "2026-12-20T14:41:52.033112Z",
+      "platform": "windows",
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BCA) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvasCSS": [
+        1264,
+        681
+      ],
+      "appearance": "legacy",
+      "site": "Bern Altstadt",
+      "simulationConfigurationSha256": "daa9915646f271b05d67f446c6ceaa273f8e6bd901b813ce0b3eb4a061258e07",
+      "matrix": "urban-streaming-profiles-v7",
+      "samples": 355,
+      "thermalControl": false,
+      "thermalClasses": {
+        "unavailable": 12
+      },
+      "observed": 12,
+      "verifiedContacts": 0,
+      "stableSpawns": 12,
+      "infrastructureUnverified": 0,
+      "layerUnverified": 4,
+      "lastTerrainCounters": {
+        "localIndexBuilds": 1224,
+        "localIndexedGroups": 46075,
+        "localIndexedPoints": 405527,
+        "localIndexRejected": 0,
+        "tileRequests": 1256,
+        "tileCacheHits": 48583,
+        "prefetchRequests": 0,
+        "prefetchStored": 0,
+        "prefetchHits": 0
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "medianFps": 8.34,
+          "medianFrameP95Ms": 504.2,
+          "medianCpuRenderP95Ms": 59,
+          "medianGpuRenderP95Ms": 144.59,
+          "renderScale": 1,
+          "msaa": 2,
+          "validRfStepsPercent": 65.032,
+          "worstRfGapSeconds": 4.691666666666666,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "medianFps": 11.09,
+          "medianFrameP95Ms": 400.2,
+          "medianCpuRenderP95Ms": 32.3,
+          "medianGpuRenderP95Ms": 109.05,
+          "renderScale": 0.85,
+          "msaa": 2.0,
+          "validRfStepsPercent": 73.978,
+          "worstRfGapSeconds": 1.7833333333333334,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "medianFps": 19.38,
+          "medianFrameP95Ms": 237.6,
+          "medianCpuRenderP95Ms": 22.1,
+          "medianGpuRenderP95Ms": 52.44,
+          "renderScale": 0.75,
+          "msaa": 1.0,
+          "validRfStepsPercent": 88.883,
+          "worstRfGapSeconds": 0.8,
+          "passesBothRfThresholds": 0
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "medianFps": 28.52,
+          "medianFrameP95Ms": 134.2,
+          "medianCpuRenderP95Ms": 15.45,
+          "medianGpuRenderP95Ms": 36.6,
+          "renderScale": 0.65,
+          "msaa": 1.0,
+          "validRfStepsPercent": 95.68,
+          "worstRfGapSeconds": 0.6,
+          "passesBothRfThresholds": 2
+        }
+      },
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "sampleCount": 32,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 3699,
+          "maxRfGapSeconds": 1.8166666666666667,
+          "medianFps": 5.0697638195334935
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 4508,
+          "maxRfGapSeconds": 1.225,
+          "medianFps": 11.599077873335803
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "sampleCount": 30,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5333,
+          "maxRfGapSeconds": 0.7166666666666667,
+          "medianFps": 19.9428112388172
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 23
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5524,
+          "maxRfGapSeconds": 0.5666666666666667,
+          "medianFps": 29.692743131401837
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 2,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 30
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5609,
+          "maxRfGapSeconds": 0.49166666666666664,
+          "medianFps": 27.776338903753427
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 4852,
+          "maxRfGapSeconds": 0.8,
+          "medianFps": 15.712523667077066
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 2,
+          "sampleCount": 28,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 6
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 3767,
+          "maxRfGapSeconds": 1.7833333333333334,
+          "medianFps": 9.565457766946093
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 2,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 2,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 3875,
+          "maxRfGapSeconds": 3.408333333333333,
+          "medianFps": 8.937349182249863
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5206,
+          "maxRfGapSeconds": 0.7166666666666667,
+          "medianFps": 19.463518253223338
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed-layers-unverified",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {
+            "structures:global-vertical-quarantine": 4
+          },
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 5,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 5435,
+          "maxRfGapSeconds": 0.6,
+          "medianFps": 28.8083436621514
+        },
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 3,
+          "sampleCount": 30,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 4,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 3687,
+          "maxRfGapSeconds": 4.691666666666666,
+          "medianFps": 8.468807934806623
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 3,
+          "sampleCount": 29,
+          "status": "completed",
+          "scenarioValidation": "observed",
+          "terminalReason": "speed-course-completed",
+          "speedPlanReproduced": true,
+          "targetVerified": null,
+          "infrastructure": {
+            "vectors": true,
+            "modelsReady": true,
+            "tunnels": true
+          },
+          "incompleteLayerReasons": {},
+          "tunnels": {
+            "loadedRoutes": 41,
+            "admitted": 3,
+            "candidates": 19,
+            "sampleFailed": 0
+          },
+          "thermal": "unavailable",
+          "steps": 5772,
+          "rfValidSteps": 4535,
+          "maxRfGapSeconds": 1.7166666666666666,
+          "medianFps": 11.294277095651301
+        }
+      ]
+    }
+  ]
+}

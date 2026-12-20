@@ -564,3 +564,13 @@ test('small repeated Swiss RF queries reuse a bounded index without a worker',as
     for(let i=0;i<5;i++)await check(point(.2,.8));
     assert.equal(cache.diagnostics().localIndexedGroups,2);
 });
+
+test('constrained motion prefetch admits only one exact tile per call',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:12,ttlMs:2000}),signal=controller().signal;
+    await cache.sample(f.provider,[point(.2,1.1)],signal);
+    assert.equal(await cache.prefetch(f.provider,[point(1.1,1.1),point(2.1,1.1)],signal,()=>true,1),1);
+    assert.equal(f.calls,2);assert.equal(cache.diagnostics().motionPrefetchRequests,1);
+    await cache.sample(f.provider,[point(1.2,1.1)],signal);
+    assert.equal(cache.diagnostics().prefetchHits,1);
+    assert.equal(f.calls,2);
+});

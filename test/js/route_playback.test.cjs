@@ -685,6 +685,10 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     assert.ok(JSON.stringify(terrain.speedPlan).length<2500);
     for(const scenario of ['native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact']){const result=await run(scenario,60);assert.equal(result.speedScenarioVerified,true,JSON.stringify({scenario,reason:result.terminalReason,stats:result.speedTest,events:result.events}));assert.equal(result.targetContactEvidence.actual.source,scenario==='bridge-pier-contact'?'generated-bridge-support':'native-cpu');}
     const promoted=await run('native-roof-contact',60,true,false,true);assert.equal(promoted.speedScenarioVerified,true);assert.equal(promoted.speedTest.surfacePromotions,1);
+    assert.ok(slow.speedTest.descentOffsetMeters<.4);
+    assert.ok(slow.speedTest.descentHorizontalMs<.35);
+    assert.ok(fast.speedTest.coarseApproachCandidates>0);
+    assert.ok(fast.speedTest.coarseApproachCandidates<=192);
     const wrong=await run('native-slow-contact',60,true,true);assert.equal(wrong.terminalReason,'unexpected-contact');assert.equal(wrong.speedScenarioVerified,false);assert.equal(wrong.targetContactEvidence.sameTile,true);assert.equal(wrong.targetContactEvidence.sameTriangle,false);
     const duplicate=await run('native-slow-contact',60,true,'duplicate');assert.equal(duplicate.speedScenarioVerified,true);assert.equal(duplicate.targetContactEvidence.sameTriangle,false);assert.equal(duplicate.targetContactEvidence.identity,'equivalent-geometry');
     const missing=await run('native-fast-contact',60,false);assert.equal(missing.terminalReason,'no-target');assert.equal(missing.speedScenarioVerified,false);assert.equal(missing.contacts,0);

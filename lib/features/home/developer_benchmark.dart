@@ -1059,6 +1059,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       // Compare the actual profile raster settings, even if the user's
       // manual flight preference pins every profile to the same scale.
       useProfileRenderScale: urbanStreaming,
+      hdFlightResolution: false,
       adaptiveRendering: false,
       physicsModel: physicsTuning ? SimulationPhysicsModel.advanced : null,
       sceneTime: SceneTime(

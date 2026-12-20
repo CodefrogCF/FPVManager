@@ -3707,6 +3707,8 @@
                 routeUpdates:perf.routeUpdates,routeUpdateWallMs:perf.routeUpdateWallMs,reusedUpdates:perf.reusedUpdates,
                 replacedWindows:perf.replacedWindows,reusedWindows:perf.reusedWindows,newWindows:perf.newWindows,
                 candidates:autoDiagnostics.candidateCount??0,skipped:autoDiagnostics.skipped,
+                emptyWindowQueries:perf.emptyWindowQueries??0,
+                rejectionCounts:{...autoDiagnostics.rejectionCounts},
                 sampleFailed:autoDiagnostics.sampleFailed??0,retryableTerrain:!!autoDiagnostics.retryableTerrain,
                 refinedCenterline:!!autoDiagnostics.refinedCenterline,
                 loadedRoutes:lastRequestedRoutes?.length??0,admitted,ready:readyCount,pending:!!autoInFlightSignature||pending,
@@ -4078,6 +4080,7 @@
         });
         function clearAuto(){
             ++autoRevision;lastAutoSignature=null;autoInFlightSignature=null;
+            emptyScanPoint=null;emptyScanAt=-Infinity;
             autoCompletedAt=-Infinity;releaseAutoAperture();releaseAutoPortals();
             for(const entry of autoModels)removePrimitive(entry.primitive);
             autoModels=[];lastInterior=null;lastRequestedRoutes=null;lastRequestedCenter=null;
@@ -4587,10 +4590,12 @@
             };
             const chosen=[],added=[];
             const errors=new Map(),skippedRoutes=earlyRejected.slice();
+            const rejectionCounts={terrain:0,elevation:0,geometry:0};
             const note=(reason,id=null)=>{
                 errors.set(reason,(errors.get(reason)||0)+1);
                 const category=reason.startsWith('Elevation:')?'elevation-conflict':
                     reason.startsWith('Terrain:')?'terrain-unavailable':'geometry';
+                if(id!==null)rejectionCounts[category==='terrain-unavailable'?'terrain':category==='elevation-conflict'?'elevation':'geometry']++;
                 if(id!==null&&skippedRoutes.length<16)skippedRoutes.push({id:String(id),
                     category,retryable:category!=='geometry',reason});
             };
@@ -4827,7 +4832,7 @@
             const firstError=errors.entries().next().value;
             const retryableTerrain=[...errors.keys()].some(reason=>reason.startsWith('Terrain:')||reason.startsWith('Elevation:'));
             autoDiagnostics={considered:routes.length,skipped,clipped:0,
-                candidateCount:candidates.length,sampleFailed,retryableTerrain,refinedCenterline:refine,
+                candidateCount:candidates.length,rejectionCounts,sampleFailed,retryableTerrain,refinedCenterline:refine,
                 elevationConflict:[...errors.keys()].some(reason=>reason.startsWith('Elevation:')),
                 reason:pinnedForFlight?'Current flight corridor retained; next segment is not ready':
                     firstError?`${firstError[0]} (${firstError[1]}×)`:
@@ -5036,12 +5041,24 @@
             return null;
         }
         let lastFlightCheck=-Infinity,lastFlightTarget=null,lastFlightTargetAt=-Infinity;
+        let emptyScanPoint=null,emptyScanAt=-Infinity;
         function flightCoverageTarget(point){
             if(disposed||!autoEnabled||!isSimulating()||
                 ![point?.longitude,point?.latitude,point?.height].every(finite))return null;
             const clock=now();
             if(clock-lastFlightCheck<700)return null;
             lastFlightCheck=clock;
+            // Small mobile viewports can return only unusable centreline
+            // fragments. Ask the bundled 900 m flight index for context.
+            // Never replace an occupied window or retry a busy build.
+            if(!autoModels.length&&!model&&!autoInFlightSignature&&lastAutoSignature&&
+                lastRequestedRoutes?.length&&clock-autoCompletedAt>=700&&
+                clock-emptyScanAt>=12000&&(!emptyScanPoint||length(emptyScanPoint,point)>=300)){
+                emptyScanPoint={longitude:point.longitude,latitude:point.latitude};
+                emptyScanAt=clock;
+                if(perf)perf.emptyWindowQueries=(perf.emptyWindowQueries??0)+1;
+                return {...emptyScanPoint};
+            }
             for(const entry of autoModels){
                 if(!entry.model.partial||!nearEntry(entry,point,point))continue;
                 const near=closest(entry.model,point);

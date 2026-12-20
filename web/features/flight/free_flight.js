@@ -40,7 +40,7 @@
     }
     function parameters(c){
         const p={agl:c.agl??20,maxSpeed:c.maxSpeed??15,climbSpeed:c.climbSpeed??5,
-            acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',renderScale:c.renderScale??null,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
+            acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',renderScale:c.renderScale??null,hdFlightResolution:c.hdFlightResolution===true,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
             adaptiveRendering:c.adaptiveRendering??false,adaptiveTargetFps:c.adaptiveTargetFps??60,adaptiveMaxStructuresSse:c.adaptiveMaxStructuresSse??48,adaptiveMinRenderScale:c.adaptiveMinRenderScale??null,
             showBatteryVoltage:c.showBatteryVoltage??false,showBatteryCellVoltage:c.showBatteryCellVoltage??false,
             signalHud:signalHud.settings(c.signalHud??{}),failsafe:failsafeModule.configuration(c.failsafe??{}),
@@ -118,7 +118,7 @@
             const f=rotate(attitude,{x:c,y:0,z:-s}),u=rotate(attitude,{x:-s,y:0,z:-c});
             return {direction:{north:f.x,east:f.y,up:-f.z},up:{north:u.x,east:u.y,up:-u.z}};
         }
-        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,renderScale:config.renderScale,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
+        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,renderScale:config.renderScale,hdFlightResolution:config.hdFlightResolution,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
             descentAerodynamics:config.descentAerodynamics,descentEffects,
             collisionResponse:config.collisionResponse,lastCollision,physicsDiagnostics:runtime?.diagnostics()??null,showCoordinates:config.showCoordinates,showBatteryVoltage:config.showBatteryVoltage,
             showBatteryCellVoltage:config.showBatteryCellVoltage,signalHud:{...config.signalHud},
@@ -334,7 +334,7 @@
                 // Reject low faces against actual terrain before spending the
                 // corridor budget. Distribute viable faces by clearance instead
                 // of repeatedly searching the same valley-floor retaining wall.
-                if(kind==='structure'&&list.length){
+                if((kind==='structure'||kind==='building'&&!vertical)&&list.length){
                     const heights=await profile(list);
                     if(heights){
                         b.speedTest.initialCandidateCount=list.length;
@@ -407,8 +407,8 @@
                 if(saved&&list[0]===saved.target)variants.unshift({t:saved.target,standOff:saved.standOff,runway:saved.runway,offset:saved.offset});
                 const limit=96, planningStart=performance.now();
                 let finalists=variants.slice(0,limit);
-                if(kind==='structure'&&variants.length){
-                    // Up to 192 cheap endpoint/midpoint screens, interleaved
+                if((kind==='structure'||kind==='building'&&fast&&!vertical)&&variants.length){
+                    // Up to 192 batched endpoint/midpoint screens, interleaved
                     // across face, approach side and runway. Invalid endpoints
                     // no longer consume the 96 detailed five-metre corridors.
                     const early=variants.slice(0,192),probes=early.flatMap(v=>{
@@ -834,7 +834,17 @@
                 if(b.stage==='native-climb'){
                     guidanceAt(spawn,plan.cruise,8);if(height>=plan.cruise-1.5&&Math.abs(velocity.up)<2&&horizontal<2){if(!nativeApproachClear({...position,height},{...plan.standOff,height:plan.cruise})){finish('transit-geometry-blocked');return;}benchmarkStage('native-transit');}
                 }else if(b.stage==='native-transit'){
-                    guidanceAt(plan.standOff,Math.max(plan.cruise,ground+8),20);if(distance(position,plan.standOff)<2&&horizontal<2){if(!nativeApproachClear({...position,height},plan.standOff)){finish('descent-geometry-blocked');return;}benchmarkStage('native-descend');}
+                    guidanceAt(plan.standOff,Math.max(plan.cruise,ground+8),20);
+                    // Enter a building descent only after braking over the checked
+                    // column. A two-metre overshoot can reach a neighbouring roof.
+                    const precise=target.kind==='building'&&!plan.vertical;
+                    const gap=distance(position,plan.standOff);
+                    if(gap<(precise ? .4 : 2)&&horizontal<(precise ? .35 : 2)){
+                        b.speedTest.descentOffsetMeters=gap;
+                        b.speedTest.descentHorizontalMs=horizontal;
+                        if(!nativeApproachClear({...position,height},plan.standOff)){finish('descent-geometry-blocked');return;}
+                        benchmarkStage('native-descend');
+                    }
                 }else if(b.stage==='native-descend'){
                     guidanceAt(plan.standOff,plan.standOff.height,4);if(Math.abs(height-plan.standOff.height)<.3&&Math.abs(velocity.up)<.8&&distance(position,plan.standOff)<1&&horizontal<1){b.nativeValidationStart=benchmarkSteps;benchmarkStage('native-revalidate');}
                 }else if(b.stage==='native-revalidate'){

@@ -1091,7 +1091,7 @@ function postToFlutter(message) {
                         acceleration:3,deceleration:4,
                         cameraFovDegrees:flightPreferences.cameraFovDegrees,
                         cameraTiltDegrees:flightPreferences.cameraTiltDegrees,
-                        hudStyle:flightPreferences.hudStyle,graphicsProfile:flightPreferences.graphicsProfile,renderScale:flightPreferences.renderScale,
+                        hudStyle:flightPreferences.hudStyle,graphicsProfile:flightPreferences.graphicsProfile,renderScale:flightPreferences.renderScale,hdFlightResolution:flightPreferences.hdFlightResolution,
                         physicsModel:flightPreferences.physicsModel,physicsStepHz:flightPreferences.physicsStepHz,
                         showCoordinates:flightPreferences.showCoordinates},signal);
                     signal.throwIfAborted();
@@ -1602,6 +1602,7 @@ function postToFlutter(message) {
                 diagnostics:()=>liveRadio.diagnostics()}),device=document.getElementById('navigation-device');
         const radioLayer=FPVSignalAnalysis.createLayer(Cesium,viewer,{name:'Simulated radio link'});
         liveRadio=FPVLiveRadio.create({C:Cesium,viewer,terrain:terrainManager,ready:terrainAvailable,emit:emitRadioPosition,doc:document,language:rendererLanguage,
+            canWarmMotionTile:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canWarmMotionTile()===true,
             canPrefetch:()=>!regionalTerrain&&!regionalTerrainChanging&&infrastructureScheduler?.canPrefetchRadio()===true,
             sceneryRevision:()=>sceneryManager?.rfRevision?.()??null,
             nativeRfShadow:(from,to)=>benchmarkSession&&flyer?.isSpeedBenchmark?.()&&!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?sceneEnvironment?.nativeRfShadow(from,to)??null:null,
@@ -1694,7 +1695,8 @@ function postToFlutter(message) {
             applyGraphics:(profile,scale,settings)=>{
                 // Remove previous session overrides before installing the new baseline.
                 imageryDetail.reset();imageryFlightProfile=profile;
-                configureAdaptive();flightRenderer.applyGraphics(profile,scale);
+                configureAdaptive();
+                flightRenderer.applyGraphics(profile,scale,!benchmarkSession&&settings?.hdFlightResolution===true);
                 adaptiveBaseScale=viewer.resolutionScale;configureAdaptive(settings);
             },
             prepareGraphics:async signal=>{

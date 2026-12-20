@@ -63,3 +63,18 @@ test('speculative RF requests require measured headroom and no waiting optional 
  const release=s.reserveRadio(true);assert.equal(s.canPrefetchRadio(),false);release();
  assert.equal(s.canPrefetchRadio(),true);
 });
+
+test('single motion tile waits for stable frames and yields to RF and infrastructure',()=>{
+    let t=0,frame=40,pressure=0;
+    const s=create({now:()=>t,frameMs:()=>frame,pressure:()=>pressure});
+    assert.equal(s.canWarmMotionTile(),false);
+    for(let i=0;i<30;i++){t+=frame;s.beginFrame();}
+    assert.equal(s.canPrefetchRadio(),false);
+    assert.equal(s.canWarmMotionTile(),true);
+    const release=s.reserveRadio(true);assert.equal(s.canWarmMotionTile(),false);
+    release();t+=25;assert.equal(s.canWarmMotionTile(),false);
+    t+=20;assert.equal(s.canWarmMotionTile(),true);
+    frame=120;assert.equal(s.canWarmMotionTile(),false);
+    frame=40;pressure=1;assert.equal(s.canWarmMotionTile(),false);
+    pressure=0;s.admit('obstacleGeometry');assert.equal(s.canWarmMotionTile(),false);
+});

@@ -829,3 +829,26 @@ test('fast exact pose can use 80 ms only with terrain headroom and real displace
         p.clock(160);pose(8.0001);assert.equal(p.events.length,3);
     }finally{p.api.dispose();}
 });
+
+test('fast 80 ms poses can warm a single future tile without emitting a predicted pose',async()=>{
+    const requests=[];
+    const provider={availability:{computeMaximumLevelAtPosition:()=>15},
+        tilingScheme:{positionToTileXY:p=>({x:Math.floor(p.longitude*10000),y:0}),tileXYToRectangle:()=>({})},
+        requestTileGeometry(x){requests.push(x);return Promise.resolve({interpolateHeight:()=>1000});}};
+    const p=setup({terrain:{provider,sample:fn=>fn(provider)},canPrefetch:()=>false,canWarmMotionTile:()=>true});
+    try{
+        p.api.monitor({enabled:true,revision:1});
+        p.api.station({revision:1,position:{latitude:46.7,longitude:8.4}});
+        const pose=longitude=>p.api.observe({active:true,paused:false,flightId:1,
+            position:{latitude:46.7,longitude},home:{latitude:46.7,longitude:8.4},height:1100,speed:50});
+        pose(8.4);await p.api.sample(command,new AbortController().signal);
+        const initial=requests.length;
+        p.clock(80);pose(8.40005);p.clock(100);pose(8.40006);
+        await new Promise(resolve=>setImmediate(resolve));
+        assert.equal(requests.length,initial+1);assert.ok(requests.at(-1)>84001);
+        assert.equal(p.events.length,2);assert.equal(p.events.at(-1).longitude,8.40005);
+        assert.equal(p.api.rendererDiagnostics().terrainSampling.motionPrefetchRequests,1);
+        p.clock(120);pose(8.40008);await new Promise(resolve=>setImmediate(resolve));
+        assert.equal(requests.length,initial+1);
+    }finally{p.api.dispose();}
+});

@@ -394,7 +394,16 @@
         }
         function record(lane,cost){cost=Math.max(0,Number.isFinite(cost)?cost:0);used+=cost;costs.set(lane,(costs.get(lane)??cost)*.75+cost*.25);count(lane+'Ms',cost);}
         async function wait(lane,signal){const start=now();try{while(true){signal?.throwIfAborted?.();if(admit(lane))return Math.max(0,now()-start);await sleep(12);}}finally{if(signal?.aborted)waiting.delete(lane);}}
-        return {beginFrame,admit,record,wait,critical,anticipateCritical(){criticalAt=now();},reserveRadio,canPrefetchRadio(){return active()&&rf===0&&now()>=radioGraceUntil&&headroom>0&&waiting.size===0&&pressure()===0;},setDiagnosticsEnabled(v){if(v)metrics??=Object.fromEntries(['radioReservations','urgentRadioReservations','radioPublicationGraceDeferrals','criticalCalls','criticalMs',...lanes.flatMap(l=>['Admitted','Deferred','WaitMs','Ms'].map(k=>l+k))].map(k=>[k,0]));else metrics=null;},
+        // A single low-priority tile may be warmed during steady fast
+        // motion even when the frame target has no spare rendering capacity.
+        // Never compete with a reserved RF call, an optional queue or a stall.
+        function canWarmMotionTile(){
+            const time=now(),frame=frameMs();
+            return active()&&rf===0&&time>=radioGraceUntil&&time-criticalAt>=8&&
+                pressure()===0&&waiting.size===0&&admitted===0&&used===0&&
+                gapP95!==null&&gapP95<=100&&frame>0&&frame<=60&&frameGapMs()<=85;
+        }
+        return {beginFrame,admit,record,wait,critical,canWarmMotionTile,anticipateCritical(){criticalAt=now();},reserveRadio,canPrefetchRadio(){return active()&&rf===0&&now()>=radioGraceUntil&&headroom>0&&waiting.size===0&&pressure()===0;},setDiagnosticsEnabled(v){if(v)metrics??=Object.fromEntries(['radioReservations','urgentRadioReservations','radioPublicationGraceDeferrals','criticalCalls','criticalMs',...lanes.flatMap(l=>['Admitted','Deferred','WaitMs','Ms'].map(k=>l+k))].map(k=>[k,0]));else metrics=null;},
             diagnostics(){return metrics?{...metrics,radioActive:rf,urgentRadioActive:urgentRf,waitingLanes:waiting.size,headroom,admissionLimit:1+headroom,fastFrames,frameGapP95Ms:gapP95}:null;}};
     }
     return {create,percentile,gpuTimer,createAdaptive,adaptiveConfiguration,adaptiveOverrides,createInfrastructureScheduler};

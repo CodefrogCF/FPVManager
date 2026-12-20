@@ -465,14 +465,24 @@
                 viewer.scene.globe.maximumScreenSpaceError=saved.maximumScreenSpaceError;
                 onProfile('balanced');
             },
-            applyGraphics(profile,renderScale=null){
+            applyGraphics(profile,renderScale=null,hdFlightResolution=false){
                 if(!Object.hasOwn(profiles,profile))throw new Error('Unknown flight graphics profile');
                 if(renderScale!==null&&(!Number.isFinite(renderScale)||renderScale<.4||renderScale>1))throw Error('Invalid render scale');
                 const settings=profiles[profile];
                 viewer.scene.globe.maximumScreenSpaceError=2;
                 streaming.start();
                 meshPicker.start();
-                viewer.resolutionScale=renderScale??settings.resolutionScale;
+                // Choose one baseline before the physics/depth locks engage.
+                // Respect the current Cesium pixel ratio, including high DPI.
+                let scale=renderScale??settings.resolutionScale;
+                if(hdFlightResolution===true&&renderScale===null){
+                    const canvas=viewer.scene.canvas;
+                    const ratio=viewer.useBrowserRecommendedResolution===false?globalThis.devicePixelRatio||1:1;
+                    const pixels=canvas?.clientWidth*canvas?.clientHeight*ratio*ratio;
+                    if(Number.isFinite(pixels)&&pixels>0)
+                        scale=Math.min(scale,Math.max(.4,Math.sqrt(1280*720/pixels)));
+                }
+                viewer.resolutionScale=scale;
                 // Desktop quality uses 2x rather than 4x MSAA to reduce
                 // framebuffer/resolve cost, independent of geometry or LOD.
                 // Keep mobile and non-flight settings untouched.

@@ -2,6 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
+  test('HD target persists independently and benchmark profiles opt out', () {
+    const settings = SimulationSettings(hdFlightResolution: true);
+    final restored = SimulationSettings.fromJson(settings.toJson());
+    expect(restored.hdFlightResolution, isTrue);
+    expect(restored.toCommand()['hdFlightResolution'], isTrue);
+    expect(restored.withCameraTilt(5).hdFlightResolution, isTrue);
+    final matrix = restored.withCameraTilt(0, useProfileRenderScale: true);
+    expect(matrix.hdFlightResolution, isFalse);
+    expect(matrix.toCommand().containsKey('hdFlightResolution'), isFalse);
+    expect(SimulationSettings.fromJson({}).hdFlightResolution, isFalse);
+  });
+
   test('adaptive settings are opt-in, round-trip and preserve baseline', () {
     expect(SimulationSettings.fromJson({}).adaptiveRendering, isFalse);
     const settings = SimulationSettings(

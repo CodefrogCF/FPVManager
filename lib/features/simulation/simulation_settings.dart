@@ -38,6 +38,7 @@ class SimulationSettings {
     this.cameraFovDegrees = 90,
     this.graphicsProfile = SimulationGraphicsProfile.balanced,
     this.renderScale,
+    this.hdFlightResolution = false,
     this.adaptiveRendering = false,
     this.adaptiveTargetFps = 60,
     this.adaptiveMaxStructuresSse = 48,
@@ -82,6 +83,7 @@ class SimulationSettings {
 
   /// Null retains the selected graphics profile’s default resolution.
   final double? renderScale;
+  final bool hdFlightResolution;
   final bool adaptiveRendering;
   final int adaptiveTargetFps, adaptiveMaxStructuresSse;
   final double? adaptiveMinRenderScale;
@@ -108,6 +110,7 @@ class SimulationSettings {
     double? cameraFovDegrees,
     SimulationGraphicsProfile? graphicsProfile,
     bool useProfileRenderScale = false,
+    bool? hdFlightResolution,
     bool? adaptiveRendering,
     int? adaptiveTargetFps,
     SimulationHudStyle? hudStyle,
@@ -142,6 +145,9 @@ class SimulationSettings {
     cameraFovDegrees: cameraFovDegrees ?? this.cameraFovDegrees,
     graphicsProfile: graphicsProfile ?? this.graphicsProfile,
     renderScale: useProfileRenderScale ? null : renderScale,
+    hdFlightResolution: useProfileRenderScale
+        ? false
+        : hdFlightResolution ?? this.hdFlightResolution,
     adaptiveRendering: adaptiveRendering ?? this.adaptiveRendering,
     adaptiveTargetFps: adaptiveTargetFps ?? this.adaptiveTargetFps,
     adaptiveMaxStructuresSse: adaptiveMaxStructuresSse,
@@ -286,6 +292,7 @@ class SimulationSettings {
       'cameraFovDegrees': cameraFovDegrees,
       'graphicsProfile': graphicsProfile.name,
       'renderScale': renderScale,
+      if (hdFlightResolution) 'hdFlightResolution': true,
       'adaptiveRendering': adaptiveRendering,
       'adaptiveTargetFps': adaptiveTargetFps,
       'adaptiveMaxStructuresSse': adaptiveMaxStructuresSse,

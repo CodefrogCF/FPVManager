@@ -150,6 +150,25 @@ def summarize(data, build, name, sha256):
                     sample.get('graphicsRaster.msaaSamples') == msaa[profile] and
                     number(actual) and math.isclose(actual, scale[profile], abs_tol=1e-6))
         require(all(raster_ok(s) for s in samples), 'effective raster settings missing/different')
+    # The same GPU can produce very different FPS at different viewport
+    # sizes. Match the baseline, not the profile-specific drawing buffer.
+    reference = None
+    if build >= 177:
+        def environment(sample):
+            return (sample.get('renderer.renderer'), sample.get('canvas.cssWidth'),
+                    sample.get('canvas.cssHeight'), sample.get('canvas.devicePixelRatio'))
+        if samples:
+            gpu, width, height, ratio = environment(samples[0])
+            appearance = b.get('mapSettings', {}).get('buildingAppearance')
+            configuration = b.get('simulationConfigurationSha256')
+            if (isinstance(gpu, str) and gpu.strip() and isinstance(appearance, str) and appearance
+                    and isinstance(configuration, str) and configuration
+                    and all(number(v) and v > 0 for v in (width, height, ratio))
+                    and all(environment(s) == (gpu, width, height, ratio) for s in samples)):
+                reference = dict(renderer=gpu, cssWidth=width, cssHeight=height,
+                                 devicePixelRatio=ratio, buildingAppearance=appearance,
+                                 simulationConfigurationSha256=configuration)
+        require(reference is not None, 'incomplete or changing reference environment')
     rf_by_case = {}
     for case in sorted(cases):
         selected = [r for r in rows if r['case'] == case]
@@ -171,7 +190,7 @@ def summarize(data, build, name, sha256):
             and s.get('terrainRequests.qualification.nativeRfAuthority') is False
             and s.get('terrainRequests.qualification.cesiumVersion') == '1.145.0'
             for s in samples), 'effective Swiss qualification configuration missing/different')
-    return dict(file=name, sha256=sha256, origin=b['referenceOrigin'], matrix=matrix,
+    return dict(file=name, sha256=sha256, referenceEnvironment=reference, origin=b['referenceOrigin'], matrix=matrix,
                 repetitions=b['repetitions'], samples=len(samples), runs=rows,
                 statusCounts=dict(Counter(r['status'] for r in rows)),
                 medianFpsByCase=medians, structuresLoadsPerSimSecond=rates,
@@ -181,11 +200,16 @@ def summarize(data, build, name, sha256):
 def report(sources, build):
     identity = Counter((s['origin']['site'], s['matrix']) for s in sources)
     complete = identity == Counter(EXPECTED)
-    passed = complete and all(not s['blockers'] for s in sources)
+    blockers = ([f"{s['file']}: {len(s['blockers'])} failed checks" for s in sources if s['blockers']]
+                if complete else ['expected exactly one export per reference matrix/site'])
+    if complete and build >= 177:
+        baseline = sources[0].get('referenceEnvironment')
+        if not baseline or any(s.get('referenceEnvironment') != baseline for s in sources):
+            blockers.append('inconsistent GPU, viewport, building appearance or simulation configuration')
+    passed = not blockers
     return dict(build=build, scope='Windows reference desktop only; not nationwide production approval',
                 desktopReferencePassed=passed, productionApproved=False,
-                blockers=([f"{s['file']}: {len(s['blockers'])} failed checks" for s in sources if s['blockers']]
-                          if complete else ['expected exactly one export per reference matrix/site']),
+                blockers=blockers,
                 remainingProductionEvidence=['nationwide vertical reference and quarantine qualification',
                     'real browser/GPU, Flutter and supported platform/mobile regression',
                     'native RF remains shadow-only; independent geographic authority validation'],

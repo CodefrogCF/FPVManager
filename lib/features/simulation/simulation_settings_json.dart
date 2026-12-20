@@ -112,6 +112,7 @@ SimulationSettings _simulationSettingsFromJson(Object? source) {
         d.graphicsProfile,
       ),
       renderScale: j.optionalNumber('renderScale'),
+      hdFlightResolution: j.value<bool>('hdFlightResolution', false),
       adaptiveRendering: j.value<bool>(
         'adaptiveRendering',
         d.adaptiveRendering,

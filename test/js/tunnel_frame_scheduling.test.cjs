@@ -166,3 +166,21 @@ test('empty terrain failures get a bounded provider retry on the next matching s
         clock=6000;assert.equal((await refresh()).reused,true);
     }finally{f.service.dispose();}
 });
+
+test('empty classified viewport requests bounded flight context and leaves good windows alone',async()=>{
+    let clock=0;
+    const f=fixture({now:()=>clock});
+    try{
+        f.service.setDiagnosticsEnabled(true);
+        assert.equal(f.service.flightCoverageTarget(pose(0)),null);
+        const source={...routes[0],generationAllowed:false};
+        await f.service.setAutomaticRoutes([source],pose(0));
+        clock=1000;assert.equal(f.service.flightCoverageTarget(pose(0)).longitude,pose(0).longitude);
+        clock=4000;assert.equal(f.service.flightCoverageTarget(pose(400)),null);
+        clock=14000;assert.equal(f.service.flightCoverageTarget(pose(50)),null);
+        clock=15000;assert.ok(f.service.flightCoverageTarget(pose(400)));
+        assert.equal(f.service.performanceDiagnostics().visual.emptyWindowQueries,2);
+        await f.service.setAutomaticRoutes([routes[0]],pose(0));
+        clock=31000;assert.equal(f.service.flightCoverageTarget(pose(0)),null);
+    }finally{f.service.dispose();}
+});

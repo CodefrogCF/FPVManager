@@ -241,6 +241,7 @@ class _SettingsState extends State<_Settings> {
       widget.initial.aerodynamics.propellerDragEnabled;
   late SimulationGraphicsProfile _graphics = widget.initial.graphicsProfile;
   late double? _renderScale = widget.initial.renderScale;
+  late bool _hdFlightResolution = widget.initial.hdFlightResolution;
   late bool _adaptive = widget.initial.adaptiveRendering;
   late int _adaptiveFps = widget.initial.adaptiveTargetFps;
   late int _adaptiveSse = widget.initial.adaptiveMaxStructuresSse;
@@ -585,6 +586,7 @@ class _SettingsState extends State<_Settings> {
           collisionResponse: _collisionSettings,
           graphicsProfile: _graphics,
           renderScale: _renderScale,
+          hdFlightResolution: _hdFlightResolution,
           adaptiveRendering: _adaptive,
           adaptiveTargetFps: _adaptiveFps,
           adaptiveMaxStructuresSse: _adaptiveSse,
@@ -1717,7 +1719,9 @@ class _SettingsState extends State<_Settings> {
                           ),
                           DropdownButtonFormField<double>(
                             key: const ValueKey('simulation-render-scale'),
-                            initialValue: _renderScale ?? 0.0,
+                            initialValue: _hdFlightResolution
+                                ? -1.0
+                                : _renderScale ?? 0.0,
                             isExpanded: true,
                             decoration: InputDecoration(
                               labelText:
@@ -1738,6 +1742,15 @@ class _SettingsState extends State<_Settings> {
                                       : 'Graphics profile (default)',
                                 ),
                               ),
+                              DropdownMenuItem(
+                                value: -1.0,
+                                child: Text(
+                                  _aeroLabel(
+                                    'HD-Ziel beim Flugstart (ca. 0,92 MP)',
+                                    'HD target at takeoff (~0.92 MP)',
+                                  ),
+                                ),
+                              ),
                               for (final scale in <double>{
                                 for (var i = 40; i <= 100; i += 5) i / 100,
                                 ?_renderScale,
@@ -1751,10 +1764,10 @@ class _SettingsState extends State<_Settings> {
                             ],
                             onChanged: (value) {
                               if (value != null) {
-                                setState(
-                                  () =>
-                                      _renderScale = value == 0 ? null : value,
-                                );
+                                setState(() {
+                                  _hdFlightResolution = value == -1;
+                                  _renderScale = value <= 0 ? null : value;
+                                });
                               }
                             },
                           ),

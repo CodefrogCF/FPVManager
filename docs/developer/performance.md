@@ -1942,3 +1942,74 @@ Confirmed elevation conflicts continue to reject the geometry. Profile scales
 are now 1.00, 0.85, 0.75 and 0.65 respectively. Only Balanced matches the
 earlier raster scale. Keep thermal conditions and MSAA in the comparison.
 No production approval follows from these observations.
+
+## Build 178 retest and Build 177 device comparison
+
+The nine distinct Build 177 exports cover 3,923 samples and 168 runs.
+The per-device reference is in
+`tool/benchmarks/reference/devices_build177_2026-12-20_summary.json`.
+The matching RTX 2070 desktop set is in
+`tool/benchmarks/reference/desktop_build177_2026-12-20_summary.json`.
+GPU identifiers and CSS canvas sizes come from the exports. The Galaxy
+labels follow the test device history, GPU and memory. Each row below
+uses the median of measured FPS samples for that run set and profile.
+The two Wassen Android exports are separate three-repetition sets.
+
+| Bern Urban | CSS canvas | Appearance | Quality | Balanced | Performance | Compatibility | RF passes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| RTX 2070 | 2560 × 1377 | detail | 20.72 | 36.58 | 41.22 | 62.25 | 1/12 |
+| RTX 2070 | 1264 × 681 | detail | 43.28 | 58.87 | 73.20 | 109.74 | 12/12 |
+| Intel UHD | 1264 × 681 | legacy | 8.34 | 11.09 | 19.38 | 28.52 | 2/12 |
+| Xclipse 920 (S22) | 360 × 738 | legacy | 18.48 | 38.10 | 48.29 | 55.13 | 1/12 |
+| Adreno 830 (S25 Ultra) | 384 × 783 | materials | 45.07 | 80.31 | 102.66 | 111.92 | 11/12 |
+
+The larger RTX viewport has 4.10 times as many CSS pixels. Quality median
+GPU P95 was 43.50 ms there and 17.96 ms in the smaller window. The runs
+were taken at different times. The numbers show sensitivity to viewport
+size, without isolating it from all other sources of load. Mobile profiles
+use different raster and geometry budgets. Build 176 had only two usable
+repetitions for desktop Quality and Balanced. Its S22 raster was fixed at
+0.85 and eleven of twelve runs reported severe thermal pressure. In Build
+177 the S22 Urban test used thermal control, with six light or lower and
+six moderate classifications. Keep these differences in comparisons.
+
+### Evidence and remaining work
+
+- All 168 spawns were stable. The recorder observed 162 scenarios and
+  verified 78 of 84 target contacts. All 63 Wassen contacts were verified.
+  In Bern three slow approaches hit other geometry during descent. Two
+  fast runs exhausted the search budget and one hit another surface.
+  Recheck coarseApproachCandidates, descentOffsetMeters,
+  descentHorizontalMs, verified target identity and warmup plan equality.
+- RF passes require at least 95% valid physics steps and a gap below one
+  second in the same run. Only 30 of 84 course and Urban runs passed both.
+  The two S22 Wassen terrain courses had 69.59% and 72.62% valid steps
+  and maximum gaps of 8.23 s and 1.73 s. Both exports reported zero
+  prefetch requests despite active local indexing. Inspect differences in
+  motionPrefetchRequests, prefetchHits, prefetchPromotions and tileRequests
+  within each renderer lifetime. No predicted pose or height is published.
+- 47 runs explicitly recorded global structure quarantine. Two failed
+  approaches had no measured samples. 22 runs lacked infrastructure
+  verification. These categories overlap. Mobile Urban had 15 runs with
+  no observed tunnel admission. Inspect emptyWindowQueries and
+  rejectionCounts before attributing failures to terrain. The recovery
+  query uses the bundled index only. An invalid tunnel remains excluded.
+- Run the three desktop reference exports on the same renderer at a
+  consistent canvas size, building appearance and simulation configuration.
+  Use --build 178. The release checker also checks within-run canvas
+  consistency. Keep additional window sizes and Intel runs separate.
+  Repeat Bern contacts and S22 Wassen before drawing release conclusions.
+
+### Optional HD target
+
+In simulation settings choose the HD target under Render resolution.
+At profile application the renderer chooses the smaller of the profile
+scale and the scale corresponding to 1280 × 720 pixels at the current
+aspect ratio. The minimum scale remains 40%. A 2560 × 1377 canvas at
+pixel ratio 1 uses roughly 51.1% scale. On very large displays the
+minimum may exceed the target. An explicit fixed percentage takes
+precedence. Flight integration does not adjust this baseline frame by
+frame. The setting is off by default and excluded from reference tests.
+For a direct comparison, fly the same route at the same window size and
+compare recorded canvas.bufferWidth, canvas.bufferHeight, GPU timing,
+frame pacing, legibility and collision behavior with and without the option.

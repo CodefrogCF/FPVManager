@@ -177,7 +177,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
+        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,motionPrefetchRequests:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
         function reset(){++generation;interpolator.reset();generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -266,7 +266,7 @@
         // Speculative I/O never returns terrain heights and never evicts a
         // foreground tile. Only completed highest-available tiles are admitted.
         let prefetchBusy=false;
-        async function prefetch(provider,positions,signal,canContinue=()=>true){
+        async function prefetch(provider,positions,signal,canContinue=()=>true,maxRequests=2){
             if(prefetchBusy||inFlight.size||source!==provider||!supported(provider)||signal?.aborted){counts.prefetchSkipped++;return 0;}
             const epoch=generation,stationVersion=stationEpoch;
             const room=()=>usable()<capacity-2&&residentBytes+2*1024*1024<=maxEstimatedBytes;
@@ -274,14 +274,14 @@
             prefetchBusy=true;let stored=0,attempts=0;
             try{
                 for(const point of positions.slice(0,32)){
-                    if(attempts>=2||inFlight.size||!room()||signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch)break;
+                    if(attempts>=(maxRequests===1?1:2)||inFlight.size||!room()||signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch)break;
                     const level=provider.availability.computeMaximumLevelAtPosition(point);
                     if(!Number.isInteger(level)||level<=0)continue;
                     const xy=provider.tilingScheme.positionToTileXY(point,level);
                     if(!xy||!Number.isInteger(xy.x)||!Number.isInteger(xy.y))continue;
                     const key=`${level}/${xy.x}/${xy.y}`;
                     if(tiles.has(key)||stationTiles.has(key)||speculativeTiles.has(key)||inFlight.has(key))continue;
-                    attempts++;counts.prefetchRequests++;
+                    attempts++;counts.prefetchRequests++;if(maxRequests===1)counts.motionPrefetchRequests++;
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.
                     const request=typeof C?.Request==='function'?new C.Request({throttle:true,throttleByServer:true,priorityFunction:()=>1e8,type:C.RequestType?.TERRAIN}):undefined;

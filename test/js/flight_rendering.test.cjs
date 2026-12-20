@@ -255,3 +255,18 @@ test('desktop quality reduces MSAA only; raster scale, terrain detail and restor
     f.adapter.restoreGraphics(saved);assert.equal(f.viewer.scene.msaaSamples,8);
     const mobile=fixture();mobile.adapter.applyGraphics('quality');assert.equal(mobile.viewer.scene.msaaSamples,4);
 });
+
+test('optional HD target selects a fixed preflight scale with a profile ceiling and manual precedence',()=>{
+    const f=fixture(),viewer=f.viewer;
+    viewer.scene.canvas={clientWidth:2560,clientHeight:1377};
+    f.adapter.applyGraphics('quality',null,true);
+    const scale=viewer.resolutionScale;
+    assert.ok(Math.abs(2560*1377*scale**2-921600)<.001);
+    viewer.scene.canvas.clientWidth=1264;viewer.scene.canvas.clientHeight=681;
+    f.adapter.beginPhysicsFrame();f.adapter.endPhysicsFrame();assert.equal(viewer.resolutionScale,scale);
+    f.adapter.applyGraphics('balanced',null,true);assert.equal(viewer.resolutionScale,.85);
+    viewer.scene.canvas={clientWidth:3840,clientHeight:2160};
+    f.adapter.applyGraphics('quality',null,true);assert.equal(viewer.resolutionScale,.4);
+    f.adapter.applyGraphics('balanced',.9,true);assert.equal(viewer.resolutionScale,.9);
+    f.adapter.applyGraphics('quality');assert.equal(viewer.resolutionScale,1);
+});

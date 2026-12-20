@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./rf_estimation.js'):root.FPVRfEstimation,typeof module==='object'&&module.exports?require('./live_terrain_tile_cache.js'):root.FPVLiveTerrainTileCache);if(typeof module==='object'&&module.exports)module.exports=api;else root.FPVLiveRadio=api;})(typeof globalThis!=='undefined'?globalThis:this,function(rfEstimation,terrainTiles){
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
-        sceneryPath=null,nativeRfShadow=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
+        sceneryPath=null,nativeRfShadow=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,canWarmMotionTile=()=>false,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
         const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:Math.min(sampleTimeoutMs,3500),timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
@@ -67,16 +67,20 @@
         function cancelPrefetch(){prefetchController?.abort();prefetchController=null;}
         function resetPrediction(){cancelContinuation();currentPose=null;cancelPrefetch();previousPose=latestPose=null;lastPrefetch=-Infinity;}
         function prefetchNext(){
-            if(disposed||quiescent||!enabled||!active||paused||busy||prefetchController||!stationPosition||!previousPose||!latestPose||!canPrefetch()||clock()-lastPrefetch<1200)return;
+            if(disposed||quiescent||!enabled||!active||paused||busy||prefetchController||!stationPosition||!previousPose||!latestPose)return;
+            const fast=latestPose.speed>=30;
+            if(clock()-lastPrefetch<(fast?800:1200))return;
+            const single=!canPrefetch();
+            if(single&&(!fast||!canWarmMotionTile()))return;
             const provider=terrain.provider;
             if(!provider||provider!==sampledProvider)return;
             const dt=(latestPose.at-previousPose.at)/1000;
-            if(dt<.1||dt>2||latestPose.speed<5||latestPose.speed>200||clock()-latestPose.at>750)return;
+            if(dt<(fast ? .06 : .1)||dt>2||latestPose.speed<5||latestPose.speed>200||clock()-latestPose.at>750)return;
             const wrap=value=>((value+540)%360)-180;
             const dlat=latestPose.latitude-previousPose.latitude,dlon=wrap(latestPose.longitude-previousPose.longitude);
             const movement=Math.hypot(dlat,dlon*Math.cos(latestPose.latitude*Math.PI/180))*111195;
             if(movement/dt>220||movement<.2)return;
-            const horizon=Math.max(.5,Math.min(2,lastSampleLatency/1000+.5));
+            const horizon=Math.max(fast?1.5:.5,Math.min(2,lastSampleLatency/1000+.5));
             const lat=latestPose.latitude+dlat/dt*horizon,lon=wrap(latestPose.longitude+dlon/dt*horizon);
             if(Math.abs(lat)>89.9)return;
             // A short extrapolation only chooses which exact terrain tiles to
@@ -84,7 +88,8 @@
             const points=[];
             for(let i=32;i>=1;i--){const f=i/32;points.push(C.Cartographic.fromDegrees(wrap(stationPosition.longitude+wrap(lon-stationPosition.longitude)*f),stationPosition.latitude+(lat-stationPosition.latitude)*f));}
             const ctrl=new AbortController();prefetchController=ctrl;lastPrefetch=clock();
-            void Promise.resolve().then(()=>terrain.sample(p=>tileCache.prefetch(p,points,ctrl.signal,()=>!busy&&!quiescent&&active&&!paused&&canPrefetch()),ctrl.signal))
+            void Promise.resolve().then(()=>terrain.sample(p=>tileCache.prefetch(p,points,ctrl.signal,
+                ()=>!busy&&!quiescent&&active&&!paused&&(single?canWarmMotionTile():canPrefetch()),single?1:2),ctrl.signal))
                 .catch(()=>{}).finally(()=>{if(prefetchController===ctrl)prefetchController=null;});
         }
         function setQuiescent(value){quiescent=value;if(value){cancelNativeRf();resetPrediction();++epoch;const previous=busy;busy=null;previous?.controller.abort(error('SUPERSEDED','Benchmark cooldown'));clearTimeout(expiry);expiry=null;}else{last=-Infinity;lastMode=null;}}
@@ -205,6 +210,7 @@
                 terrainSampling:Object.fromEntries(['tileRequests','tileCacheHits','fallbackSamples','workerSupported',
                     'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',
                     'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks',
+                    'prefetchRequests','prefetchStored','prefetchHits','prefetchPromotions','motionPrefetchRequests',
                     'localIndexBuilds','localIndexedGroups','localIndexedPoints','localIndexRejected'].map(key=>[key,cacheStats[key]])),
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},

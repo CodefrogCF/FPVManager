@@ -94,3 +94,23 @@ class BenchmarkQualificationTest(unittest.TestCase):
         self.assertTrue(any('RF valid steps below 95%' in s for s in checks()))
         data['samples'][0].pop('graphicsRaster.msaaSamples')
         self.assertIn('effective raster settings missing/different', checks())
+
+    def test_build177_rejects_mixed_windows_environments(self):
+        results = [summarize(export(site, matrix)) for site, matrix in sorted(gate.EXPECTED)]
+        for source in results:
+            source['referenceEnvironment'] = dict(renderer='RTX', cssWidth=2560, cssHeight=1377)
+        self.assertTrue(gate.report(results, 177)['desktopReferencePassed'])
+        results[-1]['referenceEnvironment']['cssWidth'] = 1264
+        self.assertFalse(gate.report(results, 177)['desktopReferencePassed'])
+        results[-1]['referenceEnvironment'].update(cssWidth=2560, renderer='Intel')
+        self.assertFalse(gate.report(results, 177)['desktopReferencePassed'])
+
+    def test_build177_detects_midflight_resize(self):
+        data = export()
+        data['benchmark'].update(simulationConfigurationSha256='fixed', mapSettings={'buildingAppearance': 'detail'})
+        for sample in data['samples']:
+            sample.update({'renderer.renderer': 'RTX', 'canvas.cssWidth': 2560, 'canvas.cssHeight': 1377,
+                           'canvas.devicePixelRatio': 1})
+        self.assertIsNotNone(gate.summarize(data, 177, 'test', 'hash')['referenceEnvironment'])
+        data['samples'][-1]['canvas.cssHeight'] = 681
+        self.assertIsNone(gate.summarize(data, 177, 'test', 'hash')['referenceEnvironment'])
