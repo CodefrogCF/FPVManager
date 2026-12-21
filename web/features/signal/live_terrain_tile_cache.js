@@ -177,7 +177,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,motionPrefetchRequests:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
+        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,motionPrefetchRequests:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,prefetchPromotionTimeouts:0,prefetchStoredAfterPressure:0,stationDemotions:0,stationReuseHits:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
         function reset(){++generation;interpolator.reset();generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -251,7 +251,13 @@
             return bytes;
         }
         function trim(){
-            while(stationTiles.size>stationCapacity)remove(stationTiles,stationTiles.keys().next().value);
+            // Crossing the station quota only removes eviction protection.
+            // Keep the original timestamp, index and byte accounting intact.
+            while(stationTiles.size>stationCapacity){
+                const [key,entry]=stationTiles.entries().next().value;
+                stationTiles.delete(key);entry.demoted=true;tiles.set(key,entry);
+                counts.stationDemotions++;
+            }
             while(usable()>capacity)remove(tiles,tiles.keys().next().value);
             while(residentBytes>maxEstimatedBytes&&usable()){
                 const target=tiles.size?tiles:stationTiles,key=target.keys().next().value;
@@ -270,7 +276,13 @@
             if(prefetchBusy||inFlight.size||source!==provider||!supported(provider)||signal?.aborted){counts.prefetchSkipped++;return 0;}
             const epoch=generation,stationVersion=stationEpoch;
             const room=()=>usable()<capacity-2&&residentBytes+2*1024*1024<=maxEstimatedBytes;
-            if(!room()){counts.prefetchSkipped++;return 0;}
+            if(!room()){
+                // Expired, unprotected entries cannot serve a ray. Reclaim
+                // them before refusing optional work in a long flight.
+                const now=clock();
+                for(const [key,entry] of tiles)if(now-entry.at>=ttlMs)remove(tiles,key);
+                if(!room()){counts.prefetchSkipped++;return 0;}
+            }
             prefetchBusy=true;let stored=0,attempts=0;
             try{
                 for(const point of positions.slice(0,32)){
@@ -290,15 +302,20 @@
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
                         if(pending===undefined)continue;
-                        speculative={work:wait(pending,[generationController.signal],2000,true),claimed:false,epoch};
+                        speculative={work:wait(pending,[generationController.signal],2000,true),claimed:false,request,epoch};
                         speculativeTiles.set(key,speculative);
                         const tile=await wait(speculative.work,[signal,generationController.signal]);
-                        if(signal?.aborted||!canContinue()||epoch!==generation||stationVersion!==stationEpoch||source!==provider)break;
+                        // Admission pressure gates *new* requests. A completed,
+                        // unclaimed tile can still enter unused cache space while
+                        // another ray is active. The foreground owns promotions.
+                        if(signal?.aborted||epoch!==generation||stationVersion!==stationEpoch||source!==provider)break;
+                        if(speculative.claimed||inFlight.has(key))continue;
                         if(typeof tile?.interpolateHeight!=='function'||provider.availability.computeMaximumLevelAtPosition(point)!==level||tiles.has(key)||stationTiles.has(key))continue;
                         const bytes=estimateTileBytes(tile);
                         if(!room()||residentBytes+bytes>maxEstimatedBytes)continue;
                         remember(key,{at:clock(),tile,bytes,prefetched:true},false);
                         stored++;counts.prefetchStored++;
+                        if(!canContinue()){counts.prefetchStoredAfterPressure++;break;}
                     }catch(_){if(!speculative?.claimed)request?.cancel?.();if(signal?.aborted||epoch!==generation){counts.prefetchCancelled++;break;}}
                     finally{if(speculativeTiles.get(key)===speculative)speculativeTiles.delete(key);}
                 }
@@ -314,7 +331,9 @@
             const now=clock();
             const cached=stationTiles.get(group.key)??tiles.get(group.key);
             if(cached&&now-cached.at<ttlMs){
-                counts.tileCacheHits++;if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
+                counts.tileCacheHits++;
+                if(cached.demoted){counts.stationReuseHits++;cached.demoted=false;}
+                if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
                 return cached.tile;
             }
             if(inFlight.size>=foregroundLimit){
@@ -330,7 +349,16 @@
                 const speculative=speculativeTiles.get(group.key);
                 if(speculative?.epoch===epoch){
                     speculative.claimed=true;counts.prefetchPromotions++;
-                    try{tile=await speculative.work;}catch(_){}
+                    // Do not inherit the entire two-second speculative timeout
+                    // on a live ray. After one urgent interval, relinquish the
+                    // throttled job and use the normal foreground request path.
+                    try{tile=await wait(speculative.work,[tileController.signal,generationController.signal],120,true);}
+                    catch(error){
+                        if(error?.category==='TIMEOUT'&&!tileController.signal.aborted&&epoch===generation){
+                            counts.prefetchPromotionTimeouts++;
+                            try{speculative.request?.cancel?.();}catch(_){}
+                        }
+                    }
                     check(undefined,epoch);
                     if(typeof tile?.interpolateHeight==='function')return tile;
                     tile=null;

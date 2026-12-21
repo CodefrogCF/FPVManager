@@ -183,6 +183,9 @@
             }
             telemetrySent++;emit('flight-radio-position',{capturedAtMs:wallClock(),active:!!s.active,paused:!!s.paused,flightId:s.flightId,
                 latitude:s.position?.latitude,longitude:s.position?.longitude,height:s.height,speed,verticalSpeed:Number.isFinite(s.verticalSpeed)?s.verticalSpeed:0,homeLatitude:s.home?.latitude,homeLongitude:s.home?.longitude});
+            // At low frame rates every observed pose may be sent. Do not
+            // depend on a suppressed frame to check the warming budget.
+            if(speed>=30)prefetchNext();
         }
         function error(category,message){const value=Error(`${category}: ${message}`);value.category=category;return value;}
         function failureCategory(value){
@@ -211,6 +214,7 @@
                     'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',
                     'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks',
                     'prefetchRequests','prefetchStored','prefetchHits','prefetchPromotions','motionPrefetchRequests',
+                    'stationDemotions','stationReuseHits','prefetchPromotionTimeouts','prefetchStoredAfterPressure',
                     'localIndexBuilds','localIndexedGroups','localIndexedPoints','localIndexRejected'].map(key=>[key,cacheStats[key]])),
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},

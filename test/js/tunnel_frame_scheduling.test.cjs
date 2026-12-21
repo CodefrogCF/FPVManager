@@ -184,3 +184,34 @@ test('empty classified viewport requests bounded flight context and leaves good 
         clock=31000;assert.equal(f.service.flightCoverageTarget(pose(0)),null);
     }finally{f.service.dispose();}
 });
+
+test('flight groups detailed terrain probes without combining mesh builds or bridge picks',async()=>{
+    const sizes=[],builds=[];
+    const f=fixture({sampleTerrain:async points=>{sizes.push(points.length);return points.map(()=>500);},
+        yieldToFrame:async()=>{builds.push(f.builds.length);}});
+    f.service.setDiagnosticsEnabled(true);
+    try{
+        await f.service.setAutomaticRoutes(routes,pose(0));
+        const stats=f.service.performanceDiagnostics().visual;
+        assert.equal(stats.terrainBatches,2);assert.equal(stats.terrainRoutes,4);
+        assert.deepEqual(sizes,[42,14]);assert.deepEqual(builds,[1,2,3]);
+        assert.equal(stats.admitted,4);
+    }finally{f.service.dispose();}
+});
+
+test('grade conflicts trigger a consistent detailed centreline on a new flight window',async()=>{
+    const sizes=[];
+    const f=fixture({sampleTerrain:async points=>{sizes.push(points.length);return points.map(()=>500);}});
+    f.service.setDiagnosticsEnabled(true);
+    f.viewer.scene.globe.getHeight=p=>p.longitude>origin[0]*Math.PI/180+.000003?540:500;
+    try{
+        await f.service.setAutomaticRoutes([routes[0]],pose(0));
+        const first=f.service.performanceDiagnostics().visual;
+        assert.equal(first.geometryFailures.grade,1,JSON.stringify(first));
+        assert.equal(first.admitted,0);
+        await f.service.setAutomaticRoutes([routes[0]],pose(350));
+        const second=f.service.performanceDiagnostics().visual;
+        assert.equal(second.refinedCenterline,true);assert.equal(second.admitted,1);
+        assert.deepEqual(sizes,[14,17]);
+    }finally{f.service.dispose();}
+});

@@ -574,3 +574,57 @@ test('constrained motion prefetch admits only one exact tile per call',async()=>
     assert.equal(cache.diagnostics().prefetchHits,1);
     assert.equal(f.calls,2);
 });
+
+test('pressure stops new speculation but retains a completed exact tile in free space',async()=>{
+    const f=fixture(),cache=create({C:f.C,capacity:12}),signal=controller().signal;
+    await cache.sample(f.provider,[point(.2,1.1)],signal);
+    let allowed=true;
+    const pending=cache.prefetch(f.provider,[point(1.1,1.1),point(2.1,1.1)],signal,()=>allowed);
+    allowed=false;
+    assert.equal(await pending,1);assert.equal(f.calls,2);
+    assert.equal(cache.diagnostics().prefetchStoredAfterPressure,1);
+    assert.equal((await cache.sample(f.provider,[point(1.8,1.9)],signal))[0].height,702.9);
+    assert.equal(cache.diagnostics().prefetchHits,1);assert.equal(f.calls,2);
+});
+
+test('a stalled speculative tile cannot hold the live ray for two seconds or overwrite its result',async()=>{
+    const f=fixture(),signal=controller().signal;
+    let expire,finish,calls=0;
+    const timers={setTimeout(fn,ms){if(ms===120)expire=fn;return ms;},clearTimeout(){}};
+    const cache=create({C:f.C,capacity:12,timers});
+    await cache.sample(f.provider,[point(.2,1.1)],signal);
+    f.provider.requestTileGeometry=()=>++calls===1?new Promise(r=>{finish=r;}):Promise.resolve({interpolateHeight:()=>720});
+    const pending=cache.prefetch(f.provider,[point(1.1,1.1)],signal);
+    const live=cache.sample(f.provider,[point(1.8,1.9)],signal);
+    await new Promise(resolve=>setImmediate(resolve));expire();
+    assert.equal((await live)[0].height,720);
+    finish({interpolateHeight:()=>999});assert.equal(await pending,0);
+    assert.equal((await cache.sample(f.provider,[point(1.8,1.9)],signal))[0].height,720);
+    assert.equal(calls,2);assert.equal(cache.diagnostics().prefetchPromotionTimeouts,1);
+    assert.equal(cache.diagnostics().timeouts,0);
+});
+
+test('turning rays reuse demoted station tiles and respect the original TTL and byte limits',async()=>{
+    let now=0,calls=0;
+    const C={sampleTerrainMostDetailed:async()=>{throw Error('unexpected fallback');}};
+    const provider={availability:{computeMaximumLevelAtPosition:()=>17},
+        tilingScheme:{positionToTileXY:p=>({x:Math.round(p.longitude*1e6),y:Math.round(p.latitude*1e6)}),tileXYToRectangle:()=>({})},
+        requestTileGeometry(x,y){calls++;return Promise.resolve({interpolateHeight:()=>500+x+y});}};
+    const cache=create({C,capacity:256,clock:()=>now,ttlMs:2000});
+    cache.setStation(point(0,0));
+    const sweep=async()=>{
+        for(let i=0;i<8;i++){
+            const angle=i*Math.PI/4;
+            const ray=Array.from({length:12},(_,j)=>point(5e-6*(j+1)*Math.cos(angle),5e-6*(j+1)*Math.sin(angle)));
+            const heights=await cache.sample(provider,ray,controller().signal);
+            assert.deepEqual(heights.map(p=>p.height),ray.map(p=>500+Math.round(p.longitude*1e6)+Math.round(p.latitude*1e6)));
+        }
+    };
+    await sweep();assert.equal(calls,96);now=1500;await sweep();
+    assert.equal(calls,96);assert.equal(cache.diagnostics().stationCachedTiles,32);
+    assert.equal(cache.diagnostics().stationReuseHits,96);
+    assert.equal(cache.diagnostics().estimatedBytes,96*65536);
+    now=2001;await sweep();assert.equal(calls,192);
+    assert.equal(cache.cachedTiles,96);assert.equal(cache.diagnostics().estimatedBytes,96*65536);
+    cache.reset();assert.equal(cache.diagnostics().estimatedBytes,0);
+});

@@ -623,6 +623,7 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         let budgetAttempts=0,profileCalls=0,groundChecks=0,planningPicks=0;
         const vertical=['native-roof-contact','native-deck-contact'].includes(scenario),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
         const target={...wallTarget,kind};
+        if(budgetMode==='long-transfer')target.latitude=a.latitude+305/6378137*180/Math.PI;
         if(promote)target.signature=JSON.stringify([[0,0,200],[1000,0,200],[0,1000,200]]);
         const hiddenFace={...target,triangle:1,height:target.height-.2,signature:JSON.stringify([[0,0,0],[1000,0,0],[0,1000,0]])};
         if(vertical)target.normal={x:Math.cos(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:Math.cos(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.sin(a.latitude*Math.PI/180)};
@@ -668,6 +669,11 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     assert.equal(settled.speedTest.spawnInitialGroundDeltaM,215);
     assert.equal(settled.speedTest.spawnGroundChecks,5);assert.equal(settled.speedTest.spawnGroundStable,true);
     assert.equal(settled.terminalReason,'speed-course-completed');assert.equal(settled.contacts,0);
+    const transfer=await run('native-slow-contact',60,true,false,false,'long-transfer');
+    assert.equal(transfer.approachPlan.transitMargin,90);
+    assert.ok(transfer.approachPlan.cruise>=transfer.approachPlan.maximumTerrain+90);
+    assert.equal(transfer.terminalReason,'native-target-contact');
+    assert.equal(transfer.speedScenarioVerified,true);
     const screened=await run('native-slow-contact',60,true,false,false,'veto');
     assert.equal(screened.speedTest.rejectionReasons['rendered-obstruction'],1);
     assert.ok(screened.speedTest.planningRays>1&&screened.speedTest.planningRays<=16);

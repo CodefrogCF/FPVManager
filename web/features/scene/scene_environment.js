@@ -3709,6 +3709,9 @@
                 candidates:autoDiagnostics.candidateCount??0,skipped:autoDiagnostics.skipped,
                 emptyWindowQueries:perf.emptyWindowQueries??0,
                 rejectionCounts:{...autoDiagnostics.rejectionCounts},
+                geometryFailures:{...autoDiagnostics.geometryFailures},
+                terrainBatches:autoDiagnostics.terrainBatches??0,
+                terrainRoutes:autoDiagnostics.terrainRoutes??0,
                 sampleFailed:autoDiagnostics.sampleFailed??0,retryableTerrain:!!autoDiagnostics.retryableTerrain,
                 refinedCenterline:!!autoDiagnostics.refinedCenterline,
                 loadedRoutes:lastRequestedRoutes?.length??0,admitted,ready:readyCount,pending:!!autoInFlightSignature||pending,
@@ -4559,7 +4562,13 @@
             if(signature===autoInFlightSignature)
                 return {count:autoModels.length,pending:true};
             const retryEmpty=signature===lastAutoSignature&&!autoModels.length&&autoDiagnostics.retryableTerrain;
-            const refine=!!retryEmpty&&autoDiagnostics.elevationConflict;
+            // An empty viewport can be followed by a *different* local
+            // window. Give that window a consistent detailed profile if the
+            // previous fit failed on terrain-dependent geometry. Never infer
+            // cover or change the allowed grade from a failed fit.
+            const retryFit=!autoModels.length&&autoDiagnostics.fitConflict&&
+                signature!==lastAutoSignature&&isSimulating();
+            const refine=!!((retryEmpty&&autoDiagnostics.elevationConflict)||retryFit);
             if(signature===lastAutoSignature&&now()-autoCompletedAt<(retryEmpty?2500:20000))
                 return {count:autoModels.length,reused:true};
             const token=++autoRevision;
@@ -4591,6 +4600,18 @@
             const chosen=[],added=[];
             const errors=new Map(),skippedRoutes=earlyRejected.slice();
             const rejectionCounts={terrain:0,elevation:0,geometry:0};
+            const geometryFailures={cover:0,grade:0,approach:0,junction:0,bridge:0,other:0};
+            let terrainBatches=0,terrainRoutes=0;
+            // Keep the published family bounded. Provider and WebGL messages
+            // can contain URLs or source IDs and must stay out of telemetry.
+            function classifyGeometry(message){
+                if(/bridge deck/i.test(message))return 'bridge';
+                if(/junction|receiving tunnel/i.test(message))return 'junction';
+                if(/approach road|endpoint elevations unavailable/i.test(message))return 'approach';
+                if(/grade|floor mismatch/i.test(message))return 'grade';
+                if(/cover|above (the )?(ground|terrain)|roof cannot fit/i.test(message))return 'cover';
+                return 'other';
+            }
             const note=(reason,id=null)=>{
                 errors.set(reason,(errors.get(reason)||0)+1);
                 const category=reason.startsWith('Elevation:')?'elevation-conflict':
@@ -4602,14 +4623,24 @@
             let sampleFailed=0;
             // Retain existing geometry while preparing the new viewport. A
             // superseding camera move cancels any staged, not-yet-committed meshes.
-            const batchSize=isSimulating()?1:AUTO_BATCH;
-            for(let i=0;i<candidates.length&&chosen.length<budget;i+=batchSize){
+            for(let i=0;i<candidates.length&&chosen.length<budget;){
+                // Group terrain I/O only. Bridge deck picking is synchronous
+                // and stays isolated. Limit the size of a detailed batch.
+                let batchSize=0,points=0;
+                while(batchSize<AUTO_BATCH&&i+batchSize<candidates.length){
+                    const route=candidates[i+batchSize].route;
+                    const bridge=route.roadApproachKinds?.includes('bridge');
+                    const next=points+route.coordinates.length+26;
+                    if(batchSize&&(bridge||next>512))break;
+                    points=next;batchSize++;
+                    if(bridge)break;
+                }
                 if(token!==autoRevision||disposed){
                     for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
                     return {count:autoModels.length,cancelled:true};
                 }
-                const batch=candidates.slice(i,i+batchSize);
+                const batch=candidates.slice(i,i+batchSize);i+=batchSize;
                 const cachedFor=entry=>{
                     const direct=previous.get(entry.key);
                     const near=previousById.get(entry.id);
@@ -4625,9 +4656,14 @@
                     return cached&&entry.route.roadApproachKinds?.includes('bridge')&&
                         now()-(cached.bridgeHeightCheckedAt??-Infinity)>=20000?null:cached;
                 };
-                const pending=batch.filter(entry=>!cachedFor(entry));
+                // Freeze cache decisions across awaits, including the bridge TTL.
+                const reused=batch.map(cachedFor);
+                const pending=batch.filter((_,index)=>!reused[index]);
                 let result={heights:[],terrainError:null};
-                if(pending.length)result=await elevations(pending,undefined,refine);
+                if(pending.length){
+                    terrainBatches++;terrainRoutes+=pending.length;
+                    result=await elevations(pending,undefined,refine);
+                }
                 if(token!==autoRevision||disposed){
                     for(const entry of added)removePrimitive(entry.primitive);
                     if(token===autoRevision)autoInFlightSignature=null;
@@ -4635,16 +4671,26 @@
                 }
                 if(result.terrainError){sampleFailed++;note(`Terrain: ${result.terrainError.slice(0,95)}`);}
                 let offset=0;
-                for(const entry of batch){
+                let attempted=false;
+                for(const [index,entry] of batch.entries()){
                     if(chosen.length>=budget)break;
-                    const cached=cachedFor(entry);
+                    const cached=reused[index];
                     if(cached){chosen.push({...cached,key:entry.key,lastSeenAt:now()});continue;}
+                    if(attempted&&isSimulating()){
+                        await yieldToFrame();
+                        if(token!==autoRevision||disposed){
+                            for(const staged of added)removePrimitive(staged.primitive);
+                            if(token===autoRevision)autoInFlightSignature=null;
+                            return {count:autoModels.length,cancelled:true};
+                        }
+                    }
+                    attempted=true;
                     const positions=entry.route.coordinates;
                     const heights=result.heights.slice(offset,offset+positions.length);
                     const approaches=result.heights.slice(offset+positions.length,offset+positions.length+10);
                     const lateral=result.heights.slice(offset+positions.length+10,offset+positions.length+14);
                     const originalHeights=entry.route.partial?
-                        result.heights.slice(offset+positions.length+14,offset+positions.length+26):[];
+                        result.heights.slice(offset+positions.length+14,offset+positions.length+(entry.route.originalPortalSegments?26:16)):[];
                     offset+=positions.length+14+(entry.route.partial?
                         (entry.route.originalPortalSegments?12:2):0);
                     if(heights.length!==positions.length||heights.some(h=>!finite(h))){
@@ -4707,6 +4753,8 @@
                         bridgeHeightCheckedAt:now()};
                         added.push(created);chosen.push(created);
                     }catch(error){
+                        if(error?.code!=='TUNNEL_TERRAIN_ELEVATION_CONFLICT')
+                            geometryFailures[classifyGeometry(String(error.message||error))]++;
                         skipped++;note(`${error?.code==='TUNNEL_TERRAIN_ELEVATION_CONFLICT'?'Elevation':'Geometry'}: ${
                             String(error.message||error).slice(0,95)}`,entry.id);
                         const resident=previousById.get(entry.id);
@@ -4718,7 +4766,7 @@
                 // first-update GPU work. During flight admit one new model
                 // per render opportunity; three timer-driven builds in one
                 // task used to create large intermittent frame spikes.
-                if(i+batchSize<candidates.length&&chosen.length<budget&&pending.length){
+                if(i<candidates.length&&chosen.length<budget&&pending.length){
                     if(isSimulating())await yieldToFrame();
                     else await new Promise(resolve=>setTimeout(resolve,0));
                 }
@@ -4832,7 +4880,9 @@
             const firstError=errors.entries().next().value;
             const retryableTerrain=[...errors.keys()].some(reason=>reason.startsWith('Terrain:')||reason.startsWith('Elevation:'));
             autoDiagnostics={considered:routes.length,skipped,clipped:0,
-                candidateCount:candidates.length,rejectionCounts,sampleFailed,retryableTerrain,refinedCenterline:refine,
+                candidateCount:candidates.length,rejectionCounts,geometryFailures,terrainBatches,terrainRoutes,
+                fitConflict:geometryFailures.grade+geometryFailures.approach+geometryFailures.cover>0,
+                sampleFailed,retryableTerrain,refinedCenterline:refine,
                 elevationConflict:[...errors.keys()].some(reason=>reason.startsWith('Elevation:')),
                 reason:pinnedForFlight?'Current flight corridor retained; next segment is not ready':
                     firstError?`${firstError[0]} (${firstError[1]}×)`:

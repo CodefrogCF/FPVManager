@@ -370,10 +370,10 @@
         }
         return false;
     }
-    function createStreamingBudget(globe,{now=()=>performance.now()}={}){
+    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false}={}){
         let active=false,lastTime=null,heading=0,pitch=0,roll=0,slowFrames=0;
         let holdUntil=0,nextRefinement=0,target=2,changes=0;
-        let surface,normalLoadSlice,loadHoldUntil=0;
+        let surface,normalLoadSlice,loadHoldUntil=0,regionalSlices=0;
         const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
         function reset(){lastTime=null;slowFrames=0;holdUntil=nextRefinement=loadHoldUntil=0;target=2;}
         function apply(value){
@@ -386,7 +386,7 @@
                     surface=globe._surface;
                     normalLoadSlice=surface?._loadQueueTimeSlice;
                 }
-                active=true;reset();
+                active=true;regionalSlices=0;reset();
             },
             stop(){
                 if(active&&Number.isFinite(normalLoadSlice))surface._loadQueueTimeSlice=normalLoadSlice;
@@ -412,7 +412,13 @@
                     loadHoldUntil=time+400;
                 }
                 if(Number.isFinite(normalLoadSlice)){
-                    const loadSlice=!point.paused&&time<loadHoldUntil?Math.min(2,normalLoadSlice):normalLoadSlice;
+                    // Regional DGM5 can keep a deep queue even in straight
+                    // flight. Limit work per traversal while it drains, also
+                    // during the initial burst before a slow frame is observed.
+                    const regionalLoad=!point.paused&&regionalTerrain()&&globe.tilesLoaded===false;
+                    const loadSlice=regionalLoad?Math.min(1.5,normalLoadSlice):
+                        !point.paused&&time<loadHoldUntil?Math.min(2,normalLoadSlice):normalLoadSlice;
+                    if(regionalLoad)regionalSlices++;
                     if(surface._loadQueueTimeSlice!==loadSlice)surface._loadQueueTimeSlice=loadSlice;
                 }
                 // Refinement/textures arrive in bursts near the surface and
@@ -431,10 +437,10 @@
                 }
             },
             status:()=>({active,terrainScreenSpaceError:target,adjustments:changes,
-                terrainLoadSliceMs:surface?._loadQueueTimeSlice})
+                terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,tileCacheSize:globe.tileCacheSize})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -442,7 +448,7 @@
         const ray=new C.Ray(),location=new C.Cartographic();
         const euler={heading:0,pitch:0,roll:0},body={direction,up},view={destination,orientation:euler};
         const ellipsoid=viewer.scene.globe.ellipsoid;
-        const streaming=createStreamingBudget(viewer.scene.globe,{now});
+        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);
         // Exact coordinates only, scoped to a synchronous physics update.
@@ -487,7 +493,10 @@
                 // framebuffer/resolve cost, independent of geometry or LOD.
                 // Keep mobile and non-flight settings untouched.
                 viewer.scene.msaaSamples=desktopQualityMsaa&&profile==='quality'?2:settings.msaaSamples;
-                viewer.scene.globe.tileCacheSize=Math.max(viewer.scene.globe.tileCacheSize,flightTileCacheSize);
+                // Retain more recently rendered DGM5 tiles across return turns
+                // only on desktops with memory headroom. Cesium owns this RAM.
+                const budget=regionalDesktop&&regionalTerrain()?768:flightTileCacheSize;
+                viewer.scene.globe.tileCacheSize=Math.max(viewer.scene.globe.tileCacheSize,budget);
                 onProfile(profile);
                 viewer.scene.requestRender();
             },

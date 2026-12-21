@@ -60,9 +60,12 @@
         initializationTimeoutMs = 8000, sampleTimeoutMs = 12000, tileTimeoutMs = 12000,
         startupRetryDelaysMs = [750, 2000], warningRetentionMs = 30000 }) {
         let requestDiagnostics = null;
+        // A bounded opt-in history of tile identities, never geometry. It
+        // belongs to one provider and recording, and only counts admissions.
+        const recentRenderKeys = new Set();
         function setDiagnosticsEnabled(enabled) {
-            if (enabled) requestDiagnostics ??= {render: {count:0,failed:0,active:0,totalMs:0,maxMs:0,rootCacheHits:0,deferred:0},sample:{count:0,failed:0,active:0,totalMs:0,maxMs:0,rootCacheHits:0,deferred:0}};
-            else requestDiagnostics = null;
+            if (enabled) requestDiagnostics ??= {render: {count:0,failed:0,active:0,totalMs:0,maxMs:0,rootCacheHits:0,deferred:0,repeatedAdmissions:0},sample:{count:0,failed:0,active:0,totalMs:0,maxMs:0,rootCacheHits:0,deferred:0}};
+            else { requestDiagnostics = null; recentRenderKeys.clear(); }
         }
         function requestStats() {
             if (!requestDiagnostics) return null;
@@ -165,6 +168,7 @@
                 // probe. Requesting them again can fail after a successful probe;
                 // Cesium cannot upsample a failed root, leaving only the sky.
                 const rootTiles = new Map();
+                recentRenderKeys.clear();
                 next.requestTileGeometry = (...args) => {
                     const key = `${args[2]}/${args[0]}/${args[1]}`;
                     const diagnosticSession = requestDiagnostics;
@@ -173,6 +177,11 @@
                     if (rootTiles.has(key)) {if(metric)metric.rootCacheHits++;return Promise.resolve(rootTiles.get(key));}
                     const response = requestTile(...args);
                     if (response === undefined) {if(metric)metric.deferred++;return undefined;}
+                    if (metric && !sampleRequest && current()) {
+                        if (recentRenderKeys.delete(key)) metric.repeatedAdmissions++;
+                        recentRenderKeys.add(key);
+                        if (recentRenderKeys.size > 2048) recentRenderKeys.delete(recentRenderKeys.values().next().value);
+                    }
                     const started = metric ? performance.now() : 0;
                     let failed = false;
                     if (metric) metric.active++;

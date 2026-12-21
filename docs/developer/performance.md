@@ -2013,3 +2013,129 @@ frame. The setting is off by default and excluded from reference tests.
 For a direct comparison, fly the same route at the same window size and
 compare recorded canvas.bufferWidth, canvas.bufferHeight, GPU timing,
 frame pacing, legibility and collision behavior with and without the option.
+
+## Build 179 retest and Build 178 observations
+
+The six Build 178 matrices contain 2,299 samples across 94 runs. All 94
+spawn checks were stable. The requested scenario was observed in 90 runs.
+Wassen verified 21 of 21 target contacts and Bern verified 17 of 21.
+Three slow Bern transfers struck an obstacle mesh at step 1538, around
+20 m/s before final approach. A fast structure contact had a GPU witness
+but failed identity verification. Build 179 uses 90 m above the sampled
+maximum terrain on slow facade transfers at least 120 m long. All corridor
+checks, physical collisions and identity requirements still apply.
+
+| Bern Urban, median FPS | Quality | Balanced | Performance | Compatibility |
+| --- | ---: | ---: | ---: | ---: |
+| RTX 2070, 2560 × 1377 CSS, 3 repeats | 22.44 | 36.03 | 40.55 | 59.29 |
+| Xclipse 920, 360 × 738 CSS, first 3 repeats | 15.69 | 32.15 | 48.99 | 49.05 |
+| Xclipse 920, second 3 repeats | 16.74 | 37.98 | 42.52 | 47.22 |
+| Xclipse 920, video, 1 repeat | 19.60 | 30.71 | 39.18 | 44.08 |
+
+The first Android matrix recorded severe or higher thermal pressure in
+10 of 12 runs. The video matrix recorded three light-or-none runs and
+one moderate. The phone used legacy building appearance and the desktop
+used detail. Keep device, thermal conditions and viewport separate.
+
+### Video and RF continuity
+
+At 03:44, 03:45 and 03:46 the Balanced HUD switches from a sampled LOS
+to unknown and back. The counter shows 43, 44 and 44 measurements. In
+the matching export, samples at 222.881 and 224.581 seconds show pending
+RF, with last renderer terrain times of 510.9 and 481.7 ms. The next
+sample at 226.164 seconds is valid. These are nearby observations from
+different clocks. The recording cannot establish an exact frame boundary.
+The portrait layout now raises both sticks and their captions to account
+for credits and the secondary readout.
+
+Only 7 of 52 Urban and speed-course runs met both RF criteria of at
+least 95% valid physics steps and a longest invalid streak below one
+second. The worst gap was 6.35 s on Bern's desktop speed course. The
+video run had 89.31%, 86.95%, 94.80% and 94.53% valid steps in profile
+order. Unknown observations must remain unknown until a valid result.
+
+The RF cache previously discarded entries beyond its protected quota of
+32 even with unused global capacity. At 224.581 seconds, 32 of 57 resident
+tiles were protected against a total capacity of 256. The eight-direction
+synthetic sweep in live_terrain_tile_cache.test.cjs retrieves 96 tiles
+twice. The old code made 192 requests and Build 179 makes 96 before expiry.
+The new code keeps original timestamps, terrain levels and byte limits.
+Compare within-recording changes in stationDemotions, stationReuseHits,
+prefetchPromotionTimeouts and prefetchStoredAfterPressure. A foreground
+query waits up to 120 ms for a matching speculative job before requesting
+normally. The normal request can take longer. These changes do not
+establish device-level gains.
+
+### Tunnel and vertical evidence
+
+19 of 28 mobile runs had zero tunnel admissions at the measured checkpoint.
+In the video matrix, Quality, Performance and Compatibility rejected all
+32, 34 and 34 candidates respectively under the former geometry category.
+Balanced admitted two. The old telemetry cannot distinguish the cause.
+Inspect geometryFailures, terrainBatches, terrainRoutes and refinedCenterline
+in Build 179. Up to three small routes share an elevation request, bridge
+picks stay separate and meshes still yield between builds during flight.
+A different window after an empty grade, cover or approach failure uses
+detailed centreline samples. Invalid geometry remains excluded.
+
+35 of 94 runs recorded global vertical quarantine for structures and 26
+lacked infrastructure verification. These groups overlap. The three
+desktop matrices failed the release checker. Native RF remains shadow-only.
+Repeat the three reference matrices on one desktop with identical settings,
+then rerun Android Bern under comparable thermal conditions. Keep the
+single-repeat video matrix separate from three-repeat reference runs.
+
+### Rüdersdorf manual comparison
+
+One Windows recording contains both providers, with 56 inactive or
+transition samples excluded. Both active segments use Balanced, 120 Hz
+physics, 2176 × 1170 render buffers, 975,945 displayed model triangles
+and 975,919 active collision triangles. The model remained resident.
+The free flights differed in length and path. These figures describe the
+recording and cannot isolate a causal provider penalty.
+
+| Build 178 | BKG DGM5 | Standard provider |
+| --- | ---: | ---: |
+| Active samples | 96 | 71 |
+| First to last active sample | 95.0 s | 70.0 s |
+| Median FPS | 64.10 | 129.14 |
+| Median rolling frame p95 | 39.1 ms | 14.8 ms |
+| Median rolling CPU render p95 | 12.45 ms | 5.20 ms |
+| Median rolling GPU render p95 | 8.37 ms | 7.20 ms |
+| Long tasks added | 78 | 1 |
+| Long task time added | 7,662 ms | 55 ms |
+| Valid RF snapshots | 94/96 | 71/71 |
+| Dropped physics seconds | 0 | 0 |
+
+BKG recorded 1,403 completed render requests and 21,962 scheduler
+deferrals during the active interval. Deferrals can repeat for a tile.
+The standard provider's render counter did not advance, so these counts
+cannot support a direct comparison. The first ten seconds of the BKG
+segment accounted for 4,415 ms of the additional long task time. Both
+segments recorded zero additional incomplete scenery RF evaluations.
+RF snapshots cannot establish step-level coverage or maximum gaps.
+
+Build 179 limits the Cesium load queue time slice to at most 1.5 ms
+during active regional loading where supported. This is a scheduling
+target. A single upload can take longer. On desktop devices reporting
+at least 8 GiB via navigator.deviceMemory, the flight tile target rises
+from 512 to 768 for DGM5. Existing larger targets remain intact. Watch
+memory and time to full detail during repeated low passes. The transport
+retains its runtime-only no-store policy. The scenery, collision mesh,
+vertical reference rules and RF controls remain unchanged.
+
+For the next comparison fly the same line twice in each order with the
+same warmup and viewport. Record terrainRequests.flightBudget and
+terrainRequests.render.repeatedAdmissions. The latter counts repeat
+admissions among the last 2,048 distinct render tile keys per provider
+during recording. It includes retries. Compare long task time per active
+second, rolling frame p95 and visual loading at the hall entrance.
+From the repository root, run the following command on JSON or JSON.GZ
+with the live radio monitor enabled.
+
+```sh
+python -m tool.benchmarks.free_flight_segments recording.json --output segments.json
+```
+
+The desktop, device and manual summaries are stored under
+tool/benchmarks/reference with the build178_2026-12-21 suffix.

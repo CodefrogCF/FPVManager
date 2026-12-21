@@ -245,7 +245,7 @@
             };
             if(speedBenchmark()){
                 const b=benchmarkV2,fast=fastContactBenchmark(),vertical=verticalContactBenchmark(),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
-                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:4};
+                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:5};
                 if(courseBenchmark()){
                     // Retry a failed full profile in smaller ordered batches.
                     // Never substitute warmup heights or relax corridor checks.
@@ -429,7 +429,11 @@
                     const p1=path(spawn,standOff),p2=path(standOff,t),heights=await profile([...p1,...p2]);
                     if(!heights){reject('terrain-unavailable');continue;}
                     if(t.height<Math.max(...heights.slice(p1.length))+2||standOff.height<heights[p1.length-1]+2){reject('terrain-clearance');continue;}
-                    const cruise=Math.max(height,t.height+25,standOff.height+8,Math.max(...heights)+25),direction=vertical?benchmarkScript.heading:bearing(standOff,t);
+                    // A long transfer to a slow facade test crosses areas whose
+                    // obstacle meshes may stream in after planning. Use the same
+                    // terrain margin as the high course, then recheck every leg.
+                    const transitMargin=kind==='building'&&!vertical&&!fast&&distance(spawn,standOff)>=120?90:25;
+                    const cruise=Math.max(height,t.height+25,standOff.height+8,Math.max(...heights)+transitMargin),direction=vertical?benchmarkScript.heading:bearing(standOff,t);
                     const approachEnd=vertical?{...t,height:t.height+1.5}:{...move(t,-Math.cos(direction)*1.5,-Math.sin(direction)*1.5),height:t.height};
                     const partialBefore=b.speedTest.corridorPartialChecks??0;
                     if(!clear({...spawn,height},{...spawn,height:cruise})||!clear({...spawn,height:cruise},{...standOff,height:cruise})||!clear({...standOff,height:cruise},standOff)||!clear(standOff,approachEnd)){reject('known-geometry');continue;}
@@ -449,7 +453,7 @@
                     // Provider/LOD may have changed during async terrain sampling.
                     if(!benchmarkNativeContact(t,t,t)?.verified){reject('target-not-resident');continue;}
                     if(vertical&&benchmarkNativeFirstSurface&&!sameSurface(firstSurface(t)?.contact,t)){reject('target-not-first-surface');continue;}
-                    b.target=t;b.approachPlan={cruise,standOff,runway,direction,offset,vertical,sampleCount:heights.length,maximumTerrain:Math.max(...heights),knownPhysicalCorridorChecked:true,terrainSampleSpacingMeters:5};break;
+                    b.target=t;b.approachPlan={cruise,transitMargin,standOff,runway,direction,offset,vertical,sampleCount:heights.length,maximumTerrain:Math.max(...heights),knownPhysicalCorridorChecked:true,terrainSampleSpacingMeters:5};break;
                 }
                 if(!b.approachPlan){benchmarkNativeFocus(null);if(variants.length>limit)b.speedTest.searchLimited=true;}
                 if(fast&&!runways.length)b.speedTest.rejectionReasons['runway-exceeds-limit']=1;

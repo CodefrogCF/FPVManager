@@ -416,3 +416,18 @@ test('terrain warnings distinguish definitive missing tiles from transient provi
   assert.ok(manager.warningDetails().some(x=>x.category==='networkUnavailable'&&x.attempts===3));
  }finally{manager.dispose();}
 });
+
+test('render re-admissions exclude samples and reset history when recording stops',async()=>{
+    const next=provider();const {manager}=peer({createProvider:async()=>next});
+    try{
+        await manager.initialize();manager.setDiagnosticsEnabled(true);
+        await next.requestTileGeometry(0,0,1,{fpvLiveTerrain:true});
+        await next.requestTileGeometry(0,0,1,{});
+        assert.equal(manager.requestStats().render.repeatedAdmissions,0);
+        await next.requestTileGeometry(0,0,1,{});
+        assert.equal(manager.requestStats().render.repeatedAdmissions,1);
+        manager.setDiagnosticsEnabled(false);manager.setDiagnosticsEnabled(true);
+        await next.requestTileGeometry(0,0,1,{});
+        assert.equal(manager.requestStats().render.repeatedAdmissions,0);
+    }finally{manager.dispose();}
+});

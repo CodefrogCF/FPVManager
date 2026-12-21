@@ -1,0 +1,173 @@
+{
+  "totalSamples": 223,
+  "excluded": 56,
+  "scope": "Manual flight. Snapshot medians, first-to-last counter differences. Paths may differ.",
+  "segments": [
+    {
+      "provider": "BKG DGM5",
+      "build": 178,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "profile": "balanced",
+      "physicsHz": 120,
+      "buffer": [
+        2176,
+        1170
+      ],
+      "scale": 0.85,
+      "modelTriangles": 975945,
+      "collisionTriangles": 975919,
+      "startMs": 29016,
+      "endMs": 124015,
+      "samples": 96,
+      "rfSnapshots": {
+        "pending": 1,
+        "valid": 94,
+        "stale": 1
+      },
+      "metrics": {
+        "renderFps": {
+          "n": 96,
+          "median": 64.0983,
+          "minimum": 32.9734,
+          "maximum": 91.5018
+        },
+        "framePacingMs.p95": {
+          "n": 96,
+          "median": 39.1,
+          "minimum": 18.6,
+          "maximum": 154.5
+        },
+        "cpuRenderMs.p95": {
+          "n": 96,
+          "median": 12.45,
+          "minimum": 9.3,
+          "maximum": 19.2
+        },
+        "gpuRenderMs.p95": {
+          "n": 96,
+          "median": 8.365,
+          "minimum": 5.79,
+          "maximum": 12.36
+        },
+        "pendingTerrainTiles": {
+          "n": 96,
+          "median": 7.5,
+          "minimum": 0,
+          "maximum": 179
+        },
+        "rf.durationMs": {
+          "n": 96,
+          "median": 26.5215,
+          "minimum": 11.759,
+          "maximum": 162.58
+        },
+        "radioRenderer.scenery.control.durationMs": {
+          "n": 94,
+          "median": 0.2,
+          "minimum": 0,
+          "maximum": 0.7
+        },
+        "radioRenderer.scenery.video.durationMs": {
+          "n": 94,
+          "median": 0.1,
+          "minimum": 0,
+          "maximum": 0.5
+        }
+      },
+      "counterDeltas": {
+        "mainThreadLongTasks.count": 78,
+        "mainThreadLongTasks.totalMs": 7662,
+        "terrainRequests.render.count": 1403,
+        "terrainRequests.render.deferred": 21962,
+        "terrainRequests.render.repeatedAdmissions": null,
+        "terrainRequests.flightBudget.regionalSlices": null,
+        "terrainRequests.liveRf.stationReuseHits": null,
+        "radioRenderer.sceneryIncompleteEvaluations": 0,
+        "flightPhysics.droppedSeconds": 0
+      }
+    },
+    {
+      "provider": "swisstopo",
+      "build": 178,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "profile": "balanced",
+      "physicsHz": 120,
+      "buffer": [
+        2176,
+        1170
+      ],
+      "scale": 0.85,
+      "modelTriangles": 975945,
+      "collisionTriangles": 975919,
+      "startMs": 147006,
+      "endMs": 217009,
+      "samples": 71,
+      "rfSnapshots": {
+        "valid": 71
+      },
+      "metrics": {
+        "renderFps": {
+          "n": 71,
+          "median": 129.1433,
+          "minimum": 83.342,
+          "maximum": 144.1701
+        },
+        "framePacingMs.p95": {
+          "n": 71,
+          "median": 14.8,
+          "minimum": 7.6,
+          "maximum": 35.1
+        },
+        "cpuRenderMs.p95": {
+          "n": 71,
+          "median": 5.2,
+          "minimum": 2.2,
+          "maximum": 13
+        },
+        "gpuRenderMs.p95": {
+          "n": 71,
+          "median": 7.2,
+          "minimum": 6.15,
+          "maximum": 12.19
+        },
+        "pendingTerrainTiles": {
+          "n": 71,
+          "median": 2,
+          "minimum": 0,
+          "maximum": 128
+        },
+        "rf.durationMs": {
+          "n": 71,
+          "median": 62.914,
+          "minimum": 8.879,
+          "maximum": 136.08
+        },
+        "radioRenderer.scenery.control.durationMs": {
+          "n": 71,
+          "median": 0.2,
+          "minimum": 0,
+          "maximum": 0.6
+        },
+        "radioRenderer.scenery.video.durationMs": {
+          "n": 71,
+          "median": 0.1,
+          "minimum": 0,
+          "maximum": 0.4
+        }
+      },
+      "counterDeltas": {
+        "mainThreadLongTasks.count": 1,
+        "mainThreadLongTasks.totalMs": 55,
+        "terrainRequests.render.count": 0,
+        "terrainRequests.render.deferred": 0,
+        "terrainRequests.render.repeatedAdmissions": null,
+        "terrainRequests.flightBudget.regionalSlices": null,
+        "terrainRequests.liveRf.stationReuseHits": null,
+        "radioRenderer.sceneryIncompleteEvaluations": 0,
+        "flightPhysics.droppedSeconds": 0
+      }
+    }
+  ],
+  "file": "fpv-performance-1797809659816.json",
+  "sha256": "ec9408caacd1e28324915da665538cc3c70bdd985eba04a5f285d52a814f72b4"
+}

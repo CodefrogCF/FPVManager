@@ -127,6 +127,19 @@
     #ground-controls[data-mode="flight"] ~ #look-region #look-stick,#ground-controls[data-mode="gps"] ~ #look-region #look-stick { width:84px; }
     #flight-buttons button { height:32px;width:36px; }
 }
+/* The two-line credit bar raises the readout in portrait. Keep both
+   stick captions above it, including when secondary telemetry wraps. */
+@media(max-width:540px) and (orientation:portrait) {
+    #ground-controls[data-mode="flight"],#ground-controls[data-mode="gps"] {
+        bottom:max(145px,calc(env(safe-area-inset-bottom) + 130px),calc(var(--fpv-credit-height, 0px) + 121px));
+    }
+    #ground-controls[data-mode="flight"] ~ #look-region #look-stick,
+    #ground-controls[data-mode="gps"] ~ #look-region #look-stick {
+        bottom:max(162px,calc(env(safe-area-inset-bottom) + 147px),calc(var(--fpv-credit-height, 0px) + 138px));
+    }
+    .hud-secondary { column-gap:12px;align-items:center; }
+    #hud-live-radio { background:#101820dc;min-width:9em;white-space:nowrap; }
+}
 /* Bounded replay controls are interactive without covering the flight viewport. */
 #route-playback { position:absolute;left:max(12px,env(safe-area-inset-left));
     top:max(57px,calc(env(safe-area-inset-top) + 50px));max-width:min(580px,calc(100vw - 24px));

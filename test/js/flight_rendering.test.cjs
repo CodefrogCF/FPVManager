@@ -270,3 +270,27 @@ test('optional HD target selects a fixed preflight scale with a profile ceiling 
     f.adapter.applyGraphics('balanced',.9,true);assert.equal(viewer.resolutionScale,.9);
     f.adapter.applyGraphics('quality');assert.equal(viewer.resolutionScale,1);
 });
+
+test('DGM5 limits the busy load queue even in straight flight and restores the original slice',()=>{
+    let time=0,regional=true;
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time,regionalTerrain:()=>regional});
+    const pose={heading:0,agl:30,verticalSpeed:0};
+    budget.start();budget.update(pose);
+    assert.equal(globe._surface._loadQueueTimeSlice,1.5);assert.equal(budget.status().regionalSlices,1);
+    time+=16;budget.update({...pose,paused:true});assert.equal(globe._surface._loadQueueTimeSlice,5);
+    globe.tilesLoaded=true;time+=16;budget.update(pose);assert.equal(globe._surface._loadQueueTimeSlice,5);
+    globe.tilesLoaded=false;regional=false;time+=16;budget.update(pose);
+    assert.equal(globe._surface._loadQueueTimeSlice,5);assert.equal(globe.maximumScreenSpaceError,2);
+    regional=true;time+=16;budget.update(pose);budget.stop();assert.equal(globe._surface._loadQueueTimeSlice,5);
+});
+
+test('DGM5 adds desktop tile headroom only during the regional flight',()=>{
+    for(const regionalDesktop of [false,true])for(const regional of [false,true]){
+        const p=fixture({regionalDesktop,regionalTerrain:()=>regional}),globe=p.viewer.scene.globe;
+        const saved=p.adapter.captureGraphics();p.adapter.applyGraphics('balanced');
+        assert.equal(globe.tileCacheSize,regionalDesktop&&regional?768:512);
+        assert.equal(globe.maximumScreenSpaceError,2);
+        p.adapter.restoreGraphics(saved);assert.equal(globe.tileCacheSize,100);
+    }
+});

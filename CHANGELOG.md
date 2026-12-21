@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.43] - 2026-12-21
+
+### Rüdersdorf terrain streaming and live RF reuse (+179)
+
+- Limit DGM5 loading work during flight and retain extra Cesium tiles on desktops reporting at least 8 GiB. Measure repeat render admissions.
+- Retain displaced pilot-area RF tiles within the existing memory budget. Bound foreground waits for low-priority warming.
+- Batch tunnel elevations while keeping flight mesh construction frame-paced. Classify failed fits and refine terrain on a subsequent local window.
+- Increase clearance for long slow facade transfers and separate portrait stick captions from the radio readout.
+- Add a free-flight segment report and archive Build 178 reference results. Desktop and production qualification remain open.
+
 ## [0.21.42] - 2026-12-20
 
 ### Cross-device flight performance and urban contact planning (+178)
