@@ -152,10 +152,11 @@
         return {run,reset:stop,stats};
     }
     // Closures preserve native Window timer receiver semantics; injected clocks still work.
-    function create({C,capacity=128,ttlMs=120000,clock=()=>performance.now(),tileTimeoutMs=12000,maxEstimatedBytes=48*1024*1024,
+    function create({C,capacity=128,ttlMs=120000,immutableTtlMs=ttlMs,clock=()=>performance.now(),tileTimeoutMs=12000,maxEstimatedBytes=48*1024*1024,
         timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)},interpolationWorker=null}={}){
         if(!Number.isInteger(capacity)||capacity<1||capacity>256||!Number.isFinite(ttlMs)||ttlMs<1000)
             throw Error('Invalid live terrain tile cache limits');
+        if(!Number.isFinite(immutableTtlMs)||immutableTtlMs<ttlMs)throw Error('Invalid immutable terrain cache TTL');
         if(!Number.isFinite(tileTimeoutMs)||tileTimeoutMs<=0)throw Error('Invalid live terrain tile timeout');
         if(!Number.isFinite(maxEstimatedBytes)||maxEstimatedBytes<65536)throw Error('Invalid live terrain cache byte budget');
         const interpolator=interpolationWorker??createInterpolationWorker({C,clock,timers});
@@ -235,6 +236,15 @@
                 typeof provider?.tilingScheme?.positionToTileXY==='function'&&
                 typeof provider?.tilingScheme?.tileXYToRectangle==='function';
         }
+        // Only the provider-owned sample-only immutable representation can
+        // retain its decoded mesh longer. Availability and provider generation
+        // are still checked per request; this never extends observation freshness.
+        function expired(entry,now=clock()){
+            const tile=entry.tile;
+            const ttl=sampleOnly&&tile?.fpvRfOnlyQuantized===true&&Object.isFrozen(tile)&&!tile._mesh&&
+                tile.interpolateHeight===C.QuantizedMeshTerrainData?.prototype.interpolateHeight?immutableTtlMs:ttlMs;
+            return now-entry.at>=ttl;
+        }
         function estimatedBytes(){return residentBytes;}
         function remove(target,key){const entry=target.get(key);if(entry){residentBytes-=entry.bytes;target.delete(key);}}
         function estimateTileBytes(tile){
@@ -280,7 +290,7 @@
                 // Expired, unprotected entries cannot serve a ray. Reclaim
                 // them before refusing optional work in a long flight.
                 const now=clock();
-                for(const [key,entry] of tiles)if(now-entry.at>=ttlMs)remove(tiles,key);
+                for(const [key,entry] of tiles)if(expired(entry,now))remove(tiles,key);
                 if(!room()){counts.prefetchSkipped++;return 0;}
             }
             prefetchBusy=true;let stored=0,attempts=0;
@@ -295,7 +305,7 @@
                     if(speculativeTiles.has(key)||inFlight.has(key))continue;
                     const resident=stationTiles.get(key)??tiles.get(key);
                     if(resident){
-                        if(clock()-resident.at<ttlMs)continue;
+                        if(!expired(resident))continue;
                         // An expired tile cannot serve a foreground ray.
                         // Warm its replacement before that ray arrives instead
                         // of skipping it until foreground access removes it.
@@ -339,7 +349,7 @@
             if(shared){counts.foregroundJoins++;return wait(shared,[signal,generationController.signal]);}
             const now=clock();
             const cached=stationTiles.get(group.key)??tiles.get(group.key);
-            if(cached&&now-cached.at<ttlMs){
+            if(cached&&!expired(cached,now)){
                 counts.tileCacheHits++;
                 if(cached.demoted){counts.stationReuseHits++;cached.demoted=false;}
                 if(cached.prefetched){counts.prefetchHits++;cached.prefetched=false;}remember(group.key,cached,group.near&&group.stationEpoch===stationEpoch);
@@ -398,7 +408,7 @@
                 if(epoch!==generation)return;
                 const bytes=estimateTileBytes(tile);
                 if(bytes>maxEstimatedBytes)return;
-                remember(group.key,{at:now,tile,bytes},group.near&&group.stationEpoch===stationEpoch);
+                remember(group.key,{at:clock(),tile,bytes},group.near&&group.stationEpoch===stationEpoch);
                 counts.completedAdmissions++;
             },()=>{});
             return wait(work,[signal,generationController.signal]);

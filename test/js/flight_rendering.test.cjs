@@ -294,3 +294,16 @@ test('DGM5 adds desktop tile headroom only during the regional flight',()=>{
         p.adapter.restoreGraphics(saved);assert.equal(globe.tileCacheSize,100);
     }
 });
+
+
+test('large desktop raster and mobile quality limit multisampling without changing resolution or terrain detail',()=>{
+    const f=fixture({desktopQualityMsaa:true}),saved=f.adapter.captureGraphics();
+    f.viewer.scene.canvas={clientWidth:2560,clientHeight:1377};
+    f.adapter.applyGraphics('quality');assert.equal(f.viewer.resolutionScale,1);assert.equal(f.viewer.scene.msaaSamples,1);
+    f.adapter.applyGraphics('balanced');assert.equal(f.viewer.resolutionScale,.85);assert.equal(f.viewer.scene.msaaSamples,1);
+    f.adapter.applyGraphics('balanced',.7);assert.equal(f.viewer.scene.msaaSamples,2);
+    assert.equal(f.viewer.scene.globe.maximumScreenSpaceError,2);
+    f.adapter.restoreGraphics(saved);assert.equal(f.viewer.scene.msaaSamples,8);
+    const m=fixture({mobileRasterBudget:true});m.adapter.applyGraphics('quality');assert.equal(m.viewer.scene.msaaSamples,2);assert.equal(m.viewer.resolutionScale,1);
+    m.adapter.applyGraphics('balanced');assert.equal(m.viewer.scene.msaaSamples,2);
+});

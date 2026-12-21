@@ -46,7 +46,10 @@ for(const preset of ['low','balanced','high'])test('offset applies exactly once 
         const geo=(x,z)=>{const a=M.geographic(C,M.point(C,{...pose,ellipsoidHeightM:0},{x,y:0,z}));return {longitude:a.longitude,latitude:a.latitude,height:a.ellipsoidHeightM};};
         const ray=(z)=>[geo(-5,z),geo(5,z)];
         const hit=ray(ground+fine+regionalOffset+1),miss=ray(ground+fine+regionalOffset-.6);
+        const before=manager.performanceSnapshot();
         assert.ok(manager.collision(...hit));assert.equal(Boolean(manager.collision(...miss)),false);
+        const after=manager.performanceSnapshot();assert.equal(after.collisionQueries-before.collisionQueries,2);assert.equal(after.collisionHits-before.collisionHits,1);
+        manager.resetPerformance();assert.equal(manager.performanceSnapshot().collisionHits,0);
         assert.ok(manager.radioPath(...hit,5800,0).obstructions>0);
         const clear=manager.radioPath(...miss,5800,0);assert.equal(clear.complete,true);assert.equal(clear.obstructions,0);
         // A 1 m change must move actual world geometry, not only diagnostics.

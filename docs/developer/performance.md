@@ -2229,3 +2229,49 @@ than Swiss-native target or portable geographic RF qualification.
 Also repeat the existing Wassen and Bern reference matrices on the PC
 and the S22 Urban and S25 Ultra free flights, retaining the same graphics
 profiles, viewport and thermal observations.
+
+## Build 182: raster budget and Build 181 evidence
+
+Seven exports (2,137 samples) are summarized in
+[`devices_build181_2026-12-21_summary.json`](../../tool/benchmarks/reference/devices_build181_2026-12-21_summary.json).
+The three complete Windows reference matrices were evaluated without changing
+any qualification thresholds; see
+[`desktop_build181_2026-12-21_summary.json`](../../tool/benchmarks/reference/desktop_build181_2026-12-21_summary.json).
+Desktop qualification is still blocked, notably by Urban raster/render cost,
+RF continuity and incomplete infrastructure or contact evidence. Wassen and
+Bern report 21 target-contact evidence flags each; one Wassen repetition nonetheless has a not-exercised scenario classification and does not qualify.
+The experimental BKG matrix and cancelled non-BKG matrix are not reference
+qualification. Unexercised contact cases are not successful collisions.
+
+The 2560×1377 desktop Urban recording reports median sample FPS of 18.89,
+32.62, 37.86 and 56.59 across Quality, Balanced, Performance and Compatibility.
+The S22 medians are 21.76, 40.75, 56.09 and 55.12. The desktop Quality GPU p95
+median is 42.92 ms. These are multi-factor device observations, not proof
+of a single bottleneck. Build 182 caps MSAA to 1x for desktop flight rasters
+at or above 2.5 million pixels and to 2x in mobile Quality. The start/profile
+selection applies the cap once, with the selected render scale and scene
+geometry unchanged; exit restores map graphics. The tradeoff is reduced
+edge antialiasing. Compare the new `graphicsRaster.msaaSamples` alongside the
+same resolution, profile and terrain settings rather than treating the
+change as an equal-antialiasing comparison or claiming a measured FPS gain.
+
+Only immutable, provider-owned sample-only decoded terrain tiles can remain
+resident for five minutes instead of two. Normal tile expiry, provider reset,
+byte and entry limits, interpolation at current requested coordinates and the
+five-second observation freshness limit remain unchanged. Admission clocks
+start at completed tile admission. Compare expiry and request counter deltas;
+these are cumulative renderer counters, not per-export totals. The new
+bounded observation error category is diagnostic only.
+
+The manual imported scenery flight has one resident visual model, 21,103
+visual triangles, 32,467 active collision triangles and a reported zero
+local ground residual. Collision is user-confirmed; Build 181 does not export
+scenery contact counts. Build 182 adds resettable `scenery.collisionQueries`
+and `scenery.collisionHits`, counting sweeps and positive sweep results, not
+unique crash events. Repeat the same manual scenery test before drawing a
+numerical collision reliability conclusion. No proof of survey accuracy or
+regional vertical datum approval is implied by these numbers.
+
+Repeat the three reference matrices on Windows with build 182, the S22 Urban
+matrix, and the same manual scenery test. Keep experimental-provider evidence
+separate. No production, nationwide or geographic RF authority is granted.

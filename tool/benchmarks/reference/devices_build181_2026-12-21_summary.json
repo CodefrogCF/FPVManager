@@ -1,0 +1,853 @@
+{
+  "build": 181,
+  "productionApproved": false,
+  "scope": "Mixed-device and experimental observations; frame metrics are medians of exported samples, RF valid steps are from observed benchmark runs only. Counter deltas exclude activity preceding first sample.",
+  "sources": [
+    {
+      "file": "fpv-performance-1797876985418.json.gz",
+      "sha256": "564d8f2cc0de24ac9b19102098af1f0464ba0ceb5f5b1681ed2cb19d305fd850",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "custom",
+      "matrix": "acro-speed-native-v10",
+      "status": "completed",
+      "terrainProviders": {
+        "BKG DGM5": 183
+      },
+      "samples": 183,
+      "runs": 27,
+      "observed": 6,
+      "contactVerified": 0,
+      "terrainCounterDeltas": {
+        "tileRequests": 62,
+        "tileCacheHits": 4862,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 0,
+        "prefetchPromotionTimeouts": 0,
+        "prefetchExpiredRefreshes": 0,
+        "localIndexBuilds": 0,
+        "workerJobs": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 68.48,
+          "medianFrameP95Ms": 30.5,
+          "medianCpuRenderP95Ms": 12.3,
+          "medianGpuRenderP95Ms": 7.52,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 27.61,
+          "worstRfGapSeconds": 34.792
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 68.08,
+          "medianFrameP95Ms": 28.7,
+          "medianCpuRenderP95Ms": 12.1,
+          "medianGpuRenderP95Ms": 7.64,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 81.22,
+          "worstRfGapSeconds": 8.058
+        },
+        "acro-native-slow-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 3
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797877022317.json.gz",
+      "sha256": "a810fcfb681da4eb4807abbc41f7174cce629fff5704bd65ca88b8329911b626",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "platform": "android",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 348
+      },
+      "samples": 348,
+      "runs": 12,
+      "observed": 12,
+      "contactVerified": 0,
+      "terrainCounterDeltas": {
+        "tileRequests": 831,
+        "tileCacheHits": 61322,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 23,
+        "prefetchPromotionTimeouts": 9,
+        "prefetchExpiredRefreshes": 64,
+        "localIndexBuilds": 1043,
+        "workerJobs": 0
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 21.76,
+          "medianFrameP95Ms": 99.0,
+          "medianCpuRenderP95Ms": 26.3,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 1.0,
+          "medianMsaa": 4.0,
+          "validRfStepsPercent": 91.81,
+          "worstRfGapSeconds": 1.867
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 40.75,
+          "medianFrameP95Ms": 54.4,
+          "medianCpuRenderP95Ms": 15.3,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 94.7,
+          "worstRfGapSeconds": 0.95
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 56.09,
+          "medianFrameP95Ms": 40.3,
+          "medianCpuRenderP95Ms": 11.75,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.75,
+          "medianMsaa": 1.0,
+          "validRfStepsPercent": 97.56,
+          "worstRfGapSeconds": 0.7
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 55.12,
+          "medianFrameP95Ms": 41.2,
+          "medianCpuRenderP95Ms": 11.0,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.65,
+          "medianMsaa": 1.0,
+          "validRfStepsPercent": 96.29,
+          "worstRfGapSeconds": 0.883
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797878140542.json.gz",
+      "sha256": "29fb7081db4eec4d7e4cebd48c5f6cceef7b1f47f071a26535a55c0095901366",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "custom",
+      "matrix": "acro-speed-native-v10",
+      "status": "cancelled",
+      "terrainProviders": {
+        "swisstopo": 30
+      },
+      "samples": 30,
+      "runs": 11,
+      "observed": 1,
+      "contactVerified": 0,
+      "terrainCounterDeltas": {
+        "tileRequests": 1,
+        "tileCacheHits": 164,
+        "nativeFallbackBatches": 610,
+        "prefetchPromotions": 0,
+        "prefetchPromotionTimeouts": 0,
+        "prefetchExpiredRefreshes": 0,
+        "localIndexBuilds": 0,
+        "workerJobs": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 1,
+          "validation": {
+            "observed": 1
+          },
+          "medianFps": 126.97,
+          "medianFrameP95Ms": 12.4,
+          "medianCpuRenderP95Ms": 5.1,
+          "medianGpuRenderP95Ms": 6.41,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 62.78,
+          "worstRfGapSeconds": 2.233
+        },
+        "acro-speed-terrain-course": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": 98.81,
+          "medianFrameP95Ms": 9.9,
+          "medianCpuRenderP95Ms": 7.8,
+          "medianGpuRenderP95Ms": 7.3,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-slow-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-fast-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-roof-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-native-deck-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 1,
+            "missing": 1
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 0,
+          "validation": {
+            "not-exercised": 2
+          },
+          "medianFps": null,
+          "medianFrameP95Ms": null,
+          "medianCpuRenderP95Ms": null,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": null,
+          "medianMsaa": null,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797878352470.json.gz",
+      "sha256": "797924398098796b71126d354e1483a8f527d076bdeaf808a5e767a825b82195",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Wassen",
+      "matrix": "acro-speed-native-v10",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 598
+      },
+      "samples": 598,
+      "runs": 27,
+      "observed": 26,
+      "contactVerified": 21,
+      "terrainCounterDeltas": {
+        "tileRequests": 755,
+        "tileCacheHits": 34006,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 2,
+        "prefetchPromotionTimeouts": 0,
+        "prefetchExpiredRefreshes": 3,
+        "localIndexBuilds": 460,
+        "workerJobs": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 31.04,
+          "medianFrameP95Ms": 56.8,
+          "medianCpuRenderP95Ms": 22.55,
+          "medianGpuRenderP95Ms": 16.78,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 93.11,
+          "worstRfGapSeconds": 2.833
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 37.0,
+          "medianFrameP95Ms": 63.55,
+          "medianCpuRenderP95Ms": 24.3,
+          "medianGpuRenderP95Ms": 17.77,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 87.61,
+          "worstRfGapSeconds": 2.392
+        },
+        "acro-native-slow-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 29.92,
+          "medianFrameP95Ms": 56.4,
+          "medianCpuRenderP95Ms": 25.9,
+          "medianGpuRenderP95Ms": 19.03,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 99.67,
+          "worstRfGapSeconds": 0.142
+        },
+        "acro-native-fast-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 32.99,
+          "medianFrameP95Ms": 60.4,
+          "medianCpuRenderP95Ms": 23.5,
+          "medianGpuRenderP95Ms": 17.27,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 95.73,
+          "worstRfGapSeconds": 1.675
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 24.49,
+          "medianFrameP95Ms": 85.1,
+          "medianCpuRenderP95Ms": 27.0,
+          "medianGpuRenderP95Ms": 19.94,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 97.31,
+          "worstRfGapSeconds": 0.942
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 31.77,
+          "medianFrameP95Ms": 75.7,
+          "medianCpuRenderP95Ms": 25.5,
+          "medianGpuRenderP95Ms": 19.02,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 93.21,
+          "worstRfGapSeconds": 1.15
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 28.74,
+          "medianFrameP95Ms": 61.25,
+          "medianCpuRenderP95Ms": 22.15,
+          "medianGpuRenderP95Ms": 16.38,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 28.73,
+          "medianFrameP95Ms": 70,
+          "medianCpuRenderP95Ms": 26.1,
+          "medianGpuRenderP95Ms": 19.34,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 97.84,
+          "worstRfGapSeconds": 1.033
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 2,
+          "validation": {
+            "not-exercised": 1,
+            "observed": 2
+          },
+          "medianFps": 37.48,
+          "medianFrameP95Ms": 55.4,
+          "medianCpuRenderP95Ms": 21.9,
+          "medianGpuRenderP95Ms": 15.18,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797880773877.json.gz",
+      "sha256": "dab8e1fa04ac5373bf57214d045584d80d862dc57baa0075e8d9292a82a21167",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Bern Altstadt",
+      "matrix": "acro-speed-native-v10",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 543
+      },
+      "samples": 543,
+      "runs": 27,
+      "observed": 27,
+      "contactVerified": 21,
+      "terrainCounterDeltas": {
+        "tileRequests": 770,
+        "tileCacheHits": 42170,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 2,
+        "prefetchPromotionTimeouts": 1,
+        "prefetchExpiredRefreshes": 8,
+        "localIndexBuilds": 778,
+        "workerJobs": 0
+      },
+      "cases": {
+        "acro-speed-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 34.21,
+          "medianFrameP95Ms": 59.6,
+          "medianCpuRenderP95Ms": 39.35,
+          "medianGpuRenderP95Ms": 25.66,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 90.84,
+          "worstRfGapSeconds": 1.775
+        },
+        "acro-speed-terrain-course": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 38.43,
+          "medianFrameP95Ms": 53.75,
+          "medianCpuRenderP95Ms": 35.05,
+          "medianGpuRenderP95Ms": 22.77,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 99.01,
+          "worstRfGapSeconds": 0.275
+        },
+        "acro-native-slow-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 28.26,
+          "medianFrameP95Ms": 58.2,
+          "medianCpuRenderP95Ms": 36.8,
+          "medianGpuRenderP95Ms": 23.98,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 99.94,
+          "worstRfGapSeconds": 0.05
+        },
+        "acro-native-fast-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 33.23,
+          "medianFrameP95Ms": 53.7,
+          "medianCpuRenderP95Ms": 36.1,
+          "medianGpuRenderP95Ms": 23.55,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 99.81,
+          "worstRfGapSeconds": 0.208
+        },
+        "acro-native-structure-slow-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 30.03,
+          "medianFrameP95Ms": 65,
+          "medianCpuRenderP95Ms": 36.8,
+          "medianGpuRenderP95Ms": 23.55,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 99.43,
+          "worstRfGapSeconds": 0.4
+        },
+        "acro-native-structure-fast-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 30.96,
+          "medianFrameP95Ms": 71.25,
+          "medianCpuRenderP95Ms": 42.2,
+          "medianGpuRenderP95Ms": 26.7,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 99.27,
+          "worstRfGapSeconds": 0.258
+        },
+        "acro-native-roof-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 23.02,
+          "medianFrameP95Ms": 61.25,
+          "medianCpuRenderP95Ms": 39.0,
+          "medianGpuRenderP95Ms": 25.55,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 100.0,
+          "worstRfGapSeconds": 0.0
+        },
+        "acro-native-deck-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 35.01,
+          "medianFrameP95Ms": 40.8,
+          "medianCpuRenderP95Ms": 23.4,
+          "medianGpuRenderP95Ms": 15.43,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 99.63,
+          "worstRfGapSeconds": 0.092
+        },
+        "acro-bridge-pier-contact": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 33.3,
+          "medianFrameP95Ms": 68.15,
+          "medianCpuRenderP95Ms": 36.7,
+          "medianGpuRenderP95Ms": 23.11,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 99.35,
+          "worstRfGapSeconds": 0.2
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797883053588.json.gz",
+      "sha256": "7ba21091b3245ec5a292947e08121bb784dc1e5e4ef4c7c6121bfe880b9f464f",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 371
+      },
+      "samples": 371,
+      "runs": 12,
+      "observed": 12,
+      "contactVerified": 0,
+      "terrainCounterDeltas": {
+        "tileRequests": 998,
+        "tileCacheHits": 52911,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 6,
+        "prefetchPromotionTimeouts": 2,
+        "prefetchExpiredRefreshes": 22,
+        "localIndexBuilds": 1058,
+        "workerJobs": 0
+      },
+      "cases": {
+        "urban-streaming-quality": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 18.89,
+          "medianFrameP95Ms": 105.3,
+          "medianCpuRenderP95Ms": 67.3,
+          "medianGpuRenderP95Ms": 42.92,
+          "medianRenderScale": 1,
+          "medianMsaa": 2,
+          "validRfStepsPercent": 74.64,
+          "worstRfGapSeconds": 2.4
+        },
+        "urban-streaming-balanced": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 32.62,
+          "medianFrameP95Ms": 61.15,
+          "medianCpuRenderP95Ms": 40.1,
+          "medianGpuRenderP95Ms": 26.1,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": 78.57,
+          "worstRfGapSeconds": 6.292
+        },
+        "urban-streaming-performance": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 37.86,
+          "medianFrameP95Ms": 45.1,
+          "medianCpuRenderP95Ms": 24.8,
+          "medianGpuRenderP95Ms": 15.86,
+          "medianRenderScale": 0.75,
+          "medianMsaa": 1,
+          "validRfStepsPercent": 84.57,
+          "worstRfGapSeconds": 3.642
+        },
+        "urban-streaming-compatibility": {
+          "observed": 3,
+          "validation": {
+            "observed": 3
+          },
+          "medianFps": 56.59,
+          "medianFrameP95Ms": 28.8,
+          "medianCpuRenderP95Ms": 13.3,
+          "medianGpuRenderP95Ms": 8.94,
+          "medianRenderScale": 0.65,
+          "medianMsaa": 1,
+          "validRfStepsPercent": 88.3,
+          "worstRfGapSeconds": 1.783
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797884666692.json",
+      "sha256": "589a0c93759b8a3377f667509fc449ceb2a77cef202d3be056aaec7418b392e7",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": null,
+      "site": null,
+      "matrix": null,
+      "status": "manual",
+      "terrainProviders": {
+        "BKG DGM5": 64
+      },
+      "samples": 64,
+      "runs": 0,
+      "observed": 0,
+      "contactVerified": 0,
+      "terrainCounterDeltas": {
+        "tileRequests": 0,
+        "tileCacheHits": 0,
+        "nativeFallbackBatches": 0,
+        "prefetchPromotions": 0,
+        "prefetchPromotionTimeouts": 0,
+        "prefetchExpiredRefreshes": 0,
+        "localIndexBuilds": 0,
+        "workerJobs": 0
+      },
+      "cases": {
+        "manual": {
+          "observed": 0,
+          "validation": {},
+          "medianFps": 59.51,
+          "medianFrameP95Ms": 29.7,
+          "medianCpuRenderP95Ms": 15.7,
+          "medianGpuRenderP95Ms": 8.33,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "validRfStepsPercent": null,
+          "worstRfGapSeconds": null
+        }
+      },
+      "manualEvidence": {
+        "residentModels": 1.0,
+        "visualTriangles": 21103.0,
+        "activeCollisionTriangles": 32467.0,
+        "groundResidualM": 0.0,
+        "observationQuality": {
+          "unknown": 64
+        },
+        "monitorEnabled": {
+          "True": 64
+        },
+        "collisionOutcome": "User confirmed collision in manual flight; export does not count scenery hits.",
+        "activeSamples": 51,
+        "activeMedianMetrics": {
+          "renderFps": 57.73,
+          "framePacingMs.p95": 30.6,
+          "cpuRenderMs.p95": 16.1,
+          "gpuRenderMs.p95": 8.45
+        }
+      }
+    }
+  ]
+}

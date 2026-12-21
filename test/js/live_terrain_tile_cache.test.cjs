@@ -644,3 +644,22 @@ test('predictive warming replaces an expired exact tile before the moving ray ne
     assert.equal(f.calls,2);
     assert.equal(cache.diagnostics().prefetchHits,1);
 });
+
+
+test('immutable sample-only decoded tiles have a distinct finite lifetime and mutable tiles retain short TTL',async()=>{
+    const C=require('../../web/cesium/index.cjs'),rect=new C.Rectangle(0,0,1,1);
+    const v=new Uint16Array([0,32767,0,0,0,32767,0,0,0]);
+    const raw={fpvRfOnlyQuantized:true,_quantizedVertices:v,_uValues:v.subarray(0,3),_vValues:v.subarray(3,6),_heightValues:v.subarray(6),_indices:new Uint16Array([0,1,2]),_minimumHeight:10,_maximumHeight:10,interpolateHeight:C.QuantizedMeshTerrainData.prototype.interpolateHeight};
+    let now=0,calls=0,tile=Object.freeze(raw);
+    const provider={availability:{computeMaximumLevelAtPosition:()=>12},tilingScheme:{positionToTileXY:()=>({x:1,y:2}),tileXYToRectangle:()=>rect},requestTileGeometry(){calls++;return Promise.resolve(tile);}};
+    const cache=create({C,clock:()=>now,ttlMs:1000,immutableTtlMs:5000}),signal=controller().signal,p=point(.1,.2);
+    try{
+        assert.equal((await cache.sample(provider,[p],signal))[0].height,10);
+        now=1001;assert.equal(await cache.prefetch(provider,[p],signal),0);
+        await cache.sample(provider,[p],signal);assert.equal(calls,1);
+        now=5000;await cache.sample(provider,[p],signal);assert.equal(calls,2);
+        await cache.sample({...provider},[p],signal);assert.equal(calls,3);
+        cache.reset();tile={...raw};await cache.sample(provider,[p],signal);now+=1000;
+        await cache.sample(provider,[p],signal);assert.equal(calls,5);
+    }finally{cache.reset();}
+});

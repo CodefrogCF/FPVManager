@@ -2,7 +2,7 @@
     // Raw Window timers throw "Illegal invocation" when called as facade methods.
     function create({C,viewer,terrain,ready,emit,layer,doc,language,onAssessmentChange=()=>{},clock=()=>performance.now(),wallClock=()=>Date.now(),
         sceneryPath=null,nativeRfShadow=null,sceneryRevision=()=>0,sceneryPose=p=>p,recordSceneryWork=()=>{},canPrefetch=()=>true,canWarmMotionTile=()=>false,sampleTimeoutMs=12000,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}}){
-        const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,tileTimeoutMs:Math.min(sampleTimeoutMs,3500),timers}),latencies=[];
+        const cache=new Map(),tileCache=terrainTiles.create({C,clock,capacity:256,immutableTtlMs:300000,tileTimeoutMs:Math.min(sampleTimeoutMs,3500),timers}),latencies=[];
         let sequence=0,completed=0,failures=0,lastError=null,lastSample=null,lastSampleId=0,sampledProvider=null;
         let lastValidAt=-Infinity,observationId=null,observationQuality='unknown',observationError=null,observationReason=null;
         let diagnosticsEnabled=false,remoteDiagnostics={},lastDistance=null,latestAnalysisGeneration=-1;
@@ -208,7 +208,7 @@
                 flightActive:monitorPoseKnown?active:null,flightPaused:monitorPoseKnown?paused:null,
                 quiescent,trainingOverride:trainingRc!==null,
                 observationQuality:observationQuality==='valid'&&age>=5000?'stale':observationQuality,
-                observationAgeMs:age,los:badge.dataset.state??'unknown',
+                observationAgeMs:age,observationErrorCategory:observationError==null?null:['INVALID_RESULT','PENDING','SAMPLING_ERROR','SCENERY_INCOMPLETE','STALE','SUPERSEDED','TERRAIN_UNAVAILABLE','TIMEOUT'].includes(observationError)?observationError:'OTHER',los:badge.dataset.state??'unknown',
                 sceneryEvaluations,sceneryIncompleteEvaluations,nativeRfEvaluations,nativeRfCrossings,nativeRfSkipped,nativeRfPending:!!nativeRfPending,nativeRfEvidence,telemetrySent,telemetryCoalesced,fastPoseUpdates,telemetryLatencyEstimateMs:lastSampleLatency,
                 terrainSampling:Object.fromEntries(['tileRequests','tileCacheHits','fallbackSamples','workerSupported',
                     'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',

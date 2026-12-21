@@ -1433,7 +1433,7 @@ function postToFlutter(message) {
         }
         const mobileBridgeBudget=/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')||
             (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
-        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,
+        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,mobileRasterBudget:mobileBridgeBudget,
             regionalTerrain:()=>regionalTerrain&&!regionalTerrainChanging,
             regionalDesktop:!mobileBridgeBudget&&globalThis.navigator?.deviceMemory>=8,
             onProfile:value=>{sceneEnvironment?.performance(value);windLayer?.performance(value);

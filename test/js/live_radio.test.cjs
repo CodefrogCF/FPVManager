@@ -431,7 +431,7 @@ test('observation metadata ages from capture, stays uncertain through pending ga
     p.clock(1000);assert.equal(p.api.assessment().observation.ageMs,2000);
     p.api.set({revision:3,state:'unknown',rays:[],observation:{quality:'pending',ageMs:2000},errorCategory:'PENDING'});
     const gap=p.api.assessment();assert.equal(gap.controlLink,'unknown');assert.equal(gap.observation.quality,'pending');
-    assert.equal(gap.observation.ageMs,2000);assert.equal(gap.observation.id,2);assert.equal(gap.observation.errorCategory,'PENDING');
+    assert.equal(gap.observation.ageMs,2000);assert.equal(gap.observation.id,2);assert.equal(gap.observation.errorCategory,'PENDING');assert.equal(p.api.rendererDiagnostics().observationErrorCategory,'PENDING');
     p.clock(5000);assert.equal(p.api.assessment().observation.ageMs,6000);
     p.api.set({...valid,revision:4,expiresAtMs:110000,observation:{quality:'valid',ageMs:5001}});
     assert.equal(p.api.assessment().observation.quality,'stale');assert.equal(p.api.assessment().controlLink,'unknown');

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.46] - 2026-12-21
+
+### Raster cost and Build 181 benchmark qualification (+182)
+
+- Limit MSAA to 1x for desktop flight rasters of at least 2.5 million pixels and 2x in mobile Quality; retain render scale, scene geometry and restored map settings.
+- Retain only immutable sample-only decoded terrain meshes for up to five minutes within the same provider generation and memory budget; preserve all observation freshness and fallback restrictions. Timestamp admissions on completion.
+- Include bounded observation error categories and dedicated scenery collision query/hit counters in performance exports.
+- Archive the seven Build 181 observations, separating experimental and cancelled runs from reference qualification. Desktop reference and production qualification remain open.
+
+
 ## [0.21.45] - 2026-12-21
 
 ### Terrain-relative scenery placement (+181)

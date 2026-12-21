@@ -440,7 +440,7 @@
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,tileCacheSize:globe.tileCacheSize})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,mobileRasterBudget=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -489,10 +489,17 @@
                         scale=Math.min(scale,Math.max(.4,Math.sqrt(1280*720/pixels)));
                 }
                 viewer.resolutionScale=scale;
-                // Desktop quality uses 2x rather than 4x MSAA to reduce
-                // framebuffer/resolve cost, independent of geometry or LOD.
-                // Keep mobile and non-flight settings untouched.
-                viewer.scene.msaaSamples=desktopQualityMsaa&&profile==='quality'?2:settings.msaaSamples;
+                // Select flight-only MSAA independently of model LOD and
+                // terrain detail; map graphics are restored on exit.
+                const canvas=viewer.scene.canvas;
+                const ratio=viewer.useBrowserRecommendedResolution===false?globalThis.devicePixelRatio||1:1;
+                const pixels=canvas?.clientWidth*canvas?.clientHeight*ratio*ratio*scale*scale;
+                // Bound multisample attachment/resolve cost at the chosen raster.
+                // Do not change resolution, terrain SSE, simulation or model LOD.
+                let msaa=desktopQualityMsaa&&profile==='quality'?2:settings.msaaSamples;
+                if(mobileRasterBudget&&profile==='quality')msaa=2;
+                if(desktopQualityMsaa&&Number.isFinite(pixels)&&pixels>=2500000)msaa=1;
+                viewer.scene.msaaSamples=msaa;
                 // Retain more recently rendered DGM5 tiles across return turns
                 // only on desktops with memory headroom. Cesium owns this RAM.
                 const budget=regionalDesktop&&regionalTerrain()?768:flightTileCacheSize;
