@@ -177,7 +177,7 @@
             return dx*dx+dy*dy<=stationRadiusM*stationRadiusM;
         }
         let generation=0,source=null,generationController=new AbortController();
-        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,motionPrefetchRequests:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,prefetchPromotionTimeouts:0,prefetchStoredAfterPressure:0,stationDemotions:0,stationReuseHits:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
+        const counts={localIndexBuilds:0,localIndexedGroups:0,localIndexedPoints:0,localIndexRejected:0,tileRequests:0,tileCacheHits:0,fallbackSamples:0,nativeFallbackBatches:0,nativeFallbackTimeouts:0,nativeFallbackActive:0,nativeFallbackPeak:0,requestCancels:0,timeouts:0,byteEvictions:0,motionPrefetchRequests:0,prefetchRequests:0,prefetchStored:0,prefetchCancelled:0,prefetchSkipped:0,prefetchHits:0,prefetchPromotions:0,prefetchPromotionTimeouts:0,prefetchStoredAfterPressure:0,prefetchExpiredRefreshes:0,stationDemotions:0,stationReuseHits:0,foregroundJoins:0,foregroundWaits:0,foregroundPeak:0,completedAdmissions:0};
         function reset(){++generation;interpolator.reset();generationController.abort(terrainError('SUPERSEDED','Live terrain provider changed'));generationController=new AbortController();tiles.clear();stationTiles.clear();speculativeTiles.clear();inFlight.clear();residentBytes=0;source=null;}
         function usable(){return tiles.size+stationTiles.size;}
         const delay=ms=>new Promise(resolve=>timers.setTimeout(resolve,ms));
@@ -292,7 +292,16 @@
                     const xy=provider.tilingScheme.positionToTileXY(point,level);
                     if(!xy||!Number.isInteger(xy.x)||!Number.isInteger(xy.y))continue;
                     const key=`${level}/${xy.x}/${xy.y}`;
-                    if(tiles.has(key)||stationTiles.has(key)||speculativeTiles.has(key)||inFlight.has(key))continue;
+                    if(speculativeTiles.has(key)||inFlight.has(key))continue;
+                    const resident=stationTiles.get(key)??tiles.get(key);
+                    if(resident){
+                        if(clock()-resident.at<ttlMs)continue;
+                        // An expired tile cannot serve a foreground ray.
+                        // Warm its replacement before that ray arrives instead
+                        // of skipping it until foreground access removes it.
+                        remove(tiles,key);remove(stationTiles,key);
+                        counts.prefetchExpiredRefreshes++;
+                    }
                     attempts++;counts.prefetchRequests++;if(maxRequests===1)counts.motionPrefetchRequests++;
                     // Optional Cesium request priority, never retry a rejected
                     // scheduler admission or fall back to native bulk sampling.

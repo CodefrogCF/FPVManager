@@ -3,10 +3,13 @@ import 'dart:math' as math;
 
 import '../../core/geo/geo_coordinate_service.dart';
 import 'scenery_model_bounds.dart';
+import 'scenery_height_placement.dart';
 import 'scenery_storage.dart';
 import 'scenery_replacement.dart';
 import 'scenery_tileset_options.dart';
 import 'scenery_survey.dart';
+
+export 'scenery_height_placement.dart';
 
 /// Application-independent scenery definition. Provider-specific calibration
 /// stays in extensions; asset bytes and runtime readiness never enter the DB.
@@ -376,11 +379,27 @@ final class SceneryManifest {
       a = {...a, 'ellipsoidHeightM': original['ellipsoidHeightM']};
       edit = {...edit, 'alignment': a};
     }
+    final previousAnchor = doc['anchor'] as Map;
+    final relative = previousAnchor['reference'] == 'TERRAIN_RELATIVE';
+    final marker = edit['terrainBaseOffsetM'];
+    if (relative && marker != null && marker != previousAnchor['heightM']) {
+      throw const FormatException(
+        'Terrain-relative base offset cannot be edited',
+      );
+    }
+    final fine = relative
+        ? (migrateLegacyBase && marker == null && edit['heightOffsetM'] != null
+              ? legacySceneryFineAdjustment(
+                  edit['heightOffsetM'],
+                  previousAnchor['heightM'] as num,
+                )
+              : validateSceneryFineAdjustment(edit['heightOffsetM'] ?? 0))
+        : null;
     doc['anchor'] = {
       'longitude': a['longitude'],
       'latitude': a['latitude'],
-      'heightM': a['ellipsoidHeightM'],
-      'reference': 'WGS84_ELLIPSOID',
+      'heightM': relative ? previousAnchor['heightM'] : a['ellipsoidHeightM'],
+      'reference': relative ? 'TERRAIN_RELATIVE' : 'WGS84_ELLIPSOID',
     };
     doc['rotation'] = {
       'headingDeg': a['rotationDeg'],
@@ -395,6 +414,12 @@ final class SceneryManifest {
     );
     final extensions = (doc['extensions'] ??= <String, dynamic>{}) as Map;
     extensions['cesium'] = {...?_mapOrNull(extensions['cesium']), ...edit};
+    if (relative) {
+      final cesium = extensions['cesium'] as Map;
+      cesium.remove('heightOffsetM');
+      cesium.remove('terrainBaseOffsetM');
+      cesium['terrainRelativeFineAdjustmentM'] = fine;
+    }
     if (migrateLegacyBase &&
         edit['bkgHeightOffsetM'] == -16.9 &&
         base != null &&

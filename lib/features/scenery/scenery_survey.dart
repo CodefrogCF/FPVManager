@@ -344,6 +344,8 @@ String? surveyPlacementConflict(Map<String, dynamic> doc) {
       c['requireGroundCalibration'] == true ||
       c['heightCalibration'] != null ||
       c['groundReferenceLocalUp'] != null ||
+      c['terrainBaseOffsetM'] != null ||
+      (c['terrainRelativeFineAdjustmentM'] ?? 0) != 0 ||
       (c['heightOffsetM'] ?? 0) != 0 ||
       (c['bkgHeightOffsetM'] ?? 0) != 0 ||
       c['terrainCertificate'] != null ||

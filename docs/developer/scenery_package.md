@@ -95,8 +95,19 @@ resource validation cannot establish that meshes represent the same real object.
 The renderer loads only the chosen model for each base. The collision geometry
 is not changed. Per-preset texture quality is encoded in the alternative GLBs.
 
+For a version-1 `TERRAIN_RELATIVE` anchor, `anchor.heightM` is the signed
+base translation in metres **after local scale**, independent of manual fine
+tuning. With a resident ground height `g`, root height is
+`g + anchor.heightM + fineAdjustment` (plus any local active provider correction).
+For example, a model with minimum local Up 63.143646 m and scale 1 needs
+an anchor of −63.143646 m. A rebased model with minimum Up 0 needs anchor 0.
+The optional portable field `extensions.cesium.terrainRelativeFineAdjustmentM`
+defaults to 0 and must be finite and within ±20 m, inclusive. It is not a
+second copy of the anchor. Exports requiring the separated representation
+declare at least FPVManager 0.21.45. This is not a survey positioning mode.
+
 Portable extensions are restricted to the managed LOD map, numeric alignment
-opacity and the version-2 survey contract below. Arbitrary runtime Cesium extensions, provider-specific underlays and
+opacity, the explicit bounded terrain-relative fine adjustment, and the version-2 survey contract below. Arbitrary runtime Cesium extensions, provider-specific underlays and
 terrain calibration certificates are not imported/exported; they may reference
 unlicensed resources and require independent calibration. The explicit
 `replacement` configuration is preserved. The importer attaches locally stored

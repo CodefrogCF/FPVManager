@@ -740,3 +740,21 @@ test('readmitted exact terrain anchor reuses its resident mesh evidence and prot
  assert.deepEqual(p.vectors.protectedFeatureIds(),['a','z']);assert.equal(p.vectors.nearStatus().nearGeometryReady,true);
  p.vectors.dispose();
 });
+
+test('flight cable presentation is thinner for existing and newly streamed lines, without changing geometry',async()=>{
+    const p=setup();
+    try{
+        await p.vectors.replace({revision:1,features:[line]});
+        const entity=p.sources[0].entities.values[0],positions=entity.polyline.positions;
+        assert.equal(entity.polyline.width,3);
+        p.vectors.setFlightPresentation(true);
+        assert.equal(entity.polyline.width,1.5);
+        assert.equal(entity.polyline.positions,positions);
+        await p.vectors.replace({revision:2,features:[line,{...line,id:'new-cable'}]});
+        assert.equal(p.sources[0].entities.values.length,2);
+        assert.ok(p.sources[0].entities.values.every(e=>e.polyline.width===1.5));
+        p.vectors.setFlightPresentation(false);
+        assert.ok(p.sources[0].entities.values.every(e=>e.polyline.width===3));
+        assert.equal(entity.polyline.positions,positions);
+    }finally{p.vectors.dispose();p.wms.dispose();}
+});

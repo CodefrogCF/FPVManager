@@ -34,6 +34,21 @@ Import FPC1 or validated static GLB/glTF converted to a triangle BVH. Physical g
 
 ## Height references and regional test service
 
+Terrain-relative managed packages compile `anchor.heightM` to the immutable
+runtime `terrainBaseOffsetM`. `heightOffsetM` is only the user fine adjustment
+(±20 m); it is persisted independently. Terrain changes recalculate the same
+common root for GLB LODs, the FPC collision/RF frame, and the alignment preview.
+Reset clears the fine adjustment without zeroing the base translation. RF remains
+unqualified during an uncommitted interactive preview, as before; confirmation
+restores RF against the committed transform. Legacy
+combined offsets are converted by subtracting the base once. An older edit
+that already discarded the original relative reference cannot be automatically
+reconstructed; retain its absolute definition or reimport the original package.
+
+Managed scenery activation uses non-mutating runtime catalog validation before
+saving the enabled flag. Errors identify the incompatible entry; separate
+valid entries remain available.
+
 Never mix orthometric heights (DHHN2016) and WGS84 ellipsoid heights. The official DGM/GCG2016 reference calibration applies once; active rendered terrain must independently confirm placement. Missing heights trigger retry, not a fabricated zero or arbitrary offset. The BKG 3D test provider uses a local experimental RF height adapter; outside its prepared coverage the RF guard remains active. Use service data only under applicable test terms.
 
 Use `flutter build apk --release --dart-define=FPV_REGIONAL_3D_TEST=true` for an opt-in test build. The [local workbench](../../tool/scenery/cesium_georeference_workbench.html) and [server](../../tool/scenery/serve_workbench.py) allow authorized reference alignment; a flat-preview height is not the active terrain anchor.

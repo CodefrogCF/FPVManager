@@ -118,9 +118,33 @@ void main() {
           (SceneryAssetProviders().compile([m])['sceneries'] as List).single
               as Map;
       expect(item['requireGroundCalibration'], true);
-      expect(item['heightOffsetM'], 12);
+      expect(item['terrainBaseOffsetM'], 12);
+      expect(item['heightOffsetM'], 0);
     },
   );
+  test('legacy combined offsets migrate once; only fine edits are bounded', () {
+    for (final offset in [-63.143646, 0.0, 63.143646]) {
+      for (final fine in [-20.0, 0.0, 20.0, 20.01, -20.01]) {
+        final doc = sceneryFixture().toJson();
+        doc['anchor']['reference'] = 'TERRAIN_RELATIVE';
+        doc['anchor']['heightM'] = offset;
+        doc['extensions'] = {
+          'cesium': {'heightOffsetM': offset + fine},
+        };
+        final compiled = SceneryAssetProviders().compile([
+          SceneryManifest.fromJson(doc),
+        ]);
+        if (fine.abs() > 20) {
+          expect(compiled['sceneries'], isEmpty);
+          expect(compiled['unavailable'], hasLength(1));
+        } else {
+          final item = (compiled['sceneries'] as List).single as Map;
+          expect(item['terrainBaseOffsetM'], offset);
+          expect(item['heightOffsetM'], closeTo(fine, 1e-10));
+        }
+      }
+    }
+  });
   test('previous development scenery remains compatible', () {
     final previous = sceneryFixture(id: 'previous-version').toJson()
       ..['minimumAppVersion'] = '0.19.29';

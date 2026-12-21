@@ -95,7 +95,32 @@ SceneryManifest applySceneryAlignment(
   if (survey != null && reference != 'WGS84_ELLIPSOID') {
     throw const FormatException('Survey calibration must remain absolute');
   }
+  final previousAnchor = doc['anchor'] as Map;
+  final wasRelative = previousAnchor['reference'] == 'TERRAIN_RELATIVE';
+  final remainsRelative = reference == 'TERRAIN_RELATIVE';
   if (edit['transformChanged'] == true) {
+    // Switching reference is an explicit new base placement. Within the same
+    // terrain-relative reference the package translation never becomes a fine edit.
+    final relativeBase = wasRelative && remainsRelative
+        ? previousAnchor['heightM'] as num
+        : relativeHeight;
+    final relativeFine = remainsRelative
+        ? validateSceneryFineAdjustment(
+            edit['heightOffsetM'] ??
+                (wasRelative ? relativeHeight - relativeBase : 0),
+          )
+        : 0;
+    if (wasRelative &&
+        remainsRelative &&
+        edit.containsKey('heightOffsetM') &&
+        relativeHeight != relativeBase) {
+      throw const FormatException(
+        'Terrain-relative base offset cannot be edited',
+      );
+    }
+    final regionalCorrection = wasRelative && remainsRelative
+        ? cesium['bkgHeightOffsetM']
+        : null;
     final remote = base.assets
         .where((a) => a.provider == remoteTilesetProvider)
         .toList();
@@ -103,7 +128,7 @@ SceneryManifest applySceneryAlignment(
       doc['anchor'] = {
         'longitude': longitude,
         'latitude': latitude,
-        'heightM': reference == 'TERRAIN_RELATIVE' ? relativeHeight : height,
+        'heightM': remainsRelative ? relativeBase : height,
         'reference': reference,
       };
       doc['rotation'] = {
@@ -161,6 +186,8 @@ SceneryManifest applySceneryAlignment(
       'requireGroundCalibration',
       'groundReferenceLocalUp',
       'heightOffsetM',
+      'terrainBaseOffsetM',
+      'terrainRelativeFineAdjustmentM',
       'bkgHeightOffsetM',
       'terrainCertificate',
       'terrainCertificates',
@@ -174,6 +201,12 @@ SceneryManifest applySceneryAlignment(
       cesium['replaceBuildings'] = false;
     }
     cesium['clipTerrain'] = false;
+    if (remainsRelative) {
+      cesium['terrainRelativeFineAdjustmentM'] = relativeFine;
+      if (regionalCorrection != null) {
+        cesium['bkgHeightOffsetM'] = regionalCorrection;
+      }
+    }
   }
   cesium['alignment'] = {
     ...?cesium['alignment'] as Map<String, dynamic>?,

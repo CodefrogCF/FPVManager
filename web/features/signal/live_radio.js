@@ -214,7 +214,7 @@
                     'workerJobs','workerCompleted','workerIndexedJobs','workerMeshHits','workerComputeMs','workerWallMs',
                     'workerFallbacks','workerBusyFallbacks','workerCheapFallbacks',
                     'prefetchRequests','prefetchStored','prefetchHits','prefetchPromotions','motionPrefetchRequests',
-                    'stationDemotions','stationReuseHits','prefetchPromotionTimeouts','prefetchStoredAfterPressure',
+                    'stationDemotions','stationReuseHits','prefetchPromotionTimeouts','prefetchStoredAfterPressure','prefetchExpiredRefreshes',
                     'localIndexBuilds','localIndexedGroups','localIndexedPoints','localIndexRejected'].map(key=>[key,cacheStats[key]])),
                 terrainRequests:{...requestOutcomes,active:busy?{requestId:busy.analysisId??null,ageMs:Math.max(0,clock()-busy.started),timeoutMs:busy.timeoutMs}:null,last:sampleHistory.at(-1)??null},terrainRequestHistory:sampleHistory.slice(),
                 sceneryContinuation:{...continuationStats,pending:!!continuation},

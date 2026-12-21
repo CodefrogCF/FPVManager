@@ -124,6 +124,24 @@ final class SceneryAssetProviders {
       if (rawOptions != null && rawOptions is! Map) {
         reason ??= 'Invalid scenery placement extension';
       }
+      for (final key in ['alignment', 'heightCalibration']) {
+        if (options[key] != null && options[key] is! Map) {
+          reason ??= 'Invalid scenery placement extension: $key';
+        }
+      }
+      if (extensions?['bundledAlignment'] != null &&
+          extensions?['bundledAlignment'] is! Map) {
+        reason ??= 'Invalid bundled placement extension';
+      }
+      final relative = anchorForCoverage['reference'] == 'TERRAIN_RELATIVE';
+      num fineAdjustment = 0;
+      if (relative) {
+        try {
+          fineAdjustment = terrainRelativeFineAdjustment(doc);
+        } on FormatException catch (error) {
+          reason ??= error.message;
+        }
+      }
       if ((pose['pitchDeg'] != 0 || pose['rollDeg'] != 0) &&
           (options['heightCalibration'] != null ||
               options['terrainCertificate'] != null)) {
@@ -197,9 +215,10 @@ final class SceneryAssetProviders {
             'terrainRegions': <Object>[],
           },
           'alignment': alignment,
-          if (anchor['reference'] == 'TERRAIN_RELATIVE') ...{
+          if (relative) ...{
             'heightAlignmentMode': 'terrain',
-            'heightOffsetM': anchor['heightM'],
+            'terrainBaseOffsetM': anchor['heightM'],
+            'heightOffsetM': fineAdjustment,
             'requireGroundCalibration': true,
             'groundReferenceLocalUp': 0,
           } else
@@ -283,8 +302,10 @@ final class SceneryAssetProviders {
           'unloadRadiusM': visibility['unloadRadiusM'],
         }..removeWhere(
           (key, value) =>
-              collision['enabled'] != true &&
-              {'collisionAsset', 'collisionAssets'}.contains(key),
+              key == 'terrainRelativeFineAdjustmentM' ||
+              (!relative && key == 'terrainBaseOffsetM') ||
+              (collision['enabled'] != true &&
+                  {'collisionAsset', 'collisionAssets'}.contains(key)),
         ),
       );
       if (survey != null) {

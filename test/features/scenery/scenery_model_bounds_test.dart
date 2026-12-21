@@ -37,8 +37,12 @@ void main() {
         }
       }
       (doc['anchor'] as Map)['reference'] = 'TERRAIN_RELATIVE';
-      final ground = (pose['ellipsoidHeightM'] as num).toDouble() - 5;
-      (doc['anchor'] as Map)['heightM'] = 5;
+      final ground =
+          (pose['ellipsoidHeightM'] as num).toDouble() + 63.143646 - 1;
+      (doc['anchor'] as Map)['heightM'] = -63.143646;
+      doc['extensions'] = {
+        'cesium': {'terrainRelativeFineAdjustmentM': 1, 'bkgHeightOffsetM': 2},
+      };
       expect(transformedSceneryBounds(doc)['pendingTerrain'], true);
       final relative = transformedSceneryBounds(doc, terrainHeightM: ground);
       for (var j = 0; j < 3; j++) {

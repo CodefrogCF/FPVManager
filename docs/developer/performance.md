@@ -2139,3 +2139,93 @@ python -m tool.benchmarks.free_flight_segments recording.json --output segments.
 
 The desktop, device and manual summaries are stored under
 tool/benchmarks/reference with the build178_2026-12-21 suffix.
+
+## Build 180 retest and Build 179 observations
+
+Five matrices contain 1,951 measured samples in 105 runs. The four Swiss
+reference/device matrices account for 1,861 samples and 78 runs. Wassen
+verified all 21 contact targets and Bern now verifies all 21 as well.
+There were 26 observed scenarios in Wassen and 27 in Bern; all 24 Urban
+runs were observed. One Wassen scenario remains unverified even though
+its contact evidence was present. A verified contact does not waive
+scenario, plan or layer checks.
+
+| Bern Urban median render FPS | Quality | Balanced | Performance | Compatibility |
+| --- | ---: | ---: | ---: | ---: |
+| RTX 2070, Build 178 | 22.44 | 36.03 | 40.55 | 59.29 |
+| RTX 2070, Build 179 | 22.81 | 35.43 | 41.66 | 65.36 |
+| Xclipse 920, Build 178, first 3 repetitions | 15.69 | 32.15 | 48.99 | 49.05 |
+| Xclipse 920, Build 179, 3 repetitions | 17.91 | 46.24 | 57.01 | 65.06 |
+
+The S22's twelve Build 179 runs were classified none-or-light thermal
+pressure, unlike the earlier thermally constrained observations. These
+are observed medians, not an isolated measurement of a renderer change.
+The RTX 2070 reference used the detail building appearance; the S22
+used legacy. The desktop gate still rejects all three exports, with 15,
+10 and 19 failed checks for Wassen Acro, Bern Acro and Bern Urban.
+The FPS target, layer/evidence and RF requirements are unchanged.
+
+### RF continuity
+
+The four Swiss matrices have 36 observed non-contact courses. Thirteen
+meet both RF requirements (at least 95% valid physics steps and maximum
+invalid streak below 1s). Wassen 0/6, Bern Acro 4/6, desktop Urban 5/12,
+S22 Urban 4/12. The Rüdersdorf custom matrix recorded only three observed
+speed courses; all missed both RF thresholds. The reported effective
+provider was swisstopo, not BKG DGM5. The 24 remaining scenarios were
+not exercised, and no contact or stable spawn was verified. Its 81,186
+additional fallback samples and 2,897 native fallback batches are
+first-to-last deltas. Outside the Swiss qualification region do not
+substitute lower-detail or unqualified heights for missing data.
+
+The cache previously skipped all resident keys during optional warming,
+including keys older than the existing TTL. This meant an expired
+highest-detail tile could only be replaced on foreground access.
+Build 180 admits its replacement through the existing speculative
+budget and reports prefetchExpiredRefreshes. Memory and age limits,
+the availability recheck, and foreground concurrency stay unchanged.
+This fixes a specific unnecessary foreground wait, not all RF gaps.
+
+### S25 Ultra video and free-flight
+
+The matching-sized free-flight recording contains 153 active,
+unpaused snapshots and 16 excluded snapshots. The Balanced median
+render rate is 95.92 FPS and the median of frame-pacing P95 values is
+22.40 ms. The controller's RF quality snapshots contain 149 valid,
+two stale and two error states; renderer observation quality is valid
+in 151 of those snapshots. These are different signals, not measured
+continuous RF duty cycle. The video shows sampled LOS, obstruction
+and GPS Rescue climb states, and visually prominent red overhead
+lines, especially close to infrastructure. The sparse visual samples
+do not establish exact RF transition timing or continuous frame rate.
+FPV-only schematic cable widths are reduced from 3 to 1.5 pixels.
+Map presentation and obstacle source data are unchanged.
+
+### Experimental BKG AGL mode
+
+The previous benchmark prepare and layer paths refused regional terrain
+even when all saved waypoints were AGL. With BKG DGM5 active and ready,
+Build 180 permits virtual terrain-relative replay and local course
+benchmarks. Planned AGL and the existing default AGL fallback are
+resolved directly against one active provider-native terrain snapshot.
+The benchmark's provider is pinned and a transition or replacement
+invalidates subsequent passes. An ordinary saved route also refuses
+recorded or absolute heights when regional terrain is unverified.
+Swiss portable RF hints and geographic RF qualification matrices
+remain Swiss-only. Actual live RF measurements on BKG still require
+the existing verified local height grid and use its geographic conversion.
+Native BKG LoD2 remains visual-only; native Swiss collision target
+requirements are not relaxed when testing abroad. An unavailable target
+remains unexercised. A custom terrain matrix is diagnostic evidence only.
+Starting with Build 180 the desktop qualification script additionally
+requires benchmarkTerrainMode=swiss-reference and swisstopo in every
+measured sample. Experimental and missing provider evidence fail closed.
+
+Retest with the same saved AGL route in the BKG region, once with the
+test service active and once without. Record the exported terrain mode
+and confirm that the provider never changes inside a run. Prefer route
+playback and the Urban or individual speed-course diagnostic, rather
+than Swiss-native target or portable geographic RF qualification.
+Also repeat the existing Wassen and Bern reference matrices on the PC
+and the S22 Urban and S25 Ultra free flights, retaining the same graphics
+profiles, viewport and thermal observations.

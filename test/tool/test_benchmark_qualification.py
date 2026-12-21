@@ -43,6 +43,23 @@ class BenchmarkQualificationTest(unittest.TestCase):
         self.assertFalse(report['productionApproved'])
         self.assertFalse(gate.report(results + [results[0]], 173)['desktopReferencePassed'])
 
+    def test_build180_excludes_bkg_and_missing_provider_evidence(self):
+        data = export()
+        data['benchmark'].update(applicationBuildNumber=180, benchmarkTerrainMode='swiss-reference')
+        for sample in data['samples']:
+            sample.update(applicationBuildNumber=180, terrainProvider='swisstopo')
+        def reasons():
+            return gate.summarize(data, 180, 'test', 'hash')['blockers']
+        reason = 'experimental or missing benchmark terrain mode'
+        self.assertNotIn(reason, reasons())
+        data['benchmark']['benchmarkTerrainMode'] = 'bkg-native-agl'
+        self.assertIn(reason, reasons())
+        data['benchmark']['benchmarkTerrainMode'] = 'swiss-reference'
+        data['samples'][-1]['terrainProvider'] = 'BKG DGM5'
+        self.assertIn(reason, reasons())
+        data['samples'][-1].pop('terrainProvider')
+        self.assertIn(reason, reasons())
+
     def test_missing_duplicate_and_plan_mismatch_rejected(self):
         data = export()
         runs = data['benchmark']['runs']

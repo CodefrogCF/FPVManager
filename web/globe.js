@@ -81,6 +81,17 @@ function postToFlutter(message) {
     let terrainManager = null;
     let adaptiveThermalUpdate=null,adaptiveCadencePause=null;
     let benchmarkSession = false, benchmarkAdaptiveAllowed=false, benchmarkCooldown=null;
+    let benchmarkPreparing=false,benchmarkTerrainProvider=null,benchmarkTerrainMode=null,benchmarkRegionalBuildings=null;
+    function requireBenchmarkTerrain(){
+        if(!benchmarkSession||regionalTerrainChanging||!terrainAvailable()||
+            benchmarkTerrainProvider!==terrainManager.provider||
+            benchmarkTerrainMode!==(regionalTerrain?'bkg-native-agl':'swiss-reference'))
+            throw Error('Benchmark terrain changed; prepare the route again');
+    }
+    function releaseBenchmarkTerrain(){
+        benchmarkTerrainProvider=null;benchmarkTerrainMode=null;benchmarkRegionalBuildings=null;
+        regional3D?.tick(true);
+    }
     function setBenchmarkCooldown(value){
         if(value){
             if(benchmarkCooldown)return;
@@ -802,6 +813,9 @@ function postToFlutter(message) {
             case 'set-scenery-collision-debug': if(navigationActive())throw Error('Stop navigation before changing collision visualization');return {sceneries:sceneryManager.setCollisionDebug(command.id,command.enabled)};
             case 'cancel-scenery-alignment': sceneryEditor?.close();return {};
             case 'scenery-catalog': await sceneryCatalogReady; if(!sceneryManager)throw Error('Scenery unavailable');return {catalog:sceneryManager.bundledCatalog()};
+            case 'validate-scenery-catalog':
+                await sceneryCatalogReady;if(!sceneryManager)throw Error('Scenery unavailable');
+                return sceneryManager.validateCatalog(command.catalog);
             case 'replace-scenery-catalog':
                 if(navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.loaded)throw Error('Stop navigation before changing scenery');
                 await sceneryCatalogReady;if(!sceneryManager)throw Error('Scenery unavailable');
@@ -951,37 +965,55 @@ function postToFlutter(message) {
             case "reset-simulation": return routePlayback?.loaded
                 ? routePlayback.control({action:'restart'}) : flyer.reset(signal);
             case 'benchmark-prepare': {
-                if(benchmarkSession||regionalTerrain||regionalTerrainChanging||!terrainAvailable()||window.FPVMapProviderConfig?.terrain||window.FPVMapProviderConfig?.prepared)throw Error('Benchmark requires the standard Swiss terrain provider');
+                if(benchmarkSession||benchmarkPreparing||regionalTerrainChanging||!terrainAvailable()||window.FPVMapProviderConfig?.terrain||window.FPVMapProviderConfig?.prepared)throw Error('Benchmark requires ready Swiss or experimental BKG terrain');
+                const mode=regionalTerrain?'bkg-native-agl':'swiss-reference',provider=terrainManager.provider;
+                if(regionalTerrain)FPVRoutePlayback.validateRegionalRoute(command);
                 if(navigationActive()||flyer?.pending||walker?.status().pending)throw Error('Stop navigation before benchmark');
                 routePlayback.interrupt();
-                const prepared=await routePlayback.prepareBenchmark(command,signal);
-                flyer.clearBenchmarkPlans();benchmarkSession=true;benchmarkAdaptiveAllowed=false;return prepared;
+                benchmarkPreparing=true;
+                try{
+                    const prepared=await routePlayback.prepareBenchmark(command,signal);
+                    signal?.throwIfAborted();
+                    if(regionalTerrainChanging||!terrainAvailable()||provider!==terrainManager.provider||
+                        mode!==(regionalTerrain?'bkg-native-agl':'swiss-reference'))throw Error('Benchmark terrain changed; prepare the route again');
+                    flyer.clearBenchmarkPlans();benchmarkSession=true;benchmarkAdaptiveAllowed=false;
+                    benchmarkTerrainProvider=provider;benchmarkTerrainMode=mode;
+                    return {...prepared,terrainMode:mode};
+                }catch(error){routePlayback.clearBenchmark();throw error;}
+                finally{benchmarkPreparing=false;}
             }
             case 'benchmark-rf-package': {
                 if(!benchmarkSession||navigationActive())throw Error('Benchmark package requires idle session');
+                requireBenchmarkTerrain();
+                if(benchmarkTerrainMode!=='swiss-reference')throw Error('Geographic RF qualification requires standard Swiss terrain');
                 return flyer.setPortableRfHints(command.hints);
             }
             case 'benchmark-cooldown': {
                 if(typeof command.enabled!=='boolean'||(!benchmarkSession&&command.enabled))throw Error('Invalid benchmark cooldown');
+                if(command.enabled)requireBenchmarkTerrain();
                 setBenchmarkCooldown(command.enabled);return {quiescent:!!benchmarkCooldown};
             }
             case 'benchmark-layers': {
-                if(command.layers!==null&&(!benchmarkSession||regionalTerrain||regionalTerrainChanging))throw Error('Benchmark requires prepared Swiss terrain');
+                if(command.layers!==null)requireBenchmarkTerrain();
                 if(command.adaptive!==undefined&&typeof command.adaptive!=='boolean')throw Error('Invalid benchmark adaptive flag');
                 benchmarkAdaptiveAllowed=benchmarkSession&&command.adaptive===true;
                 if(!benchmarkAdaptiveAllowed)adaptiveReset?.();
-                return sceneEnvironment.benchmark(command.layers,command.structureTuning??null,command.preserveStructures===true);
+                const result=sceneEnvironment.benchmark(command.layers,command.structureTuning??null,command.preserveStructures===true);
+                if(regionalTerrain){benchmarkRegionalBuildings=command.layers?.buildings??null;regional3D?.tick(true);}
+                return result;
             }
             case 'benchmark-rotation-pose': {
-                if(!benchmarkSession)throw Error('Benchmark inactive');
+                requireBenchmarkTerrain();
                 return routePlayback.rotationPose(command.heading,command.pitch);
             }
             case 'benchmark-clear': {
                 setBenchmarkCooldown(false);benchmarkAdaptiveAllowed=false;adaptiveReset?.();benchmarkSession=false;flyer.clearBenchmarkPlans();flyer.setPortableRfHints([]);routePlayback.clearBenchmark();
-                return sceneEnvironment.benchmark(null);
+                releaseBenchmarkTerrain();return sceneEnvironment.benchmark(null);
             }
             case 'start-route-playback': {
-                if(Boolean(command.benchmark)!==benchmarkSession)throw Error('Replay does not match benchmark session');
+                if(Boolean(command.benchmark)!==benchmarkSession||benchmarkPreparing)throw Error('Replay does not match benchmark session');
+                if(benchmarkSession)requireBenchmarkTerrain();
+                if(regionalTerrain)FPVRoutePlayback.validateRegionalRoute(command);
                 if(regionalTerrainChanging)throw Error('Regional terrain is changing; retry after loading');
                 if(infrastructureClearance?.hasUnverifiedTunnel() || (tunnelVolumes?.model && tunnelVolumes.model.clearanceVerified!==true))
                     throw Error('Remove the unverified simulation tunnel before route playback; no safe tunnel clearance is established.');
@@ -1006,6 +1038,10 @@ function postToFlutter(message) {
             case "navigation-input": disposeGroundControls?.native(command); return {};
             case 'set-bkg-3d-test': {
                 if(typeof command.enabled!=='boolean')throw Error('BKG test toggle must be boolean');
+                // Revoking experimental streaming consent is always allowed;
+                // the provider transition invalidates the benchmark.
+                if((benchmarkSession||benchmarkPreparing)&&command.enabled&&!regional3DEnabled)
+                    throw Error('Benchmark terrain changed; prepare the route again');
                 if(command.enabled&&(offline||offlineReason()||navigator.onLine===false||
                     window.FPVMapProviderConfig?.prepared||window.FPVMapProviderConfig?.preparedUnavailable||
                     window.FPVMapProviderConfig?.terrain||new URLSearchParams(window.location.search).get('cachedMaps')==='1')){
@@ -1298,7 +1334,7 @@ function postToFlutter(message) {
         hello: () => {
             stopNavigation();
             if(benchmarkSession){
-                setBenchmarkCooldown(false);flyer?.setPortableRfHints([]);benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();sceneEnvironment?.benchmark(null);
+                setBenchmarkCooldown(false);flyer?.setPortableRfHints([]);benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();releaseBenchmarkTerrain();sceneEnvironment?.benchmark(null);
                 scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);
             }
             if (rendererReady) {
@@ -1789,6 +1825,7 @@ function postToFlutter(message) {
             if(mode==='flight')liveRadio.observe(state,true);
             const entering=state.active&&!lastModes[mode];lastModes[mode]=state.active;
             if(mode==='flight'){
+                obstacleVectors?.setFlightPresentation(state.active||state.pending===true);
                 if(!state.active||entering){modelCollisions?.resetContacts();sceneEnvironment?.setNativeFlightFocus(null);}
                 if(!state.active&&!state.pending&&routePlayback?.active)routePlayback.interrupt('Flight simulator stopped');
                 if(!state.active&&!state.pending&&tunnelVolumes?.flight)tunnelVolumes.stop();
@@ -1846,7 +1883,9 @@ function postToFlutter(message) {
         flyer=FPVFreeFlight.createSimulator({...cameraAdapter,
             benchmarkRayBlocked:(a,b)=>modelCollisions?.benchmarkRayBlocked(a,b)===true,
             benchmarkTerrainIdentity:()=>terrainAvailable()?terrainManager.provider:null,
-            benchmarkTerrainProfile:(points,signal)=>regionalTerrain?Promise.resolve([]):sampleSceneTerrain(points,signal),
+            // The physics planner uses provider-native heights just as
+            // the virtual aircraft does. RF geographic conversion remains separate.
+            benchmarkTerrainProfile:(points,signal)=>regionalTerrain&&benchmarkTerrainMode!=='bkg-native-agl'?Promise.resolve([]):sampleSceneTerrain(points,signal),
             benchmarkNativeFocus:plan=>sceneEnvironment?.setNativeBenchmarkFocus(plan),
             benchmarkContactCounters:()=>{const d=modelCollisions?.diagnostics(),b=bridgeSupports?.diagnostics?.();return {model:d?Object.fromEntries(Object.entries(d).filter(([k,v])=>Number.isFinite(v)&&(/^(buildingCpu|structureCpu|ray)/.test(k)))):null,bridge:b?{physicalQueries:b.physicalQueries,physicalContacts:b.physicalContacts}:null};},
             benchmarkNativeTargets:async(point,options,signal)=>{
@@ -2112,8 +2151,8 @@ function postToFlutter(message) {
             manageClipping:false,
             enabled:()=>regional3DEnabled&&!offline&&!preparedMaps&&!window.FPVMapProviderConfig?.terrain&&new URLSearchParams(window.location.search).get('cachedMaps')!=='1',
             online:()=>navigator.onLine!==false,
-            navigationBusy:()=>Boolean(navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.loaded),
-            buildingsRequested:()=>regionalBuildingsRequested,
+            navigationBusy:()=>Boolean(benchmarkSession||benchmarkPreparing||navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.loaded),
+            buildingsRequested:()=>benchmarkRegionalBuildings??regionalBuildingsRequested,
             buildingRegions:()=>sceneryManager?.activeRegions('buildings')??[],
             flightBuildingRegions:()=>sceneryManager?.activeRegions('buildings',true)??[],
             terrainRegions:()=>sceneryManager?.activeRegions('terrain')??[],

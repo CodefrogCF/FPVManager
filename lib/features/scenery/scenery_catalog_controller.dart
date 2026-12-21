@@ -583,18 +583,43 @@ final class SceneryCatalogController {
     return _synchronize();
   });
 
-  Future<Map<String, dynamic>> setEnabled(String id, bool enabled) =>
-      _serial(() async {
-        final manifest = (await _database(repository.list))
-            .firstWhere((m) => m.id == id);
-        if (enabled && packageInfo(manifest)?['metadataOnly'] == true) {
-          throw StateError(
-            'Import a complete licensed scenery package before enabling it',
-          );
-        }
-        await _database(() => repository.update(manifest.withEnabled(enabled)));
-        return _synchronize();
+  Future<Map<String, dynamic>> setEnabled(
+    String id,
+    bool enabled,
+  ) => _serial(() async {
+    final manifest = (await _database(repository.list))
+        .firstWhere((m) => m.id == id);
+    if (enabled && packageInfo(manifest)?['metadataOnly'] == true) {
+      throw StateError(
+        'Import a complete licensed scenery package before enabling it',
+      );
+    }
+    final next = manifest.withEnabled(enabled);
+    if (enabled &&
+        manifest.assets.any((asset) => asset.provider == 'managed')) {
+      if (!canSend()) throw StateError('Renderer unavailable');
+      final report = await send({
+        'type': 'validate-scenery-catalog',
+        'catalog': providers.compile([next]),
       });
+      final valid = report['validIds'];
+      if (valid is! List || !valid.contains(id)) {
+        final failures = report['failures'];
+        final failure = failures is List
+            ? failures
+                  .whereType<Map>()
+                  .where((entry) => entry['id'] == id)
+                  .firstOrNull
+            : null;
+        throw StateError(
+          'Scenery cannot be activated: ${failure?['message'] ?? 'Runtime validation unavailable'}',
+        );
+      }
+      if (!canSend()) throw StateError('Renderer unavailable');
+    }
+    await _database(() => repository.update(next));
+    return _synchronize();
+  });
 
   Future<Map<String, dynamic>> setEdit(String id, Map<String, dynamic>? edit) =>
       _serial(() async {
@@ -643,6 +668,8 @@ final class SceneryCatalogController {
             'clipTerrain',
           ])
             key: item[key],
+          if (item['terrainBaseOffsetM'] is num)
+            'terrainBaseOffsetM': item['terrainBaseOffsetM'],
         };
         await _database(
           () => repository.update(manifest.withLegacyEdit(canonical)),

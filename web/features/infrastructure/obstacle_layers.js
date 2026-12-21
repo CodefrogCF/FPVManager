@@ -194,6 +194,18 @@
                 nearCoverageComplete:complete,nearVisualReady:complete&&ready===protectedIds.length&&modelsRequested===modelsReady};
         }
         let metrics=null, loadedFeatures=0, sourceVertices=0, pendingBatches=0;
+        // Reduce the visual weight of schematic overhead lines in FPV only.
+        // Never change source positions, model contacts or RF geometry.
+        let flightPresentation=false;
+        const cableWidth=()=>flightPresentation?1.5:3;
+        function setFlightPresentation(value){
+            value=value===true;
+            if(value===flightPresentation)return;
+            flightPresentation=value;
+            for(const record of new Set([...records.values(),...pendingRecords]))
+                for(const [entity] of record.batchableLines)entity.polyline.width=cableWidth();
+            syncBatches();viewer.scene.requestRender?.();
+        }
         const lineBatches=batchLines?Batches?.create(C,viewer,{kind:'line',scheduler,onReady(item){item.entity.show=false;},onFallback(item){item.entity.show=true;}}):null;
         function syncBatches(){
             if(disposed)return;
@@ -528,7 +540,7 @@
                 return {left,right,t:length > 0 ? (lengths[i]-lengths[anchors[left].index])/length : 0};
             });
             const entity = next.entities.add({name:'Approximate cable display anchored to published support tops',polyline:{
-                positions:source,show:false,width:3,material:color,arcType:C.ArcType.NONE}});
+                positions:source,show:false,width:cableWidth(),material:color,arcType:C.ArcType.NONE}});
             heights.watch(anchors.map(a => [a.support.lon,a.support.lat]), points => {
                 // Absolute source geometry remains valid even when an offscreen
                 // support has never had a rendered terrain sample. Adjust only
@@ -626,7 +638,7 @@
                             position:points[0], point:{pixelSize:p.elevated ? 7 : 5, color,
                                 outlineColor:C.Color.BLACK, outlineWidth:1,
                                 heightReference:p.elevated ? C.HeightReference.NONE : C.HeightReference.CLAMP_TO_GROUND}
-                        } : {polyline:{positions:points, width:p.elevated ? 3 : 2, material:color,
+                        } : {polyline:{positions:points, width:p.elevated ? (['powerLines','cableways'].includes(f.category)?cableWidth():3) : 2, material:color,
                             clampToGround:!p.elevated, arcType:p.elevated ? C.ArcType.NONE : C.ArcType.GEODESIC}});
                         remember(entity);
                         if(entity.polyline&&p.elevated&&p.kind==='LineString'&&['powerLines','cableways'].includes(f.category))record.batchableLines.push([entity,`${f.id}:${partIndex}`]);
@@ -675,7 +687,7 @@
                 if (!committed) heights.dispose();
             }
         }
-        return {replace, terrainChanged, setDiagnosticsEnabled, diagnostics,nearStatus,protectedFeatureIds:()=>[...protectedIds].sort(),benchmarkTarget:point=>models.benchmarkTarget?.(point)??null,benchmarkTargets:point=>models.benchmarkTargets?.(point)??[],benchmarkCorridorBlocked:(from,to,target)=>models.benchmarkCorridorBlocked?.(from,to,target)===true,benchmarkTargetCollision:(from,to,target)=>models.benchmarkTargetCollision?.(from,to,target)===true,benchmarkTargetContact:(from,to,target)=>models.benchmarkTargetContact?.(from,to,target)??null,
+        return {replace, terrainChanged, setFlightPresentation,setDiagnosticsEnabled, diagnostics,nearStatus,protectedFeatureIds:()=>[...protectedIds].sort(),benchmarkTarget:point=>models.benchmarkTarget?.(point)??null,benchmarkTargets:point=>models.benchmarkTargets?.(point)??[],benchmarkCorridorBlocked:(from,to,target)=>models.benchmarkCorridorBlocked?.(from,to,target)===true,benchmarkTargetCollision:(from,to,target)=>models.benchmarkTargetCollision?.(from,to,target)===true,benchmarkTargetContact:(from,to,target)=>models.benchmarkTargetContact?.(from,to,target)??null,
             setProtected(ids,state,reportedRevision=publishedRevision,reportId=0){
                 if(state!=='unknown'&&reportId<protectedReportId)return false;
                 if(['committed','partial'].includes(state)&&reportedRevision!==publishedRevision)return false;

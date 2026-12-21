@@ -35,18 +35,44 @@ Never _bad(String message) => throw FormatException(message);
 
 /// Only portable fields enter the runtime. Never accept arbitrary Cesium
 /// extension objects (which can carry extra resource paths or terrain overrides).
-SceneryManifest _portable(SceneryManifest m, Map<String, dynamic> info) {
+SceneryManifest _portable(
+  SceneryManifest m,
+  Map<String, dynamic> info, {
+  bool localDefinition = false,
+}) {
   final doc = m.toJson(), ext = doc['extensions'] as Map?;
   final source = doc['source'] as Map;
   if (source['url'] is String && Uri.parse(source['url'] as String).hasQuery) {
     _bad('Source URL must not contain query credentials');
   }
-  final opacity = (ext?['cesium'] as Map?)?['alignment'] is Map
-      ? ((ext?['cesium'] as Map)['alignment'] as Map)['opacity']
-      : null;
+  final rawCesium = ext?['cesium'];
+  if (rawCesium != null && rawCesium is! Map) {
+    _bad('Invalid scenery placement extension');
+  }
+  final alignment = (rawCesium as Map?)?['alignment'];
+  final opacity = alignment is Map ? alignment['opacity'] : null;
   if (opacity != null &&
       (opacity is! num || !opacity.isFinite || opacity < .02 || opacity > 1)) {
     _bad('Invalid package opacity');
+  }
+  // Only the explicit, bounded relative fine adjustment is portable.
+  // Never import arbitrary legacy provider offsets from external archives.
+  final fine = terrainRelativeFineAdjustment(doc, allowLegacy: localDefinition);
+  final anchor = doc['anchor'] as Map;
+  if (localDefinition &&
+      anchor['reference'] == 'TERRAIN_RELATIVE' &&
+      (fine != 0 || (anchor['heightM'] as num).abs() > 20)) {
+    // Older runtimes either ignored the fine edit or rejected the base.
+    const minimum = '0.21.45';
+    final declared = parseSceneryVersion(doc['minimumAppVersion']);
+    final required = parseSceneryVersion(minimum);
+    for (var i = 0; i < required.length; i++) {
+      if (declared[i] < required[i]) {
+        doc['minimumAppVersion'] = minimum;
+        break;
+      }
+      if (declared[i] > required[i]) break;
+    }
   }
   final lods = ext?['lods'];
   final survey = ext?['survey'];
@@ -54,9 +80,10 @@ SceneryManifest _portable(SceneryManifest m, Map<String, dynamic> info) {
     'package': info,
     'lods': ?lods,
     'survey': ?survey,
-    if (opacity != null)
+    if (opacity != null || fine != 0)
       'cesium': {
-        'alignment': {'opacity': opacity},
+        if (opacity != null) 'alignment': {'opacity': opacity},
+        if (fine != 0) 'terrainRelativeFineAdjustmentM': fine,
       },
   };
   // Never activate imported content implicitly; metadata references remain inert.
@@ -266,7 +293,7 @@ Future<Uint8List> encodeSceneryPackage(
     'revision': revision,
     'metadataOnly': metadataOnly,
     'redistributionAllowed': redistributionAllowed,
-  });
+  }, localDefinition: true);
   final doc = portable.toJson();
   (doc['extensions'] as Map).remove('package');
   final survey = (doc['extensions'] as Map)['survey'] as Map?;

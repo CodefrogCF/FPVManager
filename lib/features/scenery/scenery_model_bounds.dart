@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'scenery_height_placement.dart';
+
 /// WGS84 ECEF bounds after the same ENU / heading-pitch-roll transform as Cesium.
 /// For terrain-relative anchors an absolute result needs a real ground sample.
 Map<String, dynamic> transformedSceneryBounds(
   Map<String, dynamic> doc, {
   double? terrainHeightM,
+  bool regionalHeightMode = false,
 }) {
   final a = doc['anchor'] as Map, r = doc['rotation'] as Map;
   if (a['reference'] == 'TERRAIN_RELATIVE' && terrainHeightM == null) {
@@ -13,9 +16,19 @@ Map<String, dynamic> transformedSceneryBounds(
   final lon = (a['longitude'] as num) * math.pi / 180,
       lat = (a['latitude'] as num) * math.pi / 180;
   final survey = (doc['extensions'] as Map?)?['survey'] != null;
+  final relative = a['reference'] == 'TERRAIN_RELATIVE';
+  final regional = relative && regionalHeightMode
+      ? (((doc['extensions'] as Map?)?['cesium'] as Map?)?['bkgHeightOffsetM']
+                as num?) ??
+            0
+      : 0;
   final height =
       (a['heightM'] as num).toDouble() +
-      (a['reference'] == 'TERRAIN_RELATIVE' ? (terrainHeightM ?? 0) : 0);
+      (relative
+          ? (terrainHeightM ?? 0) +
+                terrainRelativeFineAdjustment(doc) +
+                regional
+          : 0);
   final sl = math.sin(lon),
       cl = math.cos(lon),
       sp = math.sin(lat),

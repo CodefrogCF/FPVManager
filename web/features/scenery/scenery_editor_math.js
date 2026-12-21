@@ -24,7 +24,15 @@
         const old=T.correctionMatrix(C,pivot,assets[0].tileset.correction),delta=C.Matrix4.multiply(desired,C.Matrix4.inverse(old,new C.Matrix4()),new C.Matrix4());
         return assets.map(asset=>{const d=C.Matrix4.multiply(delta,T.correctionMatrix(C,pivot,asset.tileset.correction),new C.Matrix4()),m=C.Matrix4.multiply(inverse,C.Matrix4.multiply(d,enu,new C.Matrix4()),new C.Matrix4()),s=C.Matrix4.getMaximumScale(m),r=C.Matrix3.multiplyByScalar(C.Matrix4.getMatrix3(m,new C.Matrix3()),1/s,new C.Matrix3()),angles=hpr(C,r),p=C.Matrix4.getTranslation(m,new C.Cartesian3());return {id:asset.id,correction:{eastM:p.x,northM:p.y,upM:p.z,headingDeg:angles.rotationDeg,pitchDeg:angles.pitchDeg,rollDeg:angles.rollDeg,scale:s}};});
     }
-    function placement(C,doc,state,reference,relativeHeight){return {alignment:normalize(state),reference,heightM:reference==='TERRAIN_RELATIVE'?relativeHeight:state.ellipsoidHeightM,remoteCorrections:remoteCorrections(C,doc,state)};}
+    function fineAdjustment(value){if(!Number.isFinite(value)||Math.abs(value)>20)throw Error('Height fine adjustment must be within ±20 m');return value;}
+    function relativeRootHeight(ground,base,fine=0,regional=0){
+        if(![ground,base,regional].every(Number.isFinite)||base< -10000||base>20000)throw Error('Invalid terrain-relative placement');
+        return ground+base+fineAdjustment(fine)+regional;
+    }
+    function placement(C,doc,state,reference,relativeHeight,heightOffsetM=0){
+        return {alignment:normalize(state),reference,heightM:reference==='TERRAIN_RELATIVE'?relativeHeight:state.ellipsoidHeightM,
+            ...(reference==='TERRAIN_RELATIVE'?{heightOffsetM:fineAdjustment(heightOffsetM)}:{}),remoteCorrections:remoteCorrections(C,doc,state)};
+    }
     function residuals(C,alignment,pairs){
         if(!Array.isArray(pairs)||pairs.length<1||pairs.length>64)throw Error('Use 1–64 control point pairs');
         const residualsM=pairs.map(p=>C.Cartesian3.distance(point(C,alignment,p.source),xyz(C,p.target)));
@@ -56,5 +64,5 @@
         const residualsM=points.map(p=>C.Cartesian3.distance(C.Cartesian3.add(C.Cartesian3.multiplyByScalar(C.Matrix3.multiplyByVector(r,p.s,new C.Cartesian3()),scale,new C.Cartesian3()),translation,new C.Cartesian3()),p.t));
         return {alignment,residualsM,rmsM:Math.sqrt(residualsM.reduce((n,x)=>n+x*x,0)/points.length),maxM:Math.max(...residualsM)};
     }
-    return {normalize,xyz,geographic,frame,matrix,point,local,translate,initial,placement,remoteCorrections,history,fit,residuals};
+    return {normalize,fineAdjustment,relativeRootHeight,xyz,geographic,frame,matrix,point,local,translate,initial,placement,remoteCorrections,history,fit,residuals};
 });

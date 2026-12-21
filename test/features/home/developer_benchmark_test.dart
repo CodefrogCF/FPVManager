@@ -63,6 +63,24 @@ void main() {
         benchmarkFailureCategory(StateError('private provider URL')),
         'state-error',
       );
+      expect(
+        benchmarkFailureCategory(
+          StateError(
+            'BKG experimental replay requires terrain-relative AGL waypoints',
+          ),
+        ),
+        'benchmark-terrain',
+      );
+      expect(
+        benchmarkTerrainFailure(
+          StateError('Benchmark terrain changed; prepare the route again'),
+        ),
+        contains('start the benchmark again'),
+      );
+      expect(
+        benchmarkTerrainFailure(StateError('private provider URL')),
+        isNull,
+      );
       expect(benchmarkReferenceSite(46.70620996, 8.5992555), 'Wassen');
       expect(benchmarkReferenceSite(46.94756522, 7.44766831), 'Bern Altstadt');
     },

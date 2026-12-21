@@ -47,6 +47,10 @@ def summarize(data, build, name, sha256):
             problems.append(reason)
     require((site, matrix) in EXPECTED, 'unexpected reference site/matrix')
     require(b.get('applicationBuildNumber') == build, 'wrong build')
+    if build >= 180:
+        require(b.get('benchmarkTerrainMode') == 'swiss-reference' and
+                bool(data['samples']) and all(s.get('terrainProvider') == 'swisstopo' for s in data['samples']),
+                'experimental or missing benchmark terrain mode')
     require(b.get('status') == 'completed' and b.get('checkpointFailures') == 0
             and b.get('cleanupErrors') == [], 'export incomplete or cleanup/checkpoint failure')
     require(b.get('repetitions') == 3, 'reference requires three repetitions')

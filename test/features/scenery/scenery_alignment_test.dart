@@ -59,11 +59,37 @@ void main() {
                       .single
                   as Map;
       expect(next.toJson()['anchor']['heightM'], 3);
-      expect(item['heightOffsetM'], 3);
+      expect(item['terrainBaseOffsetM'], 3);
+      expect(item['heightOffsetM'], 0);
       expect(item['heightAlignmentMode'], 'terrain');
       expect(item['requireGroundCalibration'], true);
     },
   );
+  test('editor persists fine adjustment without rewriting terrain base or BKG correction', () {
+    final doc = sceneryFixture().toJson();
+    doc['anchor']['reference'] = 'TERRAIN_RELATIVE';
+    doc['anchor']['heightM'] = -63.143646;
+    doc['extensions'] = {
+      'cesium': {'bkgHeightOffsetM': 2},
+    };
+    final manifest = SceneryManifest.fromJson(doc);
+    final value = edit()
+      ..['reference'] = 'TERRAIN_RELATIVE'
+      ..['heightM'] = -63.143646
+      ..['heightOffsetM'] = 1;
+    final next = applySceneryAlignment(manifest, value);
+    final item =
+        (SceneryAssetProviders().compile([next])['sceneries'] as List).single
+            as Map;
+    expect(next.toJson()['anchor']['heightM'], -63.143646);
+    expect(item['terrainBaseOffsetM'], -63.143646);
+    expect(item['heightOffsetM'], 1);
+    expect(item['bkgHeightOffsetM'], 2);
+    expect(
+      () => applySceneryAlignment(manifest, value..['heightOffsetM'] = 21),
+      throwsFormatException,
+    );
+  });
   test('height-only edits retire obsolete underlay and retain main assets', () {
     final raw =
         (jsonDecode(

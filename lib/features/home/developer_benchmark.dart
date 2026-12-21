@@ -1255,7 +1255,19 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         acroPhysics: acroPhysics,
       );
       check();
-      if (portableRfHints.isNotEmpty) {
+      metadata['benchmarkTerrainMode'] = prepared['terrainMode'] ?? 'unknown';
+      if (prepared['terrainMode'] == 'bkg-native-agl') {
+        if (rfDistances ||
+            rfFailsafe ||
+            rfRescue ||
+            rfContinuous ||
+            thermalAdaptive) {
+          throw StateError(
+            'Geographic RF qualification requires standard Swiss terrain',
+          );
+        }
+        metadata['portableRfHintsIgnored'] = portableRfHints.isNotEmpty;
+      } else if (portableRfHints.isNotEmpty) {
         await globe.setBenchmarkRfHints(portableRfHints);
       }
       final duration = (prepared['duration'] as num).toDouble();
@@ -2988,6 +3000,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       // Only retain exact, predefined messages. Raw provider/bridge errors
       // may contain source URLs; never display or export them here.
       final startStage = benchmarkStartFailureStage(failure);
+      final terrainFailure = benchmarkTerrainFailure(failure);
       if (!_cancelled && startStage != null) {
         metadata['flightStartFailureStage'] = startStage;
       }
@@ -2995,7 +3008,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           ? null
           : startStage != null
           ? 'Benchmark flight start failed: $startStage.'
-          : 'Benchmark interrupted (${metadata['failureStage']}). Check route, terrain, replay and sample limits.';
+          : terrainFailure ??
+                'Benchmark interrupted (${metadata['failureStage']}). Check route, terrain, replay and sample limits.';
     } finally {
       final cleanupErrors = <String>[];
       if (!await resources.keepScreenOn(false) &&
@@ -3212,7 +3226,24 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
 
 // Only predefined categories are exported. Raw exception strings may contain
 // source URLs, credentials or provider data.
+String? benchmarkTerrainFailure(Object failure) {
+  if (failure is! StateError) return null;
+  switch (failure.message) {
+    case 'BKG experimental replay requires terrain-relative AGL waypoints':
+      return 'BKG experimental benchmark: use AGL waypoints instead of absolute or recorded heights.';
+    case 'Geographic RF qualification requires standard Swiss terrain':
+      return 'Geographic RF qualification requires standard Swiss terrain. Use route playback, speed course or Urban for BKG diagnostics.';
+    case 'Benchmark terrain changed; prepare the route again':
+      return 'Benchmark terrain changed. Wait for terrain to load and start the benchmark again.';
+    case 'Benchmark requires ready Swiss or experimental BKG terrain':
+      return 'Benchmark requires loaded Swiss or experimental BKG terrain.';
+    default:
+      return null;
+  }
+}
+
 String benchmarkFailureCategory(Object failure) {
+  if (benchmarkTerrainFailure(failure) != null) return 'benchmark-terrain';
   final start = benchmarkStartFailureStage(failure);
   if (start != null) return 'flight-start-$start';
   if (failure is TimeoutException) {

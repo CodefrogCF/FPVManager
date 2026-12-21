@@ -1091,6 +1091,24 @@ class _SceneryDefinitionDialogState extends State<_SceneryDefinitionDialog> {
         doc['extensions'] = edited['extensions'];
         doc.remove('replacement');
       }
+      if (widget.existing != null &&
+          (previous['anchor'] as Map)['reference'] == 'TERRAIN_RELATIVE') {
+        final cesium = (doc['extensions'] as Map?)?['cesium'] as Map?;
+        if (cesium != null) {
+          final fine = terrainRelativeFineAdjustment(previous);
+          cesium.remove('heightOffsetM');
+          cesium.remove('terrainBaseOffsetM');
+          cesium.remove('terrainRelativeFineAdjustmentM');
+          if (_reference == 'TERRAIN_RELATIVE') {
+            cesium['terrainRelativeFineAdjustmentM'] = fine;
+          } else {
+            cesium.remove('groundReferenceLocalUp');
+            cesium.remove('requireGroundCalibration');
+            cesium.remove('bkgHeightOffsetM');
+            cesium['heightAlignmentMode'] = 'fixed';
+          }
+        }
+      }
       if (moved && doc['replacement'] is Map) {
         ((doc['replacement'] as Map)['buildings'] as Map)['enabled'] = false;
         ((doc['replacement'] as Map)['terrain'] as Map)['enabled'] = false;
@@ -1166,7 +1184,9 @@ class _SceneryDefinitionDialogState extends State<_SceneryDefinitionDialog> {
               },
               'longitude': t('Längengrad', 'Longitude'),
               'latitude': t('Breitengrad', 'Latitude'),
-              'heightM': t('Höhe (m)', 'Height (m)'),
+              'heightM': _reference == 'TERRAIN_RELATIVE'
+                  ? t('Basisversatz (m)', 'Base offset (m)')
+                  : t('Höhe (m)', 'Height (m)'),
               'headingDeg': t('Richtung (°)', 'Heading (°)'),
               'pitchDeg': t('Neigung (°)', 'Pitch (°)'),
               'rollDeg': t('Rollwinkel (°)', 'Roll (°)'),

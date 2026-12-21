@@ -120,7 +120,7 @@
                     survey.localFrame!=='ENU_METRES'||!r||typeof r.horizontalCrs!=='string'||typeof r.verticalDatum!=='string'||
                     !q||!['unverified','estimated','checkpoints'].includes(q.method)||alignment.surveyEnu!==true||
                     item.heightAlignmentMode!=='fixed'||item.requireGroundCalibration===true||item.heightCalibration!=null||
-                    item.groundReferenceLocalUp!=null||(item.heightOffsetM??0)!==0||(item.bkgHeightOffsetM??0)!==0||
+                    item.groundReferenceLocalUp!=null||item.terrainBaseOffsetM!==undefined||(item.heightOffsetM??0)!==0||(item.bkgHeightOffsetM??0)!==0||
                     item.replaceBuildings===true||item.clipTerrain===true||item.terrainCertificate!=null||item.terrainUnderlay!=null||
                     item.assets?.some?.(x=>x.kind==='3d-tiles'))throw Error('Invalid absolute survey placement');
             }else if(alignment.surveyEnu===true)throw Error('Survey ENU requires source metadata');
@@ -208,6 +208,12 @@
                 }
             }
             const groundReferenceLocalUp=item.groundReferenceLocalUp;
+            if(item.terrainBaseOffsetM!==undefined&&
+                (!Number.isFinite(item.terrainBaseOffsetM)||item.terrainBaseOffsetM< -10000||item.terrainBaseOffsetM>20000||
+                heightAlignmentMode!=='terrain'||item.requireGroundCalibration!==true||groundReferenceLocalUp!==0||alignment.ellipsoidHeightM!==0||
+                item.heightCalibration!=null||item.clipTerrain===true||item.terrainCertificate!=null||item.terrainUnderlay!=null||
+                assets.some(a=>a.kind==='3d-tiles'||a.orthophotoBounds)))
+                throw Error('Invalid terrain-relative base placement');
             if(groundReferenceLocalUp!==undefined&&(!Number.isFinite(groundReferenceLocalUp)||Math.abs(groundReferenceLocalUp)>10000))throw Error('Invalid scenery ground reference');
             const buildingRegions=item.buildingRegions??(item.draftBuildingFootprintLocal?[A.projectFootprint(item.draftBuildingFootprintLocal,alignment)]:[]);
             const terrainCertificate=normalizeTerrainCertificate(item.terrainCertificate,alignment);
@@ -382,7 +388,7 @@
     // unscaled local up units, not the lowest vertex or bounding-sphere bottom.
     function terrainAligned(item,height){
         if(!Number.isFinite(height)||!Number.isFinite(item.groundReferenceLocalUp))throw Error('Invalid terrain alignment sample');
-        return A.normalize({...item.alignment,ellipsoidHeightM:height-item.groundReferenceLocalUp*item.alignment.scale+(item.heightOffsetM??0)});
+        return A.normalize({...item.alignment,ellipsoidHeightM:height-item.groundReferenceLocalUp*item.alignment.scale+(item.terrainBaseOffsetM??0)+(item.heightOffsetM??0)});
     }
     async function managedModelUrl(asset,{baseUrl=globalThis.location?.href,cacheStorage=globalThis.caches,crypto=globalThis.crypto,urls=globalThis.URL}={}){
         if(asset.backend==='server')return {url:'./'+ROOT+asset.path,release(){}};
@@ -873,8 +879,7 @@
                 Object.fromEntries(Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>[k,stable(v[k])])):v;
             return JSON.stringify(stable(value));
         }
-        function replaceCatalog(input){
-            if(disposed)throw Error('Scenery manager disposed');
+        function validateCatalog(input){
             if(!input||input.schemaVersion!==1||!Array.isArray(input.sceneries)||
                 !Array.isArray(input.unavailable)||input.sceneries.length+input.unavailable.length>64)
                 throw Error('Invalid scenery catalog');
@@ -901,6 +906,17 @@
                     throw Error('Invalid unavailable scenery');
                 failures.push({...item,safetyRegion:validSafetyRegion(item.safetyRegion)?item.safetyRegion:null,state:'unavailable',visualOnly:true});
             }
+            return {catalog,failures};
+        }
+        // Expose the same validation used by atomic replacement, without
+        // changing entries, preferences, collision coverage or renderer state.
+        function validateCatalogReport(input){
+            const {catalog,failures}=validateCatalog(input);
+            return {validIds:catalog.map(item=>item.id),failures:failures.map(({id,message})=>({id,message}))};
+        }
+        function replaceCatalog(input){
+            if(disposed)throw Error('Scenery manager disposed');
+            const {catalog,failures}=validateCatalog(input);
             const next=new Map();
             for(const item of catalog){
                 const previous=entries.get(item.id);
@@ -918,7 +934,16 @@
         function setEdit(id,value){
             const e=entries.get(id);if(!e)throw Error('Unknown scenery');
             if(e.item.surveyPositioning)throw Error('Use the absolute survey alignment editor');
-            const next=value===null?A.normalizeEdit(e.base,e.base.alignment):A.normalizeEdit(value,e.item.alignment);
+            if(value?.terrainBaseOffsetM!=null&&value.terrainBaseOffsetM!==e.base.terrainBaseOffsetM)
+                throw Error('Terrain-relative base offset cannot be edited');
+            const reset=e.base.terrainBaseOffsetM!==undefined?{...e.base,heightOffsetM:0}:e.base;
+            const next=value===null?A.normalizeEdit(reset,e.base.alignment):A.normalizeEdit(value,e.item.alignment);
+            if(e.base.terrainBaseOffsetM!==undefined){
+                // The absolute anchor is a runtime placeholder; placement uses
+                // the immutable manifest translation plus the user adjustment.
+                if(next.alignment.ellipsoidHeightM!==0||next.clipTerrain)
+                    throw Error('Invalid terrain-relative edit');
+            }
             next.terrainRegions=canonicalCertifiedRegions(next.terrainRegions,[...e.base.terrainCertificates,e.base.terrainUnderlay?.certificate]);
             if(e.base.underlayRejected){next.clipTerrain=false;next.terrainRegions=[];}
             // Preserve verified readiness and avoid a second full GLB upload.
@@ -937,6 +962,12 @@
             for(const e of entries.values())if(Object.hasOwn(values,e.item.id)){
                 try{
                     let value=values[e.item.id];
+                    if(e.base.terrainBaseOffsetM!==undefined&&value?.terrainBaseOffsetM==null&&Number.isFinite(value?.heightOffsetM)){
+                        // Old saved edits held the complete relative translation.
+                        let fine=value.heightOffsetM-e.base.terrainBaseOffsetM;
+                        if(Math.abs(Math.abs(fine)-20)<=1e-9)fine=Math.sign(fine)*20;
+                        value={...value,terrainBaseOffsetM:e.base.terrainBaseOffsetM,heightOffsetM:fine};
+                    }
                     // Source-declared migration: only upgrade an unchanged legacy base anchor.
                     // Keep intentionally edited coordinates, scale and offsets.
                     const a=value?.alignment,b=e.base.alignment;
@@ -1300,7 +1331,7 @@
             }
             return first;
         }
-        function snapshot(){return Array.from(entries.values(),e=>({id:e.item.id,name:e.item.name,enabled:e.enabled,state:e.state,message:e.message??null,...remoteStatus(e),alignment:e.item.alignment,effectiveAlignment:e.effectiveAlignment??e.item.alignment,groundHeightM:e.groundHeightM??null,...heightDiagnostics(e),...surveyDiagnostics(e),heightState:e.heightState??'original',heightError:e.heightError??null,heightAlignmentMode:e.item.heightAlignmentMode,calibration:e.item.heightCalibration??null,baseAnchorHeightM:e.base.alignment.ellipsoidHeightM,appliedHeightOffsetM:(e.effectiveAlignment??original(e)).ellipsoidHeightM-e.item.alignment.ellipsoidHeightM,heightOffsetM:e.item.heightOffsetM,bkgHeightOffsetM:e.item.bkgHeightOffsetM??0,buildingRegions:e.item.buildingRegions,terrainRegions:e.item.terrainRegions,replaceBuildings:e.item.replaceBuildings,buildingFeatureRulesConfigured:e.item.replacement?.buildings.features.length??0,buildingFeatureRulesActive:declaredBuildingFeatures(e).length,clipTerrain:e.item.clipTerrain,visualOnly:!collisionReady(e),collisionState:e.collisionState??'idle',collisionError:e.collisionError??null,collisionReady:collisionReady(e),terrainReplacementReady:verifiedPatches(e).length>0,terrainReplacementApproved:verifiedPatches(e).length,terrainReplacementCandidates:candidatePatches(e).length,terrainSeamState:e.seamCheck?.state??'idle',groundUnderlayState:e.base.underlayRejected?'disabled':(e.groundState??'idle'),groundUnderlayVisible:e.groundModel?.show===true,groundUnderlayError:e.base.underlayRejected?'Mismatched DGM underlay: terrain replacement disabled':(e.groundError??null),terrainSeamChecks:Array.from(e.seamCheck?.results.values()??[]),collisionTriangles:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.triangleCount,0):null,orthophotoState:e.item.assets.some(a=>a.orthophotoBounds)?(e.orthophotoError?'fallback':e.orthophotoLayer?'loaded':'waiting'):'disabled',orthophotoError:e.orthophotoError??null,collisionIndependent:e.item.collisionIndependent===true,replacementState:e.replacementCheck?.state??(e.item.replacement?.terrain.enabled?'waiting':'disabled'),replacementChecks:e.replacementCheck?.results??[],replacementError:e.replacementCheck?.message??null,replacementApplied:approvedReplacement(e).filter(r=>terrainMaskActive(r.polygon)).length,collisionDebug:e.collisionDebug===true,collisionDebugError:e.collisionDebugError??null,collisionBytes:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.byteLength,0):null,lastHit:e.lastHit??null})).concat(unavailableEntries.map(e=>({...e}))).map(e=>({...e,bundled:initialCatalog?.sceneries.some(item=>item.id===e.id)===true}));}
+        function snapshot(){return Array.from(entries.values(),e=>({id:e.item.id,name:e.item.name,enabled:e.enabled,state:e.state,message:e.message??null,...remoteStatus(e),alignment:e.item.alignment,effectiveAlignment:e.effectiveAlignment??e.item.alignment,groundHeightM:e.groundHeightM??null,...heightDiagnostics(e),...surveyDiagnostics(e),heightState:e.heightState??'original',heightError:e.heightError??null,heightAlignmentMode:e.item.heightAlignmentMode,calibration:e.item.heightCalibration??null,baseAnchorHeightM:e.base.alignment.ellipsoidHeightM,terrainBaseOffsetM:e.item.terrainBaseOffsetM??null,appliedHeightOffsetM:(e.effectiveAlignment??original(e)).ellipsoidHeightM-e.item.alignment.ellipsoidHeightM,heightOffsetM:e.item.heightOffsetM,bkgHeightOffsetM:e.item.bkgHeightOffsetM??0,buildingRegions:e.item.buildingRegions,terrainRegions:e.item.terrainRegions,replaceBuildings:e.item.replaceBuildings,buildingFeatureRulesConfigured:e.item.replacement?.buildings.features.length??0,buildingFeatureRulesActive:declaredBuildingFeatures(e).length,clipTerrain:e.item.clipTerrain,visualOnly:!collisionReady(e),collisionState:e.collisionState??'idle',collisionError:e.collisionError??null,collisionReady:collisionReady(e),terrainReplacementReady:verifiedPatches(e).length>0,terrainReplacementApproved:verifiedPatches(e).length,terrainReplacementCandidates:candidatePatches(e).length,terrainSeamState:e.seamCheck?.state??'idle',groundUnderlayState:e.base.underlayRejected?'disabled':(e.groundState??'idle'),groundUnderlayVisible:e.groundModel?.show===true,groundUnderlayError:e.base.underlayRejected?'Mismatched DGM underlay: terrain replacement disabled':(e.groundError??null),terrainSeamChecks:Array.from(e.seamCheck?.results.values()??[]),collisionTriangles:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.triangleCount,0):null,orthophotoState:e.item.assets.some(a=>a.orthophotoBounds)?(e.orthophotoError?'fallback':e.orthophotoLayer?'loaded':'waiting'):'disabled',orthophotoError:e.orthophotoError??null,collisionIndependent:e.item.collisionIndependent===true,replacementState:e.replacementCheck?.state??(e.item.replacement?.terrain.enabled?'waiting':'disabled'),replacementChecks:e.replacementCheck?.results??[],replacementError:e.replacementCheck?.message??null,replacementApplied:approvedReplacement(e).filter(r=>terrainMaskActive(r.polygon)).length,collisionDebug:e.collisionDebug===true,collisionDebugError:e.collisionDebugError??null,collisionBytes:e.collider?(e.colliders??[e.collider]).reduce((n,m)=>n+m.byteLength,0):null,lastHit:e.lastHit??null})).concat(unavailableEntries.map(e=>({...e}))).map(e=>({...e,bundled:initialCatalog?.sceneries.some(item=>item.id===e.id)===true}));}
         const off=viewer.scene.preUpdate.addEventListener(()=>tick());
         // Terrain tiles may become resident *after* the first height sample has
         // failed. Retry as soon as Cesium drains its tile queue, without forcing
@@ -1331,7 +1362,7 @@
             const e=entries.get(id);if(!e?.preview)throw Error('No active scenery edit');const base=e.preview.item,a=A.normalize({...alignment,...(base.surveyPositioning?{surveyEnu:true}:{})});
             let remoteIndex=0;const assets=base.assets.map(asset=>{const edit=asset.kind==='3d-tiles'?corrections[remoteIndex++]:null;return edit?{...asset,options:Tilesets.normalizeOptions({...asset.options,correction:edit.correction})}:asset;});
             e.heightRevision=(e.heightRevision??0)+1;e.heightPending=false;clearTimer(e.heightSampleTimer);e.heightSampleTimer=null;clearSeams(e);releaseUnderlay(e);
-            e.item={...base,assets,alignment:hasRemote(e)?{...base.alignment,opacity:a.opacity}:a,heightAlignmentMode:'fixed',heightOffsetM:0,bkgHeightOffsetM:0,requireGroundCalibration:false,replaceBuildings:false,clipTerrain:false,buildingRegions:[],terrainRegions:[]};e.effectiveAlignment=original(e);e.collisionAlignment=null;
+            e.item={...base,assets,alignment:hasRemote(e)?{...base.alignment,opacity:a.opacity}:a,heightAlignmentMode:'fixed',terrainBaseOffsetM:undefined,heightOffsetM:0,bkgHeightOffsetM:0,requireGroundCalibration:false,replaceBuildings:false,clipTerrain:false,buildingRegions:[],terrainRegions:[]};e.effectiveAlignment=original(e);e.collisionAlignment=null;
             for(const model of e.models){const remote=remoteAssets.get(model);if(remote)remote.asset=assets[remote.index];applyVisual(model,e.effectiveAlignment);model.show=true;}
             tick(true);viewer.scene.requestRender?.();
         }
@@ -1343,7 +1374,7 @@
         }
         function selectedScenery(primitive){return Array.from(entries.values()).find(e=>e.models.includes(primitive))?.item.id??null;}
         function setPreviewHidden(id,hidden){const e=entries.get(id);if(!e)throw Error('Unknown scenery');e.previewHidden=Boolean(hidden);syncCalibrationVisibility(e);syncOrthophoto(e);viewer.scene.requestRender?.();}
-        return {initialize,beginPhysicsFrame,endPhysicsFrame,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).flatMap(declaredBuildingFeatures),hasBuildingReplacement:()=>activeRegions('buildings',true).length>0||Array.from(entries.values()).some(e=>declaredBuildingFeatures(e).length>0),replacementHeight,replacementPassage,tunnelPortalConflict,tunnelSegmentConflict,collision,radioPath,radioPaths,rfRevision:()=>`${catalogRevision}:${replacementRevision()}`,buildingRfStatus:buildingRf.status,async installBuildingRf(data,signal){const status=await buildingRf.install(data,signal);catalogRevision++;return status;},configureBuildingRf(enabled){const status=buildingRf.configure(enabled);catalogRevision++;return status;},clearBuildingRf(){const status=buildingRf.clear();catalogRevision++;return status;},retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
+        return {initialize,beginPhysicsFrame,endPhysicsFrame,performanceSnapshot,resetPerformance:()=>{history.length=0;},inspectTileset,bundledCatalog,validateCatalog:validateCatalogReport,replaceCatalog,tick,setEnabled,restorePreferences,setEdit,restoreEdits,activeRegions,replacementRevision,buildingFeatures:()=>Array.from(entries.values()).flatMap(declaredBuildingFeatures),hasBuildingReplacement:()=>activeRegions('buildings',true).length>0||Array.from(entries.values()).some(e=>declaredBuildingFeatures(e).length>0),replacementHeight,replacementPassage,tunnelPortalConflict,tunnelSegmentConflict,collision,radioPath,radioPaths,rfRevision:()=>`${catalogRevision}:${replacementRevision()}`,buildingRfStatus:buildingRf.status,async installBuildingRf(data,signal){const status=await buildingRf.install(data,signal);catalogRevision++;return status;},configureBuildingRf(enabled){const status=buildingRf.configure(enabled);catalogRevision++;return status;},clearBuildingRf(){const status=buildingRf.clear();catalogRevision++;return status;},retry,snapshot,dispose,previewModels,setPreviewHidden,beginAlignment,previewAlignment,endAlignment,selectedScenery,collisionAvailability,setCollisionDebug,clearAllCollisionDebug,visualOnlyModels:()=>Array.from(entries.values()).flatMap(e=>[...e.models,...(e.collisionDebugModels??[]),...(e.groundModel?.show?[e.groundModel]:[])])};
     }
     return {sceneryCredits,orthophotoPng,validOrthophotoBounds,validate,presets,streamingOptions,predictPoint,qualityOptions,distanceM,terrainAligned,fitGroundReference,pickRenderedGroundHeights,sampleAnchorGround,create,catalogUrl,managedModelUrl,insideGroundPatch,groundLocal,normalizeTerrainCertificate,verifyTerrainAsset,segmentCovered,seamPoints,evaluateSeam};
 });

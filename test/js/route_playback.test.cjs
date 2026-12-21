@@ -699,3 +699,34 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     const duplicate=await run('native-slow-contact',60,true,'duplicate');assert.equal(duplicate.speedScenarioVerified,true);assert.equal(duplicate.targetContactEvidence.sameTriangle,false);assert.equal(duplicate.targetContactEvidence.identity,'equivalent-geometry');
     const missing=await run('native-fast-contact',60,false);assert.equal(missing.terminalReason,'no-target');assert.equal(missing.speedScenarioVerified,false);assert.equal(missing.contacts,0);
 });
+
+test('BKG experiment admits terrain-relative routes, refuses absolute and recorded tracks',async()=>{
+    const {validateRegionalRoute}=require('../../web/features/flight/flight_recording.js').routePlayback;
+    const points=[a,{...b,latitude:b.latitude+.002,heightMode:'unspecified'}];
+    validateRegionalRoute(base(points));
+    assert.throws(()=>validateRegionalRoute(base(points,{benchmarkRfDistance:1000})),/Geographic RF qualification/);
+    assert.throws(()=>validateRegionalRoute(base([a,{...b,heightMode:'absolute'}])),/terrain-relative AGL/);
+    assert.throws(()=>validateRegionalRoute(base([a,b],{recorded:[
+        {seconds:0,absoluteElevationMeters:1000},{seconds:1,absoluteElevationMeters:1001},
+    ]})),/terrain-relative AGL/);
+    let sampled=0;
+    const simulator={active:false,async start(settings,_signal,options){
+        assert.equal(settings.agl,30);assert.equal(options.benchmarkGround,42);this.active=true;
+    },stop(){this.active=false;},playbackPose(p){assert.equal(p.height,72);},playbackEnd(){}};
+    const replay=create({simulator,sampleGround:async points=>{sampled+=points.length;return points.map(()=>42);}});
+    await replay.prepareBenchmark({...base(points),benchmarkLimitSeconds:35},signal());
+    await replay.start({...base(points),benchmark:true},signal());
+    assert.equal(sampled,2,'native terrain snapshot is shared by all benchmark passes');
+    assert.equal(replay.active,true);
+});
+
+test('recorded benchmark spawn still checks the current provider rather than old terrain metadata',async()=>{
+    const m=mock();
+    await assert.rejects(()=>m.playback.prepareBenchmark(base([a,b],{
+        benchmarkLimitSeconds:35,
+        recorded:[
+            {seconds:0,absoluteElevationMeters:950,terrainElevationMeters:920},
+            {seconds:15,absoluteElevationMeters:950,terrainElevationMeters:920},
+        ],
+    }),signal()),/Invalid benchmark spawn height/);
+});

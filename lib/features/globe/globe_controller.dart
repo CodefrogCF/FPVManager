@@ -2734,6 +2734,8 @@ class GlobeController extends ChangeNotifier {
             'clipTerrain',
           ])
             key: item[key],
+          if (item['terrainBaseOffsetM'] is num)
+            'terrainBaseOffsetM': item['terrainBaseOffsetM'],
         };
       }
       await repository.saveSceneryEdit(id, canonical);

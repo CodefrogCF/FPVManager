@@ -128,6 +128,16 @@
         const r=x.map((n,i)=>n*u+y[i]*v),lon=Math.atan2(r[1],r[0])/rad;
         return {latitude:Math.atan2(r[2],Math.hypot(r[0],r[1]))/rad,longitude:lon};
     }
+    // BKG terrain is in a provider-native vertical reference. Only explicit
+    // terrain-relative waypoints (including the existing AGL fallback) may be
+    // interpreted in that frame. Recorded/absolute heights remain quarantined.
+    function validateRegionalRoute(command){
+        validate(command);
+        if(command.recorded!=null||command.points.some(p=>p.heightMode==='absolute'))
+            throw Error('BKG experimental replay requires terrain-relative AGL waypoints');
+        if(command.benchmarkRfDistance!=null)
+            throw Error('Geographic RF qualification requires standard Swiss terrain');
+    }
     function validate(command){
         const points=command?.points;
         if(!Array.isArray(points)||points.length<2||points.length>MAX_SAMPLES)throw Error('Replay needs 2–1000 waypoints');
@@ -236,7 +246,11 @@
                 const sourceDuration=next.duration;
                 if(sourceDuration<10)throw Error('Benchmark route must last at least 10 seconds');
                 const first=next.points[0];
-                first.ground=(await sampleGround([first],pending.signal))[0];
+                // Planned relative waypoints already share the sampled terrain
+                // snapshot. Recorded ground belongs to an old flight and must
+                // still be checked against the current provider.
+                if(next.recorded||first.ground==null)
+                    first.ground=(await sampleGround([first],pending.signal))[0];
                 pending.signal.throwIfAborted();
                 if(!finite(first.ground)||first.height-first.ground<1||first.height-first.ground>1000)throw Error('Invalid benchmark spawn height');
                 // Freeze terrain-relative waypoint heights and use the same prefix
@@ -375,5 +389,5 @@
         return {start,control,tick,interrupt,status,sceneryLookahead,rotationPose,prepareBenchmark,clearBenchmark(){benchmarkAbort?.abort();benchmarkAbort=null;benchmarkFlight=null;},get active(){return phase==='playing'||phase==='paused'||(activePhysics&&phase==='finished');},
             get loaded(){return Boolean(flight);}};
     }
-    return {MAX_SAMPLES,prepare,evaluate,create,distance,bearing};
+    return {MAX_SAMPLES,prepare,evaluate,create,distance,bearing,validateRegionalRoute};
 });

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.21.45] - 2026-12-21
+
+### Terrain-relative scenery placement (+181)
+
+- Separate the signed package anchor translation from the bounded ±20 m user height fine adjustment; apply both once to the common visual, collision and RF frame.
+- Preserve the terrain-relative anchor on edits, reset and reload, migrate legacy combined fine offsets and retain active regional height corrections.
+- Validate compiled managed scenery entries before enabling them, retaining independent valid entries and reporting incompatible ones.
+- Keep absolute and survey positioning unchanged. Add regression coverage for elevated and rebased GLBs, all LOD presets, terrain changes, legacy edits and package roundtrips.
+- No changes to benchmark or production qualification thresholds.
+
+
+## [0.21.44] - 2026-12-21
+
+### Experimental AGL route benchmarks and FPV presentation (+180)
+
+- Allow virtual terrain-relative route benchmarks on the active BKG DGM5 provider, with a pinned provider identity and a separate experimental export mode.
+- Refuse absolute or recorded heights and Swiss geographic RF qualification in BKG mode. Keep absolute geographic conversion, native collision quarantine and desktop reference gates independent.
+- Reduce schematic overhead cable width in FPV only, without modifying source geometry, collisions or RF paths.
+- Predictively replace expired RF terrain tiles instead of waiting for a foreground ray to rediscover them.
+- Archive the five Build 179 matrices and one S25 Ultra free-flight export. Desktop and production qualification remain open.
+
 ## [0.21.43] - 2026-12-21
 
 ### Rüdersdorf terrain streaming and live RF reuse (+179)

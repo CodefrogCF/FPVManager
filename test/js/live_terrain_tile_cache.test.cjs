@@ -628,3 +628,19 @@ test('turning rays reuse demoted station tiles and respect the original TTL and 
     assert.equal(cache.cachedTiles,96);assert.equal(cache.diagnostics().estimatedBytes,96*65536);
     cache.reset();assert.equal(cache.diagnostics().estimatedBytes,0);
 });
+
+test('predictive warming replaces an expired exact tile before the moving ray needs it',async()=>{
+    const f=fixture();let now=0;
+    const cache=create({C:f.C,capacity:12,ttlMs:2000,clock:()=>now});
+    const p=point(.2,1.1),signal=controller().signal;
+    await cache.sample(f.provider,[p],signal);
+    now=1999;
+    assert.equal(await cache.prefetch(f.provider,[p],signal),0);
+    now=2000;
+    assert.equal(await cache.prefetch(f.provider,[p],signal),1);
+    assert.equal(cache.diagnostics().prefetchExpiredRefreshes,1);
+    assert.equal(f.calls,2);
+    assert.equal((await cache.sample(f.provider,[p],signal))[0].height,701.1);
+    assert.equal(f.calls,2);
+    assert.equal(cache.diagnostics().prefetchHits,1);
+});

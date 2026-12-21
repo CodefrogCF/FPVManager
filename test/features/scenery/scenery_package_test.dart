@@ -149,6 +149,122 @@ void main() {
     },
   );
   test(
+    'v1 elevated terrain-relative GLB and fine adjustment roundtrip',
+    () async {
+      final gltf = triangleGltf();
+      gltf['nodes'][0]['translation'] = [0, 63.143646, 0];
+      final model = await prepareTriangle(doc: gltf);
+      for (final offset in [-63.143646, 63.143646, 0.0]) {
+        final doc = importedTriangle(model).toJson();
+        doc['anchor']['reference'] = 'TERRAIN_RELATIVE';
+        doc['anchor']['heightM'] = offset;
+        final manifest = SceneryManifest.fromJson(doc);
+        Future<Uint8List> encode(SceneryManifest m) => encodeSceneryPackage(
+          m,
+          read: (_) async => model.bytes,
+          metadataOnly: false,
+          redistributionAllowed: true,
+          revision: 1,
+        );
+        Map compile(SceneryManifest m) =>
+            (SceneryAssetProviders().compile([m])['sceneries'] as List).single
+                as Map;
+        final imported = (await decodeSceneryPackage(await encode(manifest)))
+            .manifest;
+        final item = compile(imported);
+        expect(item['terrainBaseOffsetM'], offset);
+        expect(item['heightOffsetM'], 0);
+        final edited = imported.withLegacyEdit({
+          'alignment': item['alignment'],
+          'terrainBaseOffsetM': offset,
+          'heightOffsetM': 1,
+        });
+        expect(edited.toJson()['anchor']['reference'], 'TERRAIN_RELATIVE');
+        expect(edited.toJson()['anchor']['heightM'], offset);
+        final restored = (await decodeSceneryPackage(await encode(edited)))
+            .manifest;
+        expect(compile(restored)['terrainBaseOffsetM'], offset);
+        expect(compile(restored)['heightOffsetM'], 1);
+      }
+    },
+  );
+  final referencePackage =
+      Platform.environment['FPV_SCENERY_REFERENCE_PACKAGE'];
+  test(
+    'optional original ScanManager reference archive',
+    () async {
+      final decoded = await decodeSceneryPackage(
+        await File(referencePackage!).readAsBytes(),
+      );
+      final item =
+          (SceneryAssetProviders().compile([decoded.manifest])['sceneries']
+                      as List)
+                  .single
+              as Map;
+      expect(item['terrainBaseOffsetM'], 0);
+      expect(item['heightOffsetM'], 0);
+      expect(item['visualLods'], isNotEmpty);
+      expect(item['physicalCollisionsEnabled'], true);
+    },
+    skip: referencePackage == null
+        ? 'Set FPV_SCENERY_REFERENCE_PACKAGE'
+        : false,
+  );
+  test(
+    'activation preflight leaves incompatible imported scenery disabled',
+    () async {
+      final db = FpvDatabase(NativeDatabase.memory()), store = MemoryStore();
+      final repo = SceneryRepository(db);
+      final model = await prepareTriangle();
+      final manifest = importedTriangle(model);
+      final bytes = await encodeSceneryPackage(
+        manifest,
+        read: (_) async => model.bytes,
+        metadataOnly: false,
+        redistributionAllowed: true,
+        revision: 1,
+      );
+      var valid = false;
+      final controller = SceneryCatalogController(
+        repository: repo,
+        storage: store,
+        loadBundled: () async => '{"schemaVersion":1,"sceneries":[]}',
+        canSend: () => true,
+        send: (command) async {
+          if (command['type'] == 'validate-scenery-catalog') {
+            return {
+              'validIds': valid ? [manifest.id] : [],
+              'failures': valid
+                  ? []
+                  : [
+                      {'id': manifest.id, 'message': 'Invalid catalog entry'},
+                    ],
+            };
+          }
+          return {};
+        },
+      );
+      try {
+        await controller.importPackage(
+          await decodeSceneryPackage(bytes),
+          replace: false,
+        );
+        await expectLater(
+          controller.setEnabled(manifest.id, true),
+          throwsStateError,
+        );
+        expect((await repo.list()).single.enabled, false);
+        valid = true;
+        await controller.setEnabled(manifest.id, true);
+        expect((await repo.list()).single.enabled, true);
+      } finally {
+        controller.dispose();
+        await controller.storageSettled;
+        await db.close();
+      }
+    },
+  );
+  test(
     'metadata only never reads or resolves assets; permission is explicit',
     () async {
       final model = await prepareTriangle(), m = importedTriangle(model);
