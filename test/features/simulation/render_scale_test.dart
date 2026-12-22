@@ -4,6 +4,9 @@ import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 void main() {
   test('MSAA selection survives persistence, camera and profile changes', () {
     expect(SimulationSettings.fromJson({}).msaaMode, SimulationMsaa.profile);
+    final legacy = SimulationSettings.fromJson({'msaaMode': 'off'});
+    expect(legacy.msaaMode, SimulationMsaa.x1);
+    expect(legacy.toJson()['msaaMode'], 'x1');
     for (final mode in SimulationMsaa.values) {
       final settings = SimulationSettings(msaaMode: mode);
       final saved = SimulationSettings.fromJson(settings.toJson());

@@ -310,3 +310,28 @@ test('build 146 final six retry reports close all 570 historical CPU records wit
     assert.equal(result.vertices,17404162);assert.equal(result.triangles,11668162);assert.ok(result.maxChordBoundM<=.10);assert.ok(result.maxPositionEncodingErrorM<=.02);
     assert.equal(summarize(inventory,[...reports,...retries,...retries],replays).passed,570);
 });
+
+test('desktop mesh reserve requires a verified reload miss and cannot manufacture residency',{timeout:60000},async()=>{
+    const entry=manifest.files[1],raw=fs.readFileSync(path.join(dir,entry.file));
+    const exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true,desktopMeshReserve:true});
+    const requests=[];
+    for(let i=0;i<9;i++){
+        const uri=entry.uri.replace(/\.b3dm$/, '-'+i+'.b3dm');
+        const header=exp.rewrite({asset:{version:'1.0'},root:{boundingVolume:{region:entry.region},
+            geometricError:0,content:{uri}}},M.IDENTITY,entry.manifest).root;
+        const resource=new C.Resource(new URL(uri,entry.manifest).href);
+        const tile={_header:header,computedTransform:M.IDENTITY,_contentResource:resource};
+        const load=async()=>{
+            const result=await exp.prepareMesh(tile,resource,raw.buffer,raw.byteOffset,{kind:'b3dm',upAxis:'Y'});
+            exp.finishMesh(resource,result,null);
+        };
+        requests.push(load);await load();
+    }
+    assert.equal(exp.stats.meshAccepted,9);assert.equal(exp.stats.meshCacheLimitBytes,16*1024*1024);
+    assert.ok(exp.stats.meshCacheEvictions>=1);assert.equal(exp.stats.meshCacheReloadMisses,0);
+    await requests[0]();
+    assert.equal(exp.stats.meshCacheReloadMisses,1);assert.equal(exp.stats.meshCacheLimitBytes,32*1024*1024);
+    assert.ok(exp.stats.meshCacheBytes<=exp.stats.meshCacheLimitBytes);
+    await requests[0]();assert.equal(exp.stats.meshCacheHits,1);
+    assert.equal(exp.stats.meshResident,0);assert.equal(exp.stats.meshAccepted,9);
+});

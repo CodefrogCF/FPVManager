@@ -623,7 +623,7 @@
     // translation per small content tile approximates the location-dependent
     // grid; the source matrix is retained for unqualified content/children.
     const lenzburgExperiment=Object.freeze([8.168,47.379,8.192,47.396]);
-    function createLocalGeometryExperiment(C,grid,kind,{nationwide=false,meshCorrection=false,buildingCpu=false}={}){
+    function createLocalGeometryExperiment(C,grid,kind,{nationwide=false,meshCorrection=false,buildingCpu=false,desktopMeshReserve=false}={}){
         if(C.VERSION!=='1.145.0'||grid?.reference!=='ln02'||!grid.covers)throw Error('Unsupported streamed datum experiment');
         const vegetation=kind==='vegetation',structures=kind==='structures';
         if(!['buildings','vegetation','structures'].includes(kind))throw Error('Unknown geometry provider');
@@ -634,7 +634,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map(),headerCpuJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshQueueRejected:0,meshStageFailures:{}});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshCacheReloadMisses:0,meshCacheEvictions:0,meshCacheLimitBytes:16*1024*1024,meshQueueRejected:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -898,7 +898,8 @@
                 coverageUnknown,counts,total:files.length,quarantined:stats.quarantined,files};
         }
         let meshQueue=Promise.resolve(),queuedBytes=0,queuedJobs=0;
-        const meshCache=new Map(),residentTiles=new WeakMap(),cacheLimit=16*1024*1024;
+        const meshCache=new Map(),residentTiles=new WeakMap();
+        let cacheLimit=16*1024*1024,entryLimit=8;
         // In-memory only; the experiment itself pins the grid/algorithm and
         // provider revision. Include exact source bytes and axis in each key.
         async function sourceHash(buffer,offset){
@@ -910,7 +911,11 @@
         function cacheResult(key,result){
             if(!key||result.buffer.byteLength>cacheLimit/2)return;
             const previous=meshCache.get(key);if(previous){stats.meshCacheBytes-=previous.buffer.byteLength;meshCache.delete(key);}
-            while(meshCache.size>=8||stats.meshCacheBytes+result.buffer.byteLength>cacheLimit){const first=meshCache.keys().next().value;stats.meshCacheBytes-=meshCache.get(first).buffer.byteLength;meshCache.delete(first);}
+            while(meshCache.size>=entryLimit||stats.meshCacheBytes+result.buffer.byteLength>cacheLimit){
+                const first=meshCache.keys().next().value;
+                stats.meshCacheBytes-=meshCache.get(first).buffer.byteLength;
+                meshCache.delete(first);stats.meshCacheEvictions++;
+            }
             meshCache.set(key,{...result,buffer:result.buffer.slice(0)});stats.meshCacheBytes+=result.buffer.byteLength;stats.meshCacheEntries=meshCache.size;
         }
         function prepareHeaderCpu(tile,resource,buffer,offset,{upAxis}={}){
@@ -954,6 +959,16 @@
                     };
                     const cacheKey=hash?key+'|'+upAxis+'|'+hash:null,cached=meshCache.get(cacheKey);
                     if(cached){meshCache.delete(cacheKey);meshCache.set(cacheKey,cached);stats.meshCacheHits++;return withCpuSource({...cached,buffer:cached.buffer.slice(0)});}
+                    // A previously accepted URI with verified bytes has dropped
+                    // out of the CPU cache. Reserve space only on actual reuse.
+                    // Residency and qualification still require Cesium events.
+                    if(cacheKey&&job.state==='accepted'){
+                        stats.meshCacheReloadMisses++;
+                        if(desktopMeshReserve===true&&stats.meshCacheReloadMisses===1){
+                            cacheLimit=32*1024*1024;entryLimit=24;
+                            stats.meshCacheLimitBytes=cacheLimit;
+                        }
+                    }
                     const result=await correctStructureB3dm(C,grid,buffer,offset,job,{signal,upAxis,onDecoded:info=>{
                         if(!job.decoded){job.decoded=true;stats.meshDecoded++;stats.meshDracoPrimitives+=info.primitives;stats.meshMaxBatchIdError=Math.max(stats.meshMaxBatchIdError,info.maxBatchIdError);stats.meshMaxBatchIdStep=Math.max(stats.meshMaxBatchIdStep,info.maxBatchIdStep);stats.meshBatchIdRecovered+=info.batchIdRecovered;}
                     }});

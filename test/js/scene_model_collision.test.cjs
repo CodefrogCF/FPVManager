@@ -2,14 +2,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {FPVSceneModelCollision}=require('../../web/features/scene/scene_environment.js');
-function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null}={}){
+function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null,terrainProgress,exclusionRevision}={}){
     let calls=0,time=1000,job=0,lastPoint=null;
     const timers=new Map(),listeners=new Set();
     const C={Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},SceneMode:{SCENE3D:3}};
     const viewer={scene:{mode:3,sampleHeightSupported:supported,
         sampleHeight:point=>{calls++;time+=cost;lastPoint=point;return top;},globe:{getHeight:()=>ground}}};
     if(postRender)viewer.scene.postRender={addEventListener:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
-    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,
+    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,terrainProgress,exclusionRevision,
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     const a={latitude:46.8,longitude:8.2,height:130},b={...a,longitude:8.200001};
     const render=()=>{for(const listener of listeners)listener();};
@@ -411,5 +411,24 @@ test('benchmark veto uses a bounded segment without seeding live collision evide
         assert.equal(f.probe.diagnostics().rayCached,false);
         assert.equal(f.probe.collision(f.pos(1.9),f.pos(2.1)),false);
         f.unload();assert.equal(f.probe.benchmarkRayBlocked(f.pos(0),f.pos(3)),false);
+    }finally{f.probe.dispose();}
+});
+
+test('terrain progress invalidates stale depths but cannot repeatedly bypass readback pacing',()=>{
+    let progress=0,revision=0;
+    const f=fixture({terrainProgress:()=>progress,exclusionRevision:()=>revision});
+    const p={...f.a,height:200};
+    try{
+        f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+        const sweep=(point=p)=>{const hit=f.probe.collision(point,point);f.flush();return hit;};
+        sweep();assert.equal(f.attempts(),1);
+        for(let i=1;i<=17;i++){progress++;f.advance(20);sweep();}
+        assert.equal(f.attempts(),1);
+        assert.equal(f.probe.diagnostics().cached,false);
+        assert.equal(f.probe.diagnostics().terrainCooldownPreserved,17);
+        f.advance(10);sweep();assert.equal(f.attempts(),2);
+        progress++;assert.equal(sweep(f.a),false,'never use stale roof');
+        assert.equal(f.attempts(),3,'near roof can request another probe');
+        revision++;sweep();assert.equal(f.attempts(),4,'real exclusion changes bypass pacing');
     }finally{f.probe.dispose();}
 });

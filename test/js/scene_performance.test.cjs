@@ -209,3 +209,28 @@ test('performance export separates MSAA selection and requested count from scene
     const profiler=create({scene,resolutionScale:.85},{resources:()=>({flightMsaa:{msaaMode:'x4',requestedMsaaSamples:4}})});
     assert.deepEqual(profiler.snapshot().graphicsRaster,{resolutionScale:.85,msaaMode:'x4',requestedMsaaSamples:4,msaaSamples:2});
 });
+
+test('continuous hitch evidence timestamps individual intervals and never duplicates rolling maxima',()=>{
+    const scene={preRender:new Event(),postRender:new Event(),context:{draw(){}}};
+    let t=0,active=true,step=0,queries=0;
+    const profiler=create({scene},{now:()=>t,isContinuous:()=>active,
+        hitchContext:()=>{queries++;return {step,apertureRevision:2};}});
+    function frame(at,cpu=4){step++;t=at;scene.preRender.fire();t+=cpu;scene.postRender.fire();}
+    profiler.start();frame(0,875);frame(900);
+    for(let i=1;i<=6;i++)frame(900+i*20);
+    const first=profiler.snapshot().frameHitches;
+    assert.equal(first.count,1);assert.equal(queries,1);assert.equal(first.peak.gapMs,900);
+    assert.equal(first.peak.renderMs,875);assert.equal(first.peak.atMs,0);
+    assert.equal(first.peak.endStep,2);assert.equal(first.peak.drawSampled,true);
+    frame(1100);const second=profiler.snapshot().frameHitches;
+    assert.equal(second.recent[1].sincePreviousMs,1020);
+    assert.equal(second.recent[1].drawSampled,false);
+    assert.equal(profiler.snapshot().frameHitches.count,2);
+    active=false;frame(5000);active=true;frame(7000);
+    assert.equal(profiler.snapshot().frameHitches.count,2);
+    for(let i=1;i<=12;i++){const start=7000+i*500;frame(start);for(let j=1;j<=5;j++)frame(start+j*20);}
+    assert.equal(Object.keys(profiler.snapshot().frameHitches.recent).length,8);
+    assert.equal(first.recent[0].sequence,1);
+    profiler.stop();profiler.start();assert.equal(profiler.snapshot().frameHitches.count,0);
+    profiler.dispose();
+});

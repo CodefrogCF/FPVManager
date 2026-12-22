@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.48] - 2026-12-22
+
+### Bern turn stalls, terrain streaming and MSAA (+184)
+
+- Remove the duplicate Off choice from both flight menus. Migrate saved Off selections to 1×. Keep profile defaults and manual 2× and 4× overrides.
+- Prepare empty tunnel slots during eligible flight startup. Reuse the terrain material and model shaders through portal activation and deactivation. Update masks and physical exclusions together.
+- Pace terrain loading during gradual turns. Preserve the GPU height probe cooldown on tile progress while invalidating stale depths and retaining urgent refreshes.
+- Allow a bounded desktop cache reserve on verified structure mesh reload misses. Keep the existing vertical qualification and RF limits.
+- Add individual frame gap timings, material changes, local coverage flags and BKG height diagnostics. Archive six Build 183 exports. Production approval remains open.
+
+
 ## [0.21.47] - 2026-12-22
 
 ### Flight MSAA, urban streaming and RF tile reuse (+183)

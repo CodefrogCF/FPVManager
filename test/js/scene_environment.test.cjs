@@ -568,6 +568,11 @@ test('layer profiler exposes only bounded numeric vertical qualification and dis
         t.fpvVerticalExperiment={corrected:2463,quarantined:568,meshCandidates:570,meshAccepted:2,meshStageFailures:{"private URL":1},meshAttempts:2,meshReady:2,
             meshResident:1,meshFailed:0,failedManifests:[],meshErrors:[{uri:'private URL'}]};
         d=f.manager.resourceStats().layerStats.structures;
+        t.fpvVerticalCoverageAt=()=> 'not-resident';
+        d=f.manager.resourceStats().layerStats.structures;
+        assert.equal(d.verticalQualification.cameraNotResident,true);
+        assert.equal(d.verticalQualification.cameraQuarantined,false);
+        assert.equal(d.verticalQualification.quarantined,568,'local status never clears national quarantine');
         assert.equal(d.verticalQualification.meshPending,568);assert.deepEqual(d.verticalQualification.meshStageFailures,{});
         assert.equal(d.verticalQualification.corrected,2463);assert.equal(d.verticalQualification.meshReady,2);
         assert.equal(d.verticalQualification.meshResident,1);assert.equal(d.verticalQualification.meshFailed,0);
@@ -772,4 +777,36 @@ test('balanced structure reserve requires repeated rapid reloads and pressure on
     q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);
     assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,0);
     q.manager.dispose();
+});
+
+test('prepared model masks retain shader instances through empty and full selections',async()=>{
+    const actual=require('../../web/cesium/index.cjs');
+    let specs=[],capacity=0,revision=0,scheduled=null;
+    const f=fixture(null,{beforePortalUpdate:()=>{if(scheduled){specs=scheduled;scheduled=null;revision++;}},
+        getTunnelApertures:()=>specs,getTunnelApertureCapacity:()=>capacity,
+        getTunnelApertureRevision:()=>revision});
+    for(const name of ['CustomShader','UniformType','VaryingType','Cartesian3','Cartesian4','Matrix4','EncodedCartesian3'])
+        f.C[name]=actual[name];
+    f.viewer.camera.viewMatrix=actual.Matrix4.IDENTITY;
+    f.set({buildings:true,structures:true});await flush();
+    try{
+        const tick=()=>f.viewer.scene.preUpdate.fire();
+        tick();capacity=3;tick();
+        const shaders=f.primitives.map(t=>t.customShader);
+        for(const shader of shaders){
+            assert.equal(shader.uniforms.fpvApertureBounds.value.x,0);
+            assert.ok(shader.uniforms.fpvApertureBounds2);
+            assert.equal(shader.uniforms.fpvApertureBounds3,undefined);
+        }
+        const spec={longitude:8.6,latitude:46.7,floor:500,forward:{east:0,north:1},
+            halfWidth:4,before:8,after:26,below:1,above:6,shape:'rectangular'};
+        for(const n of [1,3,0,2,0]){
+            scheduled=Array(n).fill(spec);tick();
+            for(const [i,t] of f.primitives.entries()){
+                assert.equal(t.customShader,shaders[i]);
+                for(let j=0;j<3;j++)assert.equal(t.customShader.uniforms['fpvApertureBounds'+(j||'')].value.x,j<n?4:0);
+            }
+        }
+        capacity=0;tick();assert.equal(f.primitives[1].customShader,undefined);
+    }finally{f.manager.dispose();}
 });

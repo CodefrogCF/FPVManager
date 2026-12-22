@@ -121,6 +121,7 @@ class DeveloperPerformanceRecording {
       'continuous',
       'frames',
       'framePacingMs',
+      'frameHitches',
       'adaptiveRendering',
       'cpuRenderMs',
       'gpuRenderMs',

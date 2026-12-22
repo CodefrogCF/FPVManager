@@ -2331,3 +2331,93 @@ The terrain cache changes below do not establish BKG coverage or RF authority.
   repetitions. Repeat S22 Urban and the manual scenery flight separately.
   Capture `radioRenderer.observationErrorCategory` and `rf.error` if RF
   remains unavailable. Device, geographic and production approval are open.
+
+## Build 184 — Bern's first right turn and subsequent frame gaps
+
+### Build 183 evidence
+
+The 2026-12-22 device summary covers six recordings and 2,026 samples.
+Only the three Windows reference matrices enter the desktop qualification.
+The RTX 2070 viewport was 2560 × 1377. Windows and S22 profile runs each
+had three repetitions. The separate Windows 4× pass had one per profile.
+
+| Bern Urban | PC profile FPS | PC 4× FPS | S22 profile FPS | PC target |
+| --- | ---: | ---: | ---: | ---: |
+| Quality | 24.58 | 24.76 | 16.54 | 40 |
+| Balanced | 36.69 | 32.59 | 38.31 | 50 |
+| Performance | 36.27 | 36.64 | 39.60 | 60 |
+| Compatibility | 62.13 | 55.03 | 44.76 | 60 |
+
+Values are medians of exported samples. The single 4× trial cannot isolate
+MSAA cost. Wassen passed all desktop checks. Bern Acro failed four, Urban
+eleven. These 15 failures include seven incomplete infrastructure checks,
+five RF checks and three FPS checks. All 42 native target cases reported
+verified contact. The two Acro matrices passed both RF criteria on 12/12
+non-contact runs, Urban on 8/12. The reference structure load rates were
+6.54, 7.56 and 6.44 per simulated second (Wassen, Bern Acro, Bern Urban).
+
+For each Windows Urban profile run, take the largest rolling frame gap
+reported in samples with stage `speed-curve`. These twelve maxima range from
+470.1 to 2399.1 ms. The windows span up to 240 frames and include earlier
+work. Seven runs recorded an opening count change from zero to positive at
+14.225–14.633 simulated seconds, with rolling CPU render maxima of
+892.7–2355.7 ms in those samples. The other five runs also show long gaps.
+A single cause and a periodic one-second cadence cannot be inferred.
+
+In these 12 runs the depth probe counters increased by 2,462 attempts and
+19.4 seconds of readback work in total (last minus first sample per run).
+Terrain load progress previously reset the GPU cooldown. The measurement
+does not identify the cost of each revision or attribute every stall to it.
+
+### What changes in Build 184
+
+- With automatic tunnels enabled and the terrain material slot free, the
+  flight prepares zero-width slots for the current preset before shader
+  warmup. The same layout covers subsequent active and empty selections.
+  Uniforms are filled only for real portals. The terrain and model masks
+  share their selection with collision and RF. Distant fragments skip
+  portal geometry tests outside a conservative 80 m radius. Foreign
+  materials and clipping owners retain priority. The preparation can add
+  startup cost. Check startup time alongside the motion measurements.
+- Terrain loading during a pending pan of at least 0.20 rad/s gets a 2 ms
+  slice for 400 ms after the last qualifying update. The fast-turn detail
+  threshold stays unchanged. A terrain progress event still expires depth
+  samples. It no longer cancels GPU probe pacing unless a previous contact
+  or a nearby surface calls for immediate refresh. Exclusion changes
+  still force a fresh probe. CPU mesh sweeps run as before.
+- The structure experiment can grow its corrected CPU output cache from
+  16 MiB / 8 entries to 32 MiB / 24 entries on desktops reporting at least
+  8 GiB after an accepted mesh misses the cache on verified reload. The
+  source hash, transform and axis checks still apply. The reserve costs at
+  most 16 MiB of additional cached buffers. A cache entry has no bearing
+  on Cesium residency or geographic approval.
+- The seven incomplete checks all reported global structure quarantine.
+  The last Windows Urban sample had 487 pending candidates of 570 with 83
+  accepted. The new verticalQualification camera flags sample the existing
+  coverage test at the camera location. They provide no clearance claim
+  for the course. Global checks are unchanged.
+
+### Retest
+
+Repeat Bern Urban and Bern Acro with Graphics profile, three repetitions
+at the same viewport. Recheck Wassen and S22 Urban. Keep 4× as a separate
+experiment. Inspect the first right turn, east leg and return, including
+`infrastructure.schematicTunnels` material installs, releases, capacity and
+opening count. For stable profiles the opening count should change without
+another material install. Check the rendered tunnel entrances and repeated
+contact with the imported scenery.
+
+The profiler records continuous foreground intervals of at least 33.34 ms
+and 1.8 times the smoothed cadence. Within each profiling session deduplicate
+`frameHitches.recent` by sequence. The last eight events and the worst event
+are retained. The count reveals overwritten events. Start times are relative
+to profiling start, in wall-clock milliseconds. Render time belongs to the
+preceding frame. Step and aperture revision are sampled at the end of the
+gap. Check the spacing of distinct events and whether draw sampling coincides
+with them. The original qualification timing remains independent.
+
+The BKG DGM5 manual run recorded 743 positive sweeps in 3,958 queries and
+57.92 median FPS across 38 active samples. RF was unavailable in all 38.
+Inspect `radioRenderer.regionalHeight` for grid preparation, pose coverage and
+provider verification on the next flight. Keep RF unknown outside verified
+coverage. These recordings do not establish release readiness.

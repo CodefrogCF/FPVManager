@@ -300,7 +300,7 @@ test('manual MSAA survives profile and raster changes, with a faithful profile d
     for(const desktop of [false,true]){
         const f=fixture({desktopQualityMsaa:desktop}),saved=f.adapter.captureGraphics();
         f.viewer.scene.canvas={clientWidth:2560,clientHeight:1377};
-        for(const [mode,expected] of [['off',1],['x1',1],['x2',2],['x4',4],['profile',null]]){
+        for(const [mode,expected] of [['x1',1],['x2',2],['x4',4],['profile',null]]){
             for(const profile of Object.keys(profiles)){
                 f.adapter.applyGraphics(profile,null,false,mode);
                 const requested=expected??(desktop&&profile==='quality'?2:profiles[profile].msaaSamples);
@@ -333,7 +333,7 @@ test('MSAA changes live without restarting flight and stays selected after reset
     await sim.start(command,new AbortController().signal);
     try{
         const flightId=sim.flightId;
-        assert.equal(state.msaaMode,'off');assert.equal(f.viewer.scene.msaaSamples,1);
+        assert.equal(state.msaaMode,'x1');assert.equal(f.viewer.scene.msaaSamples,1);
         sim.msaaMode('x4');assert.equal(state.msaaMode,'x4');assert.equal(starts,1);
         assert.equal(sim.flightId,flightId);assert.equal(f.viewer.scene.msaaSamples,4);
         sim.graphicsProfile('performance');assert.equal(f.viewer.scene.msaaSamples,4);
@@ -345,4 +345,19 @@ test('MSAA changes live without restarting flight and stays selected after reset
         sim.msaaMode('profile');assert.equal(f.viewer.scene.msaaSamples,1);
     }finally{sim.stop();}
     assert.equal(f.viewer.scene.msaaSamples,8);
+});
+
+test('gentle quarter turn paces pending terrain without changing geometric error',()=>{
+    let time=0;
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time});
+    budget.start();
+    for(let i=0;i<=300;i++){
+        time=i*20;budget.update({heading:Math.PI*i/600,agl:145,verticalSpeed:0});
+        if(i)assert.equal(globe._surface._loadQueueTimeSlice,2);
+        assert.equal(globe.maximumScreenSpaceError,2);
+    }
+    time+=500;budget.update({heading:Math.PI/2,agl:145,verticalSpeed:0});
+    assert.equal(globe._surface._loadQueueTimeSlice,5);
+    budget.stop();
 });

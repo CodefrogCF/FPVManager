@@ -400,15 +400,19 @@
                 const h=Number.isFinite(point.heading)?point.heading:0,
                     p=Number.isFinite(point.pitch)?point.pitch:0,
                     r=Number.isFinite(point.roll)?point.roll:0;
-                const turning=elapsed>0&&elapsed<250&&
-                    Math.max(angle(h,heading),angle(p,pitch),angle(r,roll))>1.2*elapsed/1000;
+                const turnRate=elapsed>0&&elapsed<250?
+                    Math.max(angle(h,heading),angle(p,pitch),angle(r,roll))*1000/elapsed:0;
+                const turning=turnRate>1.2;
+                // Even a smooth 90° turn over six seconds exposes new tiles.
+                // Pace that work without lowering the selected terrain detail.
+                const panning=turnRate>=.20&&globe.tilesLoaded===false;
                 heading=h;pitch=p;roll=r;lastTime=time;
                 slowFrames=elapsed>28?Math.min(3,slowFrames+(elapsed>50?2:1)):Math.max(0,slowFrames-1);
                 const nearGround=Number.isFinite(point.agl)&&point.agl>=0&&point.agl<100;
                 // The previous frame may still report all tiles loaded when
                 // a pull-up exposes a completely new part of the terrain.
                 // Limit Cesium's next loading slice before the new traversal.
-                if(!point.paused&&(turning||(nearGround&&Math.abs(point.verticalSpeed)>=10))){
+                if(!point.paused&&(turning||panning||(nearGround&&Math.abs(point.verticalSpeed)>=10))){
                     loadHoldUntil=time+400;
                 }
                 if(Number.isFinite(normalLoadSlice)){
@@ -456,7 +460,7 @@
         let heightFrame=false,lastLat,lastLon,lastHeight,hasHeight=false;
         let heightHits=0,heightQueries=0;
         let flightMsaa=null;
-        const overrides=Object.freeze({off:1,x1:1,x2:2,x4:4});
+        const overrides=Object.freeze({x1:1,x2:2,x4:4});
         function requestedMsaa(profile,mode){
             if(!Object.hasOwn(profiles,profile))throw Error('Unknown flight graphics profile');
             if(mode==='profile')return desktopQualityMsaa&&profile==='quality'?2:profiles[profile].msaaSamples;

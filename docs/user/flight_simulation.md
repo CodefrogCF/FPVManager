@@ -63,8 +63,8 @@ actual detail depends on provider availability and tile loading. Other imagery
 providers may not support the refinement.
 
 Choose **MSAA anti-aliasing** in the flight settings or change **MSAA** during
-flight. **Graphics profile** follows the selected preset. **Off** and **1×**
-are saved separately and both use one sample per pixel. **2×** and **4×**
+flight. **Graphics profile** follows the selected preset. **1×** disables
+multisampling. Saved Off settings from Build 183 migrate to **1×**. **2×** and **4×**
 can smooth geometry edges at an additional GPU and memory cost. The renderer
 limits the sample count to device support. A manual selection survives profile
 changes and restarts. It leaves render scale and scene detail unchanged.

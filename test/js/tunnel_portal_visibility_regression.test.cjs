@@ -78,3 +78,38 @@ test('segment conflicts remove synthetic passage, physical walls and apertures a
         assert.equal(service.segmentInside(a,b),true);
     }finally{service.dispose();}
 });
+
+test('flight prepares empty slots and crosses a portal twice without rebuilding the globe material',async()=>{
+    let material,writes=0,clock=0,allow=true;
+    const globe={getHeight:()=>500,clippingPlanes:{length:0},clippingPolygons:{length:0},
+        get material(){return material;},set material(v){writes++;material=v;}};
+    const preUpdate=event(),camera={viewMatrix:C.Matrix4.IDENTITY},viewer={camera,
+        scene:{context:{webgl2:true},preUpdate,globe,requestRender(){},primitives:{add:p=>p,remove(){}}}};
+    const move=lat=>{
+        camera.positionCartographic=C.Cartographic.fromDegrees(8.6,lat,590);
+        clock+=500;preUpdate.fire();
+    };
+    const t=T.create(C,viewer,()=>{},{sampleTerrain:async points=>points.map(()=>500),
+        isSimulating:()=>true,now:()=>clock,canReserveApertures:()=>allow});
+    try{
+        move(46.75);t.setAutomaticEnabled(true);t.setFlightApertures(true);
+        assert.equal(t.apertureCapacity(),6);assert.deepEqual(t.apertureSpecs(),[]);
+        assert.equal(t.diagnostics().boundedApertureActive,false);
+        const initial=material,bounds=material.uniforms.apertureBounds;
+        assert.equal(bounds.x,0);assert.equal(writes,1);
+        await t.setAutomaticRoutes([{id:'east',kind:'tunnel',transport:'road',coordinates:coordinates(0)}],
+            {longitude:8.6,latitude:46.7,height:500});
+        for(let i=0;i<2;i++){
+            move(46.7);assert.equal(t.apertureSpecs().length,2);assert.ok(bounds.x>0);
+            move(46.75);assert.equal(bounds.x,0);assert.deepEqual(t.apertureSpecs(),[]);
+            assert.equal(material,initial);assert.equal(writes,1);
+        }
+        allow=false;move(46.75);assert.equal(material,undefined);
+        assert.equal(initial.isDestroyed(),true);
+        allow=true;move(46.75);assert.ok(material);
+        t.setFlightApertures(false);assert.equal(material,undefined);
+        const foreign=C.Material.fromType('Color');globe.material=foreign;
+        t.setFlightApertures(true);move(46.7);assert.equal(t.apertureCapacity(),0);
+        t.setAutomaticEnabled(false);assert.equal(material,foreign);foreign.destroy();
+    }finally{t.dispose();}
+});

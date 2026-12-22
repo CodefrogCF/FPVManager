@@ -77,10 +77,9 @@ function command(type,fields={}){return new Promise((resolve,reject)=>{
   const msaa=doc.getElementById('flight-msaa');
   const selectMsaa=mode=>{msaa.value=mode;msaa.dispatchEvent(new win.Event('change',{bubbles:true}));};
   check(msaa.value==='profile','MSAA should follow the profile by default');
-  for(const mode of ['off','x1']){
-    selectMsaa(mode);
-    check(v.scene.msaaSamples===1&&msaa.value===mode,'Single sample mode lost');
-  }
+  check(Array.from(msaa.options,o=>o.value).join(',')==='profile,x1,x2,x4','Unexpected MSAA choices');
+  selectMsaa('x1');
+  check(v.scene.msaaSamples===1&&msaa.value==='x1','Single sample mode lost');
   selectMsaa('x4');
   check(v.scene.msaaSamples===4&&v.resolutionScale===.85,'Manual 4x MSAA changed resolution');
   graphics.value='performance';graphics.dispatchEvent(new win.Event('change',{bubbles:true}));

@@ -111,7 +111,10 @@ SimulationSettings _simulationSettingsFromJson(Object? source) {
         SimulationGraphicsProfile.values,
         d.graphicsProfile,
       ),
-      msaaMode: j.choice('msaaMode', SimulationMsaa.values, d.msaaMode),
+      // Build 183 persisted two names for the same single-sample mode.
+      msaaMode: j.data['msaaMode'] == 'off'
+          ? SimulationMsaa.x1
+          : j.choice('msaaMode', SimulationMsaa.values, d.msaaMode),
       renderScale: j.optionalNumber('renderScale'),
       hdFlightResolution: j.value<bool>('hdFlightResolution', false),
       adaptiveRendering: j.value<bool>(

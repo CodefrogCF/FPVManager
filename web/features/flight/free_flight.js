@@ -39,7 +39,8 @@
             Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dl)));
     }
     function validateMsaa(value){
-        if(!['profile','off','x1','x2','x4'].includes(value))throw Error('Invalid flight MSAA mode');
+        if(value==='off')return 'x1'; // Legacy Build 183 commands.
+        if(!['profile','x1','x2','x4'].includes(value))throw Error('Invalid flight MSAA mode');
         return value;
     }
     function parameters(c){
@@ -1994,7 +1995,7 @@
                 liveRescueActivationVerified:benchmarkScript.rfRescue===true&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkV2.liveRescuePhases?.includes('climb')===true&&benchmarkContacts===0&&benchmarkBlocked===0,
                 ...(detail?{liveActivationStep:benchmarkV2.liveActivationStep??null,liveActivationQuality:benchmarkV2.liveActivationQuality??null,liveRescuePhases:benchmarkV2.liveRescuePhases??[],benchmarkHome:spawn&&{...spawn,height:homeHeight}}:{}),
                 controlledRfVerified:benchmarkScript.scenario==='rf-regression'&&benchmarkV2.rfActivated&&!benchmarkV2.rfPremature&&benchmarkV2.rfRecovered&&failsafe.status().phase==='normal',
-                ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
+                ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get benchmarkStep(){return benchmarkScript?benchmarkSteps:null;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},
             controllerSettings(value){
                 config={...config,controller:controller.configuration(value)};clearKeys();
@@ -2024,7 +2025,7 @@
                 config={...config,showCoordinates:value};if(active){pose();publish();}
             },
             msaaMode(value){
-                validateMsaa(value);
+                value=validateMsaa(value);
                 if(active)applyMsaa?.(config.graphicsProfile,value);
                 config={...config,msaaMode:value};if(active)publish();
             },

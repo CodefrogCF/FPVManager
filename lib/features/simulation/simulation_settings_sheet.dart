@@ -1729,8 +1729,8 @@ class _SettingsState extends State<_Settings> {
                                 'MSAA anti-aliasing',
                               ),
                               helperText: _aeroLabel(
-                                'Aus und 1× verwenden beide ein Sample pro Pixel.',
-                                'Off and 1× both use one sample per pixel.',
+                                '1× deaktiviert die MSAA-Kantenglättung.',
+                                '1× disables MSAA.',
                               ),
                               helperMaxLines: 2,
                             ),
@@ -1742,10 +1742,6 @@ class _SettingsState extends State<_Settings> {
                                     SimulationMsaa.profile => _aeroLabel(
                                       'Grafikprofil (Standard)',
                                       'Graphics profile (default)',
-                                    ),
-                                    SimulationMsaa.off => _aeroLabel(
-                                      'Aus',
-                                      'Off',
                                     ),
                                     SimulationMsaa.x1 => '1×',
                                     SimulationMsaa.x2 => '2×',

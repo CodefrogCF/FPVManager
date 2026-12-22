@@ -21,8 +21,7 @@ enum SimulationPhysicsModel { legacy, advanced }
 
 enum SimulationGraphicsProfile { quality, balanced, performance, compatibility }
 
-/// Off and x1 both use a single sample in Cesium. Keep the chosen mode.
-enum SimulationMsaa { profile, off, x1, x2, x4 }
+enum SimulationMsaa { profile, x1, x2, x4 }
 
 enum SimulationHudStyle { goggles, betaflight }
 

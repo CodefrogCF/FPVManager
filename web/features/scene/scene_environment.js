@@ -47,11 +47,12 @@
     }
     // Use the same aperture equations for loaded 3D model walls as for Globe
     // terrain. Source textures and horizontal surfaces remain untouched.
-    function modelPortalShaderOptions(C,specs,detail=null,viewMatrix=C.Matrix4?.IDENTITY){
+    function modelPortalShaderOptions(C,specs,detail=null,viewMatrix=C.Matrix4?.IDENTITY,capacity=8,uniformsOnly=false){
         const tunnel=typeof module==='object'&&module.exports?module.exports.FPVTunnelFlythrough:globalThis.FPVTunnelFlythrough;
         if(!tunnel?.portalClipShaderSource||!C.UniformType?.VEC3||!C.UniformType?.VEC4)return null;
         const uniforms={...(detail?.uniforms||{})};
-        for(let i=0;i<tunnel.MAX_PORTAL_APERTURES;i++){
+        if(!Number.isInteger(capacity)||capacity<specs.length||capacity<1||capacity>tunnel.MAX_PORTAL_APERTURES)return null;
+        for(let i=0;i<capacity;i++){
             const values=tunnel.apertureUniforms(C,specs[i]||null,i,{uniformPrefix:'fpvAperture'});
             if(!values)return null;
             if(specs[i]&&viewMatrix){
@@ -69,7 +70,8 @@
             for(const [name,value] of Object.entries(values))uniforms[name]={
                 type:name.includes('Bounds')||name.includes('Roof')?C.UniformType.VEC4:C.UniformType.VEC3,value};
         }
-        const helper=tunnel.portalClipShaderSource({uniformPrefix:'fpvAperture',count:tunnel.MAX_PORTAL_APERTURES,
+        if(uniformsOnly)return {uniforms};
+        const helper=tunnel.portalClipShaderSource({uniformPrefix:'fpvAperture',count:capacity,
             declareUniforms:false,originInEyeCoordinates:true,axesInEyeCoordinates:true});
         return {...(detail||{}),uniforms,fragmentShaderText:helper+
             (detail?.fragmentShaderText||'').replace('void fragmentMain(', 'void fpvBuildingDetail(')+`
@@ -244,7 +246,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        getTunnelApertures=()=>[],getTunnelApertureRevision=null,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,urbanBuildingStreaming=stableSceneRendering,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
+        beforePortalUpdate=null,getTunnelApertures=()=>[],getTunnelApertureRevision=null,getTunnelApertureCapacity=()=>0,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,urbanBuildingStreaming=stableSceneRendering,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -264,7 +266,7 @@
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
         let buildingAppearance='legacy';
         let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null,adaptiveSse=null;
-        let portalApertures=[],portalWorldFrames=[],portalCollisionBounds=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null;
+        let portalCapacity=0,portalApertures=[],portalWorldFrames=[],portalCollisionBounds=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null,lastPortalCapacity=0;
         const mapLayers={buildings:false,vegetation:false,structures:false},navigationLayers={buildings:null,vegetation:null};
         function publish(key){
             if(disposed)return;
@@ -425,7 +427,7 @@
             const enhanced=buildingAppearance==='materials'||buildingAppearance==='detail';
             const detailed=key==='buildings'&&buildingAppearance!=='source'&&(profile==='quality'||profile==='balanced')&&
                 C.CustomShader&&C.UniformType?.FLOAT&&C.VaryingType?.FLOAT&&(!enhanced||C.VaryingType?.VEC3);
-            const clip=portalApertures.length>0&&C.CustomShader&&C.UniformType?.VEC3&&C.UniformType?.VEC4;
+            const clip=portalCapacity>0&&C.CustomShader&&C.UniformType?.VEC3&&C.UniformType?.VEC4;
             if(!detailed&&!clip){
                 if(layer.detailShader){
                     if(tileset.customShader===layer.detailShader)tileset.customShader=undefined;
@@ -436,7 +438,7 @@
             }
             // Respect a shader installed by another owner.
             if(tileset.customShader&&tileset.customShader!==layer.detailShader)return;
-            const mode=`${detailed?(enhanced?'enhanced':'legacy'):'source'}:${Boolean(clip)}`;
+            const mode=`${detailed?(enhanced?'enhanced':'legacy'):'source'}:${clip?portalCapacity:0}:${Boolean(clip)}`;
             if(layer.detailShader&&layer.shaderMode===mode){
                 if(detailed){
                     layer.detailShader.setUniform?.('u_fpv_detail',profile==='quality'?.85:.50);
@@ -444,7 +446,7 @@
                     scene.requestRender?.();
                 }
                 if(clip&&layer.portalSignature!==portalSignature){
-                    const options=modelPortalShaderOptions(C,portalApertures,null,viewer.camera.viewMatrix);
+                    const options=modelPortalShaderOptions(C,portalApertures,null,viewer.camera.viewMatrix,portalCapacity,true);
                     if(options)for(const [name,uniform] of Object.entries(options.uniforms))
                         layer.detailShader.setUniform(name,uniform.value);
                     layer.portalSignature=portalSignature;scene.requestRender?.();
@@ -453,7 +455,7 @@
             }
             try{
                 const options=clip?modelPortalShaderOptions(C,portalApertures,detailed?buildingShaderSource():null,
-                    viewer.camera.viewMatrix):buildingShaderSource();
+                    viewer.camera.viewMatrix,portalCapacity):buildingShaderSource();
                 if(!options)return;
                 const old=layer.detailShader,shader=new C.CustomShader(options);
                 tileset.customShader=shader;layer.detailShader=shader;
@@ -464,15 +466,21 @@
         }
         function applyBuildingDetail(){applyModelShader('buildings');}
         function refreshPortalShaders(){
+            const reserved=getTunnelApertureCapacity();
             if(getTunnelApertureRevision){
                 const revision=getTunnelApertureRevision();
-                if(revision===lastPortalRevision)return;
+                if(revision===lastPortalRevision&&reserved===lastPortalCapacity)return;
+                lastPortalCapacity=reserved;
                 lastPortalRevision=revision;
             }else{
                 const instant=now();if(instant-lastPortalCheck<400)return;lastPortalCheck=instant;
             }
             const specs=getTunnelApertures();
-            const next=Array.isArray(specs)?specs.slice(0,8):[],signature=JSON.stringify(next);
+            const next=Array.isArray(specs)?specs.slice(0,8):[];
+            // Keep a stable shader layout through zero, one and several openings.
+            // Collision and RF only receive actual active specs.
+            portalCapacity=Number.isInteger(reserved)&&reserved>0&&reserved<=8&&reserved>=next.length?reserved:next.length?8:0;
+            const signature=portalCapacity+':'+JSON.stringify(next);
             if(signature===portalSignature)return;
             // Aperture shaders change resident visual picking, not the
             // source-identified native bridge profiles. Do not cancel a road
@@ -650,7 +658,9 @@
                     if(!tileLoader.status?.().supported)throw Error('Unsupported scene loader for vertical datum experiment');
                     const grid=await loadBuildingHeightGrid();
                     const create=({vegetation:Vertical.createVegetationExperiment,buildings:Vertical.createBuildingExperiment,structures:Vertical.createStructuresExperiment})[key];
-                    experiment=create(C,grid,{nationwide:nationwideDatumExperiment,meshCorrection:key==='structures'&&tileLoader.status?.().meshCorrectionSupported===true,buildingCpu:key==='buildings'&&tileLoader.status?.().meshCorrectionSupported===true});
+                    experiment=create(C,grid,{nationwide:nationwideDatumExperiment,
+                        desktopMeshReserve:key==='structures'&&!mobile&&Number.isFinite(deviceMemoryGiB)&&deviceMemoryGiB>=8,
+                        meshCorrection:key==='structures'&&tileLoader.status?.().meshCorrectionSupported===true,buildingCpu:key==='buildings'&&tileLoader.status?.().meshCorrectionSupported===true});
                 }
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
@@ -739,6 +749,9 @@
             // Only crossing a camera-height threshold changes model visibility.
             // Do not repeatedly write `show` or request another frame.
             for(const key of Object.keys(layers)){visibility(key);tileLoader.pumpNativeCpu?.(layers[key].tileset);}
+            // Select the terrain openings before publishing the matching
+            // model masks and CPU/RF exclusions for this same scene update.
+            beforePortalUpdate?.();
             adaptCache();refreshPortalShaders();
             updatePortalEyeOrigins();
         });
@@ -1055,9 +1068,15 @@
                     const d=diagnostics[key]??{},t=l.tileset,s=t?.statistics??t?._statistics,experiment=t?.fpvVerticalExperiment;
                     // National qualification and current renderer residency are
                     // different. Keep bounded counters, not the manifest/URI inventory.
+                    const eye=viewer.camera.positionCartographic;
+                    const local=key==='structures'&&experiment&&eye&&t.fpvVerticalCoverageAt?
+                        t.fpvVerticalCoverageAt({longitude:eye.longitude*180/Math.PI,latitude:eye.latitude*180/Math.PI}):null;
                     const verticalQualification=experiment?{...Object.fromEntries(
-                        ['corrected','skipped','quarantined','meshCandidates','meshAttempts','meshDecoded','meshTransformed','meshAccepted','meshReady','meshResident','meshFailed','meshLargeTiles','meshMaxVertices','meshMaxOutputBytes','meshMaxBoundM','meshCacheHits','meshQueueRejected']
+                        ['corrected','skipped','quarantined','meshCandidates','meshAttempts','meshDecoded','meshTransformed','meshAccepted','meshReady','meshResident','meshFailed','meshLargeTiles','meshMaxVertices','meshMaxOutputBytes','meshMaxBoundM','meshCacheHits','meshCacheBytes','meshCacheLimitBytes','meshCacheEntries','meshCacheReloadMisses','meshCacheEvictions','meshQueueRejected']
                             .map(name=>[name,Number.isFinite(experiment[name])?experiment[name]:null])),
+                        cameraQuarantined:local?local==='quarantined':null,
+                        cameraNotResident:local?local==='not-resident':null,
+                        cameraCoverageUnknown:local?local==='unknown':null,
                         meshPending:[experiment.meshCandidates,experiment.meshAccepted,experiment.meshFailed].every(Number.isInteger)?experiment.meshCandidates-experiment.meshAccepted-experiment.meshFailed:null,
                         meshStageFailures:Object.fromEntries(['cesium-import','cesium-content','draco-decode','draco-init','draco-layout',
                             'mesh-budget','mesh-queue-budget','mesh-transform','source-revision-mismatch']
@@ -3334,6 +3353,9 @@
             if (bounds.x < 0.5) return false;
             vec3 originEC = ${originInEyeCoordinates?'originHigh':'czm_viewRotation * czm_translateRelativeToEye(originHigh, originLow).xyz'};
             vec3 relativeEC = positionEC - originEC;
+            // Valid slots extend at most 45 m along, 9 m across and
+            // 18 + 0.5 * 45 m vertically. Leave ample precision margin.
+            if (dot(relativeEC, relativeEC) > 6400.0) return false;
             float along = dot(relativeEC, ${axesInEyeCoordinates?'north':'czm_viewRotation * north'});
             if (!(along > -bounds.y && along < bounds.z)) return false;
             float across = dot(relativeEC, ${axesInEyeCoordinates?'east':'czm_viewRotation * east'});
@@ -3386,6 +3408,9 @@
                 roadRelativeHeight > -apertureRoof.x && roadRelativeHeight < roof;
         }
         bool fpvPortalClips(vec3 positionEC, vec3 face) {
+            // The active slots are packed from zero. Skip the entire set
+            // when the prepared flight material has no active opening.
+            if (${name('Bounds',0)}.x < 0.5) return false;
             return ${calls};
         }
         `;
@@ -3464,7 +3489,7 @@
         if(!C.Material||!C.EncodedCartesian3||!C.Cartesian4)return null;
         const specs=Array.isArray(spec)?spec:[spec];
         capacity=capacity??specs.length;
-        if(!specs.length||!Number.isInteger(capacity)||specs.length>capacity||capacity>MAX_PORTAL_APERTURES)return null;
+        if(!Number.isInteger(capacity)||capacity<1||specs.length>capacity||capacity>MAX_PORTAL_APERTURES)return null;
         const uniforms={};
         for(let i=0;i<capacity;i++){
             const entry=apertureUniforms(C,specs[i]||null,i);
@@ -3677,7 +3702,7 @@
     }
     function create(C,viewer,emit=()=>{}, {sampleTerrain=async()=>[],ready=()=>true,
         isSimulating=()=>false,getDeckTileset=null,now=()=>Date.now(),yieldToFrame=yieldSceneFrame,
-        sceneryPortalConflict=null,scenerySegmentConflict=null,sceneryHasBuildingReplacement=()=>true,sceneryReplacementRevision=()=>0}={}){
+        externalPortalUpdate=false,canReserveApertures=()=>true,sceneryPortalConflict=null,scenerySegmentConflict=null,sceneryHasBuildingReplacement=()=>true,sceneryReplacementRevision=()=>0}={}){
         let model=null,primitive=null,clipping=null,oldClipping=null,flight=false,collisionEnabled=false,revision=0,disposed=false,pending=false;
         const scene=viewer.scene;
         // Display budgets govern only *resident* geometry, not discovery.  The
@@ -3687,6 +3712,7 @@
         const AUTO_BATCH=3;
         let autoProfile='balanced',autoEnabled=false,autoRevision=0,autoModels=[];
         let lastClipCheck=-Infinity;
+        let flightApertures=false,materialInstalls=0,materialReleases=0;
         let autoApertureMaterial=null,autoMaterialPrevious=null,autoMaterialIdentity=null,activeApertureSpecs=[],apertureRevision=0;
         let lastAutoSignature=null,autoInFlightSignature=null,autoCompletedAt=-Infinity;
         let autoPortals=null,lastRequestedRoutes=null,lastRequestedCenter=null;
@@ -3727,7 +3753,7 @@
                 loadedRoutes:lastRequestedRoutes?.length??0,admitted,ready:readyCount,pending:!!autoInFlightSignature||pending,
                 spatialChunks:entries.length,primitives,instances:unknown?null:instances,vertices:unknown?null:vertices,
                 triangles:unknown?null:triangles,estimatedBytes:unknown?null:bytes,rendered:null,culled:null,commands,gpuMs:null,
-                apertureCount:activeApertureSpecs.length},collision:{meshBuilds:perf.meshBuilds,meshBuildMs:perf.meshBuildMs,
+                apertureCount:activeApertureSpecs.length,apertureCapacity:apertureCapacity(),materialInstalls,materialReleases},collision:{meshBuilds:perf.meshBuilds,meshBuildMs:perf.meshBuildMs,
                 meshTrianglesBuilt:perf.meshTrianglesBuilt,meshCacheHits:perf.meshCacheHits,queries:perf.collisionQueries,queryMs:perf.collisionQueryMs,
                 cachedMeshes,cachedTriangles,enabled:collisionEnabled,automaticEnabled:autoEnabled}};
         }
@@ -3840,8 +3866,20 @@
                 geometry:surface.geometry,attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(
                     C.Color.fromBytes(...surface.color))}})),appearance,asynchronous:false,allowPicking:false});
         }
+        function apertureCapacity(){
+            return autoApertureMaterial&&scene.globe.material===autoApertureMaterial?
+                slopeClipMaterials.get(autoApertureMaterial)?.capacity??0:0;
+        }
+        // Prepare the actual Globe material before the renderer primes shader
+        // variants. Never install a dummy portal or take another layer's slot.
+        function setFlightApertures(enabled){
+            if(disposed||flightApertures===enabled)return;
+            flightApertures=enabled;
+            if(autoEnabled&&!model)updateAutoClipping();
+        }
         function releaseAutoAperture(){
             const owned=autoApertureMaterial;
+            if(owned)materialReleases++;
             if(owned&&scene.globe.material===owned)
                 scene.globe.material=autoMaterialPrevious;
             if(activeApertureSpecs.length)apertureRevision++;
@@ -3853,7 +3891,7 @@
         }
         function installAutoAperture(spec,identity){
             const specs=(Array.isArray(spec)?spec:[spec]).filter(Boolean).slice(0,MAX_PORTAL_APERTURES);
-            if(!specs.length||!C.Material||scene.context?.webgl2===false){
+            if((!specs.length&&!(flightApertures&&autoEnabled&&!model&&canReserveApertures()))||!C.Material||scene.context?.webgl2===false){
                 releaseAutoAperture();return false;
             }
             const capacity=PORTAL_APERTURE_BUDGETS[autoProfile];
@@ -3882,7 +3920,7 @@
                 autoApertureMaterial=aperture;autoMaterialIdentity=identity;
                 activeApertureSpecs=specs.map(value=>({...value,forward:{...value.forward}}));
                 apertureRevision++;
-                scene.globe.material=aperture;
+                scene.globe.material=aperture;materialInstalls++;
                 autoDiagnostics.clipped=specs.length;
                 scene.requestRender?.();return true;
             }catch(error){
@@ -3999,6 +4037,9 @@
             return null;
         }
         function updateAutoClipping(){
+            if(!disposed&&!model&&autoEnabled&&!autoModels.length&&flightApertures){
+                installAutoAperture([], '');return;
+            }
             if(disposed||(!model&&(!autoEnabled||!autoModels.length))||
                 model?.kind==='georeferenced-trimesh'){
                 releaseAutoAperture();return;
@@ -4083,14 +4124,19 @@
             // before the shared slope guard could protect their fragments.
             installAutoAperture(selected.map(candidate=>candidate.spec),identity);
         }
-        const removeAutoClipFrame=scene.preUpdate?.addEventListener?.(()=>{
-            if(disposed||(!model&&(!autoEnabled||!autoModels.length)))return;
+        function updateApertureFrame(){
+            if(disposed)return;
+            if(flightApertures&&!model&&autoEnabled&&!activeApertureSpecs.length&&autoApertureMaterial&&
+                (!canReserveApertures()||scene.globe.material!==autoApertureMaterial||
+                scene.globe.clippingPlanes?.length||scene.globe.clippingPolygons?.length))releaseAutoAperture();
+            if(!model&&(!autoEnabled||!autoModels.length))return;
             updateSlopeClipMaterial(C,autoApertureMaterial,viewer.camera?.viewMatrix);
             const instant=now();if(instant-lastClipCheck<400)return;
             lastClipCheck=instant;
             if(refreshPortalConflicts())updateAutoPortals();
             updateAutoClipping();
-        });
+        }
+        const removeAutoClipFrame=externalPortalUpdate?null:scene.preUpdate?.addEventListener?.(updateApertureFrame);
         function clearAuto(){
             ++autoRevision;lastAutoSignature=null;autoInFlightSignature=null;
             emptyScanPoint=null;emptyScanAt=-Infinity;
@@ -4906,6 +4952,7 @@
             if(!Object.hasOwn(AUTO_BUDGETS,value))throw Error('Unknown tunnel graphics profile');
             if(autoProfile===value)return {budget:currentBudget(),count:autoModels.length};
             autoProfile=value;
+            if(flightApertures&&autoEnabled&&!model)updateAutoClipping();
             if(autoEnabled&&lastRequestedRoutes)
                 void setAutomaticRoutes(lastRequestedRoutes,lastRequestedCenter).catch(error=>
                     publishAutomatic(`Tunnel profile: ${String(error.message||error).slice(0,100)}`));
@@ -5284,7 +5331,7 @@
                 junctions:autoDiagnostics.junctions||0,
                 skippedRoutes:autoDiagnostics.skippedRoutes||[],
                 error:autoDiagnostics.reason,clipped:autoDiagnostics.clipped,
-                boundedApertureActive:!!autoApertureMaterial&&scene.globe.material===autoApertureMaterial,
+                boundedApertureActive:activeApertureSpecs.length>0&&apertureCapacity()>0,
                 boundedAperturePlanes:0,groundProtected:true,apertureCount:activeApertureSpecs.length,
                 entries:autoModels.slice(0,64).map(entry=>({id:entry.id,
                     kind:entry.model.kind||'unverified',
@@ -5313,10 +5360,10 @@
         return {prepare,importModel,firstPose,activate,floorAt,intersects,segmentInside,setCollisionEnabled,
             flightCoverageTarget,artificialBoundaryNear,
             apertureSpecs:()=>activeApertureSpecs.map(spec=>({...spec,forward:{...spec.forward}})),
-            apertureRevision:()=>apertureRevision,
+            apertureRevision:()=>apertureRevision,apertureCapacity,setFlightApertures,updateApertureFrame,
             setAutomaticEnabled,setAutomaticRoutes,setPerformanceProfile,diagnostics,setDiagnosticsEnabled,performanceDiagnostics,
             get flight(){return flight;},get model(){return model;},stop,
-            dispose(){if(disposed)return;stop();clearAuto();removeAutoClipFrame?.();disposed=true;},status(){return {ready:!!model,flight,pending,
+            dispose(){if(disposed)return;flightApertures=false;stop();clearAuto();removeAutoClipFrame?.();disposed=true;},status(){return {ready:!!model,flight,pending,
                 collisionEnabled,autoEnabled,autoCount:autoModels.length,quality:model?.quality??null};}};
     }
     return {procedural,importSections,importGeoreferencedMesh,validateSections,validateTriMesh,
@@ -5642,11 +5689,11 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
-    function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,residencySignature=()=>null,now=()=>performance.now(),
+    function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,terrainProgress=()=>0,residencySignature=()=>null,now=()=>performance.now(),
         setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
-        let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),metrics=null;
+        let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),lastProgress=terrainProgress(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,frameBuildingAllowed,frameStructureAllowed,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
         let rayCached=null,heldRay=null,nextRayAt=-Infinity,repeatedRayContact=false,lastContactEvidence=null;
@@ -5764,7 +5811,7 @@
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
         const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','PartitionRootsTested','PartitionRootsSelected','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
-        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),terrainCooldownPreserved:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -5802,6 +5849,10 @@
             // cancel a scheduled native ray before it can even run.
             if(sampleRay(target)){nextSampleAt=nextRayAt;return;}
             if(exclusionRevision()!==lastExclusionRevision){cached=null;nextSampleAt=-Infinity;return;}
+            // The read below samples the current terrain after the visible
+            // frame, including progress reported since the last physics step.
+            const progress=terrainProgress();
+            if(lastProgress!==progress){cached=null;lastProgress=progress;}
             const time=now(),d=metrics;
             const signature=residencySignature(target);if(signature===null&&d)d.unknownResidencySamples++;
             const revision=exclusionRevision();
@@ -5821,7 +5872,7 @@
                 const sampled=now();lastSampleMs=Math.max(0,sampled-time);samples++;
                 nextSampleAt=sampled+Math.min(MAX_INTERVAL_MS,
                     Math.max(MIN_INTERVAL_MS,(sampled-workStart)*12));
-                const unchanged=residencySignature(target)===signature;
+                const unchanged=terrainProgress()===progress&&residencySignature(target)===signature;
                 if(!unchanged&&d)d.residencyInvalidations++;
                 cached=unchanged&&Number.isFinite(top)&&Number.isFinite(ground)?
                     {latitude:target.latitude,longitude:target.longitude,top,ground,at:sampled,residency:signature,revision}:null;
@@ -5851,7 +5902,18 @@
         function collisionCore(from,to,radius=.25){
             repeatedRayContact=false;lastContactEvidence=null;
             if(metrics)metrics.queries++;
-            const revision=physicsFrame?frameExclusionRevision:exclusionRevision();if(revision!==lastExclusionRevision){if(cached&&metrics)metrics.exclusionInvalidations++;lastExclusionRevision=revision;cached=requested=null;nextSampleAt=-Infinity;}
+            const revision=physicsFrame?frameExclusionRevision:exclusionRevision(),progress=terrainProgress();
+            if(revision!==lastExclusionRevision||progress!==lastProgress){
+                if(cached&&metrics)metrics.exclusionInvalidations++;
+                // Tile progress is global, often firing once per frame. Invalidate
+                // stale depths immediately but preserve the GPU readback budget.
+                // A real exclusion change or nearby roof still gets a fresh probe.
+                if(revision!==lastExclusionRevision||cached&&(cached.contactReported||
+                    Number.isFinite(to?.height)&&Math.abs(to.height-cached.top)<=2)){
+                    nextSampleAt=-Infinity;
+                }else if(metrics&&now()<nextSampleAt)metrics.terrainCooldownPreserved++;
+                lastExclusionRevision=revision;lastProgress=progress;cached=requested=null;
+            }
             if(!(physicsFrame?frameSupported:supported())||!Number.isFinite(radius)||radius<0||radius>1||
                 !from||!to||![from.latitude,from.longitude,from.height,
                     to.latitude,to.longitude,to.height].every(Number.isFinite)){releaseHeld('source');return false;}
