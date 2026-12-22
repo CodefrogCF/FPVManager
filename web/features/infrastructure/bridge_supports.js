@@ -307,7 +307,7 @@
         mobile=false,reuseFlightDeck=false,sessionReuse=false,allowStandaloneSources=true,pickBudget=null,commitNative=()=>{},lookahead=()=>[],invalidateDiscovery=()=>{},discoveryDiagnostics=()=>null,setDiscoveryDiagnostics=()=>{},discoveryV2=false,scheduler=null,offlineIndex=null}={}){
         const scene=viewer.scene;
         let enabled=false,structuresEnabled=false,benchmarkSuppressed=false,disposed=false,profile='balanced',opacity=1,revision=0,controller=null;
-        const sourceSets=new Map();
+        const sourceSets=new Map();let benchmarkFocusKey=null;
         // Exact coordinates only: no quantization/interpolation and no reuse
         // across terrain providers. In-memory, bounded, successful samples only.
         const groundCache=new Map(),GROUND_LIMIT=2048,GROUND_TTL=120000;
@@ -988,7 +988,7 @@
             const ahead=lead?{longitude:center.longitude+(center.longitude-previousCenter.longitude)*lead,
                 latitude:center.latitude+(center.latitude-previousCenter.latitude)*lead}:center;
             const routeAhead=(lookahead()||[]).filter(p=>valid(p)&&distance(p,center)<=RADIUS).slice(0,3);
-            const priority=p=>Math.min(distance(p,center),distance(p,ahead)+40,...routeAhead.map(q=>distance(p,q)+40));
+            const priority=p=>p.id===benchmarkFocusKey?-1:Math.min(distance(p,center),distance(p,ahead)+40,...routeAhead.map(q=>distance(p,q)+40));
             const token=++revision;controller?.abort();controller=new AbortController();
             const signal=controller.signal;pendingCenter={...center};lastRefreshAt=now();lastCenter={...center};
             let samplingEpoch=null;
@@ -1336,7 +1336,23 @@
             return out.sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)||a.side-b.side).slice(0,48);
         }
         function benchmarkContact(from,to,target){return {verified:physicalSupports().some(p=>p.id===target?.key&&signature(p)===target.signature&&supportIntersects(p,from,to))};}
-        return {collision,lastContactEvidence,benchmarkTargets,benchmarkContact,setQuiescent,benchmarkCoverage(){
+        function revalidateBenchmarkTarget(target){
+            if(target?.kind!=='bridge'||![0,3,6,9].includes(target.side))return null;
+            let old;try{old=JSON.parse(target.signature);}catch(_){return null;}
+            if(!Array.isArray(old)||old.length!==6||old[0]!==target.key||!old.slice(1).every(Number.isFinite))return null;
+            for(const p of physicalSupports()){
+                // The horizontal face must be identical and the original
+                // aim point must remain safely within the current side wall.
+                if(p.id!==target.key||(p.sourceId??null)!==(target.sourceId??null)||
+                    p.longitude!==old[1]||p.latitude!==old[2]||p.radius!==old[5]||
+                    target.height<Math.max(old[3],p.bottom)+.5||target.height>Math.min(old[4],p.top)-.5||
+                    !supportIntersects(p,target,target,.25))continue;
+                return {...target,signature:signature(p)};
+            }
+            return null;
+        }
+        return {collision,lastContactEvidence,benchmarkTargets,benchmarkContact,revalidateBenchmarkTarget,
+            setBenchmarkFocus(target){benchmarkFocusKey=target?.kind==='bridge'?target.key:null;},setQuiescent,benchmarkCoverage(){
                 const describe=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,source:p.source,sourceId:p.sourceId,longitude:p.longitude,latitude:p.latitude,top:p.top,bottom:p.bottom,radius:p.radius}));
                 return {computed:describe(supports),published:describe(published())};
             },hasGeometry:()=>hidden()?supports.length>0:[...groups.values()].some(g=>g.active&&g.active.items.length>g.active.hidden.size),setEnabled,invalidateSource,setBenchmarkSuppressed,setBenchmarkMode,beginBenchmarkMeasurement,invalidateDeckCache,invalidateVisualPicking,invalidateLod,setSourceFeatures,refresh,performance,setOpacity,status,

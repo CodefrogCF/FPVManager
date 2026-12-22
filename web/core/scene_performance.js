@@ -119,11 +119,12 @@
         function noteGap(gap){
             const baseline=cadence??16.67;
             if(gap>=Math.max(33.34,baseline*1.8)){
-                const context=hitchContext(),at=lastFrame-longStarted;
+                const context=hitchContext({start:lastFrame,end:lastFrame+gap}),at=lastFrame-longStarted;
                 const event={sequence:++hitchCount,frame:allFrames,atMs:Math.round(at),
                     gapMs:Math.round(gap*10)/10,renderMs:previousRender,
                     sincePreviousMs:previousGapAt===null?null:Math.round(at-previousGapAt),
                     endStep:context?.step??null,endApertureRevision:context?.apertureRevision??null,
+                    gpuProbes:context?.gpuProbes??null,
                     drawSampled:drawSampler.lastSampledFrame()===allFrames-1};
                 previousGapAt=at;
                 if(!hitchPeak||event.gapMs>hitchPeak.gapMs)hitchPeak=event;

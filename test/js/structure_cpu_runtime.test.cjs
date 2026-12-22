@@ -448,3 +448,23 @@ test('protected desktop structures can reuse exact larger source proofs on new t
         assert.equal(r.get(c),null);w.workers.at(-1).finish();assert.ok(r.get(c));assert.equal(r.status().built,2);assert.equal(r.status().exactCrossTileReloadReuses,1);
     }finally{r.dispose();}
 });
+
+test('out-of-corridor CPU capture remains bounded and re-admits only when resident and relevant',()=>{
+    const w=controlled(),r=Registry.create({workerFactory:w.factory,budgetBytes:10000,deferredBudgetBytes:64,
+        interestedTile:t=>t.interested!==false});
+    const a=tile(),b=tile(),c=tile();for(const t of [a,b,c]){t.contentReady=true;t.content={};t.interested=false;}
+    try{
+        const deferred=r.stage(a,'https://test/a',result());assert.equal(deferred.deferred,true);r.commit(deferred);r.residency(a,true);
+        const old=r.stage(b,'https://test/b',result());r.commit(old);r.residency(b,true);
+        r.pump(performance.now()+1000);
+        assert.equal(w.workers.length,0);assert.equal(r.status().focusDeferred,2);
+        // Full store: use ordinary admission instead of losing the optional mesh.
+        const fallback=r.stage(c,'https://test/c',result());assert.ok(fallback&&!fallback.deferred);
+        assert.equal(r.status().focusFallback,1);assert.equal(r.status().deferredBytes,64);
+        r.commit(fallback);r.residency(c,true);assert.equal(w.workers.length,1);w.workers[0].finish();
+        assert.equal(r.get(a),null,'deferral must not fabricate a resident collision mesh');
+        r.residency(b,false);a.interested=true;r.pump(performance.now()+2000);
+        assert.equal(r.status().focusReadmitted,1);assert.equal(w.workers.length,2);w.workers[1].finish();
+        assert.ok(r.get(a));assert.equal(r.get(b),null);assert.equal(r.status().deferredBytes,0);
+    }finally{r.dispose();}
+});

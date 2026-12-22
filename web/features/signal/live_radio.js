@@ -12,7 +12,7 @@
         const translate=source=>language?.translate(source)??source;
         let detailMessage='Aus',rfSettings=rfEstimation.configuration();
         let stationKey='',quiescent=false;
-        let stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
+        let geometryPilot=null,stationPosition=null,previousPose=null,latestPose=null,prefetchController=null,lastPrefetch=-Infinity;
         let lastSampleLatency=100,telemetrySent=0,telemetryCoalesced=0,fastPoseUpdates=0;
         const sampleHistory=[],requestOutcomes={success:0,timeout:0,superseded:0,pending:0,error:0};
         let latestRequestId=-1;
@@ -134,7 +134,7 @@
             if(c.showSignalPath!==undefined&&typeof c.showSignalPath!=='boolean'||
                 c.showGroundStationMarker!==undefined&&typeof c.showGroundStationMarker!=='boolean'||
                 c.useSpawn!==undefined&&typeof c.useSpawn!=='boolean')throw Error('Invalid live radio visibility settings');
-            resetPrediction();stationPosition=null;
+            resetPrediction();stationPosition=null;geometryPilot=null;
             enabled=c.enabled;showPath=c.showSignalPath!==false;showMarker=c.showGroundStationMarker!==false;useSpawn=c.useSpawn!==false;
             if(c.rfProfiles!==undefined)rfSettings=rfEstimation.configuration(c.rfProfiles);
             revision=c.revision;last=-Infinity;lastMode=null;toggle.checked=enabled;badge.hidden=!enabled;
@@ -175,7 +175,7 @@
                 // Retry optional warming during a later quiet frame, even
                 // while the prior observation is stale. No extra live ray.
                 prefetchNext();return;}
-            if(lastMode!==null&&mode!==lastMode){resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
+            if(lastMode!==null&&mode!==lastMode){geometryPilot=null;resetPrediction();unknown('unknown',null,true);if(useSpawn&&s.flightId!==flightId){drawStation(null);stationPosition=null;tileCache.setStation(null);}}
             if(fastPose&&age<120&&mode===lastMode)fastPoseUpdates++;
             currentPose=pose;last=clock();lastMode=mode;flightId=s.flightId;active=!!s.active;paused=!!s.paused;
             if(active&&!paused&&Number.isFinite(s.position?.latitude)&&Number.isFinite(s.position?.longitude)){
@@ -447,6 +447,10 @@
             if(c.state!=='unknown'&&quality==='valid'){lastValidAt=clock()-(inputAge??0);observationId=c.observation?.id??c.revision;}
             // A successful, flight-matched profile can restore the station even
             // if its earlier standalone marker command arrived out of order.
+            if(c.state!=='unknown'&&c.flightId===flightId&&active&&!paused&&
+                [c.pilot?.latitude,c.pilot?.longitude,c.pilot?.height].every(Number.isFinite)&&
+                (!stationPosition||Math.abs(c.pilot.latitude-stationPosition.latitude)<1e-7&&Math.abs(c.pilot.longitude-stationPosition.longitude)<1e-7))
+                geometryPilot={latitude:c.pilot.latitude,longitude:c.pilot.longitude,height:c.pilot.height};
             if(c.pilot&&Number.isFinite(c.pilot.latitude)&&Number.isFinite(c.pilot.longitude))
                 drawStation(showMarker?{latitude:c.pilot.latitude,longitude:c.pilot.longitude}:null);
             const drawPath=showPath&&!(currentAssessment.confidence==='limited'&&
@@ -500,7 +504,7 @@
             if(c.position!==null&&(!c.position||!Number.isFinite(c.position.latitude)||Math.abs(c.position.latitude)>90||
                 !Number.isFinite(c.position.longitude)||Math.abs(c.position.longitude)>180))throw Error('Invalid ground station position');
             // Cache ownership follows the actual station, not marker visibility.
-            if(stationPosition?.latitude!==c.position?.latitude||stationPosition?.longitude!==c.position?.longitude)resetPrediction();
+            if(stationPosition?.latitude!==c.position?.latitude||stationPosition?.longitude!==c.position?.longitude){geometryPilot=null;resetPrediction();}
             stationPosition=c.position;tileCache.setStation(c.position);
             drawStation(showMarker?c.position:null);
             return {};
@@ -508,7 +512,7 @@
         const settings=()=>emit('flight-radio-settings-request');
         badge.addEventListener('click',settings);doc.getElementById('configure-flight-radio').addEventListener('click',settings);
         toggle.addEventListener('change',()=>emit('flight-radio-toggle',{enabled:toggle.checked}));
-        return {invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set:c=>set(c),station,assessment,setTrainingRc,diagnostics,rendererDiagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
+        return {nativeGeometryFocus:()=>({required:enabled,pilot:geometryPilot}),invalidateBuildingRf(){unknown('unknown','SUPERSEDED',true);last=-Infinity;},setQuiescent,monitor,observe,sample,set:c=>set(c),station,assessment,setTrainingRc,diagnostics,rendererDiagnostics,terrainCacheDiagnostics:()=>tileCache.diagnostics(),setDiagnostics,get diagnosticsEnabled(){return diagnosticsEnabled;},terrainChanged(){if(disposed)return;geometryPilot=null;resetSampling();++revision;unknown('unknown','SUPERSEDED',true);drawStation(null);},dispose(){disposed=true;resetSampling();enabled=false;clearTimeout(expiry);removeLanguage?.();layer.dispose();}};
     }
     return {create};
 });

@@ -88,10 +88,10 @@
     }
     const workerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./structure_cpu_worker.js',document.currentScript.src).href:null;
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
-        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false}={}){
+        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false,interestedTile=()=>true}={}){
         headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
         const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex(),segments=createSegmentSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,exactReloadProofBytes:0,exactReloadProofAdmissions:0,exactCrossTileReloadReuses:0,segmentedBuilds:0,maxSegments:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,exactReloadProofBytes:0,exactReloadProofAdmissions:0,exactCrossTileReloadReuses:0,segmentedBuilds:0,maxSegments:0,focusDeferred:0,focusFallback:0,focusReadmitted:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
         function grow(required,header=false){
             if(disposed||!prioritized)return;
             const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
@@ -183,7 +183,7 @@
         function pump(now=performance.now()){
             if(disposed||now<nextRetry||!deferred.size)return;nextRetry=now+250;
             for(const r of [...deferred.values()])if(r.loaded?(r.tile.content!==r.content||r.tile.contentReady===false||!matchesTransform(r)):now-r.created>loadTimeoutMs)dropDeferred(r);
-            const list=[...deferred.values()].filter(r=>!r.reloadOnly&&r.committed&&r.loaded&&r.tile.contentReady===true&&(!r.waitingProtection||protectedTile(r.tile))).map(r=>({r,score:priority(r.tile)})).sort((a,b)=>a.score-b.score).map(x=>x.r);
+            const list=[...deferred.values()].filter(r=>!r.reloadOnly&&r.committed&&r.loaded&&r.tile.contentReady===true&&(!r.waitingProtection||protectedTile(r.tile))&&interestedTile(r.tile)).map(r=>({r,score:priority(r.tile)})).sort((a,b)=>a.score-b.score).map(x=>x.r);
             for(const r of list.slice(0,12)){
                 if(r.parked){
                     if(protectedTile(r.tile))grow(r.size,!building&&r.source.headerCorrected);
@@ -200,7 +200,7 @@
                 }
                 if(pending()>=maxPending)continue;
                 const admitted=stage(r.tile,r.url,{cpuSource:r.source,buffer:r.buffer},true);
-                if(!admitted)continue;dropDeferred(r,false);admitted.loaded=true;admitted.content=r.content;counters.deferredReadmitted++;commit(admitted);break;
+                if(!admitted)continue;dropDeferred(r,false);admitted.loaded=true;admitted.content=r.content;if(r.waitingFocus)counters.focusReadmitted++;counters.deferredReadmitted++;commit(admitted);break;
             }
         }
         function stage(tile,url,result,retry=false){
@@ -212,6 +212,20 @@
             const raw=result?.cpuSource,b=result?.buffer,offset=result?.offset??0,header=raw?.headerCorrected===true;
             let s=header?{...raw,headerGeometryLimit}:raw;
             if(!s||!Array.isArray(s.sourceToEcef)||s.sourceToEcef.length!==16||!Array.isArray(s.enuToEcef)||s.enuToEcef.length!==16||!(b instanceof ArrayBuffer)||!Number.isSafeInteger(offset)||offset<0||b.byteLength-offset<28||b.byteLength-offset>16*1048576||!Number.isFinite(s.maxBoundM)||s.maxBoundM<0||s.maxBoundM>.1||!Number.isFinite(s.maxEncodingM)||s.maxEncodingM<0||s.maxEncodingM>.02||(!header&&(!Number.isInteger(s.vertices)||s.vertices<1||s.vertices>200000||!Number.isInteger(s.triangles)||s.triangles<1||s.triangles>200000))){counters.unsupported++;return null;}
+            // Rendering and datum correction have already been admitted independently.
+            // Retain compressed/input bytes within the existing deferred budget;
+            // decode optional physics geometry when it enters a protected corridor.
+            if(!interestedTile(tile)){
+                if(retry)return null;
+                // Keep exact, validated reload proofs on their normal path.
+                if(!previous?.reloadOnly){
+                    const r=rememberDeferred(tile,url,s,b,offset);
+                    if(r){r.waitingFocus=true;counters.focusDeferred++;return r;}
+                    // If the deferred store cannot retain exact source bytes,
+                    // keep the previous admission path and its existing cap.
+                    counters.focusFallback++;
+                }
+            }
             const declaration=header&&!building&&!mobile?declaredGeometry(b,offset):null;
             if(declaration){
                 counters.headerDeclaredPreflights++;

@@ -712,7 +712,11 @@ test('desktop native structure cache borrows only unused building allowance and 
     let stats=q.manager.resourceStats().layerStats.structures;
     assert.equal(stats.tileReloads,1);assert.equal(stats.tileRapidReloads,1);assert.equal(stats.sharedCacheBorrowedMiB,192);assert.equal(stats.cpuTilesetUpdate.calls,1);assert.equal(stats.peak,3);assert.equal(stats.progressEvents,1);
     b.totalMemoryUsageInBytes=b.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
-    stats=q.manager.resourceStats().layerStats.structures;assert.equal(t.cacheBytes,96*mb);assert.equal(stats.sharedCacheBorrowedMiB,0);assert.equal(stats.sharedCacheReclaims,1);
+    stats=q.manager.resourceStats().layerStats.structures;assert.equal(t.cacheBytes,288*mb);assert.equal(stats.sharedCacheBorrowedMiB,192,'occupancy alone cannot revoke allocated headroom');
+    b.memoryAdjustedScreenSpaceError=b.maximumScreenSpaceError*2;
+    for(let i=0;i<9;i++){b.totalMemoryUsageInBytes=b.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
+        assert.ok(t.cacheBytes+b.cacheBytes<=672*mb,'combined allocation remains bounded');}
+    stats=q.manager.resourceStats().layerStats.structures;assert.equal(b.cacheBytes,576*mb);assert.equal(t.cacheBytes,96*mb);assert.equal(stats.sharedCacheBorrowedMiB,0);assert.ok(stats.sharedCacheReclaims>=1);
     q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);q.manager.dispose();
 });
 
@@ -809,4 +813,66 @@ test('prepared model masks retain shader instances through empty and full select
         }
         capacity=0;tick();assert.equal(f.primitives[1].customShader,undefined);
     }finally{f.manager.dispose();}
+});
+
+test('geometry admission follows local flight, planned corridor and station Fresnel envelope',()=>{
+    let radio={required:true,pilot:null},enabled=true;
+    const f=fixture(null,{focusAdmissionEnabled:()=>enabled,radioGeometryFocus:()=>radio});
+    const C=require('../../web/cesium/index.cjs');f.C.Cartesian3=C.Cartesian3;
+    const at=(x,y,z=600)=>({longitude:7.45+x/76000,latitude:46.95+y/111000,height:z});
+    const tile=(x,y,z,radius=5)=>{const p=at(x,y,z);return {boundingSphere:{center:C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height),radius}};};
+    f.manager.setNativeFlightFocus(at(-10,0));f.manager.setNativeFlightFocus(at(0,0));
+    const interested=t=>f.manager.nativeGeometryInterested(t);
+    const remote=tile(1000,700,600);
+    assert.equal(interested(remote),true,'unknown radio station must retain admission');
+    radio={required:false};
+    assert.equal(interested(tile(0,0,600)),true);
+    assert.equal(interested(tile(175,0,600)),true,'forward corridor includes the safety margin');
+    assert.equal(interested(tile(-45,0,600)),true,'rear and lateral proximity still matter');
+    assert.equal(interested(remote),false);
+    assert.equal(interested({}),true,'unknown bounds are never discarded');
+    radio={required:true,pilot:at(-1000,0)};
+    assert.equal(interested(tile(-500,80,600)),true,'retain a corridor including the Fresnel margin');
+    assert.equal(interested(remote),false);
+    f.manager.setNativeBenchmarkFocus({target:at(1000,700),standOff:at(900,700),corridor:[at(0,0),at(900,700)]});
+    assert.equal(interested(remote),true,'retain planned approach despite current heading');
+    f.manager.setNativeBenchmarkFocus(null);
+    f.manager.setNativeFlightFocus(at(1000,700));
+    assert.equal(interested(remote),true,'a tile must become eligible when focus moves');
+    enabled=false;
+    assert.equal(interested(tile(-1000,700,600)),true,'startup and paused modes retain the ordinary path');
+    f.manager.dispose();
+});
+
+test('native ray scope includes off-camera resident tiles, missing bounds and current selection',async()=>{
+    let f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event(),_selectedTiles:[]}));
+    f.set({structures:true});await flush();
+    const t=f.manager.structuresTileset(),p={x:0,y:0,z:0},q={x:15,y:0,z:0};
+    const far={boundingSphere:{center:{x:50,y:0,z:0},radius:2}},near={boundingSphere:{center:{x:10,y:2,z:0},radius:1}};
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'no resident evidence');
+    t.tileLoad.fire(far);t._selectedTiles=[far];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),false);
+    t.tileLoad.fire(near);assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'off-camera resident leaf');
+    t.tileUnload.fire(near);assert.equal(f.manager.nativeCollisionRayMayHit(p,q),false);
+    t._selectedTiles=[near];assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true);
+    t._selectedTiles=[{}];assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true);
+    f.manager.dispose();
+});
+
+test('desktop small profiles spend a bounded reserve only on sustained severe rapid reloads',async()=>{
+    for(const [profile,cap,reserve] of [['performance',48,32],['compatibility',16,16]]){
+        let now=0,f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+            {urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>now});
+        f.manager.performance(profile);f.set({structures:true});await flush();
+        const t=f.manager.structuresTileset(),mb=1048576;
+        t.memoryAdjustedScreenSpaceError=t.maximumScreenSpaceError*2;
+        const tick=()=>{t.totalMemoryUsageInBytes=t.cacheBytes;now+=1000;f.viewer.scene.preUpdate.fire();};
+        for(let i=0;i<10;i++)tick();
+        assert.equal(t.cacheBytes,cap*mb);
+        const churn=()=>{for(let i=0;i<3;i++){const tile={_contentResource:{url:'https://test/rapid/'+i}};t.tileUnload.fire(tile);t.tileLoad.fire(tile);}tick();};
+        churn();churn();assert.equal(t.cacheBytes,cap*mb);churn();
+        assert.equal(t.cacheBytes,(cap+reserve)*mb);
+        for(let i=0;i<10;i++)churn();assert.equal(t.cacheBytes,(cap+reserve)*mb);
+        f.manager.dispose();
+    }
 });

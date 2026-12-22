@@ -1010,6 +1010,16 @@ void main() {
       expect(c.current, false);
       expect(calls, sampled);
       expect(c.status, contains('regional RF height coverage unavailable'));
+      c.telemetry({
+        ...pose(),
+        'height': null,
+        'rfHeightUnavailable': true,
+        'rfHeightUnavailableReason': 'outside-verified-grid',
+      });
+      await c.settled;
+      expect(c.status, contains('outside verified BKG test grid'));
+      expect(c.current, false);
+      expect(calls, sampled);
       tick += const Duration(seconds: 1);
       c.telemetry(pose());
       await c.settled;

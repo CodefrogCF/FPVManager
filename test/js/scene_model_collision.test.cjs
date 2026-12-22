@@ -202,7 +202,7 @@ test('native CPU shadow is rate limited, diagnostic only and never changes the r
     }finally{f.probe.dispose();}
 });
 
-function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null}={}){
+function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null,nativeRayMayHit=()=>true}={}){
     const C=require('../../web/cesium/index.cjs');let time=1000,job=0,rays=0,depths=0,revision=0,selected=true,source=true,otherRevision=0;
     const timers=new Map(),listeners=new Set(),feature={content:{tile:{computedTransform:Array.from({length:16},(_,i)=>i%5===0?1:0)}}},excluded={};
     const a={longitude:8.2,latitude:46.8,height:130},origin=C.Cartesian3.fromDegrees(a.longitude,a.latitude,a.height),enu=C.Transforms.eastNorthUpToFixedFrame(origin);
@@ -220,7 +220,7 @@ function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='
             return {object:feature,position:C.Ray.getPoint(ray,distance)};},
         postRender:{addEventListener:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}}}};
     const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,now:()=>time,exclusionRevision:()=>otherRevision,residencySignature:()=>String(otherRevision),
-        nativeShadow,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
+        nativeShadow,nativeRayMayHit,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     probe.setEnabled(true);probe.setDiagnosticsEnabled(true);
     return {probe,pos,viewer,flush(){for(const f of listeners)f();for(const [id,f] of [...timers]){timers.delete(id);f();}},rays:()=>rays,depths:()=>depths,
@@ -430,5 +430,20 @@ test('terrain progress invalidates stale depths but cannot repeatedly bypass rea
         progress++;assert.equal(sweep(f.a),false,'never use stale roof');
         assert.equal(f.attempts(),3,'near roof can request another probe');
         revision++;sweep();assert.equal(f.attempts(),4,'real exclusion changes bypass pacing');
+    }finally{f.probe.dispose();}
+});
+
+test('scope rejection skips only a native ray and keeps the independent top probe',()=>{
+    let eligible=false;
+    const f=directionalFixture({rayCost:20,nativeRayMayHit:()=>eligible});
+    try{
+        f.probe.collision(f.pos(0),f.pos(.1));f.flush();
+        assert.equal(f.rays(),0);assert.equal(f.depths(),1);
+        assert.equal(f.probe.diagnostics().rayScopeSkipped,1);
+        eligible=true;f.advance(600);
+        f.probe.collision(f.pos(0),f.pos(.1));f.flush();
+        assert.equal(f.rays(),1);
+        const timing=f.probe.gpuProbeTiming(0,3000);assert.equal(timing.rayCalls,1);assert.equal(timing.depthCalls,1);assert.equal(timing.maxMs,20);
+        assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model');
     }finally{f.probe.dispose();}
 });

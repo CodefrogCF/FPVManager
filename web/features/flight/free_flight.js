@@ -94,7 +94,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkRayBlocked=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,applyMsaa,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkRevalidateBridgeTarget=()=>null,benchmarkNativeFirstSurface=null,benchmarkRayBlocked=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,applyMsaa,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -838,7 +838,7 @@
                     if(horizontal>=15){if(b.stage==='speed-curve'||b.stage==='speed-east'){stats.curveStartCourse??=course;stats.curveCombinedRadians=Math.max(stats.curveCombinedRadians??0,Math.abs(Math.atan2(Math.sin(course-stats.curveStartCourse),Math.cos(course-stats.curveStartCourse))));}const entry=stats.turns.find(x=>x.stage===b.stage);if(!entry)stats.turns.push({stage:b.stage,startCourse:course,maxChangeRadians:0,peakSpeedMs:horizontal});else{entry.maxChangeRadians=Math.max(entry.maxChangeRadians,Math.abs(Math.atan2(Math.sin(course-entry.startCourse),Math.cos(course-entry.startCourse))));entry.peakSpeedMs=Math.max(entry.peakSpeedMs,horizontal);}}
                     return;
                 }
-                const plan=b.approachPlan,target=b.target;
+                const plan=b.approachPlan;let target=b.target;
                 if(agl===null){finish('terrain-unavailable');return;}
                 if(b.stage==='native-climb'){
                     guidanceAt(spawn,plan.cruise,8);if(height>=plan.cruise-1.5&&Math.abs(velocity.up)<2&&horizontal<2){if(!nativeApproachClear({...position,height},{...plan.standOff,height:plan.cruise})){finish('transit-geometry-blocked');return;}benchmarkStage('native-transit');}
@@ -866,7 +866,15 @@
                         }
                     }
                     if((benchmarkSteps-b.nativeValidationStart)%Math.max(1,Math.floor(config.physicsStepHz/4))!==0)return;
-                    if(!benchmarkNativeContact(target,target,target)?.verified){if(elapsed>=3)finish('target-not-resident-before-approach');return;}
+                    if(!benchmarkNativeContact(target,target,target)?.verified){
+                        const refreshed=target.kind==='bridge'?benchmarkRevalidateBridgeTarget(target):null;
+                        if(!refreshed||!benchmarkNativeContact(refreshed,refreshed,refreshed)?.verified){
+                            if(elapsed>=3)finish('target-not-resident-before-approach');return;
+                        }
+                        stats.bridgeTargetRevalidations=(stats.bridgeTargetRevalidations??0)+1;
+                        stats.bridgeOriginalSignature??=target.signature;
+                        target=b.target=refreshed;
+                    }
                     // A wall-clock budget stop is not a contact. Hold position and
                     // repeat on a later physics interval, never fly an untested runway.
                     const retryBudget=reason=>{

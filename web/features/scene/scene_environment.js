@@ -77,8 +77,10 @@
             (detail?.fragmentShaderText||'').replace('void fragmentMain(', 'void fpvBuildingDetail(')+`
             void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
                 vec3 positionEC = fsInput.attributes.positionEC;
-                vec3 face = cross(dFdx(positionEC), dFdy(positionEC));
-                if (fpvPortalClips(positionEC, face)) discard;
+                if (fpvApertureBounds.x >= 0.5) {
+                    vec3 face = cross(dFdx(positionEC), dFdy(positionEC));
+                    if (fpvPortalClips(positionEC, face)) discard;
+                }
                 ${detail?'fpvBuildingDetail(fsInput, material);':''}
             }`};
     }
@@ -246,7 +248,7 @@
     }
     function create(C,viewer,send=()=>{},{urls=sources,timeoutMs=15000,setTimer=setTimeout,clearTimer=clearTimeout,
         cachedOnly=false,isOnline=()=>globalThis.navigator?.onLine!==false,bridgeSupports=null,
-        beforePortalUpdate=null,getTunnelApertures=()=>[],getTunnelApertureRevision=null,getTunnelApertureCapacity=()=>0,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,urbanBuildingStreaming=stableSceneRendering,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
+        focusAdmissionEnabled=()=>false,radioGeometryFocus=()=>null,beforePortalUpdate=null,getTunnelApertures=()=>[],getTunnelApertureRevision=null,getTunnelApertureCapacity=()=>0,forestComposition,buildingDatumExperiment=false,vegetationDatumExperiment=false,structuresDatumExperiment=false,nationwideDatumExperiment=false,stableSceneRendering=nationwideDatumExperiment,urbanBuildingStreaming=stableSceneRendering,wideSceneHeaders=false,mobile=false,loadBuildingHeightGrid=null,deviceMemoryGiB=globalThis.navigator?.deviceMemory??null,now=()=>Date.now()}={}){
         const scene=viewer.scene,clock=viewer.clock,overrides=new Map();
         const tileLoader=SceneTileLoading?.create(C)??{load:(url,options)=>C.Cesium3DTileset.fromUrl(url,options),dispose(){}};
         const vegetationSeed=VegetationShaderSeed?.create(C,viewer);
@@ -290,7 +292,7 @@
             const [initial,maximum,overflow]=(key==='buildings'?urbanBuildingBudgets:urbanStructureBudgets)[profile];
             // B174 Bern had 5,244 rapid reloads with both caches saturated.
             // Reserve extra capacity only after repeated measured churn.
-            const extra=key==='structures'&&profile==='balanced'&&deviceMemoryGiB>=8?(layers[key].rapidReserveMiB??0):0;
+            const extra=key==='structures'&&deviceMemoryGiB>=8?(layers[key].rapidReserveMiB??0):0;
             return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum+extra:Math.ceil((initial+maximum)/2),overflow};
         }
         function cpuBudget(key){
@@ -301,7 +303,7 @@
         }
         let flightFocus=null;
         function setNativeFlightFocus(point){
-            if(!point||![point.latitude,point.longitude,point.height].every(Number.isFinite)){flightFocus=null;return;}
+            if(!point||![point.latitude,point.longitude,point.height].every(Number.isFinite)){flightFocus=null;radioFocusCache=null;return;}
             const current=nativePoint(point),previous=flightFocus?.current;
             const dx=previous?current.x-previous.x:0,dy=previous?current.y-previous.y:0,dz=previous?current.z-previous.z:0,length=Math.hypot(dx,dy,dz);
             flightFocus={current,ahead:length>.05&&length<30?{x:current.x+dx/length*120,y:current.y+dy/length*120,z:current.z+dz/length*120}:length<.05&&previous?flightFocus.ahead:current};
@@ -315,13 +317,38 @@
             if(!c||!p||!Number.isFinite(sphere.radius))return false;
             return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z)<=sphere.radius+80||nativeFocusGap(sphere)<=25||flightFocus&&segmentGap(sphere,flightFocus.current,flightFocus.ahead)<=35;
         }
+        // A missing/untrusted sphere or an unknown RF station must keep the
+        // existing admission path. Scope is a work-priority decision only.
+        let radioFocusCache=null;
+        function nativeGeometryInterested(tile){
+            if(!flightFocus||!focusAdmissionEnabled())return true;
+            const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
+            if(!c||![c.x,c.y,c.z,sphere.radius].every(Number.isFinite)||sphere.radius<0)return true;
+            if(segmentGap(sphere,flightFocus.current,flightFocus.ahead)<=100||nativeFocusGap(sphere)<=45)return true;
+            const radio=radioGeometryFocus();
+            if(!radio||radio.required!==false){
+                if(!radio?.pilot||![radio.pilot.longitude,radio.pilot.latitude,radio.pilot.height].every(Number.isFinite))return true;
+                const station=radio.pilot;
+                if(!radioFocusCache||station.longitude!==radioFocusCache.longitude||station.latitude!==radioFocusCache.latitude||station.height!==radioFocusCache.height)
+                    radioFocusCache={...station,point:nativePoint(station)};
+                const pilot=radioFocusCache.point,d=Math.hypot(pilot.x-flightFocus.ahead.x,pilot.y-flightFocus.ahead.y,pilot.z-flightFocus.ahead.z);
+                if(!Number.isFinite(d)||d>50000)return true;
+                // Cover both the current and predicted endpoints, including a
+                // full first Fresnel zone at the lowest supported 100 MHz.
+                // Add endpoint movement (turns), sampling and bounding margin.
+                const padding=120+Math.sqrt(3*(d+120)/4);
+                if(segmentGap(sphere,pilot,flightFocus.current)<=padding||segmentGap(sphere,pilot,flightFocus.ahead)<=padding)return true;
+            }
+            return false;
+        }
         // Preserve the combined desktop building+structure cache ceiling.
         // A quiet mountain building layer need not reserve its whole possible
         // growth allowance while infrastructure is continuously reloaded.
         function structureSpareMiB(){
             if(!['quality','balanced'].includes(profile))return 0;
             const buildings=layers.buildings.tileset,policy=urbanBuildingPolicy('buildings');
-            if(!policy||!buildings?.show||!Number.isFinite(buildings.totalMemoryUsageInBytes)||buildings.totalMemoryUsageInBytes>buildings.cacheBytes*.7)return 0;
+            if(!policy||!buildings?.show||!Number.isFinite(buildings.totalMemoryUsageInBytes))return 0;
+            if(buildings.totalMemoryUsageInBytes>buildings.cacheBytes*.7&&!(layers.structures.borrowedMiB>0&&deviceMemoryGiB>=8))return 0;
             // Benchmarks show saturated infrastructure caches even with the
             // old 64 MiB loan. Borrow more of the *unused* existing ceiling;
             // this cannot increase the combined building+structure cap.
@@ -591,6 +618,18 @@
                             l.cachePressure=0;scene.requestRender();continue;
                         }
                     }
+                    // The smaller desktop profiles had sustained rapid
+                    // reloading even at their hard ceiling. Allow a single
+                    // bounded reserve only after three saturated windows.
+                    const smallReserve=profile==='performance'?32:profile==='compatibility'?16:0;
+                    if(key==='structures'&&deviceMemoryGiB>=8&&smallReserve&&!(l.rapidReserveMiB>0)){
+                        const severe=cycling&&occupancy>=.95&&t.cacheBytes>=urban.maximum*mb&&rapid-previous.rapid>=2*dt;
+                        l.rapidWindows=severe?(l.rapidWindows??0)+1:0;
+                        if(l.rapidWindows>=3){
+                            l.rapidReserveMiB=smallReserve;l.rapidWindows=0;l.adaptiveCacheMiB=urban.maximum+smallReserve;
+                            t.cacheBytes=l.adaptiveCacheMiB*mb;l.cacheGrowths=(l.cacheGrowths??0)+1;l.cachePressure=0;scene.requestRender();continue;
+                        }
+                    }
                     if(key==='structures'){
                         const borrowed=Math.max(0,t.cacheBytes/mb-urban.maximum);
                         // Release capacity before further borrowing, including
@@ -637,7 +676,7 @@
                 if(l.detailShader){try{l.detailShader.destroy?.();}catch(_){}}
                 l.detailShader=null;l.shaderMode=null;scene.primitives.remove(l.tileset);l.tileset=null;
             }
-            l.appliedOpacity=null;
+            l.appliedOpacity=null;l.rayResident=null;
         }
         function load(key){
             const l=layers[key];if(disposed||l.pending||l.tileset||!l.requested)return;
@@ -665,7 +704,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,priority:tile=>{
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
                     if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
                     const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
@@ -673,6 +712,7 @@
                     // tie-breaker, not a claim about actual aircraft velocity.
                     const ahead=d?Math.max(0,(c.x-p.x)*d.x+(c.y-p.y)*d.y+(c.z-p.z)*d.z):0;
                     const focusGap=Math.min(nativeFocusGap(sphere),flightFocus?segmentGap(sphere,flightFocus.current,flightFocus.ahead):Infinity);if(focusGap<=25)return Math.min(distance,focusGap+5);
+                    if(flightFocus&&focusAdmissionEnabled()&&!nativeGeometryInterested(tile))return distance+10000;
                     return distance-Math.min(60,ahead*.15,distance*.25);
                 }})??null:null}),
                 replaceTrees&&forestComposition?.load(),
@@ -685,10 +725,10 @@
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
                 if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;tileset.fpvStructureMeshInventory=experiment.meshInventory;}
-                l.residency={loads:0,unloads:0,visibleEvents:0,reloads:0,rapidReloads:0,unidentifiedLoads:0,historyEvictions:0};l.reloadHistory=new Map();l.tileFailureCount=0;l.cacheGrowths=0;l.cacheReclaims=0;l.borrowedMiB=0;l.budgetSample=null;
+                l.residency={loads:0,unloads:0,visibleEvents:0,reloads:0,rapidReloads:0,unidentifiedLoads:0,historyEvictions:0};l.reloadHistory=new Map();l.rayResident=['buildings','structures'].includes(key)&&tileset.tileLoad?.addEventListener&&tileset.tileUnload?.addEventListener?new Set():null;l.tileFailureCount=0;l.cacheGrowths=0;l.cacheReclaims=0;l.borrowedMiB=0;l.budgetSample=null;
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
-                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
+                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;if(event==='tileLoad'){l.rayResident?.add(tile);if(l.rayResident?.size>2048)l.rayResident=null;}else if(event==='tileUnload')l.rayResident?.delete(tile);if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
                 }
                 l.tileset=tileset;observeTilesetUpdates(key,tileset);applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
@@ -922,6 +962,25 @@
             // Directional positive contacts are tied to the actual native
             // feature/content, not to an unrelated vegetation or terrain tile.
             hasNativeCollisionModels(){return ['buildings','structures'].some(k=>layers[k].tileset?.show===true);},
+            nativeGeometryInterested,
+            nativeCollisionRayMayHit(p,q){
+                if(![p?.x,p?.y,p?.z,q?.x,q?.y,q?.z].every(Number.isFinite))return true;
+                let tested=0;
+                for(const key of ['buildings','structures']){
+                    const l=layers[key],t=l.tileset;if(t?.show!==true)continue;
+                    if((urls[key]??sources[key])!==sources[key]||!l.rayResident||!Array.isArray(t._selectedTiles)||!l.rayResident.size)return true;
+                    // A pick may render a different view. Include off-camera
+                    // resident content as well as current selected tiles.
+                    for(const tiles of [l.rayResident,t._selectedTiles])for(const tile of tiles){
+                        if(++tested>2048)return true;
+                        const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
+                        if(!c||![c.x,c.y,c.z,sphere.radius].every(Number.isFinite)||sphere.radius<0||segmentGap(sphere,p,q)<=2)return true;
+                    }
+                }
+                // This only gates an optional positive native ray, never
+                // declares an unloaded region collision-free.
+                return tested===0;
+            },
             nativeCollisionRayExclusions(){
                 const allowed=new Set(['buildings','structures'].map(k=>layers[k].tileset).filter(t=>t?.show===true));
                 const collection=scene.primitives,excluded=[];
@@ -3418,8 +3477,10 @@
     function slopeClipSource(count=1,originInEyeCoordinates=false){return `${portalClipShaderSource({count,originInEyeCoordinates})}
         czm_material czm_getMaterial(czm_materialInput materialInput) {
             vec3 positionEC = -materialInput.positionToEyeEC;
-            vec3 face = cross(dFdx(positionEC), dFdy(positionEC));
-            if (fpvPortalClips(positionEC, face)) discard;
+            if (apertureBounds.x >= 0.5) {
+                vec3 face = cross(dFdx(positionEC), dFdy(positionEC));
+                if (fpvPortalClips(positionEC, face)) discard;
+            }
             czm_material material = czm_getDefaultMaterial(materialInput);
             material.alpha = 0.0;
             return material;
@@ -5690,12 +5751,23 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,terrainProgress=()=>0,residencySignature=()=>null,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayMayHit=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),lastProgress=terrainProgress(),metrics=null;
         let physicsFrame=false,frameSupported,frameExclusionRevision,frameBuildingAllowed,frameStructureAllowed,nextShadowAt=-Infinity;
         const shadowIntervalMs=100;
+        const gpuProbes=[];let gpuProbeCount=0;
+        function recordGpuProbe(kind,start,end){
+            if(metrics)gpuProbes[gpuProbeCount++%16]={kind,start,end};
+        }
+        function gpuProbeTiming(start,end){
+            const events=gpuProbes.filter(e=>e&&e.start>=start&&e.end<=end);
+            return {calls:events.length,rayCalls:events.filter(e=>e.kind==='ray').length,
+                depthCalls:events.filter(e=>e.kind==='depth').length,
+                ms:Math.round(events.reduce((n,e)=>n+e.end-e.start,0)*10)/10,
+                maxMs:Math.round(Math.max(0,...events.map(e=>e.end-e.start))*10)/10};
+        }
         let rayCached=null,heldRay=null,nextRayAt=-Infinity,repeatedRayContact=false,lastContactEvidence=null;
         const raySupported=()=>!!nativeRaySource&&nativeRayAvailable()&&typeof scene.pickFromRay==='function'&&!!C.Ray&&typeof C.Cartesian3?.fromDegrees==='function';
         const ecef=p=>C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height);
@@ -5725,6 +5797,13 @@
             nextRayAt=start+MIN_INTERVAL_MS;
             const dir=delta.map(v=>v/length),reach=Math.min(15,Math.max(3,length*120));
             const revision=nativeRayRevision();let accepted=false;
+            const end=p.map((v,i)=>v+dir[i]*reach);
+            try{
+                if(nativeRayMayHit({x:p[0],y:p[1],z:p[2]},{x:end[0],y:end[1],z:end[2]})===false){
+                    if(d)d.rayScopeSkipped++;
+                    return false;
+                }
+            }catch(_){/* Missing scope must retain the usual positive ray. */}
             if(d)d.rayAttempts++;
             try{
                 const hit=scene.pickFromRay(new C.Ray(new C.Cartesian3(...p),new C.Cartesian3(...dir)),[...nativeRayExclusions(),...visualOnlyExclusions()],.1);
@@ -5741,7 +5820,7 @@
                     else d.rayRejectedSource++;
                 }
             }catch(_){if(d)d.rayFailures++;}
-            finally{const cost=Math.max(0,now()-start);if(d)d.rayMs+=cost;scheduler?.critical(cost);nextRayAt=now()+Math.min(MAX_INTERVAL_MS,Math.max(MIN_INTERVAL_MS,cost*12));}
+            finally{const cost=Math.max(0,now()-start);if(d)d.rayMs+=cost;recordGpuProbe('ray',start,start+cost);scheduler?.critical(cost);nextRayAt=now()+Math.min(MAX_INTERVAL_MS,Math.max(MIN_INTERVAL_MS,cost*12));}
             // Avoid a redundant height read after a positive or expensive ray.
             return accepted||now()-start>12;
         }
@@ -5811,7 +5890,7 @@
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
         const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','PartitionRootsTested','PartitionRootsSelected','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
-        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),terrainCooldownPreserved:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),terrainCooldownPreserved:0,rayScopeSkipped:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -5876,7 +5955,7 @@
                 if(!unchanged&&d)d.residencyInvalidations++;
                 cached=unchanged&&Number.isFinite(top)&&Number.isFinite(ground)?
                     {latitude:target.latitude,longitude:target.longitude,top,ground,at:sampled,residency:signature,revision}:null;
-            }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{const cost=Math.max(0,now()-time);if(d)d.pickMs+=cost;scheduler?.critical(cost);}
+            }catch(_){if(d)d.pickFailures++;cached=null;nextSampleAt=now()+MAX_INTERVAL_MS;}finally{const cost=Math.max(0,now()-time);if(d)d.pickMs+=cost;recordGpuProbe('depth',time,time+cost);scheduler?.critical(cost);}
         }
         // Depth reads can force an offscreen scene render and a GPU readback.
         // The simulation only consumes a nearby, recent result. Coalesce all
@@ -5888,7 +5967,7 @@
         }
         const removePost=scene.postRender?.addEventListener?.(schedule);
         function resetContacts(){
-            endPhysicsFrame();releaseHeld('reset');requested=cached=rayCached=null;
+            endPhysicsFrame();gpuProbes.length=0;gpuProbeCount=0;releaseHeld('reset');requested=cached=rayCached=null;
             nextSampleAt=nextShadowAt=nextRayAt=-Infinity;
             if(timer!==null){clearTimer(timer);timer=null;}
         }
@@ -6010,7 +6089,7 @@
             finally{if(attempted){const cost=Math.max(0,now()-start);m.totalMs+=cost;m.maxMs=Math.max(m.maxMs,cost);scheduler?.critical(cost);}}
             return contact;
         }
-        return {setEnabled,resetContacts,collision,benchmarkRayBlocked,lastContactEvidence:()=>lastContactEvidence,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
+        return {setEnabled,resetContacts,collision,benchmarkRayBlocked,gpuProbeTiming,lastContactEvidence:()=>lastContactEvidence,beginPhysicsFrame,endPhysicsFrame,get enabled(){return enabled;},setDiagnosticsEnabled,diagnostics,dispose(){
             enabled=false;disposed=true;resetContacts();removePost?.();
         },
             status(){return {enabled,samples,lastSampleMs,approximate:true,method:nativeRaySource?'rendered-depth-and-directional-ray':'rendered-top-surface-depth',

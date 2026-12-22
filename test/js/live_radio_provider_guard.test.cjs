@@ -56,7 +56,7 @@ test('provider revision change rejects in-flight profile; telemetry and scenery 
     api.emitRadioPosition('flight-radio-position',{...point,active:true,paused:false,height:100});
     assert.ok(Math.abs(emissions[0][1].height-138.84)<1e-8);
     api.emitRadioPosition('flight-radio-position',{longitude:13.4,latitude:52.52,active:true,paused:false,height:100});
-    assert.equal(emissions[1][1].height,null);assert.equal(emissions[1][1].rfHeightUnavailable,true);
+    assert.equal(emissions[1][1].height,null);assert.equal(emissions[1][1].rfHeightUnavailable,true);assert.equal(emissions[1][1].rfHeightUnavailableReason,'outside-verified-grid');
     const command={pilot:{...point,height:138.84},rays:[{...point,height:138.84,ground:118.84}]};
     const converted=api.rfSceneCommand(command);assert.ok(Math.abs(converted.pilot.height-100)<1e-8);assert.ok(Math.abs(converted.rays[0].ground-80)<1e-8);
 });

@@ -214,14 +214,14 @@ test('continuous hitch evidence timestamps individual intervals and never duplic
     const scene={preRender:new Event(),postRender:new Event(),context:{draw(){}}};
     let t=0,active=true,step=0,queries=0;
     const profiler=create({scene},{now:()=>t,isContinuous:()=>active,
-        hitchContext:()=>{queries++;return {step,apertureRevision:2};}});
+        hitchContext:({start,end})=>{queries++;return {step,apertureRevision:2,gpuProbes:{ms:end-start>500?100:0,calls:end-start>500?1:0}};}});
     function frame(at,cpu=4){step++;t=at;scene.preRender.fire();t+=cpu;scene.postRender.fire();}
     profiler.start();frame(0,875);frame(900);
     for(let i=1;i<=6;i++)frame(900+i*20);
     const first=profiler.snapshot().frameHitches;
     assert.equal(first.count,1);assert.equal(queries,1);assert.equal(first.peak.gapMs,900);
     assert.equal(first.peak.renderMs,875);assert.equal(first.peak.atMs,0);
-    assert.equal(first.peak.endStep,2);assert.equal(first.peak.drawSampled,true);
+    assert.equal(first.peak.endStep,2);assert.deepEqual(first.peak.gpuProbes,{ms:100,calls:1});assert.equal(first.peak.drawSampled,true);
     frame(1100);const second=profiler.snapshot().frameHitches;
     assert.equal(second.recent[1].sincePreviousMs,1020);
     assert.equal(second.recent[1].drawSampled,false);

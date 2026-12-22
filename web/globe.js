@@ -169,7 +169,8 @@ function postToFlutter(message) {
             const offset=bkgRfHeight.available?bkgRfHeight.offset(data):null;
             // Invalid/uncovered positions must invalidate the old result, never send native heights as ellipsoid.
             data={...data,height:offset!==null&&Number.isFinite(data.height)?data.height+offset:null,
-                rfHeightUnavailable:offset===null};
+                rfHeightUnavailable:offset===null,
+                rfHeightUnavailableReason:offset===null?(bkgRfHeight.available?'outside-verified-grid':'grid-not-prepared'):null};
         }
         sendToFlutter(type,data);
     }
@@ -1496,6 +1497,8 @@ function postToFlutter(message) {
                 reuseFlightDeck:true,sessionReuse:true,discoveryV2:true,allowStandaloneSources:false,scheduler:infrastructureScheduler,pickBudget:bridgePickBudget,commitNative:bridgeSource?.commitValidated,mobile:mobileBridgeBudget,lookahead:()=>routePlayback?.sceneryLookahead()??[]})
             :null;
         sceneEnvironment = FPVSceneEnvironment.create(Cesium,viewer,sendToFlutter,{urls:window.FPVSceneSources,
+            focusAdmissionEnabled:()=>flyer?.active===true&&!flyer.paused&&!regionalTerrain&&!regionalTerrainChanging&&(!flyer.isSpeedBenchmark?.()||flyer.benchmarkStep>0),
+            radioGeometryFocus:()=>liveRadio?.nativeGeometryFocus?.(),
             forestComposition:globalThis.FPVForestComposition?.create(),
             buildingDatumExperiment:new URLSearchParams(window.location.search).get("swissBuildingDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
             vegetationDatumExperiment:new URLSearchParams(window.location.search).get("swissVegetationDatumTest")==="1"&&new URLSearchParams(window.location.search).get("swissTerrainDatumTest")==="1",
@@ -1578,7 +1581,7 @@ function postToFlutter(message) {
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            hitchContext:()=>({step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.()}),
+            hitchContext:({start,end})=>({step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.(),gpuProbes:modelCollisions?.gpuProbeTiming(start,end)}),
             resources:()=>({...sceneEnvironment?.resourceStats(),flightMsaa:flightRenderer.msaaStatus(),radioRenderer:radioPerformance(),bkgStreamedVerticalObservation:regional3D?.verticalObservation()??null,swissTerrainDatumTest:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,terrainVerticalReference:terrainManager?.provider?.fpvVerticalReference??globalThis.FPVVerticalReference?.describe(regionalTerrain?"bkgTerrain":"custom")??null,adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status(),satelliteFallback:activeBaseLayer?.imageryProvider?.fpvImageryFallback??null},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),flightBudget:flightRenderer.streamingStatus(),qualification:{cesiumVersion:Cesium.VERSION,terrainRequested:new URLSearchParams(window.location.search).get('swissTerrainDatumTest')==='1',terrainActive:!!terrainManager?.provider?.fpvSwissDatumTest,buildingsRequested:new URLSearchParams(window.location.search).get('swissBuildingDatumTest')==='1',vegetationRequested:new URLSearchParams(window.location.search).get('swissVegetationDatumTest')==='1',structuresRequested:new URLSearchParams(window.location.search).get('swissStructuresDatumTest')==='1',nationwideRequested:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1',legacyRendering:new URLSearchParams(window.location.search).get('fpvLegacySceneRendering')==='1',wideHeaders:new URLSearchParams(window.location.search).get('fpvWideSceneHeadersTest')==='1',nativeRfAuthority:false},swissRegridWorker:terrainManager?.provider?.fpvSwissDatumTest?.workerStats??null,swissRfOnly:terrainManager?.provider?.fpvSwissDatumTest?.rfStats??null,liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
@@ -1651,6 +1654,7 @@ function postToFlutter(message) {
                     nativeStructureAllowed:()=>!regionalTerrain&&!regionalTerrainChanging,
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
+                    nativeRayMayHit:(p,q)=>sceneEnvironment?.nativeCollisionRayMayHit(p,q)??true,
                     nativeRayExclusions:()=>sceneEnvironment?.nativeCollisionRayExclusions()??[],nativeRayRevision:()=>sceneryReplacement?.revision()??0,
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
         infrastructureClearance = typeof FPVInfrastructureClearance !== 'undefined'
@@ -1912,7 +1916,8 @@ function postToFlutter(message) {
             // The physics planner uses provider-native heights just as
             // the virtual aircraft does. RF geographic conversion remains separate.
             benchmarkTerrainProfile:(points,signal)=>regionalTerrain&&benchmarkTerrainMode!=='bkg-native-agl'?Promise.resolve([]):sampleSceneTerrain(points,signal),
-            benchmarkNativeFocus:plan=>sceneEnvironment?.setNativeBenchmarkFocus(plan),
+            benchmarkNativeFocus:plan=>{sceneEnvironment?.setNativeBenchmarkFocus(plan);bridgeSupports?.setBenchmarkFocus?.(plan?.target);},
+            benchmarkRevalidateBridgeTarget:target=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true?bridgeSupports?.revalidateBenchmarkTarget?.(target)??null:null,
             benchmarkContactCounters:()=>{const d=modelCollisions?.diagnostics(),b=bridgeSupports?.diagnostics?.();return {model:d?Object.fromEntries(Object.entries(d).filter(([k,v])=>Number.isFinite(v)&&(/^(buildingCpu|structureCpu|ray)/.test(k)))):null,bridge:b?{physicalQueries:b.physicalQueries,physicalContacts:b.physicalContacts}:null};},
             benchmarkNativeTargets:async(point,options,signal)=>{
                 if(regionalTerrain||regionalTerrainChanging||sceneryManager?.hasBuildingReplacement?.()===true)return [];

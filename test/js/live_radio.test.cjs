@@ -852,3 +852,19 @@ test('fast 80 ms poses can warm a single future tile without emitting a predicte
         assert.equal(requests.length,initial+1);
     }finally{p.api.dispose();}
 });
+
+test('geometry focus uses a current flight-matched actual station and clears on station changes',()=>{
+    const p=setup(),pilot={latitude:47,longitude:8,height:500},q={latitude:47.001,longitude:8};
+    try{
+        p.api.monitor({enabled:true,revision:1,useSpawn:false});
+        p.api.station({revision:1,position:{latitude:47,longitude:8}});
+        p.api.observe({active:true,paused:false,flightId:1,position:q,height:550});
+        assert.deepEqual(p.api.nativeGeometryFocus(),{required:true,pilot:null});
+        p.api.set({revision:2,flightId:1,expiresAtMs:105000,state:'obstructed',pilot,rays:[{state:'obstructed'}]});
+        assert.deepEqual(p.api.nativeGeometryFocus(),{required:true,pilot});
+        p.api.station({revision:2,position:{latitude:47,longitude:8.1}});
+        assert.deepEqual(p.api.nativeGeometryFocus(),{required:true,pilot:null});
+        p.api.monitor({enabled:false,revision:3});
+        assert.deepEqual(p.api.nativeGeometryFocus(),{required:false,pilot:null});
+    }finally{p.api.dispose();}
+});

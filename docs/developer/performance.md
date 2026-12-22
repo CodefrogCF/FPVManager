@@ -2421,3 +2421,115 @@ The BKG DGM5 manual run recorded 743 positive sweeps in 3,958 queries and
 Inspect `radioRenderer.regionalHeight` for grid preparation, pose coverage and
 provider verification on the next flight. Keep RF unknown outside verified
 coverage. These recordings do not establish release readiness.
+
+## Build 185 – scoped native geometry and remaining frame stalls
+
+### Build 184 evidence (2026-12-22)
+
+Six supplied exports were evaluated. The Windows reference still fails 23
+checks (Wassen Acro 1, Bern Acro 10, Bern Urban 12). The additional Bern
+Urban single repetition is separate from the three-repeat gate. See the
+two Build 184 summaries in `tool/benchmarks/reference`.
+
+| Bern Windows Urban profile | Build 183 median FPS | Build 184 | Target |
+| --- | ---: | ---: | ---: |
+| Quality | 24.58 | 19.03 | 40 |
+| Balanced | 36.69 | 34.65 | 50 |
+| Performance | 36.27 | 41.92 | 60 |
+| Compatibility | 62.13 | 63.92 | 60 |
+
+The PC video shows the first bank at about 1:22 and 3:18, with a briefly
+stationary banked view in the Performance leg around 5:07. The extra
+single-repeat export measures a 623.4 ms gap in the first Performance
+turn. The video clock is not synchronized to the profiler. Native
+aperture material installations and releases did not change during the
+measured courses. Large gaps persist with the stable material, so
+reinstallation alone cannot account for them. The 12 reference Bern
+Urban runs still made 80–104 native ray attempts each, with no accepted
+ray hits. Both native depth and ray queries can force offscreen drawing
+and GPU readback. A gap can contain other renderer, worker or driver work.
+The frame diagnostic now records the calls and their measured wall time
+within the gap rather than assigning the entire stall to a guessed cause.
+
+Reference Bern Acro structure loads reached 9.02/s (target below 8/s).
+The repeated reloads remain substantial despite the previous cache
+reserve. The first Bern pier run stopped at the stand-off because the
+target identity changed or was temporarily absent. The support audit
+reported changing heights and published support count. Subsequent
+repetitions passed, with 41 of 42 native contact runs verified across
+both locations. Revalidation now keeps the same stationary side only
+when it still exists in the actual ready support and the aim point
+remains inside the shared vertical extent. Final approach geometry is
+checked again. Final collision still requires the exact current support
+identity. A displaced, hidden, replaced or unavailable pier fails.
+
+The S22 Urban export had medians of 20.11, 33.02, 40.45 and 44.65 FPS.
+Its RF failed in three of twelve courses, while the reference Windows
+Urban RF passed ten of twelve. Wassen and Bern Windows Acro passed all
+twelve speed-course RF checks. The extra PC Urban passed all four RF
+checks. The BKG manual recording had 28 active samples with median
+50.98 FPS and 989 additional positive scenery collision sweeps across
+2,749 queries. The grid was prepared but the pose was outside the
+verified coverage throughout those samples. It cannot safely provide
+ellipsoidal RF heights there.
+
+### Changes and limitations
+
+Optional native CPU collision geometry decoding now considers a local
+100 m envelope and the existing 120 m motion lead, the planned approach,
+and the actual radio station to current and predicted aircraft corridor
+with a full worst-frequency Fresnel radius and endpoint margin. A known
+frame-matched station is required for RF scoping. With a missing station,
+unsupported bounds, or an active planning phase, retain ordinary
+admission. The existing bounded deferred buffer retains exact source
+bytes until eligibility changes. If retention cannot fit, use the
+ordinary budgeted admission path. Rendering and required datum
+corrections remain independent. Native CPU positive collision sweeps and
+native RF shadow semantics remain unchanged. The optional native ray is
+skipped only when the complete bounded resident/selected sphere scan
+finds no relevant candidate, with unknown bounds falling back to the
+ordinary probe. Independent height probes remain available. Native RF
+still has no authority to infer a clear path from the resident subset.
+
+Cache loans on known >=8 GiB desktops stay allocated within the existing
+combined building and structure ceiling until building cache growth
+consumes the capacity. For smaller desktop profiles, three consecutive
+saturated severe reload windows at the original hard ceiling can add
+32 MiB to Performance or 16 MiB to Compatibility. Mobile and low-memory
+policies are unchanged. Neither SSE defaults nor MSAA overrides change.
+The empty-slot clipping branch avoids evaluating fragment derivatives
+when the uniform mask has no active opening. Shader compilation and
+driver timing still require real-device validation.
+
+Global vertical qualification remains separate from the local footprint.
+The 14 infrastructure failures include global pending/quarantined
+structure content; camera samples did not report a local quarantine.
+The country-wide geometry/height authority is still unqualified, and
+a camera observation cannot establish an entire route. No qualification
+threshold or failure state has been removed. The uncovered BKG manual
+flight needs independent grid/provider coverage for a genuine RF fix.
+
+### Next qualification
+
+Use Graphics profile MSAA, the same viewport and the same benchmark
+settings as Build 184. Repeat Bern Urban and Bern Acro three times,
+then Wassen Acro and S22 Urban. Keep the extra one-repeat/video
+observation separate from reference qualification.
+
+- Compare distinct `frameHitches` by sequence, especially first turn and
+  return. `gpuProbes` reports call count, ray/depth split, total and
+  maximum synchronous wall time within the interval.
+- Compare native CPU `focusDeferred`, `focusReadmitted`,
+  `focusFallback`, `deferredDropped`, pending and worker timing.
+  `rayScopeSkipped` reports rejected optional ray work, not clear
+  collision coverage. Verify actual positive collision evidence at all
+  native targets and in imported scenery.
+- Compare structure loads/s, rapid reloads, borrowed/reserve MiB,
+  `cacheReclaims`, GPU/CPU render P95, and RF valid steps/gaps.
+  Compatibility must still pass 60 FPS and all other reference thresholds.
+- Confirm the bridge pier uses the exact current support at impact,
+  including any `bridgeTargetRevalidations`. Missing targets must still
+  fail. Check portals and terrain alignment visually.
+- On the BKG manual flight, check the explicitly reported grid coverage
+  reason. Do not equate imported scenery collision success with verified
+  regional RF datum coverage.

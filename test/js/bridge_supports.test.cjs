@@ -702,11 +702,28 @@ test('native station transform remains fixed until a genuinely new observation c
     p.manager.setEnabled(true);p.manager.setDiagnosticsEnabled(true);
     try{
         await p.manager.refresh(ORIGIN);const first=p.primitives[0],before=p.manager.status().supports;
-        assert.equal(before.length,1);height=539;observedAt=20000;p.setClock(20000);await p.manager.refresh(ORIGIN);
+        assert.equal(before.length,1);
+        const initial=before[0],C=require('../../web/cesium/index.cjs');
+        const center=C.Cartesian3.fromDegrees(initial.longitude,initial.latitude,(initial.top+initial.bottom)/2);
+        const r=initial.radius*Math.cos(Math.PI/12),angle=Math.PI/12;
+        const world=C.Matrix4.multiplyByPoint(C.Transforms.eastNorthUpToFixedFrame(center),new C.Cartesian3(r*Math.cos(angle),r*Math.sin(angle),0),new C.Cartesian3());
+        const geo=C.Cartographic.fromCartesian(world);
+        const target={kind:'bridge',key:initial.id,sourceId:initial.sourceId??null,side:0,world,longitude:C.Math.toDegrees(geo.longitude),latitude:C.Math.toDegrees(geo.latitude),height:geo.height,
+            signature:JSON.stringify([initial.id,initial.longitude,initial.latitude,initial.bottom,initial.top,initial.radius])};
+        assert.equal(p.manager.benchmarkContact(target,target,target).verified,true);
+        height=539;observedAt=20000;p.setClock(20000);await p.manager.refresh(ORIGIN);
         assert.equal(p.primitives[0],first);assert.deepEqual(p.manager.status().supports,before);
         p.setClock(30000);await p.manager.refresh(ORIGIN);assert.equal(p.primitives[0],first,'same cached observation cannot confirm a correction');
         observedAt=40000;p.setClock(40000);await p.manager.refresh(ORIGIN);
         assert.notEqual(p.primitives[0],first);assert.ok(Math.abs(p.manager.status().supports[0].top-538.9)<1e-9);
+        assert.equal(p.manager.benchmarkContact(target,target,target).verified,false,'old transform is not accepted');
+        const refreshed=p.manager.revalidateBenchmarkTarget(target);
+        assert.ok(refreshed);assert.notEqual(refreshed.signature,target.signature);
+        assert.equal(refreshed.height,target.height);
+        assert.equal(p.manager.benchmarkContact(refreshed,refreshed,refreshed).verified,true);
+        assert.equal(p.manager.revalidateBenchmarkTarget({...target,sourceId:'other'}),null);
+        assert.equal(p.manager.revalidateBenchmarkTarget({...target,height:499.8}),null);
+
         height=539.1;observedAt=50000;p.setClock(50000);const corrected=p.primitives[0];await p.manager.refresh(ORIGIN);
         assert.equal(p.primitives[0],corrected,'sub-decimetre LOD drift must not rebuild the geometry');
     }finally{p.manager.dispose();}

@@ -509,7 +509,11 @@ class LiveRadioController extends ChangeNotifier {
         return;
       }
       if (data['rfHeightUnavailable'] == true) {
-        const reason = 'Unknown: regional RF height coverage unavailable';
+        final reason = switch (data['rfHeightUnavailableReason']) {
+          'outside-verified-grid' => 'Unknown: regional RF height coverage unavailable (outside verified BKG test grid)',
+          'grid-not-prepared' => 'Unknown: regional RF height coverage unavailable (height grid not prepared)',
+          _ => 'Unknown: regional RF height coverage unavailable',
+        };
         if (_pose != null || status != reason) {
           _pose = null;
           status = reason;

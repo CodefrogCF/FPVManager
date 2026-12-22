@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.49] - 2026-12-22
+
+### Native collision admission, streaming residency and frame hitch attribution (+185)
+
+- Prioritize optional native collision mesh decoding within the aircraft's local and forward corridor, planned benchmark approaches and the actual pilot-to-aircraft RF corridor. Keep bounded deferred input and readmit it when needed. Unknown bounds or station location preserve the ordinary path.
+- Gate optional native GPU rays against conservative resident and selected 3D tile bounds. Leave CPU collision sweeps, rendered-depth fallback, positive contact validation and native RF authority unchanged.
+- Retain allocated shared structure cache space until building cache growth consumes it. Add a measured, bounded desktop reserve for Performance and Compatibility profiles. Preserve selected detail and manual MSAA settings.
+- Skip portal derivative calculations when the prepared slots are empty. Record GPU collision probe time within individual frame gaps.
+- Revalidate the same physical bridge side using the currently resident support before final approach. Require the exact updated identity for actual contact.
+- Distinguish an uncovered BKG RF height grid from an unprepared grid. Keep RF unknown without verified datum coverage. Archive six Build 184 exports and the PC video observations. Release qualification remains open.
+
+
 ## [0.21.48] - 2026-12-22
 
 ### Bern turn stalls, terrain streaming and MSAA (+184)
