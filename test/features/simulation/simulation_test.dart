@@ -512,6 +512,12 @@ void main() {
       await tester.ensureVisible(find.text('Grafik & Tageszeit'));
       await tester.tap(find.text('Grafik & Tageszeit'));
       await tester.pumpAndSettle();
+      final msaa = find.byKey(const ValueKey('simulation-msaa'));
+      await tester.ensureVisible(msaa);
+      await tester.tap(msaa);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('4×').last);
+      await tester.pumpAndSettle();
       final graphics = find.byKey(const ValueKey('simulation-graphics'));
       await tester.ensureVisible(graphics);
       await tester.tap(graphics);
@@ -538,6 +544,7 @@ void main() {
       expect(chosen!.agl, 35.5);
       expect(chosen!.cameraTiltDegrees, 30);
       expect(chosen!.cameraFovDegrees, 110);
+      expect(chosen!.msaaMode, SimulationMsaa.x4);
       expect(chosen!.graphicsProfile, SimulationGraphicsProfile.performance);
       expect(chosen!.hudStyle, SimulationHudStyle.betaflight);
       expect(chosen!.showCoordinates, true);

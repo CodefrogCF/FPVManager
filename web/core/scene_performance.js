@@ -239,7 +239,7 @@
             }
             const commandScanMs=Math.max(0,now()-commandStart);
             const result={running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
-                renderer:info,graphicsRaster:{resolutionScale:finite(viewer.resolutionScale),msaaSamples:finite(scene.msaaSamples)},canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
+                renderer:info,graphicsRaster:{...resource.flightMsaa,resolutionScale:finite(viewer.resolutionScale),msaaSamples:finite(scene.msaaSamples)},canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:sortedPercentile(sortedRaf,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
                 mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},

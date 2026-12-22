@@ -170,7 +170,14 @@
         function setStation(point){
             const next=point&&Number.isFinite(point.longitude)&&Number.isFinite(point.latitude)&&Math.abs(point.longitude)<=180&&Math.abs(point.latitude)<=90?{longitude:point.longitude*Math.PI/180,latitude:point.latitude*Math.PI/180}:null;
             if(next?.longitude===station?.longitude&&next?.latitude===station?.latitude)return;
-            station=next;stationEpoch++;for(const key of stationTiles.keys())remove(stationTiles,key);
+            station=next;stationEpoch++;
+            // Moving or temporarily clearing the pilot changes eviction priority.
+            // Retain provider-scoped geometry at its original age, never ray results.
+            for(const [key,entry] of stationTiles){
+                if(expired(entry)){remove(stationTiles,key);continue;}
+                stationTiles.delete(key);entry.demoted=true;tiles.set(key,entry);
+                counts.stationDemotions++;
+            }
         }
         function nearStation(p){
             if(!station||!stationCapacity)return false;
@@ -321,7 +328,7 @@
                     try{
                         const pending=provider.requestTileGeometry(xy.x,xy.y,level,request);
                         if(pending===undefined)continue;
-                        speculative={work:wait(pending,[generationController.signal],2000,true),claimed:false,request,epoch};
+                        speculative={started:clock(),work:wait(pending,[generationController.signal],2000,true),claimed:false,request,epoch};
                         speculativeTiles.set(key,speculative);
                         const tile=await wait(speculative.work,[signal,generationController.signal]);
                         // Admission pressure gates *new* requests. A completed,
@@ -371,7 +378,13 @@
                     // Do not inherit the entire two-second speculative timeout
                     // on a live ray. After one urgent interval, relinquish the
                     // throttled job and use the normal foreground request path.
-                    try{tile=await wait(speculative.work,[tileController.signal,generationController.signal],120,true);}
+                    try{
+                        // Charge time already spent in the speculative queue
+                        // against the same 120 ms promotion deadline.
+                        const remaining=120-Math.max(0,clock()-speculative.started);
+                        if(remaining<=0)throw terrainError('TIMEOUT','Speculative deadline passed');
+                        tile=await wait(speculative.work,[tileController.signal,generationController.signal],Math.ceil(remaining),true);
+                    }
                     catch(error){
                         if(error?.category==='TIMEOUT'&&!tileController.signal.aborted&&epoch===generation){
                             counts.prefetchPromotionTimeouts++;

@@ -79,7 +79,9 @@ void main() {
     recording.add(
       {
         'rf': {'quality': 'valid'},
+        'graphicsRaster': {'msaaMode': 'off', 'msaaSamples': 1},
         'radioRenderer': {
+          'observationErrorCategory': 'TERRAIN_UNAVAILABLE',
           'monitorEnabled': true,
           'diagnosticsEnabled': false,
           'observationQuality': 'unknown',
@@ -101,6 +103,12 @@ void main() {
     final sample = (json['samples'] as List).single as Map;
     expect(sample['rf.quality'], 'valid');
     expect(sample['radioRenderer.observationQuality'], 'unknown');
+    expect(sample['graphicsRaster.msaaMode'], 'off');
+    expect(sample['graphicsRaster.msaaSamples'], 1);
+    expect(
+      sample['radioRenderer.observationErrorCategory'],
+      'TERRAIN_UNAVAILABLE',
+    );
     expect(sample['radioRenderer.monitorEnabled'], true);
     expect(sample['radioRenderer.diagnosticsEnabled'], false);
     expect(sample['radioRenderer.sceneryContinuation.started'], 3);

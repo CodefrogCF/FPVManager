@@ -1192,6 +1192,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         'simulationConfigurationSha256': sha256
             .convert(utf8.encode(jsonEncode(fixed.toJson())))
             .toString(),
+      'msaaMode': fixed.msaaMode.name,
       'renderScale': fixed.renderScale,
       if (urbanStreaming) 'originalRenderScale': settings.renderScale,
       'adaptiveTargetFps': fixed.adaptiveTargetFps,

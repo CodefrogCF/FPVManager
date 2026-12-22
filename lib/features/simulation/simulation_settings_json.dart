@@ -111,6 +111,7 @@ SimulationSettings _simulationSettingsFromJson(Object? source) {
         SimulationGraphicsProfile.values,
         d.graphicsProfile,
       ),
+      msaaMode: j.choice('msaaMode', SimulationMsaa.values, d.msaaMode),
       renderScale: j.optionalNumber('renderScale'),
       hdFlightResolution: j.value<bool>('hdFlightResolution', false),
       adaptiveRendering: j.value<bool>(

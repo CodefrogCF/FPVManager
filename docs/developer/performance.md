@@ -2275,3 +2275,59 @@ regional vertical datum approval is implied by these numbers.
 Repeat the three reference matrices on Windows with build 182, the S22 Urban
 matrix, and the same manual scenery test. Keep experimental-provider evidence
 separate. No production, nationwide or geographic RF authority is granted.
+
+## Build 183 — selectable flight MSAA and Build 182 evidence
+
+The five exports from Build 182 contain 1,683 samples. See the desktop
+qualification and device summaries for 2026-12-22 under
+`tool/benchmarks/reference/`. FPS values below are medians of exported samples.
+The Windows RTX 2070 matrices at 2560 × 1377 all failed the effective raster
+check after the Build 182 cap. Comparing the resulting FPS with an earlier
+build mixes rendering work and antialiasing changes.
+
+| Bern Urban profile | Windows (3 runs) | S22 (1 run) | Windows target |
+| --- | ---: | ---: | ---: |
+| Quality | 21.03 | 17.75 | 40 |
+| Balanced | 37.91 | 43.63 | 50 |
+| Performance | 37.76 | 48.43 | 60 |
+| Compatibility | 59.63 | 52.10 | 60 |
+
+All 42 Windows native target cases reported verified contact. Of the 24
+non-contact courses, 12 met both RF conditions (at least 95% valid steps
+and a longest gap under one second). Wassen passed 2/6, Bern Acro 4/6
+and Bern Urban 6/12. The 29 failed checks comprise 16 RF checks, five
+incomplete layer checks, three raster checks, four FPS misses and one
+structure load rate above the limit (Bern Acro, 10.4/s). Multiple checks can
+fail in a single run. Keep vertical quarantine and qualification limits intact.
+
+The manual BKG DGM5 flight around the imported scenery had a median 60.39 FPS
+in 43 active samples, a reported ground residual of zero and 963 positive
+sweeps in 5,149 queries across the recording. Repeated sweeps can describe
+the same contact. All active samples reported TERRAIN_UNAVAILABLE for RF.
+The terrain cache changes below do not establish BKG coverage or RF authority.
+
+### Build 183 changes and verification
+
+- Choose Graphics profile for Windows reference runs. Quality and Balanced
+  request two samples, Performance and Compatibility one. Mobile Quality
+  requests four. Existing settings with no MSAA selection follow the profile.
+  Manual settings apply to benchmark startup as well. Test these separately
+  with fixed resolution and profile. During benchmarks the live selector is
+  disabled. Inspect `graphicsRaster.msaaMode`, `requestedMsaaSamples` and
+  `msaaSamples` together. The last field records Cesium's scene property.
+  Off and 1× both request one sample. Unsupported contexts fall back to one.
+- Compare the building detail shader on walls and roofs. It reuses the linear
+  wall footprint while retaining separate derivatives for staggered bricks.
+  In Balanced on eligible desktops reporting at least 8 GiB, the second
+  64 MiB reserve requires three further saturated windows at eight or more
+  rapid structure reloads per second with no spare building budget. Track
+  `rapidReserveMiB`, cache occupancy, rapid reloads and total loads per
+  simulated second. The loan allowance shrinks with each reserve.
+- On pilot changes, unpin fresh decoded geometry into the existing bounded
+  cache with its original age. The 120 ms RF promotion budget now includes
+  elapsed prefetch time. Check station reuse, promotion timeouts, valid steps
+  and maximum RF gaps. The observation freshness limit is unchanged.
+- Repeat Windows Acro in Wassen and Bern, then Bern Urban with three
+  repetitions. Repeat S22 Urban and the manual scenery flight separately.
+  Capture `radioRenderer.observationErrorCategory` and `rf.error` if RF
+  remains unavailable. Device, geographic and production approval are open.

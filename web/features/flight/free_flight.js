@@ -38,9 +38,13 @@
         return wrap(Math.atan2(Math.sin(dl)*Math.cos(lat2),
             Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dl)));
     }
+    function validateMsaa(value){
+        if(!['profile','off','x1','x2','x4'].includes(value))throw Error('Invalid flight MSAA mode');
+        return value;
+    }
     function parameters(c){
         const p={agl:c.agl??20,maxSpeed:c.maxSpeed??15,climbSpeed:c.climbSpeed??5,
-            acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',renderScale:c.renderScale??null,hdFlightResolution:c.hdFlightResolution===true,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
+            acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',msaaMode:validateMsaa(c.msaaMode===undefined?'profile':c.msaaMode),renderScale:c.renderScale??null,hdFlightResolution:c.hdFlightResolution===true,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
             adaptiveRendering:c.adaptiveRendering??false,adaptiveTargetFps:c.adaptiveTargetFps??60,adaptiveMaxStructuresSse:c.adaptiveMaxStructuresSse??48,adaptiveMinRenderScale:c.adaptiveMinRenderScale??null,
             showBatteryVoltage:c.showBatteryVoltage??false,showBatteryCellVoltage:c.showBatteryCellVoltage??false,
             signalHud:signalHud.settings(c.signalHud??{}),failsafe:failsafeModule.configuration(c.failsafe??{}),
@@ -89,7 +93,7 @@
         return multiply(multiply(axis(yaw,0,0,1),axis(pitch,0,1,0)),axis(roll,1,0,0));
     }
     function createSimulator({sampleHeight,renderedHeight:rawRenderedHeight,terrainCollision:rawTerrainCollision,modeledCollision:rawModeledCollision=()=>false,collisionAvailability:rawCollisionAvailability=()=>({ready:true}),
-        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkRayBlocked=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,prepareGraphics,
+        onSurfaceDiscontinuity=()=>false,benchmarkTerrainProfile=null,benchmarkTerrainIdentity=()=>null,benchmarkModelTarget=()=>null,benchmarkModelTargets=null,benchmarkNativeFocus=()=>{},benchmarkNativeTargets=()=>[],benchmarkNativeContact=()=>null,benchmarkNativeFirstSurface=null,benchmarkRayBlocked=null,benchmarkNativeCorridorBlocked=null,benchmarkNativeCorridorReport=null,benchmarkContactCounters=()=>null,benchmarkCorridorBlocked=null,benchmarkTargetCollision=()=>false,benchmarkTargetContact=null,captureCamera,restoreCamera,applyPose,applyGraphics,applyMsaa,prepareGraphics,
         isTerrainReady,onState,sampleWind:rawSampleWind=()=>null,measurePhysicsStep=null,measurePhysicsPhase=null,profilePhysics=()=>false,beginPhysicsFrame=()=>{},endPhysicsFrame=()=>{}}){
         let detailedPhysics=false;
         const profileCall=(name,fn)=>fn&&((a,b)=>detailedPhysics?measurePhysicsPhase(name,()=>fn(a,b)):fn(a,b));
@@ -118,7 +122,7 @@
             const f=rotate(attitude,{x:c,y:0,z:-s}),u=rotate(attitude,{x:-s,y:0,z:-c});
             return {direction:{north:f.x,east:f.y,up:-f.z},up:{north:u.x,east:u.y,up:-u.z}};
         }
-        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,renderScale:config.renderScale,hdFlightResolution:config.hdFlightResolution,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
+        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,msaaMode:config.msaaMode,renderScale:config.renderScale,hdFlightResolution:config.hdFlightResolution,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
             descentAerodynamics:config.descentAerodynamics,descentEffects,
             collisionResponse:config.collisionResponse,lastCollision,physicsDiagnostics:runtime?.diagnostics()??null,showCoordinates:config.showCoordinates,showBatteryVoltage:config.showBatteryVoltage,
             showBatteryCellVoltage:config.showBatteryCellVoltage,signalHud:{...config.signalHud},
@@ -2018,6 +2022,11 @@
             showCoordinates(value){
                 if(typeof value!=='boolean')throw new Error('Invalid HUD coordinate visibility');
                 config={...config,showCoordinates:value};if(active){pose();publish();}
+            },
+            msaaMode(value){
+                validateMsaa(value);
+                if(active)applyMsaa?.(config.graphicsProfile,value);
+                config={...config,msaaMode:value};if(active)publish();
             },
             graphicsProfile(profile){
                 if(!['quality','balanced','performance','compatibility'].includes(profile))throw new Error('Unknown flight graphics profile');

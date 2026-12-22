@@ -261,6 +261,10 @@
             </details>
             <details id="flight-graphics-options" name="flight-options-group"><summary>Grafik &amp; Licht</summary>
             <label id="flight-graphics">Grafik <select id="flight-graphics-profile" aria-label="Flight graphics profile"><option value="quality">Quality</option><option value="balanced">Balanced</option><option value="performance">Performance</option><option value="compatibility">Kompatibilität</option></select></label>
+            <label>MSAA <select id="flight-msaa" aria-label="MSAA">
+                <option value="profile">Grafikprofil</option><option value="off">Aus</option>
+                <option value="x1">1×</option><option value="x2">2×</option><option value="x4">4×</option>
+            </select></label>
             <div id="flight-time">
                 <label>Zeit <select id="flight-time-mode"><option value="map">Wie Karte</option><option value="now">Jetzt</option><option value="fixed">Datum und Uhrzeit</option></select></label>
                 <label id="flight-time-fixed" hidden>Lokale Zeit <input id="flight-time-value" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59"></label>

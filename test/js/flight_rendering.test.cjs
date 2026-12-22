@@ -296,14 +296,53 @@ test('DGM5 adds desktop tile headroom only during the regional flight',()=>{
 });
 
 
-test('large desktop raster and mobile quality limit multisampling without changing resolution or terrain detail',()=>{
-    const f=fixture({desktopQualityMsaa:true}),saved=f.adapter.captureGraphics();
-    f.viewer.scene.canvas={clientWidth:2560,clientHeight:1377};
-    f.adapter.applyGraphics('quality');assert.equal(f.viewer.resolutionScale,1);assert.equal(f.viewer.scene.msaaSamples,1);
-    f.adapter.applyGraphics('balanced');assert.equal(f.viewer.resolutionScale,.85);assert.equal(f.viewer.scene.msaaSamples,1);
-    f.adapter.applyGraphics('balanced',.7);assert.equal(f.viewer.scene.msaaSamples,2);
-    assert.equal(f.viewer.scene.globe.maximumScreenSpaceError,2);
-    f.adapter.restoreGraphics(saved);assert.equal(f.viewer.scene.msaaSamples,8);
-    const m=fixture({mobileRasterBudget:true});m.adapter.applyGraphics('quality');assert.equal(m.viewer.scene.msaaSamples,2);assert.equal(m.viewer.resolutionScale,1);
-    m.adapter.applyGraphics('balanced');assert.equal(m.viewer.scene.msaaSamples,2);
+test('manual MSAA survives profile and raster changes, with a faithful profile default',()=>{
+    for(const desktop of [false,true]){
+        const f=fixture({desktopQualityMsaa:desktop}),saved=f.adapter.captureGraphics();
+        f.viewer.scene.canvas={clientWidth:2560,clientHeight:1377};
+        for(const [mode,expected] of [['off',1],['x1',1],['x2',2],['x4',4],['profile',null]]){
+            for(const profile of Object.keys(profiles)){
+                f.adapter.applyGraphics(profile,null,false,mode);
+                const requested=expected??(desktop&&profile==='quality'?2:profiles[profile].msaaSamples);
+                assert.equal(f.viewer.resolutionScale,profiles[profile].resolutionScale);
+                assert.equal(f.viewer.scene.msaaSamples,requested);
+                assert.deepEqual(f.adapter.msaaStatus(),{msaaMode:mode,requestedMsaaSamples:requested});
+                assert.equal(f.viewer.scene.globe.maximumScreenSpaceError,2);
+            }
+        }
+        f.adapter.applyGraphics('quality',null,true,'x4');
+        assert.ok(f.viewer.resolutionScale<.6);assert.equal(f.viewer.scene.msaaSamples,4);
+        f.viewer.scene.msaaSupported=false;f.adapter.applyMsaa('balanced','x4');
+        assert.equal(f.viewer.scene.msaaSamples,1);assert.equal(f.adapter.msaaStatus().requestedMsaaSamples,4);
+        for(const invalid of ['x8',0,false,null,'__proto__',{}]){
+            assert.throws(()=>f.adapter.applyGraphics('quality',.8,false,invalid),/MSAA/);
+            assert.equal(f.viewer.scene.msaaSamples,1);
+        }
+        f.adapter.restoreGraphics(saved);assert.equal(f.viewer.scene.msaaSamples,8);assert.equal(f.adapter.msaaStatus(),null);
+    }
+});
+
+test('MSAA changes live without restarting flight and stays selected after reset and profile switching',async()=>{
+    const f=fixture({desktopQualityMsaa:true}),a=f.adapter;
+    let state,starts=0;
+    const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+        captureCamera:()=>({heading:0,graphics:a.captureGraphics()}),restoreCamera:s=>a.restoreGraphics(s.graphics),
+        applyGraphics:(p,scale,c)=>{starts++;a.applyGraphics(p,scale,c.hdFlightResolution,c.msaaMode);},
+        applyMsaa:a.applyMsaa,applyPose:a.applyPose,isTerrainReady:()=>true,onState:s=>{state=s;}});
+    const command={latitude:46.7,longitude:8.4,msaaMode:'off',renderScale:.7};
+    await sim.start(command,new AbortController().signal);
+    try{
+        const flightId=sim.flightId;
+        assert.equal(state.msaaMode,'off');assert.equal(f.viewer.scene.msaaSamples,1);
+        sim.msaaMode('x4');assert.equal(state.msaaMode,'x4');assert.equal(starts,1);
+        assert.equal(sim.flightId,flightId);assert.equal(f.viewer.scene.msaaSamples,4);
+        sim.graphicsProfile('performance');assert.equal(f.viewer.scene.msaaSamples,4);
+        await sim.reset();assert.equal(f.viewer.scene.msaaSamples,4);
+        assert.equal(sim.status().msaaMode,'x4');assert.equal(f.viewer.resolutionScale,.7);
+        assert.throws(()=>sim.msaaMode('x3'),/MSAA/);
+        await assert.rejects(sim.start({...command,msaaMode:null},new AbortController().signal),/MSAA/);
+        assert.equal(sim.active,true);
+        sim.msaaMode('profile');assert.equal(f.viewer.scene.msaaSamples,1);
+    }finally{sim.stop();}
+    assert.equal(f.viewer.scene.msaaSamples,8);
 });

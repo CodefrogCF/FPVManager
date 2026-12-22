@@ -101,6 +101,8 @@ class DeveloperPerformanceRecording {
             'rf.requestPhase',
             'radioRenderer.terrainRequests.last.outcome',
             'radioRenderer.observationQuality',
+            'radioRenderer.observationErrorCategory',
+            'graphicsRaster.msaaMode',
             'radioRenderer.los',
             'layerStats.buildings.state',
             'layerStats.vegetation.state',

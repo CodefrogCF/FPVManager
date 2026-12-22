@@ -752,7 +752,7 @@ test('balanced structure reserve requires repeated rapid reloads and pressure on
     const tick=()=>{t.totalMemoryUsageInBytes=t.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();};
     for(let i=0;i<8;i++)tick();
     assert.equal(t.cacheBytes,96*mb);
-    const churn=()=>{for(let i=0;i<3;i++){
+    const churn=(count=3)=>{for(let i=0;i<count;i++){
         const tile={_contentResource:{url:'https://test/reload'+i}};
         t.tileUnload.fire(tile);t.tileLoad.fire(tile);
     }tick();};
@@ -760,6 +760,14 @@ test('balanced structure reserve requires repeated rapid reloads and pressure on
     churn();assert.equal(t.cacheBytes,160*mb);
     q.manager.setDiagnosticsEnabled(true);
     assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,64);
+    for(let i=0;i<6;i++)churn();
+    assert.equal(t.cacheBytes,160*mb,'moderate churn stays at the first reserve');
+    for(let i=0;i<2;i++)churn(10);
+    assert.equal(t.cacheBytes,160*mb);
+    churn(10);assert.equal(t.cacheBytes,224*mb);
+    for(let i=0;i<8;i++)churn(10);
+    assert.equal(t.cacheBytes,224*mb,'bounded despite prolonged severe churn');
+    assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,128);
     assert.equal(t.maximumScreenSpaceError,24);
     q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);
     assert.equal(q.manager.resourceStats().layerStats.structures.rapidReserveMiB,0);

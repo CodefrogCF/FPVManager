@@ -203,3 +203,9 @@ test('actual draw submissions are sampled without changing commands and restore 
     f.preRender.fire();assert.equal(f.scene.context.draw,original,'ordinary frames use the unwrapped context');f.postRender.fire();
     f.profiler.stop();f.profiler.start();f.preRender.fire();assert.notEqual(f.scene.context.draw,original);f.profiler.stop();assert.equal(f.scene.context.draw,original);
 });
+
+test('performance export separates MSAA selection and requested count from scene configuration',()=>{
+    const scene={msaaSamples:2};
+    const profiler=create({scene,resolutionScale:.85},{resources:()=>({flightMsaa:{msaaMode:'x4',requestedMsaaSamples:4}})});
+    assert.deepEqual(profiler.snapshot().graphicsRaster,{resolutionScale:.85,msaaMode:'x4',requestedMsaaSamples:4,msaaSamples:2});
+});

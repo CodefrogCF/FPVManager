@@ -240,6 +240,7 @@ class _SettingsState extends State<_Settings> {
   late bool _propellerDragEnabled =
       widget.initial.aerodynamics.propellerDragEnabled;
   late SimulationGraphicsProfile _graphics = widget.initial.graphicsProfile;
+  late SimulationMsaa _msaaMode = widget.initial.msaaMode;
   late double? _renderScale = widget.initial.renderScale;
   late bool _hdFlightResolution = widget.initial.hdFlightResolution;
   late bool _adaptive = widget.initial.adaptiveRendering;
@@ -585,6 +586,7 @@ class _SettingsState extends State<_Settings> {
           descentAerodynamics: _descentSettings,
           collisionResponse: _collisionSettings,
           graphicsProfile: _graphics,
+          msaaMode: _msaaMode,
           renderScale: _renderScale,
           hdFlightResolution: _hdFlightResolution,
           adaptiveRendering: _adaptive,
@@ -1714,6 +1716,46 @@ class _SettingsState extends State<_Settings> {
                             onChanged: (value) {
                               if (value != null) {
                                 setState(() => _graphics = value);
+                              }
+                            },
+                          ),
+                          DropdownButtonFormField<SimulationMsaa>(
+                            key: const ValueKey('simulation-msaa'),
+                            initialValue: _msaaMode,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: _aeroLabel(
+                                'MSAA-Kantenglättung',
+                                'MSAA anti-aliasing',
+                              ),
+                              helperText: _aeroLabel(
+                                'Aus und 1× verwenden beide ein Sample pro Pixel.',
+                                'Off and 1× both use one sample per pixel.',
+                              ),
+                              helperMaxLines: 2,
+                            ),
+                            items: [
+                              for (final mode in SimulationMsaa.values)
+                                DropdownMenuItem(
+                                  value: mode,
+                                  child: Text(switch (mode) {
+                                    SimulationMsaa.profile => _aeroLabel(
+                                      'Grafikprofil (Standard)',
+                                      'Graphics profile (default)',
+                                    ),
+                                    SimulationMsaa.off => _aeroLabel(
+                                      'Aus',
+                                      'Off',
+                                    ),
+                                    SimulationMsaa.x1 => '1×',
+                                    SimulationMsaa.x2 => '2×',
+                                    SimulationMsaa.x4 => '4×',
+                                  }),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _msaaMode = value);
                               }
                             },
                           ),

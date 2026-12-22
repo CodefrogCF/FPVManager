@@ -21,6 +21,9 @@ enum SimulationPhysicsModel { legacy, advanced }
 
 enum SimulationGraphicsProfile { quality, balanced, performance, compatibility }
 
+/// Off and x1 both use a single sample in Cesium. Keep the chosen mode.
+enum SimulationMsaa { profile, off, x1, x2, x4 }
+
 enum SimulationHudStyle { goggles, betaflight }
 
 class SimulationSettings {
@@ -37,6 +40,7 @@ class SimulationSettings {
     this.cameraTiltDegrees = 0,
     this.cameraFovDegrees = 90,
     this.graphicsProfile = SimulationGraphicsProfile.balanced,
+    this.msaaMode = SimulationMsaa.profile,
     this.renderScale,
     this.hdFlightResolution = false,
     this.adaptiveRendering = false,
@@ -80,6 +84,7 @@ class SimulationSettings {
   /// Horizontal FPV camera field of view in degrees (not a focal length).
   final double cameraFovDegrees;
   final SimulationGraphicsProfile graphicsProfile;
+  final SimulationMsaa msaaMode;
 
   /// Null retains the selected graphics profile’s default resolution.
   final double? renderScale;
@@ -109,6 +114,7 @@ class SimulationSettings {
     double degrees, {
     double? cameraFovDegrees,
     SimulationGraphicsProfile? graphicsProfile,
+    SimulationMsaa? msaaMode,
     bool useProfileRenderScale = false,
     bool? hdFlightResolution,
     bool? adaptiveRendering,
@@ -144,6 +150,7 @@ class SimulationSettings {
     cameraTiltDegrees: degrees,
     cameraFovDegrees: cameraFovDegrees ?? this.cameraFovDegrees,
     graphicsProfile: graphicsProfile ?? this.graphicsProfile,
+    msaaMode: msaaMode ?? this.msaaMode,
     renderScale: useProfileRenderScale ? null : renderScale,
     hdFlightResolution: useProfileRenderScale
         ? false
@@ -291,6 +298,7 @@ class SimulationSettings {
       'cameraTiltDegrees': cameraTiltDegrees,
       'cameraFovDegrees': cameraFovDegrees,
       'graphicsProfile': graphicsProfile.name,
+      if (msaaMode != SimulationMsaa.profile) 'msaaMode': msaaMode.name,
       'renderScale': renderScale,
       if (hdFlightResolution) 'hdFlightResolution': true,
       'adaptiveRendering': adaptiveRendering,

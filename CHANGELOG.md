@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.47] - 2026-12-22
+
+### Flight MSAA, urban streaming and RF tile reuse (+183)
+
+- Restore profile-based MSAA defaults and add persistent Off, 1×, 2× and 4× overrides in flight setup and the in-flight menu. Report the selection, requested samples and scene setting separately.
+- Share derivative calculations in the building detail shader and allow a second 64 MiB structure cache reserve under sustained Balanced desktop reload pressure.
+- Retain fresh terrain geometry when moving the pilot and bound the wait for promoted RF prefetches from their original start time. Preserve RF observation error categories in Flutter exports.
+- Record the five Build 182 exports. Desktop reference and production qualification remain open.
+
+
 ## [0.21.46] - 2026-12-21
 
 ### Raster cost and Build 181 benchmark qualification (+182)

@@ -246,6 +246,7 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
       for (final k in [
         'platform',
         'graphicsProfile',
+        'msaaMode',
         'renderScale',
         'cameraFovDegrees',
         'cameraTiltDegrees',

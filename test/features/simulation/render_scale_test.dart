@@ -2,6 +2,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
+  test('MSAA selection survives persistence, camera and profile changes', () {
+    expect(SimulationSettings.fromJson({}).msaaMode, SimulationMsaa.profile);
+    for (final mode in SimulationMsaa.values) {
+      final settings = SimulationSettings(msaaMode: mode);
+      final saved = SimulationSettings.fromJson(settings.toJson());
+      final updated = saved.withCameraTilt(
+        12,
+        graphicsProfile: SimulationGraphicsProfile.performance,
+        useProfileRenderScale: true,
+      );
+      expect(updated.msaaMode, mode);
+      expect(updated.toCommand()['msaaMode'] ?? 'profile', mode.name);
+      final reset = updated.withCameraTilt(0, msaaMode: SimulationMsaa.profile);
+      expect(reset.toCommand().containsKey('msaaMode'), isFalse);
+    }
+    for (final invalid in ['x8', 2, null, false]) {
+      expect(
+        () => SimulationSettings.fromJson({'msaaMode': invalid}),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('HD target persists independently and benchmark profiles opt out', () {
     const settings = SimulationSettings(hdFlightResolution: true);
     final restored = SimulationSettings.fromJson(settings.toJson());

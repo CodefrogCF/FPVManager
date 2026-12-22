@@ -440,7 +440,7 @@
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,tileCacheSize:globe.tileCacheSize})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,mobileRasterBudget=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -455,15 +455,34 @@
         // No reuse across a render, provider change or asynchronous mesh publication.
         let heightFrame=false,lastLat,lastLon,lastHeight,hasHeight=false;
         let heightHits=0,heightQueries=0;
+        let flightMsaa=null;
+        const overrides=Object.freeze({off:1,x1:1,x2:2,x4:4});
+        function requestedMsaa(profile,mode){
+            if(!Object.hasOwn(profiles,profile))throw Error('Unknown flight graphics profile');
+            if(mode==='profile')return desktopQualityMsaa&&profile==='quality'?2:profiles[profile].msaaSamples;
+            if(typeof mode!=='string'||!Object.hasOwn(overrides,mode))throw Error('Invalid flight MSAA mode');
+            return overrides[mode];
+        }
+        function setMsaa(mode,samples){
+            // Cesium disables multisampling with a single sample. It clamps
+            // supported requests to the context limit in the scene setter.
+            viewer.scene.msaaSamples=viewer.scene.msaaSupported===false?1:samples;
+            flightMsaa={msaaMode:mode,requestedMsaaSamples:samples};
+        }
         function cartesian(point,result){return C.Cartesian3.fromDegrees(point.longitude,point.latitude,point.height,ellipsoid,result);}
         function world(vector,result){
             local.x=vector.east;local.y=vector.north;local.z=vector.up;
             return C.Matrix4.multiplyByPointAsVector(transform,local,result);
         }
         return {
+            msaaStatus:()=>flightMsaa?{...flightMsaa}:null,
+            applyMsaa(profile,mode){
+                setMsaa(mode,requestedMsaa(profile,mode));viewer.scene.requestRender();
+            },
             captureGraphics:()=>({resolutionScale:viewer.resolutionScale,msaaSamples:viewer.scene.msaaSamples,
                 tileCacheSize:viewer.scene.globe.tileCacheSize,maximumScreenSpaceError:viewer.scene.globe.maximumScreenSpaceError}),
             restoreGraphics(saved){
+                flightMsaa=null;
                 streaming.stop();
                 meshPicker.stop();
                 viewer.resolutionScale=saved.resolutionScale;viewer.scene.msaaSamples=saved.msaaSamples;
@@ -471,8 +490,8 @@
                 viewer.scene.globe.maximumScreenSpaceError=saved.maximumScreenSpaceError;
                 onProfile('balanced');
             },
-            applyGraphics(profile,renderScale=null,hdFlightResolution=false){
-                if(!Object.hasOwn(profiles,profile))throw new Error('Unknown flight graphics profile');
+            applyGraphics(profile,renderScale=null,hdFlightResolution=false,msaaMode='profile'){
+                const samples=requestedMsaa(profile,msaaMode);
                 if(renderScale!==null&&(!Number.isFinite(renderScale)||renderScale<.4||renderScale>1))throw Error('Invalid render scale');
                 const settings=profiles[profile];
                 viewer.scene.globe.maximumScreenSpaceError=2;
@@ -489,17 +508,7 @@
                         scale=Math.min(scale,Math.max(.4,Math.sqrt(1280*720/pixels)));
                 }
                 viewer.resolutionScale=scale;
-                // Select flight-only MSAA independently of model LOD and
-                // terrain detail; map graphics are restored on exit.
-                const canvas=viewer.scene.canvas;
-                const ratio=viewer.useBrowserRecommendedResolution===false?globalThis.devicePixelRatio||1:1;
-                const pixels=canvas?.clientWidth*canvas?.clientHeight*ratio*ratio*scale*scale;
-                // Bound multisample attachment/resolve cost at the chosen raster.
-                // Do not change resolution, terrain SSE, simulation or model LOD.
-                let msaa=desktopQualityMsaa&&profile==='quality'?2:settings.msaaSamples;
-                if(mobileRasterBudget&&profile==='quality')msaa=2;
-                if(desktopQualityMsaa&&Number.isFinite(pixels)&&pixels>=2500000)msaa=1;
-                viewer.scene.msaaSamples=msaa;
+                setMsaa(msaaMode,samples);
                 // Retain more recently rendered DGM5 tiles across return turns
                 // only on desktops with memory headroom. Cesium owns this RAM.
                 const budget=regionalDesktop&&regionalTerrain()?768:flightTileCacheSize;

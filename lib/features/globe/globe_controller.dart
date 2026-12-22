@@ -3411,6 +3411,9 @@ class GlobeController extends ChangeNotifier {
                 ? fov.toDouble()
                 : null,
             graphicsProfile: profile,
+            msaaMode: SimulationMsaa.values
+                .where((mode) => mode.name == data['msaaMode'])
+                .firstOrNull,
             hudStyle: hud,
             showCoordinates: data['showCoordinates'] is bool
                 ? data['showCoordinates'] as bool

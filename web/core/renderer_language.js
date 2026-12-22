@@ -154,6 +154,7 @@
         'Touch-Steuerung': 'Touch controls',
         'Grafik & Licht': 'Graphics & lighting',
         'Grafik': 'Graphics',
+        'Grafikprofil': 'Graphics profile',
         'Kompatibilität': 'Compatibility',
         'Zeit': 'Time',
         'Wie Karte': 'As on map',

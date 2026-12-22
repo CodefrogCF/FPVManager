@@ -591,7 +591,7 @@ test('a stalled speculative tile cannot hold the live ray for two seconds or ove
     const f=fixture(),signal=controller().signal;
     let expire,finish,calls=0;
     const timers={setTimeout(fn,ms){if(ms===120)expire=fn;return ms;},clearTimeout(){}};
-    const cache=create({C:f.C,capacity:12,timers});
+    const cache=create({C:f.C,capacity:12,timers,clock:()=>0});
     await cache.sample(f.provider,[point(.2,1.1)],signal);
     f.provider.requestTileGeometry=()=>++calls===1?new Promise(r=>{finish=r;}):Promise.resolve({interpolateHeight:()=>720});
     const pending=cache.prefetch(f.provider,[point(1.1,1.1)],signal);
@@ -662,4 +662,35 @@ test('immutable sample-only decoded tiles have a distinct finite lifetime and mu
         cache.reset();tile={...raw};await cache.sample(provider,[p],signal);now+=1000;
         await cache.sample(provider,[p],signal);assert.equal(calls,5);
     }finally{cache.reset();}
+});
+
+test('pilot changes demote geometry without resetting expiry or reusing heights',async()=>{
+    const f=fixture(),signal=controller().signal;let now=0;
+    const cache=create({C:f.C,capacity:12,clock:()=>now,ttlMs:2000});
+    cache.setStation(point(0,0));
+    await cache.sample(f.provider,[point(.00001,.00001)],signal);
+    assert.equal(cache.diagnostics().stationCachedTiles,1);
+    const bytes=cache.diagnostics().estimatedBytes;
+    now=1800;cache.setStation(null);cache.setStation(point(5,5));
+    assert.equal(cache.diagnostics().stationCachedTiles,0);
+    assert.equal(cache.diagnostics().estimatedBytes,bytes);
+    assert.equal((await cache.sample(f.provider,[point(.00001,.00002)],signal))[0].height,700.00002);
+    assert.equal(f.calls,1);assert.equal(cache.diagnostics().stationReuseHits,1);
+    now=2000;await cache.sample(f.provider,[point(.00001,.00002)],signal);assert.equal(f.calls,2);
+    cache.reset();assert.equal(cache.diagnostics().estimatedBytes,0);
+});
+
+test('a late promotion spends only its remaining wait budget and stale completion cannot replace foreground',async()=>{
+    let now=0,finish,calls=0;
+    const f=fixture(),signal=controller().signal,delays=[];
+    const timers={setTimeout(fn,ms){delays.push(ms);return setTimeout(fn,ms);},clearTimeout};
+    const cache=create({C:f.C,clock:()=>now,capacity:12,timers});
+    await cache.sample(f.provider,[point(.2,1.1)],signal);
+    f.provider.requestTileGeometry=()=>++calls===1?new Promise(r=>{finish=r;}):Promise.resolve({interpolateHeight:()=>800});
+    const pending=cache.prefetch(f.provider,[point(1.1,1.1)],signal);
+    now=115;
+    assert.equal((await cache.sample(f.provider,[point(1.2,1.1)],signal))[0].height,800);
+    assert.ok(delays.includes(5));assert.equal(cache.diagnostics().prefetchPromotionTimeouts,1);
+    finish({interpolateHeight:()=>900});assert.equal(await pending,0);
+    assert.equal((await cache.sample(f.provider,[point(1.2,1.1)],signal))[0].height,800);
 });
