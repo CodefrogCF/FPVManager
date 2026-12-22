@@ -82,6 +82,17 @@ function command(type,fields={}){return new Promise((resolve,reject)=>{
   check(v.scene.msaaSamples===1&&msaa.value==='x1','Single sample mode lost');
   selectMsaa('x4');
   check(v.scene.msaaSamples===4&&v.resolutionScale===.85,'Manual 4x MSAA changed resolution');
+  const setOption=(id,value)=>{
+    const el=doc.getElementById('flight-'+id);
+    el.value=value;el.dispatchEvent(new win.Event('change',{bubbles:true}));
+  };
+  const fogDensity=v.scene.fog.density;
+  setOption('horizon','near');setOption('streaming','sprint');setOption('probes','limited');
+  check(v.scene.fog.density===.00075&&v.scene.fog.enabled,'Near horizon did not reach Cesium');
+  check(win.fixtureFlightRendering.streamingStatus().flightStreaming==='sprint','Sprint inactive');
+  check(!doc.getElementById('flight-probes-info').hidden,'Limited probe warning missing');
+  for(const key of ['horizon','streaming','probes'])setOption(key,'standard');
+  check(v.scene.fog.density===fogDensity&&doc.getElementById('flight-probes-info').hidden,'Flight options did not reset');
   graphics.value='performance';graphics.dispatchEvent(new win.Event('change',{bubbles:true}));
   check(v.scene.msaaSamples===4&&v.resolutionScale===.75,'Profile change lost manual MSAA');
   selectMsaa('profile');

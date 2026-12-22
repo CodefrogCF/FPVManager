@@ -23,6 +23,12 @@ enum SimulationGraphicsProfile { quality, balanced, performance, compatibility }
 
 enum SimulationMsaa { profile, x1, x2, x4 }
 
+enum TerrainHorizon { standard, reduced, near }
+
+enum FlightStreaming { standard, paced, sprint }
+
+enum ModelProbes { standard, limited }
+
 enum SimulationHudStyle { goggles, betaflight }
 
 class SimulationSettings {
@@ -40,6 +46,9 @@ class SimulationSettings {
     this.cameraFovDegrees = 90,
     this.graphicsProfile = SimulationGraphicsProfile.balanced,
     this.msaaMode = SimulationMsaa.profile,
+    this.terrainHorizon = TerrainHorizon.standard,
+    this.flightStreaming = FlightStreaming.standard,
+    this.modelProbes = ModelProbes.standard,
     this.renderScale,
     this.hdFlightResolution = false,
     this.adaptiveRendering = false,
@@ -84,6 +93,9 @@ class SimulationSettings {
   final double cameraFovDegrees;
   final SimulationGraphicsProfile graphicsProfile;
   final SimulationMsaa msaaMode;
+  final TerrainHorizon terrainHorizon;
+  final FlightStreaming flightStreaming;
+  final ModelProbes modelProbes;
 
   /// Null retains the selected graphics profile’s default resolution.
   final double? renderScale;
@@ -114,6 +126,9 @@ class SimulationSettings {
     double? cameraFovDegrees,
     SimulationGraphicsProfile? graphicsProfile,
     SimulationMsaa? msaaMode,
+    TerrainHorizon? terrainHorizon,
+    FlightStreaming? flightStreaming,
+    ModelProbes? modelProbes,
     bool useProfileRenderScale = false,
     bool? hdFlightResolution,
     bool? adaptiveRendering,
@@ -150,6 +165,9 @@ class SimulationSettings {
     cameraFovDegrees: cameraFovDegrees ?? this.cameraFovDegrees,
     graphicsProfile: graphicsProfile ?? this.graphicsProfile,
     msaaMode: msaaMode ?? this.msaaMode,
+    terrainHorizon: terrainHorizon ?? this.terrainHorizon,
+    flightStreaming: flightStreaming ?? this.flightStreaming,
+    modelProbes: modelProbes ?? this.modelProbes,
     renderScale: useProfileRenderScale ? null : renderScale,
     hdFlightResolution: useProfileRenderScale
         ? false
@@ -298,6 +316,11 @@ class SimulationSettings {
       'cameraFovDegrees': cameraFovDegrees,
       'graphicsProfile': graphicsProfile.name,
       if (msaaMode != SimulationMsaa.profile) 'msaaMode': msaaMode.name,
+      if (terrainHorizon != TerrainHorizon.standard)
+        'terrainHorizon': terrainHorizon.name,
+      if (flightStreaming != FlightStreaming.standard)
+        'flightStreaming': flightStreaming.name,
+      if (modelProbes != ModelProbes.standard) 'modelProbes': modelProbes.name,
       'renderScale': renderScale,
       if (hdFlightResolution) 'hdFlightResolution': true,
       'adaptiveRendering': adaptiveRendering,

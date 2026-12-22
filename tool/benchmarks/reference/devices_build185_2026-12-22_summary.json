@@ -1,0 +1,3085 @@
+{
+  "build": 185,
+  "productionApproved": false,
+  "scope": "Mixed devices and extra single-repeat recordings; medians of exported samples, individual run RF physics-step coverage, observed hitch ring events only. Counter deltas exclude activity preceding first sample.",
+  "sources": [
+    {
+      "file": "fpv-performance-1797950770424.json.gz",
+      "sha256": "d1043c47e9c61a9684337734c6c20597167f9fb8a5ee2585c7dad12ed21a8f91",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "platform": "android",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 343
+      },
+      "samples": 343,
+      "runs": 12,
+      "observed": 12,
+      "contactVerified": 0,
+      "cases": {
+        "urban-streaming-quality": {
+          "medianFps": 15.21,
+          "medianFrameP95Ms": 129.5,
+          "medianCpuRenderP95Ms": 35.6,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 1.0,
+          "medianMsaa": 4.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 28
+              },
+              "rfValidPercent": 97.3,
+              "rfMaxInvalidSeconds": 0.283,
+              "uniqueHitchesObserved": 86,
+              "over200Ms": 3,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 87,
+              "peakHitchMs": 372.6,
+              "firstTurnPeak": {
+                "atMs": 17476,
+                "gapMs": 372.6,
+                "renderMs": 15.1,
+                "sincePreviousMs": 344,
+                "endStep": 2110,
+                "endApertureRevision": 5,
+                "drawSampled": false,
+                "gpuProbes.ms": 312.1,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 0,
+              "probeDeltas": {
+                "rayAttempts": 65,
+                "rayHits": 0,
+                "rayMs": 3049.4,
+                "pickAttempts": 6,
+                "pickMs": 264.1
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 27
+              },
+              "rfValidPercent": 78.9,
+              "rfMaxInvalidSeconds": 3.367,
+              "uniqueHitchesObserved": 78,
+              "over200Ms": 5,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 80,
+              "peakHitchMs": 550.7,
+              "firstTurnPeak": {
+                "atMs": 17561,
+                "gapMs": 339.2,
+                "renderMs": 21.1,
+                "sincePreviousMs": 608,
+                "endStep": 2120,
+                "endApertureRevision": 43,
+                "drawSampled": false,
+                "gpuProbes.ms": 255,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 57,
+                "rayHits": 0,
+                "rayMs": 3029.7,
+                "pickAttempts": 5,
+                "pickMs": 237.9
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 27
+              },
+              "rfValidPercent": 75.45,
+              "rfMaxInvalidSeconds": 2.392,
+              "uniqueHitchesObserved": 77,
+              "over200Ms": 4,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 78,
+              "peakHitchMs": 402.2,
+              "firstTurnPeak": {
+                "atMs": 12223,
+                "gapMs": 152.2,
+                "renderMs": 25.7,
+                "sincePreviousMs": 1958,
+                "endStep": 1475,
+                "endApertureRevision": 66,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 66,
+                "rayHits": 0,
+                "rayMs": 2835.0,
+                "pickAttempts": 5,
+                "pickMs": 216.8
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-balanced": {
+          "medianFps": 41.06,
+          "medianFrameP95Ms": 56.6,
+          "medianCpuRenderP95Ms": 16,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 100.0,
+              "rfMaxInvalidSeconds": 0.0,
+              "uniqueHitchesObserved": 211,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 237,
+              "peakHitchMs": 142.2,
+              "firstTurnPeak": {
+                "atMs": 14132,
+                "gapMs": 142.2,
+                "renderMs": 37,
+                "sincePreviousMs": 58,
+                "endStep": 1708,
+                "endApertureRevision": 21,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 104,
+                "rayHits": 0,
+                "rayMs": 2703.0,
+                "pickAttempts": 3,
+                "pickMs": 65.7
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 75.87,
+              "rfMaxInvalidSeconds": 3.717,
+              "uniqueHitchesObserved": 192,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 208,
+              "peakHitchMs": 193.3,
+              "firstTurnPeak": {
+                "atMs": 13663,
+                "gapMs": 133.5,
+                "renderMs": 19,
+                "sincePreviousMs": 227,
+                "endStep": 1649,
+                "endApertureRevision": 37,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 5,
+              "probeDeltas": {
+                "rayAttempts": 99,
+                "rayHits": 0,
+                "rayMs": 2967.2,
+                "pickAttempts": 2,
+                "pickMs": 45.4
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 93.0,
+              "rfMaxInvalidSeconds": 0.675,
+              "uniqueHitchesObserved": 205,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 220,
+              "peakHitchMs": 309,
+              "firstTurnPeak": {
+                "atMs": 18384,
+                "gapMs": 122.4,
+                "renderMs": 9.5,
+                "sincePreviousMs": 101,
+                "endStep": 2215,
+                "endApertureRevision": 80,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 5,
+              "probeDeltas": {
+                "rayAttempts": 101,
+                "rayHits": 0,
+                "rayMs": 2705.3,
+                "pickAttempts": 6,
+                "pickMs": 262.9
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-performance": {
+          "medianFps": 41.37,
+          "medianFrameP95Ms": 55,
+          "medianCpuRenderP95Ms": 13.9,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.75,
+          "medianMsaa": 1,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 99.88,
+              "rfMaxInvalidSeconds": 0.033,
+              "uniqueHitchesObserved": 215,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 229,
+              "peakHitchMs": 100.3,
+              "firstTurnPeak": {
+                "atMs": 20310,
+                "gapMs": 99.1,
+                "renderMs": 9.5,
+                "sincePreviousMs": 332,
+                "endStep": 2444,
+                "endApertureRevision": 29,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 5,
+              "probeDeltas": {
+                "rayAttempts": 110,
+                "rayHits": 0,
+                "rayMs": 2594.8,
+                "pickAttempts": 2,
+                "pickMs": 46.5
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 99.1,
+              "rfMaxInvalidSeconds": 0.15,
+              "uniqueHitchesObserved": 210,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 226,
+              "peakHitchMs": 227.4,
+              "firstTurnPeak": {
+                "atMs": 17620,
+                "gapMs": 128.9,
+                "renderMs": 7.8,
+                "sincePreviousMs": 160,
+                "endStep": 2125,
+                "endApertureRevision": 35,
+                "drawSampled": false,
+                "gpuProbes.ms": 108.9,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 99,
+                "rayHits": 0,
+                "rayMs": 2791.8,
+                "pickAttempts": 2,
+                "pickMs": 115.2
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 99.77,
+              "rfMaxInvalidSeconds": 0.075,
+              "uniqueHitchesObserved": 215,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 239,
+              "peakHitchMs": 157.6,
+              "firstTurnPeak": {
+                "atMs": 17513,
+                "gapMs": 148.7,
+                "renderMs": 13.4,
+                "sincePreviousMs": 279,
+                "endStep": 2112,
+                "endApertureRevision": 56,
+                "drawSampled": false,
+                "gpuProbes.ms": 113.4,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 99,
+                "rayHits": 0,
+                "rayMs": 2965.2,
+                "pickAttempts": 4,
+                "pickMs": 106.6
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-compatibility": {
+          "medianFps": 43.87,
+          "medianFrameP95Ms": 51.3,
+          "medianCpuRenderP95Ms": 14,
+          "medianGpuRenderP95Ms": null,
+          "medianRenderScale": 0.65,
+          "medianMsaa": 1,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 91.51,
+              "rfMaxInvalidSeconds": 1.1,
+              "uniqueHitchesObserved": 202,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 223,
+              "peakHitchMs": 151.3,
+              "firstTurnPeak": {
+                "atMs": 17505,
+                "gapMs": 151.3,
+                "renderMs": 9.3,
+                "sincePreviousMs": 53,
+                "endStep": 2113,
+                "endApertureRevision": 31,
+                "drawSampled": false,
+                "gpuProbes.ms": 95.5,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 4,
+              "probeDeltas": {
+                "rayAttempts": 105,
+                "rayHits": 0,
+                "rayMs": 2823.7,
+                "pickAttempts": 2,
+                "pickMs": 122.2
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 100.0,
+              "rfMaxInvalidSeconds": 0.0,
+              "uniqueHitchesObserved": 210,
+              "over200Ms": 2,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 237,
+              "peakHitchMs": 302.5,
+              "firstTurnPeak": {
+                "atMs": 17922,
+                "gapMs": 99.6,
+                "renderMs": 7.5,
+                "sincePreviousMs": 88,
+                "endStep": 2156,
+                "endApertureRevision": 33,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 3,
+              "probeDeltas": {
+                "rayAttempts": 100,
+                "rayHits": 0,
+                "rayMs": 2777.1,
+                "pickAttempts": 2,
+                "pickMs": 69
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 29
+              },
+              "rfValidPercent": 98.15,
+              "rfMaxInvalidSeconds": 0.175,
+              "uniqueHitchesObserved": 208,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 226,
+              "peakHitchMs": 172.8,
+              "firstTurnPeak": {
+                "atMs": 15733,
+                "gapMs": 127.9,
+                "renderMs": 8.5,
+                "sincePreviousMs": 192,
+                "endStep": 1894,
+                "endApertureRevision": 58,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 8,
+              "probeDeltas": {
+                "rayAttempts": 102,
+                "rayHits": 0,
+                "rayMs": 2731.9,
+                "pickAttempts": 4,
+                "pickMs": 102.4
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797951761031.json.gz",
+      "sha256": "405a37e9ad31f6f9ff0d0641e6647c8532740cba7243feeda802433a6aaa22c8",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Wassen",
+      "matrix": "acro-speed-native-v10",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 201
+      },
+      "samples": 201,
+      "runs": 9,
+      "observed": 9,
+      "contactVerified": 7,
+      "cases": {
+        "acro-speed-course": {
+          "medianFps": 34.07,
+          "medianFrameP95Ms": 50,
+          "medianCpuRenderP95Ms": 21.1,
+          "medianGpuRenderP95Ms": 16.47,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 99.73,
+              "rfMaxInvalidSeconds": 0.117,
+              "uniqueHitchesObserved": 139,
+              "over200Ms": 2,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 2,
+              "hitchesReported": 139,
+              "peakHitchMs": 789.8,
+              "firstTurnPeak": {
+                "atMs": 15754,
+                "gapMs": 87.9,
+                "renderMs": 19.8,
+                "sincePreviousMs": 408,
+                "endStep": 1888,
+                "endApertureRevision": 4,
+                "drawSampled": false,
+                "gpuProbes.ms": 47.7,
+                "gpuProbes.calls": 2,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 4,
+              "probeDeltas": {
+                "rayAttempts": 199,
+                "rayHits": 0,
+                "rayMs": 2756.5,
+                "pickAttempts": 193,
+                "pickMs": 2543.1
+              },
+              "tileDeltas": {
+                "tileLoads": 254,
+                "tileUnloads": 202,
+                "tileReloads": 208,
+                "tileRapidReloads": 27
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-speed-terrain-course": {
+          "medianFps": 41.46,
+          "medianFrameP95Ms": 55,
+          "medianCpuRenderP95Ms": 23.3,
+          "medianGpuRenderP95Ms": 18.5,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 97.54,
+              "rfMaxInvalidSeconds": 1.108,
+              "uniqueHitchesObserved": 76,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 83,
+              "peakHitchMs": 148.1,
+              "firstTurnPeak": {
+                "atMs": 19295,
+                "gapMs": 148.1,
+                "renderMs": 35,
+                "sincePreviousMs": 109,
+                "endStep": 2323,
+                "endApertureRevision": 122,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 101,
+                "rayHits": 0,
+                "rayMs": 1121.1,
+                "pickAttempts": 85,
+                "pickMs": 528.6
+              },
+              "tileDeltas": {
+                "tileLoads": 288,
+                "tileUnloads": 272,
+                "tileReloads": 285,
+                "tileRapidReloads": 9
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-slow-contact": {
+          "medianFps": 34.46,
+          "medianFrameP95Ms": 49,
+          "medianCpuRenderP95Ms": 23.9,
+          "medianGpuRenderP95Ms": 19.44,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 31,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 31,
+              "peakHitchMs": 101.1,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 0,
+              "probeDeltas": {
+                "rayAttempts": 64,
+                "rayHits": 0,
+                "rayMs": 781.6,
+                "pickAttempts": 44,
+                "pickMs": 584.9
+              },
+              "tileDeltas": {
+                "tileLoads": 11,
+                "tileUnloads": 15,
+                "tileReloads": 11,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-fast-contact": {
+          "medianFps": 37.1,
+          "medianFrameP95Ms": 52.3,
+          "medianCpuRenderP95Ms": 23.7,
+          "medianGpuRenderP95Ms": 19.19,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 35,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 37,
+              "peakHitchMs": 199.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 63,
+                "rayHits": 0,
+                "rayMs": 599.9,
+                "pickAttempts": 62,
+                "pickMs": 562.7
+              },
+              "tileDeltas": {
+                "tileLoads": 204,
+                "tileUnloads": 206,
+                "tileReloads": 204,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-structure-slow-contact": {
+          "medianFps": 30.53,
+          "medianFrameP95Ms": 66.15,
+          "medianCpuRenderP95Ms": 24.75,
+          "medianGpuRenderP95Ms": 20.88,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 32,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 33,
+              "peakHitchMs": 359.7,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 60,
+                "rayHits": 0,
+                "rayMs": 855.3,
+                "pickAttempts": 20,
+                "pickMs": 184.9
+              },
+              "tileDeltas": {
+                "tileLoads": 366,
+                "tileUnloads": 329,
+                "tileReloads": 349,
+                "tileRapidReloads": 28
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-structure-fast-contact": {
+          "medianFps": 36.89,
+          "medianFrameP95Ms": 60.85,
+          "medianCpuRenderP95Ms": 26.85,
+          "medianGpuRenderP95Ms": 20.68,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 49,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 50,
+              "peakHitchMs": 184.6,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 3,
+              "probeDeltas": {
+                "rayAttempts": 54,
+                "rayHits": 0,
+                "rayMs": 573.0,
+                "pickAttempts": 45,
+                "pickMs": 399.2
+              },
+              "tileDeltas": {
+                "tileLoads": 445,
+                "tileUnloads": 431,
+                "tileReloads": 444,
+                "tileRapidReloads": 152
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-roof-contact": {
+          "medianFps": 29.89,
+          "medianFrameP95Ms": 59.5,
+          "medianCpuRenderP95Ms": 22.55,
+          "medianGpuRenderP95Ms": 16.16,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 11,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 11,
+              "peakHitchMs": 86.8,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 17,
+                "rayHits": 1,
+                "rayMs": 125.3,
+                "pickAttempts": 17,
+                "pickMs": 234.0
+              },
+              "tileDeltas": {
+                "tileLoads": 30,
+                "tileUnloads": 0,
+                "tileReloads": 30,
+                "tileRapidReloads": 30
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-deck-contact": {
+          "medianFps": 33.45,
+          "medianFrameP95Ms": 57.8,
+          "medianCpuRenderP95Ms": 25.25,
+          "medianGpuRenderP95Ms": 21.53,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 28,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 28,
+              "peakHitchMs": 186.8,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 0,
+              "probeDeltas": {
+                "rayAttempts": 59,
+                "rayHits": 2,
+                "rayMs": 743.3,
+                "pickAttempts": 29,
+                "pickMs": 482.7
+              },
+              "tileDeltas": {
+                "tileLoads": 3,
+                "tileUnloads": 0,
+                "tileReloads": 2,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-bridge-pier-contact": {
+          "medianFps": 39.97,
+          "medianFrameP95Ms": 51.1,
+          "medianCpuRenderP95Ms": 21.3,
+          "medianGpuRenderP95Ms": 16.22,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 1,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 27,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 28,
+              "peakHitchMs": 307.1,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 48,
+                "rayHits": 0,
+                "rayMs": 400.3,
+                "pickAttempts": 50,
+                "pickMs": 437.3
+              },
+              "tileDeltas": {
+                "tileLoads": 194,
+                "tileUnloads": 179,
+                "tileReloads": 194,
+                "tileRapidReloads": 64
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797952599821.json.gz",
+      "sha256": "2cd3a8125d42c5a5b441da1b26008a25e61ec4d896b567728f735de3ae9344e0",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Bern Altstadt",
+      "matrix": "acro-speed-native-v10",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 542
+      },
+      "samples": 542,
+      "runs": 27,
+      "observed": 27,
+      "contactVerified": 21,
+      "cases": {
+        "acro-speed-course": {
+          "medianFps": 38.04,
+          "medianFrameP95Ms": 63.8,
+          "medianCpuRenderP95Ms": 44.1,
+          "medianGpuRenderP95Ms": 31.66,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 1
+              },
+              "rfValidPercent": 99.17,
+              "rfMaxInvalidSeconds": 0.2,
+              "uniqueHitchesObserved": 37,
+              "over200Ms": 2,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 37,
+              "peakHitchMs": 421.9,
+              "firstTurnPeak": {
+                "atMs": 16346,
+                "gapMs": 204,
+                "renderMs": 46.7,
+                "sincePreviousMs": 1002,
+                "endStep": 1977,
+                "endApertureRevision": 563,
+                "drawSampled": false,
+                "gpuProbes.ms": 137.8,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 99,
+                "rayHits": 0,
+                "rayMs": 956.8,
+                "pickAttempts": 101,
+                "pickMs": 646.2
+              },
+              "tileDeltas": {
+                "tileLoads": 300,
+                "tileUnloads": 307,
+                "tileReloads": 290,
+                "tileRapidReloads": 117
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 6
+              },
+              "rfValidPercent": 98.58,
+              "rfMaxInvalidSeconds": 0.517,
+              "uniqueHitchesObserved": 37,
+              "over200Ms": 2,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 39,
+              "peakHitchMs": 461.2,
+              "firstTurnPeak": {
+                "atMs": 19689,
+                "gapMs": 461.2,
+                "renderMs": 300.4,
+                "sincePreviousMs": 10755,
+                "endStep": 2375,
+                "endApertureRevision": 737,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 102,
+                "rayHits": 0,
+                "rayMs": 839.9,
+                "pickAttempts": 105,
+                "pickMs": 707.1
+              },
+              "tileDeltas": {
+                "tileLoads": 324,
+                "tileUnloads": 328,
+                "tileReloads": 324,
+                "tileRapidReloads": 118
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 1
+              },
+              "rfValidPercent": 99.17,
+              "rfMaxInvalidSeconds": 0.225,
+              "uniqueHitchesObserved": 37,
+              "over200Ms": 3,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 37,
+              "peakHitchMs": 368.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 101,
+                "rayHits": 0,
+                "rayMs": 840.6,
+                "pickAttempts": 108,
+                "pickMs": 718.3
+              },
+              "tileDeltas": {
+                "tileLoads": 311,
+                "tileUnloads": 320,
+                "tileReloads": 310,
+                "tileRapidReloads": 104
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-speed-terrain-course": {
+          "medianFps": 37.66,
+          "medianFrameP95Ms": 60.6,
+          "medianCpuRenderP95Ms": 41.75,
+          "medianGpuRenderP95Ms": 29.31,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 8
+              },
+              "rfValidPercent": 99.96,
+              "rfMaxInvalidSeconds": 0.017,
+              "uniqueHitchesObserved": 46,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 47,
+              "peakHitchMs": 442.3,
+              "firstTurnPeak": {
+                "atMs": 14043,
+                "gapMs": 278.2,
+                "renderMs": 259.1,
+                "sincePreviousMs": 232,
+                "endStep": 1701,
+                "endApertureRevision": 574,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 94,
+                "rayHits": 0,
+                "rayMs": 938.6,
+                "pickAttempts": 94,
+                "pickMs": 491.2
+              },
+              "tileDeltas": {
+                "tileLoads": 276,
+                "tileUnloads": 291,
+                "tileReloads": 264,
+                "tileRapidReloads": 81
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 98.94,
+              "rfMaxInvalidSeconds": 0.475,
+              "uniqueHitchesObserved": 39,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 41,
+              "peakHitchMs": 381.6,
+              "firstTurnPeak": {
+                "atMs": 12720,
+                "gapMs": 381.6,
+                "renderMs": 255.2,
+                "sincePreviousMs": 133,
+                "endStep": 1536,
+                "endApertureRevision": 723,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 3,
+              "probeDeltas": {
+                "rayAttempts": 101,
+                "rayHits": 0,
+                "rayMs": 951.7,
+                "pickAttempts": 90,
+                "pickMs": 482.4
+              },
+              "tileDeltas": {
+                "tileLoads": 248,
+                "tileUnloads": 276,
+                "tileReloads": 248,
+                "tileRapidReloads": 98
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 98.8,
+              "rfMaxInvalidSeconds": 0.533,
+              "uniqueHitchesObserved": 45,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 45,
+              "peakHitchMs": 387.3,
+              "firstTurnPeak": {
+                "atMs": 18244,
+                "gapMs": 92,
+                "renderMs": 35.4,
+                "sincePreviousMs": 352,
+                "endStep": 2191,
+                "endApertureRevision": 850,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 98,
+                "rayHits": 0,
+                "rayMs": 897.6,
+                "pickAttempts": 92,
+                "pickMs": 480.8
+              },
+              "tileDeltas": {
+                "tileLoads": 258,
+                "tileUnloads": 282,
+                "tileReloads": 258,
+                "tileRapidReloads": 101
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-slow-contact": {
+          "medianFps": 29.57,
+          "medianFrameP95Ms": 58.2,
+          "medianCpuRenderP95Ms": 43,
+          "medianGpuRenderP95Ms": 31.07,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 25,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 26,
+              "peakHitchMs": 121.1,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 59,
+                "rayHits": 9,
+                "rayMs": 503.1,
+                "pickAttempts": 53,
+                "pickMs": 470.8
+              },
+              "tileDeltas": {
+                "tileLoads": 138,
+                "tileUnloads": 177,
+                "tileReloads": 137,
+                "tileRapidReloads": 2
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 26,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 28,
+              "peakHitchMs": 482,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 58,
+                "rayHits": 8,
+                "rayMs": 489.2,
+                "pickAttempts": 52,
+                "pickMs": 410.2
+              },
+              "tileDeltas": {
+                "tileLoads": 145,
+                "tileUnloads": 177,
+                "tileReloads": 144,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 24,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 24,
+              "peakHitchMs": 530.7,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 53,
+                "rayHits": 6,
+                "rayMs": 447.2,
+                "pickAttempts": 48,
+                "pickMs": 488.9
+              },
+              "tileDeltas": {
+                "tileLoads": 93,
+                "tileUnloads": 119,
+                "tileReloads": 92,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-fast-contact": {
+          "medianFps": 34.22,
+          "medianFrameP95Ms": 59.8,
+          "medianCpuRenderP95Ms": 42.4,
+          "medianGpuRenderP95Ms": 30.09,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 31,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 31,
+              "peakHitchMs": 494.9,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 79,
+                "rayHits": 0,
+                "rayMs": 872.8,
+                "pickAttempts": 62,
+                "pickMs": 462.9
+              },
+              "tileDeltas": {
+                "tileLoads": 135,
+                "tileUnloads": 121,
+                "tileReloads": 133,
+                "tileRapidReloads": 1
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 37,
+              "over200Ms": 3,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 38,
+              "peakHitchMs": 388.4,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 74,
+                "rayHits": 0,
+                "rayMs": 857.8,
+                "pickAttempts": 66,
+                "pickMs": 466.7
+              },
+              "tileDeltas": {
+                "tileLoads": 118,
+                "tileUnloads": 103,
+                "tileReloads": 117,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 35,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 35,
+              "peakHitchMs": 110.6,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 76,
+                "rayHits": 0,
+                "rayMs": 793.2,
+                "pickAttempts": 68,
+                "pickMs": 533.3
+              },
+              "tileDeltas": {
+                "tileLoads": 154,
+                "tileUnloads": 147,
+                "tileReloads": 154,
+                "tileRapidReloads": 1
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-structure-slow-contact": {
+          "medianFps": 34.08,
+          "medianFrameP95Ms": 68.2,
+          "medianCpuRenderP95Ms": 40.7,
+          "medianGpuRenderP95Ms": 29.14,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 31,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 31,
+              "peakHitchMs": 405.6,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 44,
+                "rayHits": 2,
+                "rayMs": 538.5,
+                "pickAttempts": 38,
+                "pickMs": 311.8
+              },
+              "tileDeltas": {
+                "tileLoads": 423,
+                "tileUnloads": 407,
+                "tileReloads": 423,
+                "tileRapidReloads": 98
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 33,
+              "over200Ms": 4,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 33,
+              "peakHitchMs": 482.4,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 46,
+                "rayHits": 2,
+                "rayMs": 558.7,
+                "pickAttempts": 45,
+                "pickMs": 279.2
+              },
+              "tileDeltas": {
+                "tileLoads": 406,
+                "tileUnloads": 413,
+                "tileReloads": 406,
+                "tileRapidReloads": 97
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 33,
+              "over200Ms": 2,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 34,
+              "peakHitchMs": 498.7,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 43,
+                "rayHits": 1,
+                "rayMs": 527.8,
+                "pickAttempts": 40,
+                "pickMs": 313.8
+              },
+              "tileDeltas": {
+                "tileLoads": 384,
+                "tileUnloads": 405,
+                "tileReloads": 384,
+                "tileRapidReloads": 92
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-structure-fast-contact": {
+          "medianFps": 34.26,
+          "medianFrameP95Ms": 68.4,
+          "medianCpuRenderP95Ms": 46.2,
+          "medianGpuRenderP95Ms": 31.84,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 40,
+              "over200Ms": 5,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 41,
+              "peakHitchMs": 499,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 61,
+                "rayHits": 0,
+                "rayMs": 559.4,
+                "pickAttempts": 63,
+                "pickMs": 404.8
+              },
+              "tileDeltas": {
+                "tileLoads": 335,
+                "tileUnloads": 335,
+                "tileReloads": 334,
+                "tileRapidReloads": 10
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 41,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 43,
+              "peakHitchMs": 452.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 67,
+                "rayHits": 0,
+                "rayMs": 589.6,
+                "pickAttempts": 67,
+                "pickMs": 409.0
+              },
+              "tileDeltas": {
+                "tileLoads": 336,
+                "tileUnloads": 337,
+                "tileReloads": 335,
+                "tileRapidReloads": 9
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 38,
+              "over200Ms": 3,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 38,
+              "peakHitchMs": 501.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 65,
+                "rayHits": 0,
+                "rayMs": 607.4,
+                "pickAttempts": 63,
+                "pickMs": 425.6
+              },
+              "tileDeltas": {
+                "tileLoads": 358,
+                "tileUnloads": 358,
+                "tileReloads": 357,
+                "tileRapidReloads": 8
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-roof-contact": {
+          "medianFps": 25.23,
+          "medianFrameP95Ms": 57.8,
+          "medianCpuRenderP95Ms": 41.2,
+          "medianGpuRenderP95Ms": 26.71,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 14,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 15,
+              "peakHitchMs": 137.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 20,
+                "rayHits": 2,
+                "rayMs": 134.6,
+                "pickAttempts": 19,
+                "pickMs": 240.5
+              },
+              "tileDeltas": {
+                "tileLoads": 3,
+                "tileUnloads": 8,
+                "tileReloads": 2,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 14,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 15,
+              "peakHitchMs": 438.8,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 22,
+                "rayHits": 2,
+                "rayMs": 111.6,
+                "pickAttempts": 20,
+                "pickMs": 225.6
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 10,
+              "over200Ms": 0,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 10,
+              "peakHitchMs": 102.3,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 21,
+                "rayHits": 2,
+                "rayMs": 131.9,
+                "pickAttempts": 18,
+                "pickMs": 217.8
+              },
+              "tileDeltas": {
+                "tileLoads": 0,
+                "tileUnloads": 0,
+                "tileReloads": 0,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-native-deck-contact": {
+          "medianFps": 36.23,
+          "medianFrameP95Ms": 44.7,
+          "medianCpuRenderP95Ms": 24.4,
+          "medianGpuRenderP95Ms": 17.93,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 20
+              },
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 32,
+              "over200Ms": 2,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 32,
+              "peakHitchMs": 348,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 92,
+                "rayHits": 0,
+                "rayMs": 1230.5,
+                "pickAttempts": 74,
+                "pickMs": 459.5
+              },
+              "tileDeltas": {
+                "tileLoads": 157,
+                "tileUnloads": 198,
+                "tileReloads": 156,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 5
+              },
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 33,
+              "over200Ms": 6,
+              "over200WithProbe": 4,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 34,
+              "peakHitchMs": 502.5,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 95,
+                "rayHits": 3,
+                "rayMs": 1117.4,
+                "pickAttempts": 87,
+                "pickMs": 555.8
+              },
+              "tileDeltas": {
+                "tileLoads": 176,
+                "tileUnloads": 202,
+                "tileReloads": 176,
+                "tileRapidReloads": 4
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 42,
+              "over200Ms": 5,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 44,
+              "peakHitchMs": 479.1,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 0,
+              "probeDeltas": {
+                "rayAttempts": 96,
+                "rayHits": 0,
+                "rayMs": 1055.8,
+                "pickAttempts": 87,
+                "pickMs": 494.3
+              },
+              "tileDeltas": {
+                "tileLoads": 123,
+                "tileUnloads": 162,
+                "tileReloads": 123,
+                "tileRapidReloads": 0
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 1
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "acro-bridge-pier-contact": {
+          "medianFps": 35.2,
+          "medianFrameP95Ms": 70.25,
+          "medianCpuRenderP95Ms": 40.55,
+          "medianGpuRenderP95Ms": 28.09,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 31,
+              "over200Ms": 4,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 33,
+              "peakHitchMs": 506.9,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 34,
+                "rayHits": 0,
+                "rayMs": 405.9,
+                "pickAttempts": 49,
+                "pickMs": 577.3
+              },
+              "tileDeltas": {
+                "tileLoads": 363,
+                "tileUnloads": 370,
+                "tileReloads": 363,
+                "tileRapidReloads": 86
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 34,
+              "over200Ms": 4,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 34,
+              "peakHitchMs": 293.8,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 34,
+                "rayHits": 0,
+                "rayMs": 433.5,
+                "pickAttempts": 50,
+                "pickMs": 628.8
+              },
+              "tileDeltas": {
+                "tileLoads": 345,
+                "tileUnloads": 358,
+                "tileReloads": 345,
+                "tileRapidReloads": 84
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "native-target-contact",
+              "targetVerified": true,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": null,
+              "rfMaxInvalidSeconds": null,
+              "uniqueHitchesObserved": 34,
+              "over200Ms": 4,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 35,
+              "peakHitchMs": 311.9,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 37,
+                "rayHits": 0,
+                "rayMs": 371.6,
+                "pickAttempts": 57,
+                "pickMs": 630.4
+              },
+              "tileDeltas": {
+                "tileLoads": 362,
+                "tileUnloads": 376,
+                "tileReloads": 362,
+                "tileRapidReloads": 80
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "fpv-performance-1797954974314.json.gz",
+      "sha256": "18693cea1c262b9894c4e96b83d6c367e9295f2b869d54f1d2484d3dffcc3279",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "site": "Bern Altstadt",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "terrainProviders": {
+        "swisstopo": 366
+      },
+      "samples": 366,
+      "runs": 12,
+      "observed": 12,
+      "contactVerified": 0,
+      "cases": {
+        "urban-streaming-quality": {
+          "medianFps": 22.62,
+          "medianFrameP95Ms": 108.5,
+          "medianCpuRenderP95Ms": 76.85,
+          "medianGpuRenderP95Ms": 52.85,
+          "medianRenderScale": 1.0,
+          "medianMsaa": 2.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 3
+              },
+              "rfValidPercent": 94.37,
+              "rfMaxInvalidSeconds": 0.783,
+              "uniqueHitchesObserved": 50,
+              "over200Ms": 5,
+              "over200WithProbe": 4,
+              "over200ProbeDominant": 2,
+              "hitchesReported": 60,
+              "peakHitchMs": 856.3,
+              "firstTurnPeak": {
+                "atMs": 16422,
+                "gapMs": 856.3,
+                "renderMs": 63,
+                "sincePreviousMs": 6915,
+                "endStep": 1982,
+                "endApertureRevision": 883,
+                "drawSampled": false,
+                "gpuProbes.ms": 762.5,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 84,
+                "rayHits": 0,
+                "rayMs": 2218.8,
+                "pickAttempts": 61,
+                "pickMs": 418.0
+              },
+              "tileDeltas": {
+                "tileLoads": 229,
+                "tileUnloads": 228,
+                "tileReloads": 229,
+                "tileRapidReloads": 6
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 3
+              },
+              "rfValidPercent": 96.28,
+              "rfMaxInvalidSeconds": 0.817,
+              "uniqueHitchesObserved": 51,
+              "over200Ms": 4,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 58,
+              "peakHitchMs": 599.3,
+              "firstTurnPeak": {
+                "atMs": 16551,
+                "gapMs": 182.7,
+                "renderMs": 59,
+                "sincePreviousMs": 6819,
+                "endStep": 1994,
+                "endApertureRevision": 1019,
+                "drawSampled": false,
+                "gpuProbes.ms": 87.8,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 83,
+                "rayHits": 0,
+                "rayMs": 1467.0,
+                "pickAttempts": 63,
+                "pickMs": 500.1
+              },
+              "tileDeltas": {
+                "tileLoads": 292,
+                "tileUnloads": 208,
+                "tileReloads": 292,
+                "tileRapidReloads": 5
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 86.47,
+              "rfMaxInvalidSeconds": 2.808,
+              "uniqueHitchesObserved": 57,
+              "over200Ms": 5,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 60,
+              "peakHitchMs": 766.8,
+              "firstTurnPeak": {
+                "atMs": 18728,
+                "gapMs": 766.8,
+                "renderMs": 646.2,
+                "sincePreviousMs": 1563,
+                "endStep": 2254,
+                "endApertureRevision": 1090,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 88,
+                "rayHits": 0,
+                "rayMs": 1483.7,
+                "pickAttempts": 66,
+                "pickMs": 450.1
+              },
+              "tileDeltas": {
+                "tileLoads": 474,
+                "tileUnloads": 403,
+                "tileReloads": 474,
+                "tileRapidReloads": 50
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-balanced": {
+          "medianFps": 36.77,
+          "medianFrameP95Ms": 64.5,
+          "medianCpuRenderP95Ms": 44.1,
+          "medianGpuRenderP95Ms": 31.45,
+          "medianRenderScale": 0.85,
+          "medianMsaa": 2.0,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 3
+              },
+              "rfValidPercent": 98.94,
+              "rfMaxInvalidSeconds": 0.508,
+              "uniqueHitchesObserved": 42,
+              "over200Ms": 4,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 44,
+              "peakHitchMs": 414.5,
+              "firstTurnPeak": {
+                "atMs": 19895,
+                "gapMs": 414.5,
+                "renderMs": 360.3,
+                "sincePreviousMs": 406,
+                "endStep": 2376,
+                "endApertureRevision": 891,
+                "drawSampled": false,
+                "gpuProbes.ms": 16.9,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 91,
+                "rayHits": 0,
+                "rayMs": 1452.2,
+                "pickAttempts": 74,
+                "pickMs": 487.4
+              },
+              "tileDeltas": {
+                "tileLoads": 420,
+                "tileUnloads": 367,
+                "tileReloads": 420,
+                "tileRapidReloads": 139
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 3
+              },
+              "rfValidPercent": 98.48,
+              "rfMaxInvalidSeconds": 0.733,
+              "uniqueHitchesObserved": 44,
+              "over200Ms": 4,
+              "over200WithProbe": 2,
+              "over200ProbeDominant": 1,
+              "hitchesReported": 47,
+              "peakHitchMs": 702.6,
+              "firstTurnPeak": {
+                "atMs": 16878,
+                "gapMs": 215,
+                "renderMs": 57.1,
+                "sincePreviousMs": 964,
+                "endStep": 2034,
+                "endApertureRevision": 985,
+                "drawSampled": false,
+                "gpuProbes.ms": 139.3,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 96,
+                "rayHits": 0,
+                "rayMs": 1309.6,
+                "pickAttempts": 87,
+                "pickMs": 617.4
+              },
+              "tileDeltas": {
+                "tileLoads": 369,
+                "tileUnloads": 366,
+                "tileReloads": 369,
+                "tileRapidReloads": 83
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 8
+              },
+              "rfValidPercent": 98.49,
+              "rfMaxInvalidSeconds": 0.708,
+              "uniqueHitchesObserved": 42,
+              "over200Ms": 5,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 45,
+              "peakHitchMs": 462.3,
+              "firstTurnPeak": {
+                "atMs": 17524,
+                "gapMs": 133.9,
+                "renderMs": 40,
+                "sincePreviousMs": 8231,
+                "endStep": 2089,
+                "endApertureRevision": 1119,
+                "drawSampled": false,
+                "gpuProbes.ms": 76.9,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 93,
+                "rayHits": 0,
+                "rayMs": 1348.7,
+                "pickAttempts": 81,
+                "pickMs": 577.0
+              },
+              "tileDeltas": {
+                "tileLoads": 360,
+                "tileUnloads": 384,
+                "tileReloads": 360,
+                "tileRapidReloads": 93
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-performance": {
+          "medianFps": 40.99,
+          "medianFrameP95Ms": 49.3,
+          "medianCpuRenderP95Ms": 26.8,
+          "medianGpuRenderP95Ms": 17.9,
+          "medianRenderScale": 0.75,
+          "medianMsaa": 1,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 96.08,
+              "rfMaxInvalidSeconds": 0.783,
+              "uniqueHitchesObserved": 39,
+              "over200Ms": 4,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 39,
+              "peakHitchMs": 552.1,
+              "firstTurnPeak": {
+                "atMs": 18109,
+                "gapMs": 552.1,
+                "renderMs": 22.4,
+                "sincePreviousMs": 4306,
+                "endStep": 2192,
+                "endApertureRevision": 905,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 97,
+                "rayHits": 0,
+                "rayMs": 1284.6,
+                "pickAttempts": 89,
+                "pickMs": 575.7
+              },
+              "tileDeltas": {
+                "tileLoads": 197,
+                "tileUnloads": 175,
+                "tileReloads": 194,
+                "tileRapidReloads": 73
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 97.96,
+              "rfMaxInvalidSeconds": 0.533,
+              "uniqueHitchesObserved": 39,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 39,
+              "peakHitchMs": 394.3,
+              "firstTurnPeak": {
+                "atMs": 19862,
+                "gapMs": 59,
+                "renderMs": 21.2,
+                "sincePreviousMs": 10838,
+                "endStep": 2385,
+                "endApertureRevision": 972,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 99,
+                "rayHits": 0,
+                "rayMs": 1181.7,
+                "pickAttempts": 93,
+                "pickMs": 611.1
+              },
+              "tileDeltas": {
+                "tileLoads": 177,
+                "tileUnloads": 114,
+                "tileReloads": 177,
+                "tileRapidReloads": 60
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 5
+              },
+              "rfValidPercent": 97.78,
+              "rfMaxInvalidSeconds": 0.717,
+              "uniqueHitchesObserved": 40,
+              "over200Ms": 2,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 40,
+              "peakHitchMs": 683.4,
+              "firstTurnPeak": null,
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 102,
+                "rayHits": 0,
+                "rayMs": 1196.0,
+                "pickAttempts": 92,
+                "pickMs": 701.1
+              },
+              "tileDeltas": {
+                "tileLoads": 201,
+                "tileUnloads": 136,
+                "tileReloads": 201,
+                "tileRapidReloads": 77
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        },
+        "urban-streaming-compatibility": {
+          "medianFps": 61.14,
+          "medianFrameP95Ms": 26.2,
+          "medianCpuRenderP95Ms": 13.8,
+          "medianGpuRenderP95Ms": 9.13,
+          "medianRenderScale": 0.65,
+          "medianMsaa": 1,
+          "observed": 3,
+          "runs": [
+            {
+              "repetition": 1,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {
+                "structures:global-vertical-quarantine": 4
+              },
+              "rfValidPercent": 99.1,
+              "rfMaxInvalidSeconds": 0.367,
+              "uniqueHitchesObserved": 47,
+              "over200Ms": 3,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 47,
+              "peakHitchMs": 424.3,
+              "firstTurnPeak": {
+                "atMs": 12974,
+                "gapMs": 424.3,
+                "renderMs": 160.3,
+                "sincePreviousMs": 118,
+                "endStep": 1567,
+                "endApertureRevision": 921,
+                "drawSampled": false,
+                "gpuProbes.ms": 0,
+                "gpuProbes.calls": 0,
+                "gpuProbes.rayCalls": 0
+              },
+              "drawSampledHitches": 1,
+              "probeDeltas": {
+                "rayAttempts": 102,
+                "rayHits": 0,
+                "rayMs": 1277.9,
+                "pickAttempts": 95,
+                "pickMs": 691.4
+              },
+              "tileDeltas": {
+                "tileLoads": 158,
+                "tileUnloads": 134,
+                "tileReloads": 157,
+                "tileRapidReloads": 91
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 2,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 99.19,
+              "rfMaxInvalidSeconds": 0.2,
+              "uniqueHitchesObserved": 39,
+              "over200Ms": 1,
+              "over200WithProbe": 1,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 39,
+              "peakHitchMs": 543.4,
+              "firstTurnPeak": {
+                "atMs": 19559,
+                "gapMs": 543.4,
+                "renderMs": 183.6,
+                "sincePreviousMs": 162,
+                "endStep": 2357,
+                "endApertureRevision": 951,
+                "drawSampled": false,
+                "gpuProbes.ms": 153.9,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 0,
+              "probeDeltas": {
+                "rayAttempts": 97,
+                "rayHits": 0,
+                "rayMs": 1326.8,
+                "pickAttempts": 93,
+                "pickMs": 659.9
+              },
+              "tileDeltas": {
+                "tileLoads": 187,
+                "tileUnloads": 161,
+                "tileReloads": 185,
+                "tileRapidReloads": 120
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            },
+            {
+              "repetition": 3,
+              "validation": "observed",
+              "terminalReason": "speed-course-completed",
+              "targetVerified": null,
+              "incompleteLayerReasons": {},
+              "rfValidPercent": 99.1,
+              "rfMaxInvalidSeconds": 0.433,
+              "uniqueHitchesObserved": 51,
+              "over200Ms": 1,
+              "over200WithProbe": 0,
+              "over200ProbeDominant": 0,
+              "hitchesReported": 51,
+              "peakHitchMs": 385.7,
+              "firstTurnPeak": {
+                "atMs": 17281,
+                "gapMs": 94.6,
+                "renderMs": 14.5,
+                "sincePreviousMs": 813,
+                "endStep": 2082,
+                "endApertureRevision": 1060,
+                "drawSampled": false,
+                "gpuProbes.ms": 73.3,
+                "gpuProbes.calls": 1,
+                "gpuProbes.rayCalls": 1
+              },
+              "drawSampledHitches": 2,
+              "probeDeltas": {
+                "rayAttempts": 102,
+                "rayHits": 0,
+                "rayMs": 1278.9,
+                "pickAttempts": 96,
+                "pickMs": 744.2
+              },
+              "tileDeltas": {
+                "tileLoads": 183,
+                "tileUnloads": 156,
+                "tileReloads": 183,
+                "tileRapidReloads": 109
+              },
+              "portalDeltas": {
+                "materialInstalls": 0,
+                "materialReleases": 0
+              },
+              "cameraCoverageSamples": {
+                "cameraQuarantined": 0,
+                "cameraNotResident": 0,
+                "cameraCoverageUnknown": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

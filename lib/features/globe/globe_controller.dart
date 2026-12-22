@@ -1406,10 +1406,10 @@ class GlobeController extends ChangeNotifier {
     });
   }
 
-  void beginBenchmark() {
+  void beginBenchmark({bool offline = false}) {
     if (!developerMenusEnabled ||
         !_ready ||
-        !_terrainAvailable ||
+        (!offline && !_terrainAvailable) ||
         navigationActive ||
         simulationPending ||
         groundViewPending ||
@@ -1422,6 +1422,21 @@ class GlobeController extends ChangeNotifier {
     }
     _benchmarkActive = true;
     notifyListeners();
+  }
+
+  Future<Map<String, dynamic>> runFixedReferenceBenchmark() {
+    if (!_benchmarkActive || !developerMenusEnabled) {
+      throw StateError('Benchmark inactive');
+    }
+    return _request({
+      'type': 'benchmark-fixed-reference',
+    }, timeout: const Duration(seconds: 125));
+  }
+
+  Future<void> cancelFixedReferenceBenchmark() async {
+    if (_ready && !_disposed) {
+      await _request({'type': 'benchmark-fixed-cancel'});
+    }
   }
 
   Future<Map<String, dynamic>> prepareBenchmark(
@@ -1515,6 +1530,8 @@ class GlobeController extends ChangeNotifier {
           rfDistance != null ||
               const [
                 'speed-course',
+                'speed-slow-course',
+                'speed-probe-control',
                 'speed-terrain-course',
                 'native-slow-contact',
                 'native-fast-contact',
@@ -1529,9 +1546,9 @@ class GlobeController extends ChangeNotifier {
     );
   }
 
-  Future<void> endBenchmark() async {
+  Future<void> endBenchmark({bool offline = false}) async {
     try {
-      if (_ready && !_disposed) {
+      if (!offline && _ready && !_disposed) {
         try {
           await exitSimulation();
         } finally {
@@ -3413,6 +3430,15 @@ class GlobeController extends ChangeNotifier {
             graphicsProfile: profile,
             msaaMode: SimulationMsaa.values
                 .where((mode) => mode.name == data['msaaMode'])
+                .firstOrNull,
+            terrainHorizon: TerrainHorizon.values
+                .where((mode) => mode.name == data['terrainHorizon'])
+                .firstOrNull,
+            flightStreaming: FlightStreaming.values
+                .where((mode) => mode.name == data['flightStreaming'])
+                .firstOrNull,
+            modelProbes: ModelProbes.values
+                .where((mode) => mode.name == data['modelProbes'])
                 .firstOrNull,
             hudStyle: hud,
             showCoordinates: data['showCoordinates'] is bool

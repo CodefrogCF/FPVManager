@@ -39,6 +39,9 @@ class BenchmarkCase {
     this.physicsPhases = true,
     this.physicsScenario = 'maneuvers',
     this.graphicsProfile,
+    this.terrainHorizon = TerrainHorizon.standard,
+    this.flightStreaming = FlightStreaming.standard,
+    this.modelProbes = ModelProbes.standard,
     this.rfDistance,
     this.rfFailsafe = false,
     this.rfRescue = false,
@@ -50,6 +53,9 @@ class BenchmarkCase {
   final int? adaptiveTargetFps;
   final String physicsScenario;
   final SimulationGraphicsProfile? graphicsProfile;
+  final TerrainHorizon terrainHorizon;
+  final FlightStreaming flightStreaming;
+  final ModelProbes modelProbes;
   final int? rfDistance;
   final bool rfFailsafe, rfRescue;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
@@ -578,6 +584,134 @@ class BenchmarkCase {
       ),
     ),
   ];
+  // The repeated baseline exposes cache and thermal drift within a round.
+  // Isolation controls are diagnostic only and never qualify production.
+  static const streamingStudyMatrix = [
+    BenchmarkCase(
+      'stream-reference-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-reference-72',
+      physicsScenario: 'speed-slow-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-near-180',
+      physicsScenario: 'speed-course',
+      terrainHorizon: TerrainHorizon.near,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-paced-180',
+      physicsScenario: 'speed-course',
+      flightStreaming: FlightStreaming.paced,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-sprint-180',
+      physicsScenario: 'speed-course',
+      flightStreaming: FlightStreaming.sprint,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-limited-180',
+      physicsScenario: 'speed-course',
+      modelProbes: ModelProbes.limited,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-combined-180',
+      physicsScenario: 'speed-course',
+      terrainHorizon: TerrainHorizon.near,
+      flightStreaming: FlightStreaming.sprint,
+      modelProbes: ModelProbes.limited,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-combined-72',
+      physicsScenario: 'speed-slow-course',
+      terrainHorizon: TerrainHorizon.near,
+      flightStreaming: FlightStreaming.sprint,
+      modelProbes: ModelProbes.limited,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-no-probes-180',
+      physicsScenario: 'speed-probe-control',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-no-layers-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'stream-repeat-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
+
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -593,9 +727,12 @@ class BenchmarkCase {
     bool thermalAdaptive = false,
     bool speedAcro = false,
     bool urbanStreaming = false,
+    bool streamingStudy = false,
     String? speedScenario,
   }) {
-    final cases = urbanStreaming
+    final cases = streamingStudy
+        ? streamingStudyMatrix
+        : urbanStreaming
         ? urbanStreamingMatrix
         : speedAcro
         ? (speedScenario == null
@@ -639,6 +776,8 @@ Map<String, Object?>? benchmarkSpeedPlan(Object? endpoint) {
   if (endpoint is! Map) return null;
   if (const [
     'speed-course',
+    'speed-slow-course',
+    'speed-probe-control',
     'speed-terrain-course',
   ].contains(endpoint['scenario'])) {
     final plan = endpoint['speedPlan'];
@@ -802,6 +941,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     sampleLimit: DeveloperPerformanceRecording.maxBenchmarkSamples,
   );
   bool active = false, _cancelled = false, _disposed = false;
+  bool _fixedReference = false;
   String status = 'idle';
   String? error;
   int runIndex = 0, runCount = 0;
@@ -925,7 +1065,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     // Also interrupt an in-flight terrain preparation or replay start. The
     // operation's normal acknowledgement/timeout still precedes final cleanup.
     if (globe.isReady) {
-      unawaited(globe.controlRoutePlayback('stop').catchError((Object _) {}));
+      if (_fixedReference) {
+        unawaited(
+          globe.cancelFixedReferenceBenchmark().catchError((Object _) {}),
+        );
+      } else {
+        unawaited(globe.controlRoutePlayback('stop').catchError((Object _) {}));
+      }
     }
   }
 
@@ -934,9 +1080,190 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       throw const _BenchmarkCancelled();
     }
     if (!globe.isReady ||
-        !globe.terrainAvailable ||
-        globe.terrainRevision != _terrainRevision) {
+        (!_fixedReference &&
+            (!globe.terrainAvailable ||
+                globe.terrainRevision != _terrainRevision))) {
       throw StateError('Terrain or renderer changed during benchmark');
+    }
+  }
+
+  /// Fixed offline renderer workload. Its throughput is independent of the
+  /// display refresh target; unlike geographic flights it does not exercise RF,
+  /// streamed tiles, physics or navigation.
+  Future<void> runFixedReference({
+    required int repetitions,
+    required String platform,
+    required Future<void> Function() quiesceProfiler,
+  }) async {
+    if (active || repetitions < 1 || repetitions > 3) {
+      throw StateError('Invalid fixed reference benchmark');
+    }
+    globe.beginBenchmark(offline: true);
+    _fixedReference = true;
+    active = true;
+    _cancelled = false;
+    error = null;
+    status = 'preparing';
+    runIndex = 0;
+    runCount = repetitions;
+    progress = 0;
+    checkpointFailures = 0;
+    runs.clear();
+    recording.clear();
+    WidgetsBinding.instance.addObserver(this);
+    _notify();
+    final resources = DeveloperDeviceResources();
+    final metadata = <String, Object?>{
+      'kind': 'fixed-renderer-benchmark',
+      'matrix': 'cross-platform-720p-v1',
+      'diagnosticOnly': true,
+      'applicationVersion': sceneryApplicationVersion,
+      'applicationBuildNumber': applicationBuildNumber,
+      'platform': platform,
+      'repetitions': repetitions,
+      'runs': runs,
+      'cachePolicy': 'new-local-scene-fixed-warmup',
+    };
+    try {
+      metadata['keepScreenOnApplied'] = await resources.keepScreenOn(true);
+      await quiesceProfiler();
+      check();
+      recording.start(metadata: metadata);
+      for (var repetition = 1; repetition <= repetitions; repetition++) {
+        check();
+        runIndex = repetition;
+        status = 'measuring';
+        _notify();
+        final before = await resources.sample(force: true);
+        check();
+        final report = await globe.runFixedReferenceBenchmark();
+        check();
+        final after = await resources.sample(force: true);
+        check();
+        final raster = report['raster'];
+        final fixture = report['fixture'];
+        final blocks = report['blocks'];
+        final fps = report['throughputFps'];
+        if (raster is! Map ||
+            raster['width'] != 1280 ||
+            raster['height'] != 720 ||
+            raster['msaa'] != 1 ||
+            raster['webgl2'] != true ||
+            fixture is! Map ||
+            fixture['id'] != 'fpv-offline-city-720p-v1' ||
+            report['frames'] != 180 ||
+            blocks is! List ||
+            blocks.length != 9 ||
+            fps is! num ||
+            !fps.isFinite ||
+            fps <= 0) {
+          throw StateError('Invalid fixed reference measurements');
+        }
+        final first = recording.count;
+        for (final block in blocks) {
+          recording.add(
+            {
+              'fixedReference': Map<String, dynamic>.from(block as Map),
+              'canvas': {
+                'bufferWidth': raster['width'],
+                'bufferHeight': raster['height'],
+                'resolutionScale': 1,
+              },
+              'renderer': report['renderer'],
+            },
+            {
+              'benchmarkCase': 'offline-city-720p',
+              'benchmarkRepetition': repetition,
+            },
+          );
+        }
+        final thermal = [
+          before?['thermalStatus'],
+          after?['thermalStatus'],
+        ].whereType<num>();
+        final classification = thermal.isEmpty
+            ? 'unavailable'
+            : thermal.any((v) => v > 1)
+            ? 'hot'
+            : 'normal';
+        runs.add({
+          'case': 'offline-city-720p',
+          'repetition': repetition,
+          'status': 'finished',
+          'measurementKind': 'fixed-renderer-throughput',
+          'technicalCompletion': true,
+          'scenarioValidation': 'observed',
+          'firstSample': first,
+          'sampleCount': recording.count - first,
+          'medianFps': fps,
+          'medianFrameP95Ms': report['p95RenderMs'],
+          'thermalClassification': classification,
+          'powerSaveObserved':
+              [
+                before?['powerSaveMode'],
+                after?['powerSaveMode'],
+              ].whereType<bool>().isEmpty
+              ? null
+              : before?['powerSaveMode'] == true ||
+                    after?['powerSaveMode'] == true,
+          'nonInteractiveObserved':
+              [
+                before?['interactive'],
+                after?['interactive'],
+              ].whereType<bool>().isEmpty
+              ? null
+              : before?['interactive'] == false ||
+                    after?['interactive'] == false,
+          'deviceResourcesBefore': before,
+          'deviceResourcesAfter': after,
+          'fixedReference': report,
+        });
+        progress = repetition / repetitions;
+        await _checkpoint(metadata);
+        _notify();
+      }
+      status = 'completed';
+    } catch (_) {
+      metadata['failureStage'] = status;
+      status = _cancelled ? 'cancelled' : 'failed';
+      error = _cancelled ? null : 'Fixed reference interrupted. Requires visible WebGL2 renderer and exact 720p buffer.';
+    } finally {
+      final cleanupErrors = <String>[];
+      if (!await resources.keepScreenOn(false) &&
+          metadata['keepScreenOnApplied'] == true) {
+        cleanupErrors.add('keep-screen-on');
+      }
+      try {
+        await globe.cancelFixedReferenceBenchmark();
+      } catch (_) {
+        cleanupErrors.add('renderer');
+      } finally {
+        try {
+          await globe.endBenchmark(offline: true);
+        } catch (_) {
+          cleanupErrors.add('benchmark-ownership');
+        }
+      }
+      if (cleanupErrors.isNotEmpty) {
+        status = 'cleanup-failed';
+        error =
+            'Could not confirm fixed reference cleanup. Reload the renderer.';
+      }
+      metadata['status'] = status;
+      metadata['cleanupErrors'] = cleanupErrors;
+      recording.stop();
+      await _checkpoint(metadata);
+      WidgetsBinding.instance.removeObserver(this);
+      if (!globe.developerMenusEnabled || _disposed) {
+        recording.clear();
+        runs.clear();
+        status = 'idle';
+        error = null;
+      }
+      _fixedReference = false;
+      active = false;
+      progress = 0;
+      _notify();
     }
   }
 
@@ -957,6 +1284,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool thermalAdaptive = false,
     bool speedAcro = false,
     bool urbanStreaming = false,
+    bool streamingStudy = false,
     String? speedScenario,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
@@ -967,9 +1295,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
-    if (urbanStreaming) speedAcro = true;
+    if (streamingStudy && urbanStreaming) {
+      throw StateError('Choose one benchmark matrix');
+    }
+    if (urbanStreaming || streamingStudy) speedAcro = true;
     if (speedScenario != null &&
         (urbanStreaming ||
+            streamingStudy ||
             !speedAcro ||
             !BenchmarkCase.speedAcroMatrix.any(
               (c) => c.physicsScenario == speedScenario,
@@ -1058,7 +1390,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       cameraFovDegrees: standardized ? 100.0 : settings.cameraFovDegrees,
       // Compare the actual profile raster settings, even if the user's
       // manual flight preference pins every profile to the same scale.
-      useProfileRenderScale: urbanStreaming,
+      useProfileRenderScale: urbanStreaming || streamingStudy,
+      graphicsProfile: streamingStudy
+          ? SimulationGraphicsProfile.balanced
+          : null,
+      // Keep established qualification matrices comparable to their baseline.
+      terrainHorizon: TerrainHorizon.standard,
+      flightStreaming: FlightStreaming.standard,
+      modelProbes: ModelProbes.standard,
       hdFlightResolution: false,
       adaptiveRendering: false,
       physicsModel: physicsTuning ? SimulationPhysicsModel.advanced : null,
@@ -1088,7 +1427,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (urbanStreaming
+        (streamingStudy
+            ? BenchmarkCase.streamingStudyMatrix.length
+            : urbanStreaming
             ? BenchmarkCase.urbanStreamingMatrix.length
             : speedAcro
             ? (speedScenario == null ? BenchmarkCase.speedAcroMatrix.length : 1)
@@ -1153,7 +1494,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 ? 'compatible-resident-structures-per-physics-matrix'
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
-      'matrix': urbanStreaming
+      if (streamingStudy) 'diagnosticOnly': true,
+      'matrix': streamingStudy
+          ? 'flight-streaming-isolation-v1'
+          : urbanStreaming
           ? 'urban-streaming-profiles-v7'
           : speedAcro
           ? 'acro-speed-native-v10'
@@ -1194,7 +1538,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             .toString(),
       'msaaMode': fixed.msaaMode.name,
       'renderScale': fixed.renderScale,
-      if (urbanStreaming) 'originalRenderScale': settings.renderScale,
+      if (urbanStreaming || streamingStudy)
+        'originalRenderScale': settings.renderScale,
       'adaptiveTargetFps': fixed.adaptiveTargetFps,
       'adaptiveMaxStructuresSse': fixed.adaptiveMaxStructuresSse,
       'adaptiveMinRenderScale': fixed.adaptiveMinRenderScale,
@@ -1298,6 +1643,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           thermalAdaptive: thermalAdaptive,
           speedAcro: speedAcro,
           urbanStreaming: urbanStreaming,
+          streamingStudy: streamingStudy,
           speedScenario: speedScenario,
         )) {
           check();
@@ -1305,6 +1651,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           progress = 0;
           final result = <String, Object?>{
             'case': variant.id,
+            if (streamingStudy) ...{
+              'targetKmh': variant.physicsScenario == 'speed-slow-course'
+                  ? 72
+                  : 180,
+              'terrainHorizon': variant.terrainHorizon.name,
+              'flightStreaming': variant.flightStreaming.name,
+              'modelProbes': variant.physicsScenario == 'speed-probe-control'
+                  ? 'disabled'
+                  : variant.modelProbes.name,
+            },
             'repetition': repeat,
             'status': 'warming',
             'firstSample': recording.count,
@@ -1502,6 +1858,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final passSettings = fixed.withCameraTilt(
               fixed.cameraTiltDegrees,
               graphicsProfile: variant.graphicsProfile,
+              terrainHorizon: variant.terrainHorizon,
+              flightStreaming: variant.flightStreaming,
+              modelProbes: variant.modelProbes,
               adaptiveRendering: variant.adaptive,
               adaptiveTargetFps: variant.adaptiveTargetFps,
             );
@@ -1773,13 +2132,21 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             var lastRawSampleMs = -1;
             // Keep the global 1500-row export bound even for longer RF cases.
             // Live evidence/percentiles continue at the original sampling cadence.
-            final rawSampleBudget = variant.rfDistance == null
-                ? recording.sampleLimit
-                : recording.sampleLimit ~/ runCount;
-            final rawIntervalMs = variant.rfDistance == null
+            final boundedRows = variant.rfDistance != null || streamingStudy;
+            // Reserve room for evidence and the larger per-frame counters
+            // under the decoded export limit, including three full rounds.
+            final rowLimit = streamingStudy && recording.sampleLimit > 990
+                ? 990
+                : recording.sampleLimit;
+            final rawSampleBudget = boundedRows
+                ? rowLimit ~/ runCount
+                : rowLimit;
+            final rawIntervalMs = !boundedRows
                 ? 0
+                : streamingStudy
+                ? (65000 / rawSampleBudget).ceil()
                 : ((passDuration * 3 + 15) * 1000 / rawSampleBudget).ceil();
-            if (variant.rfDistance != null) {
+            if (boundedRows) {
               result['rawSampleBudget'] = rawSampleBudget;
               result['rawSampleIntervalMs'] = rawIntervalMs;
             }
@@ -2290,8 +2657,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     }
                   }
                 }
-                if (variant.rfDistance == null &&
-                    recording.count >= recording.sampleLimit) {
+                if (!boundedRows && recording.count >= recording.sampleLimit) {
                   throw StateError(
                     'Benchmark sample limit reached; export partial results',
                   );
@@ -2307,7 +2673,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   }
                 }
                 final rawAllowed =
-                    variant.rfDistance == null ||
+                    !boundedRows ||
                     (recording.count < recording.sampleLimit &&
                         recording.count - (result['firstSample'] as int) <
                             rawSampleBudget &&
@@ -2542,6 +2908,57 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               result['physicsPhaseTiming'] = finalScene['physicsPhaseTiming'];
               result['flightPhysics'] = physics;
               result['physicsHeightCache'] = finalScene['physicsHeightCache'];
+              result['frameStalls'] = finalScene['frameStalls'];
+              if (streamingStudy) {
+                final requests = finalScene['terrainRequests'];
+                final budget = requests is Map
+                    ? requests['flightBudget']
+                    : null;
+                final collision = finalScene['infrastructure'];
+                result['flightBudget'] = budget;
+                result['raster'] = finalScene['graphicsRaster'];
+                final probes = collision is Map
+                    ? collision['modelCollision']
+                    : null;
+                if (probes is Map) {
+                  result['probeCounters'] = {
+                    for (final name in [
+                      'rayAttempts',
+                      'rayHits',
+                      'rayMs',
+                      'pickAttempts',
+                      'pickMs',
+                      'limitedDeferrals',
+                      'splitDepthReads',
+                      'costlyRayDepthDeferrals',
+                      'rayScopeSkipped',
+                      'probeSuppressed',
+                    ])
+                      name: probes[name],
+                  };
+                }
+                result['streamingSettingsApplied'] =
+                    budget is Map &&
+                    budget['flightStreaming'] == variant.flightStreaming.name &&
+                    (variant.flightStreaming == FlightStreaming.standard ||
+                        budget['minLoadSliceMs'] is num &&
+                            budget['minLoadSliceMs'] <= 1.5) &&
+                    (variant.flightStreaming != FlightStreaming.sprint ||
+                        variant.physicsScenario == 'speed-slow-course' ||
+                        budget['sprintFrames'] is num &&
+                            budget['sprintFrames'] > 0) &&
+                    budget['terrainHorizon'] == variant.terrainHorizon.name &&
+                    (variant.terrainHorizon == TerrainHorizon.standard ||
+                        budget['horizonApplied'] == true) &&
+                    endpoint is Map &&
+                    endpoint['probeMode'] == result['modelProbes'] &&
+                    (variant.physicsScenario != 'speed-probe-control' ||
+                        probes is Map &&
+                            probes['probeSuppressed'] is num &&
+                            probes['probeSuppressed'] > 0 &&
+                            probes['rayAttempts'] == 0 &&
+                            probes['pickAttempts'] == 0);
+              }
               result['mainThreadLongTasks'] = finalScene['mainThreadLongTasks'];
               result['activePhysicsVerified'] =
                   endpoint is Map &&
@@ -2599,14 +3016,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     : imageryActiveMs / imageryObservedMs,
               };
             }
-            if (variant.rfDistance != null) {
+            if (boundedRows) {
               result['rawSamplesOmitted'] = omittedRawSamples;
             }
             final thermalStates = measuredResources
                 .map((s) => s['thermalStatus'])
                 .whereType<num>()
                 .toList();
-            if (urbanStreaming) {
+            if (urbanStreaming || streamingStudy) {
               result['urbanThermal'] = {
                 'samples': thermalStates.length,
                 'severeSamples': thermalStates.where((s) => s >= 3).length,
@@ -2670,6 +3087,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   ),
                   'rf-regression' => endpoint['controlledRfVerified'] == true,
                   'speed-course' ||
+                  'speed-slow-course' ||
+                  'speed-probe-control' ||
                   'speed-terrain-course' ||
                   'native-slow-contact' ||
                   'native-fast-contact' ||
@@ -2758,7 +3177,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               result['technicalCompletion'] =
                   result['activePhysicsVerified'] == true;
               result['scenarioValidation'] =
-                  exercised && result['technicalCompletion'] == true
+                  exercised &&
+                      (!streamingStudy ||
+                          result['streamingSettingsApplied'] == true) &&
+                      result['technicalCompletion'] == true
                   ? 'observed'
                   : 'not-exercised';
             }
@@ -2885,7 +3307,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   (!infra.models || modelCompleteSnapshots > 0) &&
                   tunnelObserved == infra.tunnels;
             }
-            result['status'] = result['activePhysicsVerified'] == false
+            result['status'] = result['streamingSettingsApplied'] == false
+                ? 'completed-streaming-unverified'
+                : result['activePhysicsVerified'] == false
                 ? 'completed-physics-unverified'
                 : result['adaptiveVerified'] == false
                 ? 'completed-adaptive-unverified'

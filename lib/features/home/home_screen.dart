@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:file_selector/file_selector.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
@@ -603,6 +603,18 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
     _developerSample.value = null;
   }
 
+  String _streamingStallsLabel(Map stalls, bool german) {
+    final total = stalls['total'];
+    final turn = stalls['firstTurn'];
+    if (total is! Map || turn is! Map) return '—';
+    final count = total['over100Ms'];
+    final peak = (total['maxGapMs'] as num?)?.round() ?? 0;
+    final curve = (turn['maxGapMs'] as num?)?.round() ?? 0;
+    return german
+        ? '$count über 100 ms · Max. $peak ms · Erste Kurve $curve ms'
+        : '$count over 100 ms · Max $peak ms · First turn $curve ms';
+  }
+
   Future<void> _openBenchmark() async {
     if (!_globeController.developerMenusEnabled ||
         !mounted ||
@@ -638,21 +650,33 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    german
+                    matrixSelection == 15
+                        ? (german
+                              ? 'Feste lokale 3D-Szene · identischer Kamerakurs · keine Route erforderlich. Vergleichbar über Plattformen, ohne Karten-Downloads.'
+                              : 'Fixed local 3D scene, identical camera path, no saved route or map downloads required.')
+                        : matrixSelection == 14
+                        ? (german
+                              ? 'Wähle eine gespeicherte Route für den Startpunkt. Vergleiche die Pausen über 100 ms und die längste Pause in der ersten Rechtskurve. Der langsamere Flug legt in derselben Zeit weniger Strecke zurück.'
+                              : 'Choose a saved route for the starting point. Compare gaps over 100 ms and the longest gap in the first right turn. The slower flight covers less ground in the same time.')
+                        : german
                         ? 'Wähle eine gespeicherte Route im Schweizer Gelände (mindestens 10 s). Gemessen werden die ersten 60 s, bei mehreren Wiederholungen die ersten 35 s. Alle Varianten verwenden dasselbe Grafikprofil, dieselbe Auflösung und den gleichen Kamerapfad.'
                         : 'Select a saved route in Swiss terrain (at least 10 s). Measure the first 60 s, or 35 s for multiple repetitions. All variants use the same graphics profile, resolution and camera path.',
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '${_simulationSettings.graphicsProfile.name} · ${_simulationSettings.renderScale == null ? (german ? 'Profilauflösung' : 'profile resolution') : '${(_simulationSettings.renderScale! * 100).round()} %'} · ${_simulationSettings.physicsStepHz} Hz',
+                    matrixSelection == 15
+                        ? '1280 × 720 · WebGL2 · MSAA ×1'
+                        : matrixSelection == 14
+                        ? 'Balanced · ${german ? 'Profilauflösung' : 'profile resolution'} · ${_simulationSettings.physicsStepHz} Hz'
+                        : '${_simulationSettings.graphicsProfile.name} · ${_simulationSettings.renderScale == null ? (german ? 'Profilauflösung' : 'profile resolution') : '${(_simulationSettings.renderScale! * 100).round()} %'} · ${_simulationSettings.physicsStepHz} Hz',
                   ),
-                  if (routes.isEmpty)
+                  if (matrixSelection != 15 && routes.isEmpty)
                     Text(
                       german
                           ? 'Erstelle oder importiere zuerst eine Flugroute.'
                           : 'Create or import a flight route first.',
                     )
-                  else
+                  else if (matrixSelection != 15)
                     DropdownButton<int>(
                       key: const ValueKey('benchmark-route'),
                       value: selected,
@@ -778,6 +802,24 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         ),
                       ),
                       DropdownMenuItem(
+                        value: 15,
+                        child: Text(
+                          german
+                              ? 'Plattformvergleich · Offline 720p'
+                              : 'Cross-platform · offline 720p',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 14,
+                        child: Text(
+                          german
+                              ? 'Ruckler & Streaming · 72 / 180 km/h'
+                              : 'Stalls & streaming · 72 / 180 km/h',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
                         value: 13,
                         child: Text(
                           german
@@ -815,7 +857,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         refresh(() => repetitions = value ?? 1),
                   ),
                   Text(
-                    matrixSelection == 13
+                    matrixSelection == 15
+                        ? (german
+                              ? '60 Aufwärm- und 180 Messframes pro Wiederholung. Render-Durchsatz inkl. GPU-Synchronisierung, nicht Bildschirm-FPS. Temperatur und Energiemodus soweit verfügbar protokolliert. Keine Aussage über RF, Physik oder Streaming.'
+                              : '60 warmup and 180 measured frames per repetition. Render throughput including GPU synchronization, not display FPS. Thermal and power state recorded when available. Not an RF, physics or streaming test.')
+                        : matrixSelection == 14
+                        ? (german
+                              ? '11 Varianten mit Aufwärm- und Messflug auf Balanced. Vergleicht Tempo, Fernsicht, Nachladen und GPU-Abfragen. Zwei Diagnoseflüge verzichten jeweils auf GPU-Modellabfragen oder drei 3D-Ebenen. Für den ersten Vergleich reicht eine Wiederholung.'
+                              : '11 variants with a warmup and timed flight on Balanced. Compare speed, horizon, streaming and GPU probes. Two diagnostic passes omit model probes or three 3D layers. Start with one repetition.')
+                        : matrixSelection == 13
                         ? (german
                               ? 'Vier vollständige Schnellflüge mit identischem Kurs, je Grafikprofil eine Aufwärmrunde und ein Messflug. Cachezustand bleibt dokumentiert.'
                               : 'Four full speed courses, one warmup and measured run per graphics profile. Cache state is recorded.')
@@ -924,24 +974,25 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                           refresh(() => extrasProfile = value ?? 0),
                     ),
                   ],
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: matrixSelection == 11 || thermalControl,
-                    title: Text(
-                      german
-                          ? 'Thermisch kontrolliert messen'
-                          : 'Thermally controlled measurements',
+                  if (matrixSelection != 15)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: matrixSelection == 11 || thermalControl,
+                      title: Text(
+                        german
+                            ? 'Thermisch kontrolliert messen'
+                            : 'Thermally controlled measurements',
+                      ),
+                      subtitle: Text(
+                        german
+                            ? 'Bei Thermal Status > 1 vor jeder Variante und vor aktiven Physik-Messflügen bis zu 3 Minuten abkühlen lassen. Heiße Messungen werden gekennzeichnet.'
+                            : 'Wait up to 3 minutes before each case and before measured active-physics passes when thermal status exceeds 1. Hot measurements are flagged.',
+                      ),
+                      onChanged: matrixSelection == 11
+                          ? null
+                          : (value) =>
+                                refresh(() => thermalControl = value ?? false),
                     ),
-                    subtitle: Text(
-                      german
-                          ? 'Bei Thermal Status > 1 vor jeder Variante und vor aktiven Physik-Messflügen bis zu 3 Minuten abkühlen lassen. Heiße Messungen werden gekennzeichnet.'
-                          : 'Wait up to 3 minutes before each case and before measured active-physics passes when thermal status exceeds 1. Hot measurements are flagged.',
-                    ),
-                    onChanged: matrixSelection == 11
-                        ? null
-                        : (value) =>
-                              refresh(() => thermalControl = value ?? false),
-                  ),
                   if (matrixSelection < 5)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -966,10 +1017,23 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                             ? 'Zwischensicherungsfehler: ${_benchmark.checkpointFailures}'
                             : 'Checkpoint failures: ${_benchmark.checkpointFailures}',
                       ),
-                    for (final run in _benchmark.runs)
+                    for (final run in _benchmark.runs) ...[
                       Text(
-                        '${run['case']} #${run['repetition']}: ${run['status']} (${run['sampleCount'] ?? 0}) · ${(run['medianFps'] as num?)?.toStringAsFixed(1) ?? '—'} FPS',
+                        '${run['case']} #${run['repetition']}: ${run['status']} (${run['sampleCount'] ?? 0}) · ${(run['medianFps'] as num?)?.toStringAsFixed(1) ?? '—'} ${run['measurementKind'] == 'fixed-renderer-throughput' ? (german ? 'Render+Finish/s (synthetisch)' : 'render+finish/s (synthetic)') : 'FPS'}',
                       ),
+                      if (run['fixedReference'] case final Map reference)
+                        if (reference['wallFps'] case final num wallFps)
+                          Text(
+                            '${wallFps.toStringAsFixed(1)} ${german ? 'Frames/s inkl. Wartezeit (kein Anzeige-FPS)' : 'frames/s including yields (not display FPS)'}',
+                          ),
+                      if (run['targetKmh'] != null && run['frameStalls'] is Map)
+                        Text(
+                          _streamingStallsLabel(
+                            run['frameStalls'] as Map,
+                            german,
+                          ),
+                        ),
+                    ],
                     Wrap(
                       children: [
                         for (final format in [
@@ -1120,10 +1184,11 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
             ),
             FilledButton(
               key: const ValueKey('benchmark-start'),
-              onPressed: selected == null || home == null
+              onPressed:
+                  (selected == null && matrixSelection != 15) || home == null
                   ? null
                   : () => Navigator.pop(dialogContext, (
-                      selected!,
+                      selected ?? -1,
                       repetitions,
                       matrixSelection,
                       extrasProfile,
@@ -1147,8 +1212,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
         'Stop the current flight or performance recording first',
       );
     }
-    final route = await repository.getRoute(choice.$1);
-    if (!mounted || route == null || !_globeController.developerMenusEnabled) {
+    final route = choice.$3 == 15 ? null : await repository.getRoute(choice.$1);
+    if (!mounted ||
+        (route == null && choice.$3 != 15) ||
+        !_globeController.developerMenusEnabled) {
       return;
     }
     navigator.popUntil((r) => r == home);
@@ -1165,31 +1232,38 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!mounted || !_globeController.developerMenusEnabled) return;
     try {
-      final operation = _benchmark.run(
-        route,
-        _simulationSettings,
-        repetitions: choice.$2,
-        structureTuning: choice.$3 == 1,
-        infrastructureTuning: choice.$3 == 2,
-        discoveryTuning: choice.$3 == 3,
-        adaptiveTuning: choice.$3 == 4,
-        physicsTuning: choice.$3 >= 5,
-        acroPhysics: choice.$3 >= 6,
-        rfDistances: choice.$3 == 7,
-        rfFailsafe: choice.$3 == 8,
-        rfRescue: choice.$3 == 9,
-        rfContinuous: choice.$3 == 10,
-        thermalAdaptive: choice.$3 == 11,
-        speedAcro: choice.$3 == 12 || choice.$3 == 13,
-        urbanStreaming: choice.$3 == 13,
-        standardizeExtras: choice.$4 != 0,
-        benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
-        benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
-        rotationTest: choice.$5,
-        thermalControl: choice.$6,
-        platform: platform,
-        quiesceProfiler: _quiesceBenchmarkProfiler,
-      );
+      final operation = choice.$3 == 15
+          ? _benchmark.runFixedReference(
+              repetitions: choice.$2,
+              platform: kIsWeb ? 'web/$platform' : platform,
+              quiesceProfiler: _quiesceBenchmarkProfiler,
+            )
+          : _benchmark.run(
+              route!,
+              _simulationSettings,
+              repetitions: choice.$2,
+              structureTuning: choice.$3 == 1,
+              infrastructureTuning: choice.$3 == 2,
+              discoveryTuning: choice.$3 == 3,
+              adaptiveTuning: choice.$3 == 4,
+              physicsTuning: choice.$3 >= 5,
+              acroPhysics: choice.$3 >= 6,
+              rfDistances: choice.$3 == 7,
+              rfFailsafe: choice.$3 == 8,
+              rfRescue: choice.$3 == 9,
+              rfContinuous: choice.$3 == 10,
+              thermalAdaptive: choice.$3 == 11,
+              speedAcro: choice.$3 == 12 || choice.$3 == 13,
+              urbanStreaming: choice.$3 == 13,
+              streamingStudy: choice.$3 == 14,
+              standardizeExtras: choice.$4 != 0,
+              benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
+              benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,
+              rotationTest: choice.$5,
+              thermalControl: choice.$6,
+              platform: platform,
+              quiesceProfiler: _quiesceBenchmarkProfiler,
+            );
       setState(() {});
       await operation;
     } catch (_) {
@@ -1385,12 +1459,27 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                   for (final comparison in comparisons) ...[
                     const Divider(),
                     Text(
-                      '${comparison['baselineVersion']} → ${comparison['candidateVersion']}',
+                      '${comparison['baselineVersion']} → ${comparison['candidateVersion']}'
+                      '${comparison['fixedWorkload'] == true ? " · ${comparison['baselinePlatform']} → ${comparison['candidatePlatform']}" : ""}',
                     ),
                     for (final row in comparison['cases'] as List)
-                      Text(
-                        '${row['case']}: ${row['comparableRepetitions']} ${german ? 'vergleichbare Wiederholungen' : 'comparable repetitions'} · ${row['metrics']['medianFps'] ?? '—'}',
-                      ),
+                      if (comparison['fixedWorkload'] == true) ...[
+                        Text(
+                          '${row['case']}: ${row['comparableRepetitions']} ${german ? 'vergleichbare Wiederholungen' : 'comparable repetitions'}',
+                        ),
+                        if (row['metrics']['throughputFps']
+                            case final Map throughput)
+                          Text(
+                            '${(throughput['beforeMedian'] as num).toStringAsFixed(1)} → ${(throughput['afterMedian'] as num).toStringAsFixed(1)} Render+Finish/s · ${(throughput['deltaPercent'] as num).toStringAsFixed(1)} %',
+                          ),
+                        if (row['metrics']['p95RenderMs'] case final Map tail)
+                          Text(
+                            'P95: ${(tail['beforeMedian'] as num).toStringAsFixed(2)} → ${(tail['afterMedian'] as num).toStringAsFixed(2)} ms',
+                          ),
+                      ] else
+                        Text(
+                          '${row['case']}: ${row['comparableRepetitions']} ${german ? 'vergleichbare Wiederholungen' : 'comparable repetitions'} · ${row['metrics']['medianFps'] ?? '—'}',
+                        ),
                     for (final row in comparison['runs'] as List)
                       if (row['functionalRegression'] == true)
                         Text(

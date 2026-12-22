@@ -74,9 +74,11 @@ test('real build 140 skipped header evidence is admitted only to deferred vertex
     const out=exp.rewrite({asset:{version:'1.0'},root},C.Matrix4.IDENTITY,url);
     assert.equal(out.root.extras.fpvStructureMeshCorrection,true);assert.equal(out.root.content.uri,uri);assert.equal(exp.stats.meshCandidates,1);assert.equal(exp.stats.quarantined,1);
     const at={longitude:(r[0]+r[2])/2*180/Math.PI,latitude:(r[1]+r[3])/2*180/Math.PI};assert.equal(exp.coverageAt(at),'quarantined');
+    const scope=exp.meshScope(at);assert.equal(scope.local.notRequested,1);assert.equal(scope.global.notRequested,1);
+    assert.equal(exp.meshScope({longitude:at.longitude+1,latitude:at.latitude}).local.notRequested,0);
     const resource=new C.Resource(new URL(uri,url).href);exp.finishMesh(resource,{vertices:3,maxBoundM:.03},null);
-    assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.quarantined,0);assert.equal(exp.coverageAt(at),'not-resident');
-    const tile={_header:out.root,_contentResource:resource};exp.meshResidency(tile,true);assert.equal(exp.coverageAt(at),'not-quarantined');
+    assert.equal(exp.stats.meshAccepted,1);assert.equal(exp.stats.quarantined,0);assert.equal(exp.coverageAt(at),'not-resident');assert.equal(exp.meshScope(at).local.acceptedNotResident,1);
+    const tile={_header:out.root,_contentResource:resource};exp.meshResidency(tile,true);assert.equal(exp.coverageAt(at),'not-quarantined');assert.equal(exp.meshScope(at).local.resident,1);
     exp.meshResidency(tile,false);assert.equal(exp.coverageAt(at),'not-resident');
     exp.finishMesh(resource,null,Error('invalid content'));assert.equal(exp.stats.meshAccepted,0);assert.equal(exp.stats.meshFailed,1);assert.equal(exp.coverageAt(at),'quarantined');
     // Unknown/new provider version cannot silently activate mesh fallback.
@@ -122,4 +124,18 @@ test('offline replay CLI uses same vertex kernel and records byte hashes without
         const result=await V.correctStructureB3dm(C,grid,raw.buffer,raw.byteOffset,job,{upAxis:'Y'});assert.deepEqual(fs.readFileSync(output),Buffer.from(result.buffer));assert.deepEqual(fs.readFileSync(input),raw);
         assert.equal(spawnSync(process.execPath,args,{encoding:'utf8'}).status,2,'Do not overwrite evidence');
     }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('identical deferred pinned content reuses a job; different bounds remain quarantined',()=>{
+    const sample=require('../fixtures/vertical_reference/providers/swiss-structures-build140-20261211.json').experiment.skippedSamples[0];
+    const {uri,region,manifest}=sample,exp=V.createStructuresExperiment(C,grid,{nationwide:true,meshCorrection:true});
+    const make=region=>({asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:0,content:{uri}}});
+    const first=exp.rewrite(make(region),C.Matrix4.IDENTITY,manifest);
+    const duplicate=exp.rewrite(make(region.slice()),C.Matrix4.IDENTITY,manifest);
+    assert.equal(first.root.extras.fpvStructureMeshCorrection,true);
+    assert.equal(duplicate.root.extras.fpvStructureMeshCorrection,true);
+    assert.equal(exp.stats.meshCandidates,1);assert.equal(exp.stats.quarantined,1);assert.equal(exp.stats.meshJobReuses,1);
+    const modified=region.slice();modified[4]-=1;
+    const rejected=exp.rewrite(make(modified),C.Matrix4.IDENTITY,manifest);
+    assert.equal(rejected.root.content,undefined);assert.equal(exp.stats.quarantined,2);
 });

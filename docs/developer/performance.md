@@ -2533,3 +2533,207 @@ observation separate from reference qualification.
 - On the BKG manual flight, check the explicitly reported grid coverage
   reason. Do not equate imported scenery collision success with verified
   regional RF datum coverage.
+
+## Build 186 – isolate stalls during fast flight
+
+### What the four Build 185 exports show
+
+The reference folder contains the desktop gate report and a separate
+four-export summary for 2026-12-22. The three desktop exports and the
+Android Xclipse 920 export cover 60 observed passes. All 28 planned
+Acro contacts were verified, including all three Bern pier contacts.
+Wassen has only one round. The desktop gate still reports incomplete
+layers or infrastructure, RF gaps and missed FPS thresholds.
+
+| Bern Urban, three rounds | Quality | Balanced | Performance | Compatibility |
+| --- | ---: | ---: | ---: | ---: |
+| RTX 2070, Build 184 | 19.03 | 34.65 | 41.92 | 63.92 |
+| RTX 2070, Build 185 | 22.62 | 36.77 | 40.99 | 61.14 |
+| Xclipse 920, Build 184 | 20.11 | 33.02 | 40.45 | 44.65 |
+| Xclipse 920, Build 185 | 15.21 | 41.06 | 41.37 | 43.87 |
+
+These are median exported FPS samples. The Build 184 single-round video
+session is excluded. On the RTX 2070, 40 distinct captured Urban gaps
+exceeded 200 ms. Of those, 16 contained a GPU model probe and six spent
+over half the gap in those calls. One 856.3 ms interval near the first
+turn contained 762.5 ms of synchronous ray work. Another 766.8 ms gap
+had 646.2 ms of render callback time and zero probes. A pending queue
+alone cannot identify a mountain tile as the cause. The asynchronous GPU
+may also be finishing earlier commands during a synchronous call.
+
+Across the twelve Urban runs per device, first-to-last sampled counter
+deltas give 1,134 ray attempts in 16.83 s on the PC and 1,107 in 33.97 s
+on Android. Both recorded zero positive ray hits. These elevated courses
+do not establish that the same probes are redundant near a facade.
+The Build 185 event counts are lower bounds from the peak and eight
+recent entries, deduplicated by sequence within each run. Its first-turn
+estimate uses end steps 1451 to 2449. Build 186 records the actual stage.
+
+### Optional controls
+
+The three settings are independent. Standard keeps the previous policy.
+They can be changed before or during a flight. The renderer restores map
+settings when leaving flight. Existing qualification matrices use the
+standard policy. Manual MSAA remains independent.
+
+- Horizon uses Cesium's altitude-independent horizontal fog density for
+  Reduced (0.00028) and Near (0.00075). This changes terrain selection
+  and haze. It does not impose a hard far clipping plane. Looking vertically
+  reduces the fog effect. The provider and RF height sampling stay enabled.
+- Paced limits the terrain queue time slice to 1.5 ms, or 1 ms during fast
+  motion and turns. Sprint uses 0.75 ms at speed, limits terrain descendants
+  to four, suspends sibling prefetch and culls moving 3D requests. Sprint
+  enters at 30 m/s and releases below 22 m/s once 1.2 s have elapsed since
+  the last 30 m/s sample. The extra terrain error allowance of 5 requires
+  at least 100 m AGL and descent no faster than 5 m/s. Detail and native
+  geometry can arrive later. The private queue hook is capability-checked.
+  The slice cannot preempt a single expensive tile or a synchronous GPU wait.
+- Limited GPU probes apply at 30 m/s or more, at least 80 m above the
+  rendered ground, with descent no faster than 5 m/s. A fast ray miss and
+  the depth query use separate frames. An expensive miss or a sampled top
+  more than 30 m below the aircraft can defer further reads for 1.4 s.
+  Standard cooldowns for expensive calls still apply. A fast aircraft can
+  travel 70 m during 1.4 s at 180 km/h. Model contacts relying on GPU
+  fallback can be missed. Use Standard for contact qualification. CPU
+  sweeps and validated contacts are retained. The diagnostic GPU-off
+  control cannot be selected as a saved flight preference.
+
+### Stalls & streaming · 72 / 180 km/h
+
+Select the saved Bern Altstadt benchmark route, keep the same viewport,
+hardware and MSAA setting, then start with one repetition. Export JSON.GZ
+for the run evidence. Each variant has a warmup and a measured flight.
+The matrix fixes Balanced with profile resolution, adaptive rendering off,
+the same physics configuration and live RF. The slow course uses the same
+start, altitude planning, heading and timed turns. It covers less ground.
+The speed comparison includes the change in exposed geography.
+
+| Case suffix | Variation from reference |
+| --- | --- |
+| reference-180 | Standard baseline |
+| reference-72 | 20 m/s instead of 50 m/s |
+| near-180 | Near horizon only |
+| paced-180 | Paced terrain only |
+| sprint-180 | Sprint terrain and 3D streaming |
+| limited-180 | Limited GPU probes only |
+| combined-180 | Near, Sprint and Limited |
+| combined-72 | Same combined settings at 20 m/s, below sprint and probe activation |
+| no-probes-180 | Diagnostic control excluding both native ray and model height reads, CPU sweeps retained |
+| no-layers-180 | Diagnostic control hiding buildings, structures and vegetation, including their dependent collision work |
+| repeat-180 | Identical baseline for cache and thermal drift |
+
+The second repetition runs in reverse and the third rotates the list.
+The controls do not establish collision completeness. The entire matrix
+is diagnostic only. Verify the selected changes with the regular Urban
+and Acro matrices before release.
+
+Use the whole-pass counters in each run's `frameStalls.total`,
+`frameStalls.firstTurn` and `frameStalls.reverse`. They count continuous
+foreground intervals once and reset between passes. `over100Ms` counts
+gaps longer than 100 ms. `excessOver100Ms` sums each gap's excess over
+that threshold. `probeDominant` and `renderDominant` require more than
+half the gap. Queue activity, speed and snapshot overlap are context,
+not causal proof. Check the effective raster, speed plan, probe counters,
+thermal status, layer verification, RF validity and measured flight
+budget. The study caps raw rows at 990 across repetitions to leave room
+for the full run evidence. The counters cover all measured frames.
+
+Compare the two 180 km/h baselines first. Differences of the same size
+as their drift need repeats. Compare the Near and Paced cases for terrain
+sensitivity, Sprint for additional fast-motion relief, and Limited against
+the GPU-off control for remaining readback cost. The three-layer control
+also changes model availability. A fast result there needs a follow-up
+with the ordinary layer benchmark. Do not rank incomplete flights.
+
+## Build 187 – fixed offline cross-platform renderer reference
+
+The Bern Build 186 Windows and Android recordings are useful real-world observations, not the same workload: stored route identities, actual renderer resolution/configuration, streamed/resident native meshes and thermal evidence differ. Build 187 adds a separate **Cross-platform · offline 720p** matrix, accessible from Developer options → Automated benchmarks. No stored route, live terrain, network assets, user graphics profile, or adaptive resolution enters the reference scene.
+
+- Fixed 1280 × 720 drawing buffer, WebGL2, one MSAA sample, same Cesium version, procedural ground mesh, 16 urban batches, bridge, 2,413 boxes and 341 trees. Camera course is indexed by frame (no delta-time movement), fixed camera field of view and lighting time. Main viewer render loop, live radio and bridge support cadence are quiesced during each repetition.
+- New scene per repetition: 60 fixed warmup poses followed by every one of 180 measurement poses. The reference reports render + WebGL finish elapsed time, not display FPS or isolated GPU timestamp; throughput = 180,000 / sum(frame milliseconds). Wall-clock throughput including scheduling yields is a separate metric. No physics, layer loading or RF measurements are inferred.
+- JSON/GZIP comparison verifies fixture, Cesium version, raster, command-count range, samples and full measured frame durations. Different hardware/OS is intentional. Cross-device differences are not marked as application regressions. Real-world matrices retain their existing stricter coverage and renderer checks.
+- For comparable physical conditions: use the same build, foreground window, external power connected consistently (or battery consistently), power-saving disabled, idle background apps and similarly cool devices. Three repeats are recommended. Thermal/power data are best effort on Android, unknown where unavailable. Pending work from the surrounding app, driver scheduling, DVFS, and thermal conditions cannot be made identical in software. A lost WebGL context, missing WebGL2 or mismatched actual raster stops the run instead of reducing quality.
+- Standard high-speed terrain pacing now caps the load slice at 2 ms for a brief interval following genuine slow frames plus pending terrain. This is separate from the optional more aggressive paced/sprint variants; no extra LOD or collision compromise. Mesh correction now yields cooperatively after ~2.5 ms (checked every 64 operations) or at most 1,024 operations. This is a soft CPU budget, not a hard bound on expensive individual operations. Identical pinned source header jobs share qualification only for exact region, matrix and up-axis equality. New queue occupancy and peak counters distinguish scheduling backlog from unrequested mesh inventory.
+- Re-run the existing 72 / 180 km/h streaming matrix at Bern on both devices after the fixed reference. Compare reference versus reference, especially the first turn and >100 ms gaps. Do not select combined diagnostic mode as production purely on FPS.
+
+Verification environment: targeted JS regressions and pinned Cesium geometry construction run locally; Flutter/Dart SDK and a working Chromium executable are not available in the patch workspace. Full WebGL smoke, platform execution, and performance improvement must be confirmed on-device.
+
+## Build 188 – bounded native probe scope and diagnostic stall partition
+
+Five Build 187 exports are archived in derived form in
+`tool/benchmarks/reference/devices_build187_2026-12-22_summary.json`.
+Three are the same fixed offline 720p fixture (180 measured poses; 18
+commands; 43,112 fixture triangles; 1 MSAA sample). The render-plus-finish
+throughput / P95 / wall throughput including yields is 4422.60 / 0.4 ms /
+194.62 on RTX 2070, 1892.74 / 0.9 ms / 214.21 on Adreno 830, and
+600.80 / 3.5 ms / 159.46 on Xclipse 920. These are synthetic rendering
+measurements, not application/display FPS or isolated GPU execution times.
+
+The two other exports are one repeat per Urban profile (Bern). They use
+different route hashes and raster sizes and must not be combined into
+a cross-device application regression result.
+
+| Device | Profile | Median FPS | Gaps >100 ms | Max gap | First turn max | RF valid steps |
+|---|---|---:|---:|---:|---:|---:|
+| RTX 2070 | Quality | 27.14 | 57 | 657.8 ms | 182.0 ms | 97.18% |
+| RTX 2070 | Balanced | 35.61 | 13 | 308.2 ms | 308.2 ms | 99.79% |
+| RTX 2070 | Performance | 38.99 | 9 | 468.3 ms | 468.3 ms | 95.98% |
+| RTX 2070 | Compatibility | 62.74 | 5 | 479.5 ms | 75.8 ms | 98.68% |
+| Xclipse 920 | Quality | 23.55 | 36 | 305.5 ms | 305.5 ms | 98.61% |
+| Xclipse 920 | Balanced | 32.30 | 15 | 152.6 ms | 124.0 ms | 99.74% |
+| Xclipse 920 | Performance | 39.24 | 17 | 147.7 ms | 97.7 ms | 89.92% |
+| Xclipse 920 | Compatibility | 45.51 | 13 | 243.5 ms | 141.8 ms | 99.46% |
+
+Evidence and changes:
+
+- The last raw sample of each flight contains 79–109 directional GPU
+  attempts on Xclipse (91–99 RTX), no directional hits and no scope
+  rejections. Some long gaps include a single synchronous GPU probe.
+  However only 5 of 81 Xclipse gaps and 7 of 84 RTX gaps above 100 ms
+  were probe-dominant. RTX render-dominant gaps remain substantial.
+  Tighten the optional native ray gate using the pinned tile's
+  conservative content sphere and, where available, padded oriented
+  bounding box. Include selected and off-camera resident tiles; unknown,
+  invalid or capped coverage retains the ray. CPU surface and RF queries
+  are unchanged. This gate does not assert unloaded geometry is clear.
+- On Xclipse, only 1–3 top depth probes ran in each flight. A costly
+  directional miss can repeatedly exclude the independent depth sample.
+  The next eligible probe is now a fresh depth read after the adaptive
+  cooldown in Standard mode too. This avoids escalating readback demand
+  and prevents depth starvation. It changes fallback sampling cadence;
+  actual face/roof and high-speed physical contact tests are required
+  to confirm no regression when CPU coverage is incomplete.
+- Standard flight at 162 km/h or higher with known AGL >=100 m, vertical
+  speed >=-5 m/s and actual pending terrain starts the existing 2 ms
+  load slice immediately. At lower/unknown clearance, descent or lower
+  speed the reactive policy still applies. No extra SSE degradation,
+  change in MSAA, collision removal or RF removal. This is a soft
+  traversal budget; a synchronous task already running cannot be
+  preempted by JavaScript.
+- New long-gap fields describe the previous render, latest next-scene
+  preparation, latest update subset, and remaining wall time. Missing
+  phase events produce null rather than fabricated values. Physics and
+  snapshot deltas are independent inclusive metrics; never add them to
+  the disjoint render/preparation partition. Remaining wall time may
+  include queueing, skipped updates, probes, callbacks, driver waits or
+  GC; it does not prove a specific cause. Whole-pass counters retain
+  first-turn and reverse summaries.
+- Global structure correction remained incomplete: RTX finally accepted
+  38/570 deferred mesh candidates and Xclipse 2/570. Neither recorded
+  a mesh correction failure. Point-local camera qualification was not
+  quarantined at the recorded endpoints. A new conservative 150 m
+  horizontal bounding square reports local/global not-requested,
+  pending, failed, accepted/not-resident and resident candidate counts.
+  Manifest extent and coverage are not a proof of collision/RF geometry.
+  Nationwide release qualification is deliberately unchanged.
+
+Next verification: on the PC and S22 run the existing 11-case 72/180
+km/h streaming isolation matrix (the new exports only contain the four
+Urban profiles and the fixed reference). Three repeats if practical,
+same route, settings and device conditions; compare control vs control,
+then individual variants. Record absolute first-turn and full-flight
+>100 ms gaps, not just median FPS. Compare new scope skips, deferred
+depth reads, timing partition, RF step ratio and local mesh scope.
+Run the normal Urban profiles again and confirm normal CPU/native model
+roof, wall and bridge contacts plus imported scenery contact. Do not
+approve release from diagnostic modes or synthetic throughput alone.

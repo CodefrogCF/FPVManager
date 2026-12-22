@@ -94,7 +94,7 @@
         const engine=ua.match(/(?:Chrome|Chromium)\/([\d.]+)/)?.[1]??null;
         return {vendor,renderer,unmasked,webglVersion,chromiumVersion:engine};
     }
-    function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),hitchContext=()=>null,
+    function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),hitchContext=()=>null,flightStage=()=>null,
         isContinuous=()=>false,isForeground=()=>globalThis.document?.visibilityState!=='hidden',gpuContext=()=>viewer.scene.context?._gl,
         Observer=globalThis.PerformanceObserver,
         requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{},onStart=()=>{}}={}){
@@ -116,15 +116,69 @@
         // 240-frame maximum cannot identify the same pause across exports.
         let hitchCount=0,previousGapAt=null,hitchPeak=null,cadence=null,previousRender=null;
         const hitches=[];
+        // Fixed thresholds count each continuous pre-render interval once.
+        // Keep whole-pass totals even when the rolling sample buffer wraps.
+        const stallBucket=()=>({intervals:0,wallMs:0,over50Ms:0,over100Ms:0,over200Ms:0,
+            excessOver100Ms:0,maxGapMs:0,probeMsInLongGaps:0,probeDominant:0,renderDominant:0,
+            pendingTerrain:0,withoutProbe:0,fastLongGaps:0,afterSnapshot:0,
+            scenePreparationDominant:0,outsideSceneDominant:0,unknownScenePartition:0,
+            preparationMsInLongGaps:0,outsideSceneMsInLongGaps:0,physicsMsInLongGaps:0,snapshotMsInLongGaps:0});
+        const stallTotals=()=>({total:stallBucket(),firstTurn:stallBucket(),reverse:stallBucket()});
+        let stalls=stallTotals(),previousStage=null,lastSnapshotAt=-Infinity,previousPhysicsTotal=0,previousSnapshotTotal=0;
+        function accumulate(bucket,gap,context,partition){
+            bucket.intervals++;bucket.wallMs+=gap;bucket.maxGapMs=Math.max(bucket.maxGapMs,gap);
+            if(gap>50)bucket.over50Ms++;
+            if(gap<=100)return;
+            bucket.over100Ms++;bucket.excessOver100Ms+=gap-100;
+            if(gap>200)bucket.over200Ms++;
+            const probes=context?.gpuProbes;
+            bucket.probeMsInLongGaps+=probes?.ms??0;
+            if(probes?.calls===0)bucket.withoutProbe++;
+            if(probes?.ms>gap/2)bucket.probeDominant++;
+            if(previousRender>gap/2)bucket.renderDominant++;
+            if(partition.preparationMs===null)bucket.unknownScenePartition++;
+            else {
+                bucket.preparationMsInLongGaps+=partition.preparationMs;
+                bucket.outsideSceneMsInLongGaps+=partition.outsideSceneMs;
+                if(partition.preparationMs>gap/2)bucket.scenePreparationDominant++;
+                if(partition.outsideSceneMs>gap/2)bucket.outsideSceneDominant++;
+            }
+            bucket.physicsMsInLongGaps+=partition.physicsMs;
+            bucket.snapshotMsInLongGaps+=partition.snapshotMs;
+            if(context?.pendingTerrain>0)bucket.pendingTerrain++;
+            if(context?.horizontalSpeed>=30)bucket.fastLongGaps++;
+            if(lastSnapshotAt>=lastFrame&&lastSnapshotAt<=lastFrame+gap)bucket.afterSnapshot++;
+        }
         function noteGap(gap){
+            // The interval ends at the *next* preRender. Previous render,
+            // latest update/preparation and remaining wall time are disjoint.
+            // Remaining time can include scheduler wait, earlier updates, GPU
+            // probes, JS/GC etc; it is not proof of any one cause.
+            const known=sceneStart!==null&&updateEnd!==null&&sceneStart>=lastFrame+previousRender-.11&&
+                updateEnd>=sceneStart&&frameStart>=updateEnd;
+            const prep=known?Math.min(Math.max(0,gap-previousRender),frameStart-sceneStart):null;
+            const partition={preparationMs:prep===null?null:Math.round(prep*10)/10,
+                updateMs:known?Math.round((updateEnd-sceneStart)*10)/10:null,
+                outsideSceneMs:prep===null?null:Math.round(Math.max(0,gap-previousRender-prep)*10)/10,
+                physicsMs:Math.round(Math.max(0,physicsTotalMs-previousPhysicsTotal)*10)/10,
+                snapshotMs:Math.round(Math.max(0,snapshotTotalMs-previousSnapshotTotal)*10)/10};
+
             const baseline=cadence??16.67;
-            if(gap>=Math.max(33.34,baseline*1.8)){
-                const context=hitchContext({start:lastFrame,end:lastFrame+gap}),at=lastFrame-longStarted;
+            const hitch=gap>=Math.max(33.34,baseline*1.8);
+            const context=hitch||gap>100?hitchContext({start:lastFrame,end:lastFrame+gap}):null;
+            accumulate(stalls.total,gap,context,partition);
+            if(previousStage==='speed-curve')accumulate(stalls.firstTurn,gap,context,partition);
+            if(previousStage==='speed-reverse')accumulate(stalls.reverse,gap,context,partition);
+            if(hitch){
+                const at=lastFrame-longStarted;
                 const event={sequence:++hitchCount,frame:allFrames,atMs:Math.round(at),
-                    gapMs:Math.round(gap*10)/10,renderMs:previousRender,
+                    gapMs:Math.round(gap*10)/10,renderMs:previousRender,...partition,
                     sincePreviousMs:previousGapAt===null?null:Math.round(at-previousGapAt),
                     endStep:context?.step??null,endApertureRevision:context?.apertureRevision??null,
                     gpuProbes:context?.gpuProbes??null,
+                    firstTurn:previousStage==='speed-curve',reverse:previousStage==='speed-reverse',
+                    pendingTerrain:context?.pendingTerrain??null,horizontalSpeed:context?.horizontalSpeed??null,
+                    sprint:context?.sprint??false,
                     drawSampled:drawSampler.lastSampledFrame()===allFrames-1};
                 previousGapAt=at;
                 if(!hitchPeak||event.gapMs>hitchPeak.gapMs)hitchPeak=event;
@@ -137,6 +191,7 @@
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
             hitchCount=hitches.length=0;previousGapAt=hitchPeak=cadence=previousRender=null;
+            stalls=stallTotals();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
             drawSampler.reset();snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
@@ -174,7 +229,6 @@
             if(!Number.isFinite(frameStart))frameStart=null;
             if(frameStart===null)return;
             if(updateEnd!==null&&frameStart>=updateEnd&&frameStart-updateEnd<60000)record(between,betweenCount++,frameStart-updateEnd);
-            updateEnd=null;
             if(lastFrame!==null&&isForeground()){
                 const gap=frameStart-lastFrame;
                 // Request-render / background / paused periods must not be
@@ -184,7 +238,8 @@
                 if(continuous&&previousRender!==null&&gap>=1&&gap<60000)noteGap(gap);
                 else previousGapAt=cadence=null;
             }
-            previousRender=null;
+            updateEnd=null;previousPhysicsTotal=physicsTotalMs;previousSnapshotTotal=snapshotTotalMs;
+            previousRender=null;previousStage=flightStage();
             lastFrame=isForeground()&&Number.isFinite(frameStart)?frameStart:null;
             if(lastFrame===null)previousGapAt=cadence=null;
         }
@@ -247,7 +302,7 @@
             }
         }
         function snapshot(){
-            const snapshotStart=now();
+            const snapshotStart=now();lastSnapshotAt=snapshotStart;
             if(longObserver)recordLongTasks(longObserver.takeRecords?.()??[]);
             const renderMs=samples(render,renderCount),intervalMs=samples(interval,intervalCount);
             const resourceStart=now(),resource=resources(),resourceMs=Math.max(0,now()-resourceStart),physicsMs=samples(physics,physicsCount),gpuMs=samples(gpu,gpuCount);
@@ -282,6 +337,7 @@
                 physicsPhaseTiming,physicsHeightCache:resource.physicsHeightCache??null,activeFlightBenchmark:resource.activeFlightBenchmark??null,physicsPhases:Object.fromEntries([...physicsPhases].map(([name,p])=>[name,{...p}])),flightStartup:resource.flightStartup??null,
                 pendingTerrainTiles:resource.pendingTerrainTiles??null,scenery:resource.scenery??null,flightPhysics:resource.flightPhysics??null,
                 frameHitches:{count:hitchCount,peak:hitchPeak,recent:{...hitches}},
+                frameStalls:{total:{...stalls.total},firstTurn:{...stalls.firstTurn},reverse:{...stalls.reverse}},
                 framePacingMs:{p50:intervalStats.p50,p95:intervalStats.p95,max:intervalStats.max},
                 over33Ms:intervalMs.filter(ms=>ms>33.34).length,
                 over100Ms:intervalMs.filter(ms=>ms>100).length,

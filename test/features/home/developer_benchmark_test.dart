@@ -6,6 +6,41 @@ import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
 
 void main() {
+  test('streaming study isolates controls and preserves the Acro matrix', () {
+    final cases = BenchmarkCase.order(1, streamingStudy: true).toList();
+    expect(cases, hasLength(11));
+    expect(cases.map((c) => c.id).toSet(), hasLength(cases.length));
+    expect(cases.first.layers, cases.last.layers);
+    expect(
+      cases.where((c) => c.physicsScenario == 'speed-slow-course'),
+      hasLength(2),
+    );
+    expect(
+      cases.where((c) => c.physicsScenario == 'speed-probe-control'),
+      hasLength(1),
+    );
+    expect(cases.where((c) => !c.buildings), hasLength(1));
+    expect(
+      cases.every((c) => c.rf && c.infrastructure?.collisions == true),
+      isTrue,
+    );
+    expect(
+      BenchmarkCase.order(2, streamingStudy: true),
+      cases.reversed.toList(),
+    );
+    for (final variant in cases) {
+      expect(
+        benchmarkSpeedPlan({
+          'scenario': variant.physicsScenario,
+          'speedPlan': {'heading': 1},
+        }),
+        {
+          'course': {'heading': 1},
+        },
+      );
+    }
+  });
+
   test('normalized streaming counters reject changed generations', () {
     final start = {
       'buildings': {

@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Fixed renderer benchmark smoke</title>
+<script>window.CESIUM_BASE_URL='/cesium/';</script>
+<script src="/cesium/Cesium.js"></script>
+<script src="/features/scene/fixed_renderer_benchmark.js"></script>
+<body><pre id="result">running</pre><script>
+(async()=>{
+ try{
+  const result=await FPVFixedRendererBenchmark.run(Cesium);
+  if(document.querySelector('canvas'))throw Error('Benchmark canvas leaked');
+  document.getElementById('result').textContent=JSON.stringify({status:'pass',result});document.body.dataset.status='pass';
+ }catch(e){document.getElementById('result').textContent=JSON.stringify({status:'fail',error:String(e),stack:e.stack});document.body.dataset.status='fail';}
+})();
+</script>

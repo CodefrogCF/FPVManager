@@ -370,26 +370,56 @@
         }
         return false;
     }
-    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false}={}){
+    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{}}={}){
+        let flightStreaming='standard',terrainHorizon='standard',savedFog=null,siblings,descendants;
+        let fast=false,fastUntil=0,sprintActive=false,horizontalSpeed=0,turnRate=0;
+        let fastFrames=0,pacedFrames=0,sprintFrames=0,minSlice=null;
+        function sprint(value){
+            if(value===sprintActive)return;
+            sprintActive=value;
+            if(typeof siblings==='boolean')globe.preloadSiblings=value?false:siblings;
+            if(Number.isFinite(descendants))globe.loadingDescendantLimit=value?Math.min(4,descendants):descendants;
+            onSprint(value);
+        }
+        function horizon(mode){
+            if(savedFog){Object.assign(fog,savedFog);savedFog=null;}
+            terrainHorizon=mode;
+            if(mode==='standard'||!fog)return;
+            // Pinned Cesium multiplies density by heightScalar, altitude falloff
+            // and a view-direction term. Use a constant horizontal density for
+            // lowlands and mountains. Vertical views keep their normal reach.
+            const values={enabled:true,renderable:true,heightScalar:1,heightFalloff:0,
+                density:mode==='near' ? .00075 : .00028,screenSpaceErrorFactor:mode==='near'?12:6,
+                visualDensityScalar:.45};
+            if(!Object.keys(values).every(key=>key in fog))return;
+            savedFog=Object.fromEntries(Object.keys(values).map(key=>[key,fog[key]]));
+            Object.assign(fog,values);
+        }
         let active=false,lastTime=null,heading=0,pitch=0,roll=0,slowFrames=0;
         let holdUntil=0,nextRefinement=0,target=2,changes=0;
-        let surface,normalLoadSlice,loadHoldUntil=0,regionalSlices=0;
+        let surface,normalLoadSlice,loadHoldUntil=0,backlogHoldUntil=0,regionalSlices=0,backlogSlices=0;
         const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
-        function reset(){lastTime=null;slowFrames=0;holdUntil=nextRefinement=loadHoldUntil=0;target=2;}
+        function reset(){lastTime=null;slowFrames=0;holdUntil=nextRefinement=loadHoldUntil=backlogHoldUntil=0;target=2;}
         function apply(value){
             target=value;
             if(globe.maximumScreenSpaceError!==value){globe.maximumScreenSpaceError=value;changes++;}
         }
         return {
-            start(){
-                if(!active){
-                    surface=globe._surface;
-                    normalLoadSlice=surface?._loadQueueTimeSlice;
-                }
-                active=true;regionalSlices=0;reset();
+            start(mode='standard',view='standard'){
+                if(!['standard','paced','sprint'].includes(mode)||!['standard','reduced','near'].includes(view))
+                    throw Error('Invalid terrain streaming parameters');
+                if(active)this.stop();
+                flightStreaming=mode;horizon(view);
+                fastFrames=pacedFrames=sprintFrames=0;minSlice=null;
+                siblings=globe.preloadSiblings;descendants=globe.loadingDescendantLimit;
+                surface=globe._surface;
+                normalLoadSlice=surface?._loadQueueTimeSlice;
+                active=true;regionalSlices=backlogSlices=0;reset();
             },
             stop(){
                 if(active&&Number.isFinite(normalLoadSlice))surface._loadQueueTimeSlice=normalLoadSlice;
+                sprint(false);horizon('standard');flightStreaming='standard';
+                fast=false;fastUntil=horizontalSpeed=turnRate=0;
                 active=false;reset();
             },
             update(point){
@@ -400,8 +430,18 @@
                 const h=Number.isFinite(point.heading)?point.heading:0,
                     p=Number.isFinite(point.pitch)?point.pitch:0,
                     r=Number.isFinite(point.roll)?point.roll:0;
-                const turnRate=elapsed>0&&elapsed<250?
+                turnRate=elapsed>0&&elapsed<250?
                     Math.max(angle(h,heading),angle(p,pitch),angle(r,roll))*1000/elapsed:0;
+                horizontalSpeed=Number.isFinite(point.horizontalSpeed)?Math.max(0,point.horizontalSpeed):0;
+                // Trigger before the first tile backlog. Keep the policy stable
+                // through a bank, then release on a sustained slowdown.
+                if(horizontalSpeed>=30)fastUntil=time+1200;
+                fast=!point.paused&&(horizontalSpeed>=30||(fast&&(horizontalSpeed>=22||time<fastUntil)));
+                if(fast)fastFrames++;
+                sprint(flightStreaming==='sprint'&&fast);
+                if(sprintActive)sprintFrames++;
+                const paced=!point.paused&&flightStreaming!=='standard';
+                if(paced)pacedFrames++;
                 const turning=turnRate>1.2;
                 // Even a smooth 90° turn over six seconds exposes new tiles.
                 // Pace that work without lowering the selected terrain detail.
@@ -420,9 +460,24 @@
                     // flight. Limit work per traversal while it drains, also
                     // during the initial burst before a slow frame is observed.
                     const regionalLoad=!point.paused&&regionalTerrain()&&globe.tilesLoaded===false;
-                    const loadSlice=regionalLoad?Math.min(1.5,normalLoadSlice):
-                        !point.paused&&time<loadHoldUntil?Math.min(2,normalLoadSlice):normalLoadSlice;
+                    // Straight high-speed flight can stall with pending tiles even
+                    // without turn pressure. Limit the next slices only while the
+                    // backlog is real; never change SSE, resolution or collision.
+                    // At sprint speed and known high clearance, start pacing
+                    // at the first observed backlog instead of waiting for a
+                    // freeze. Low/unknown clearance and descents keep the
+                    // reactive policy so nearby terrain can arrive promptly.
+                    const earlyPace=!point.paused&&horizontalSpeed>=45&&Number.isFinite(point.agl)&&point.agl>=100&&
+                        Number.isFinite(point.verticalSpeed)&&point.verticalSpeed>=-5&&globe.tilesLoaded===false;
+                    if(point.paused||!fast||globe.tilesLoaded!==false)backlogHoldUntil=0;
+                    else if(flightStreaming==='standard'&&slowFrames>=2)backlogHoldUntil=time+350;
+                    const backlogLoad=flightStreaming==='standard'&&(earlyPace||time<backlogHoldUntil);
+                    const loadSlice=paced?Math.min(normalLoadSlice,
+                        sprintActive ? .75 : fast||time<loadHoldUntil ? 1 : 1.5):regionalLoad?Math.min(1.5,normalLoadSlice):
+                        !point.paused&&(backlogLoad||time<loadHoldUntil)?Math.min(2,normalLoadSlice):normalLoadSlice;
+                    if(backlogLoad)backlogSlices++;
                     if(regionalLoad)regionalSlices++;
+                    if(minSlice===null||loadSlice<minSlice)minSlice=loadSlice;
                     if(surface._loadQueueTimeSlice!==loadSlice)surface._loadQueueTimeSlice=loadSlice;
                 }
                 // Refinement/textures arrive in bursts near the surface and
@@ -432,7 +487,14 @@
                 // intact. Normal, settled flight keeps the selected detail.
                 const pressure=!point.paused&&globe.tilesLoaded===false&&
                     (turning||(nearGround&&slowFrames>=2));
-                if(pressure){
+                // Sprint also avoids refining tiles that will leave the view
+                // within a few frames. Protect low or unknown clearance.
+                if(sprintActive&&Number.isFinite(point.agl)&&point.agl>=100&&point.verticalSpeed>=-5){
+                    holdUntil=time+450;nextRefinement=holdUntil;
+                    if(target!==5)apply(5);
+                }else if(target>4&&(!Number.isFinite(point.agl)||point.agl<100||point.verticalSpeed< -5)){
+                    apply(pressure?4:2);
+                }else if(pressure){
                     holdUntil=time+800;nextRefinement=holdUntil;
                     if(target!==4)apply(4);
                 }else if(target>2&&time>=holdUntil&&time>=nextRefinement){
@@ -440,11 +502,13 @@
                     nextRefinement=time+300;
                 }
             },
-            status:()=>({active,terrainScreenSpaceError:target,adjustments:changes,
-                terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,tileCacheSize:globe.tileCacheSize})
+            status:()=>({active,flightStreaming,terrainHorizon,horizonApplied:!!savedFog,
+                fast,sprintActive,horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,minLoadSliceMs:minSlice,
+                terrainScreenSpaceError:target,adjustments:changes,
+                terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,tileCacheSize:globe.tileCacheSize})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false,onSprint}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -452,7 +516,7 @@
         const ray=new C.Ray(),location=new C.Cartographic();
         const euler={heading:0,pitch:0,roll:0},body={direction,up},view={destination,orientation:euler};
         const ellipsoid=viewer.scene.globe.ellipsoid;
-        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain});
+        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,fog:viewer.scene.fog});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);
         // Exact coordinates only, scoped to a synchronous physics update.
@@ -494,12 +558,12 @@
                 viewer.scene.globe.maximumScreenSpaceError=saved.maximumScreenSpaceError;
                 onProfile('balanced');
             },
-            applyGraphics(profile,renderScale=null,hdFlightResolution=false,msaaMode='profile'){
+            applyGraphics(profile,renderScale=null,hdFlightResolution=false,msaaMode='profile',terrainHorizon='standard',flightStreaming='standard'){
                 const samples=requestedMsaa(profile,msaaMode);
                 if(renderScale!==null&&(!Number.isFinite(renderScale)||renderScale<.4||renderScale>1))throw Error('Invalid render scale');
                 const settings=profiles[profile];
+                streaming.start(flightStreaming,terrainHorizon);
                 viewer.scene.globe.maximumScreenSpaceError=2;
-                streaming.start();
                 meshPicker.start();
                 // Choose one baseline before the physics/depth locks engage.
                 // Respect the current Cesium pixel ratio, including high DPI.

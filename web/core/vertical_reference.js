@@ -226,7 +226,7 @@
         const positions=get(attrs.POSITION),indices=get(primitive.indices);
         if(n>vertexLimit||indices.length/3>triangleLimit)throw Error('Subdivision input budget');
         const length=(a,b,values)=>{const d=new P(values[a*3]-values[b*3],values[a*3+1]-values[b*3+1],values[a*3+2]-values[b*3+2]);return P.magnitude(Q.multiplyByVector(basis,d,new P()));};
-        let need=false;for(let i=0;i<indices.length;i+=3){if(length(indices[i],indices[i+1],positions)>edgeLimit||length(indices[i+1],indices[i+2],positions)>edgeLimit||length(indices[i+2],indices[i],positions)>edgeLimit){need=true;break;}await tick();}
+        let need=false;for(let i=0;i<indices.length;i+=3){if(length(indices[i],indices[i+1],positions)>edgeLimit||length(indices[i+1],indices[i+2],positions)>edgeLimit||length(indices[i+2],indices[i],positions)>edgeLimit){need=true;break;}{const pending=tick();if(pending)await pending;}}
         if(!need)return null;
         const values={},components={},errors=Array(n).fill(0),midpoints=new Map();
         for(const [key,index] of Object.entries(attrs)){
@@ -258,12 +258,12 @@
             const stack=[[indices[i],indices[i+1],indices[i+2]]];
             while(stack.length){
                 const t=stack.pop(),long=t.map((a,j)=>length(a,t[(j+1)%3],values.POSITION)>edgeLimit),count=long.filter(Boolean).length;
-                if(!count){output.push(...t);await tick();continue;}
+                if(!count){output.push(...t);{const pending=tick();if(pending)await pending;}continue;}
                 total+=count;if(total>triangleLimit)throw Error('Subdivision triangle budget');if(total*12+vertices*stride>byteLimit)throw Error('Subdivision byte budget');
                 if(count===3){const [a,b,c]=t,u=midpoint(a,b),v=midpoint(b,c),w=midpoint(c,a);stack.push([a,u,w],[u,b,v],[w,v,c],[u,v,w]);}
                 else if(count===1){const j=long.indexOf(true),a=t[j],b=t[(j+1)%3],c=t[(j+2)%3],u=midpoint(a,b);stack.push([a,u,c],[u,b,c]);}
                 else{const j=long.indexOf(false),a=t[(j+1)%3],b=t[(j+2)%3],c=t[j],u=midpoint(a,b),v=midpoint(b,c);stack.push([a,u,c],[u,b,v],[u,v,c]);}
-                await tick();
+                {const pending=tick();if(pending)await pending;}
             }
         }
         const result={};for(const [k,data] of Object.entries(values))result[k]=new accessorArrays[doc.accessors[attrs[k]].componentType](data);
@@ -323,8 +323,19 @@
         const ecefToEnu=enuToEcef?M.inverseTransformation(enuToEcef,new M()):null;
         const geometryParts=[];let maxCollisionEncodingM=0;
         const binView=new DataView(bin.buffer,bin.byteOffset,bin.byteLength),parts=[],seenNodes=new Set(),seenMeshes=new Set(),used=new Set();
-        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,work=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0,maxSourceHeightOverrunM=0;
-        const tick=async()=>{signal?.throwIfAborted();if(++work%256===0){await yieldTask();signal?.throwIfAborted();}};
+        let newBytes=binLength,vertices=0,triangles=0,maxEncoding=0,maxBound=0,subdivisionVertices=0,subdivisionTriangles=0,maxSubdivisionError=0,maxSourceHeightOverrunM=0;
+        // Only allocate a promise when yielding. A 256-operation timer
+        // regardless of work cost can spend seconds in timer clamping on mobile.
+        // Bound each slice by elapsed CPU time and a hard operation ceiling.
+        const clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
+        let sliceStart=clock(),sliceWork=0;
+        const tick=()=>{
+            signal?.throwIfAborted();sliceWork++;
+            if(sliceWork<1024&&(sliceWork%64!==0||clock()-sliceStart<2.5))return null;
+            return Promise.resolve(yieldTask()).then(()=>{
+                signal?.throwIfAborted();sliceStart=clock();sliceWork=0;
+            });
+        };
         const finiteArray=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
         function nodeMatrix(node){
             require(node.skin===undefined&&!node.weights&&!node.extensions,'Unsupported skinned/animated node');
@@ -406,7 +417,7 @@
                             if(normal){const m=Q.transpose(Q.inverse(J,new Q()),new Q()),v=Q.multiplyByVector(m,new P(normal.read(i,0),normal.read(i,1),normal.read(i,2)),new P());require(P.magnitude(v)>1e-8,'Invalid normal');P.normalize(v,v);normals.set([v.x,v.y,v.z],i*3);}
                             if(tangent){const v=Q.multiplyByVector(J,new P(tangent.read(i,0),tangent.read(i,1),tangent.read(i,2)),new P()),w=tangent.read(i,3);require(P.magnitude(v)>1e-8&&Math.abs(w)===1,'Invalid tangent');P.normalize(v,v);tangents.set([v.x,v.y,v.z,w],i*4);}
                         }
-                        await tick();
+                        {const pending=tick();if(pending)await pending;}
                     }
                     const indices=subdiv?{a:{count:subdiv.indices.length},read:i=>subdiv.indices[i]}:primitive.indices===undefined?null:readAccessor(primitive.indices,'SCALAR',1,false),count=indices?.a.count??n;require(count%3===0,'Invalid triangle count');triangles+=count/3;require(triangles<=triangleLimit,'Triangle budget');
                     const collisionIndices=captureGeometry?new Uint32Array(count):null;
@@ -421,7 +432,7 @@
                         // ensures the entire small chord lies in valid cells.
                         const bound=grid.meshSlopeBound*diam+maxEncoding+1e-6;
                         require(diam<=100&&bound<=.1,'Triangle chord bound exceeds budget; subdivide mesh');maxBound=Math.max(maxBound,bound);
-                        await tick();
+                        {const pending=tick();if(pending)await pending;}
                     }
                     if(collisionPositions)geometryParts.push({positions:collisionPositions,indices:collisionIndices});
                     writeAccessor(attrs.POSITION,fixed,3);if(normal)writeAccessor(attrs.NORMAL,normals,3);if(tangent)writeAccessor(attrs.TANGENT,tangents,4);
@@ -634,7 +645,7 @@
         const officialUrl=(uri,base=officialRoot)=>{try{return new URL(uri,base).href.startsWith(officialRoot);}catch(_){return false;}};
         const seen=new WeakMap(),quarantineRegions=[],meshJobs=new Map(),headerCpuJobs=new Map();let coverageUnknown=false;
         const meshEnabled=structures&&nationwide&&meshCorrection&&Number.isFinite(grid.meshSlopeBound);
-        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshCacheReloadMisses:0,meshCacheEvictions:0,meshCacheLimitBytes:16*1024*1024,meshQueueRejected:0,meshStageFailures:{}});
+        if(meshEnabled)Object.assign(stats,{meshCandidates:0,meshAccepted:0,meshFailed:0,meshAttempts:0,meshVertices:0,meshMaxBoundM:0,meshMaxSourceHeightOverrunM:0,meshErrors:[],meshDecoded:0,meshTransformed:0,meshDracoPrimitives:0,meshSubdivisionVertices:0,meshSubdivisionTriangles:0,meshLargeTiles:0,meshMaxVertices:0,meshMaxOutputBytes:0,meshMaxBatchIdError:0,meshMaxBatchIdStep:0,meshBatchIdRecovered:0,meshReady:0,meshResident:0,meshCacheHits:0,meshCacheBytes:0,meshCacheEntries:0,meshCacheReloadMisses:0,meshCacheEvictions:0,meshCacheLimitBytes:16*1024*1024,meshQueueRejected:0,meshQueueJobs:0,meshQueueBytes:0,meshQueuePeakJobs:0,meshQueuePeakBytes:0,meshJobReuses:0,meshStageFailures:{}});
         const meshKey=(uri,base=officialRoot)=>{const u=new URL(uri,base);return u.origin+u.pathname;};
         const allowAffine=nationwide&&(kind==='buildings'||structures);
         const maxDiameter=structures?60000:6000;
@@ -745,7 +756,7 @@
             if(!officialUrl(sourceUrl))return json;
             if(seen.has(json))return seen.get(json);
             const start=typeof performance!=='undefined'?performance.now():Date.now();
-            let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,quarantined=0,oversizeAttempted=0,context={path:'root'};
+            let count=0,skipped=0,external=0,visited=0,affineCount=0,boxCount=0,maxBound=0,quarantined=0,meshReuses=0,oversizeAttempted=0,context={path:'root'};
             const reasons={},samples=[],rejectedRegions=[],newMeshJobs=new Map(),newHeaderCpuJobs=new Map();
             const version=/\/v1\/(\d{8})\//.exec(sourceUrl)?.[1]??json?.asset?.tilesetVersion??'unversioned';
             const shortUrl=String(sourceUrl).split(/[?#]/)[0].slice(0,300);
@@ -819,11 +830,19 @@
                 let deferredMesh=false;
                 if(quarantine){
                     quarantined++;
-                    if(meshEnabled&&rejection==='affine-budget'&&version==='20260520'&&/\.b3dm(?:[?#]|$)/i.test(uri)&&newMeshJobs.size+meshJobs.size<8192){
+                    if(meshEnabled&&rejection==='affine-budget'&&version==='20260520'&&/\.b3dm(?:[?#]|$)/i.test(uri)){
                         const key=meshKey(uri,sourceUrl),job={key,manifest:shortUrl,path,region:contentRegion.slice(0,6),sourceToEcef:M.pack(raw,[]),declaredUpAxis:json.asset?.gltfUpAxis??'Y',state:'pending',attempts:0,resident:0};
-                        if(!meshJobs.has(key)&&!newMeshJobs.has(key)){
-                            newMeshJobs.set(key,job);deferredMesh=true;out.extras={...node.extras,fpvStructureMeshCorrection:true};
+                        const prior=newMeshJobs.get(key)??meshJobs.get(key);
+                        if(!prior&&newMeshJobs.size+meshJobs.size<8192){
+                            newMeshJobs.set(key,job);deferredMesh=true;
+                        }else if(prior&&prior.declaredUpAxis===job.declaredUpAxis&&
+                            prior.region.every((v,i)=>v===job.region[i])&&prior.sourceToEcef.every((v,i)=>v===job.sourceToEcef[i])){
+                            // Identical pinned content instance: let both headers
+                            // use the same validated job. Conflicting transforms
+                            // still remain independently quarantined.
+                            meshReuses++;quarantined--;deferredMesh=true;
                         }
+                        if(deferredMesh)out.extras={...node.extras,fpvStructureMeshCorrection:true};
                     }
                     if(!deferredMesh){delete out.content;if(rejectedRegions.length<8192)rejectedRegions.push(contentRegion.slice(0,6));}
                 }
@@ -850,7 +869,7 @@
             else quarantineRegions.push(...rejectedRegions);
             for(const [key,job] of newMeshJobs)meshJobs.set(key,job);
             for(const [key,job] of newHeaderCpuJobs)headerCpuJobs.set(key,job);
-            if(meshEnabled)stats.meshCandidates+=newMeshJobs.size;
+            if(meshEnabled){stats.meshCandidates+=newMeshJobs.size;stats.meshJobReuses+=meshReuses;}
             stats.quarantined+=quarantined;stats.oversizeAttempted+=oversizeAttempted;
             stats.corrected+=count;stats.affineCorrected+=affineCount;stats.cartesianContainers+=boxCount;stats.maxAffineBoundM=Math.max(stats.maxAffineBoundM,maxBound);stats.skipped+=skipped;stats.external+=external;stats.manifests++;
             stats.visitedHeaders+=visited;stats.attemptedHeaders+=visited;stats.rewriteWallMs+=(typeof performance!=='undefined'?performance.now():Date.now())-start;
@@ -882,6 +901,23 @@
             // Factory success is not a resident collision surface. Conservative
             // local depth-cache reuse must wait for actual tileLoad and stop on unload.
             return missingResident?'not-resident':'not-quarantined';
+        }
+        // Diagnostic manifest-only neighbourhood. No fetching, no changes
+        // to qualification, residency, collision or RF policy.
+        function meshScope(point,radiusM=150){
+            if(!point||![point.longitude,point.latitude,radiusM].every(Number.isFinite)||radiusM<=0||radiusM>500||
+                Math.abs(point.latitude)>=85||Math.abs(point.longitude)>179)return null;
+            const x=point.longitude*rad,y=point.latitude*rad,pad=radiusM/6378137,lonPad=pad/Math.max(.01,Math.cos(Math.abs(y)+pad));
+            const overlaps=r=>r[0]<=x+lonPad&&r[2]>=x-lonPad&&r[1]<=y+pad&&r[3]>=y-pad;
+            const counts={notRequested:0,pending:0,failed:0,acceptedNotResident:0,resident:0};
+            const local={...counts,rejectedRegions:0};
+            for(const job of meshJobs.values()){
+                const key=job.state==='failed'?'failed':job.state==='accepted'?(job.resident?'resident':'acceptedNotResident'):job.attempts?'pending':'notRequested';
+                counts[key]++;
+                if(overlaps(job.region))local[key]++;
+            }
+            for(const region of quarantineRegions)if(overlaps(region))local.rejectedRegions++;
+            return {radiusM,manifestBoundsKnown:!coverageUnknown,local,global:{...counts,rejectedRegions:quarantineRegions.length}};
         }
         function meshInventory(){
             if(!meshEnabled)return null;
@@ -942,6 +978,9 @@
             if(bytes<28||bytes>16*1024*1024){const error=stageError('mesh-budget','source byte budget');finishMesh(resource,null,error);throw error;}
             if(queuedJobs>=16||queuedBytes+bytes>64*1024*1024){stats.meshQueueRejected++;throw stageError('mesh-queue-budget','deferred source queue full; coverage incomplete');}
             queuedBytes+=bytes;queuedJobs++;
+            stats.meshQueueJobs=queuedJobs;stats.meshQueueBytes=queuedBytes;
+            stats.meshQueuePeakJobs=Math.max(stats.meshQueuePeakJobs,queuedJobs);
+            stats.meshQueuePeakBytes=Math.max(stats.meshQueuePeakBytes,queuedBytes);
             const run=async()=>{
                 signal?.throwIfAborted();if(job.state==='failed')throw Error('Previously rejected structure mesh: '+job.reason);stats.meshAttempts++;job.attempts++;
                 job.gltfUpAxis=upAxis;
@@ -976,7 +1015,7 @@
                     cacheResult(cacheKey,result);return withCpuSource(result);
                 }catch(error){if(!signal?.aborted)finishMesh(resource,null,error.stage?error:stageError('mesh-transform',error));throw error;}
             };
-            const task=meshQueue.then(run).finally(()=>{queuedBytes-=bytes;queuedJobs--;});meshQueue=task.catch(()=>{});return task;
+            const task=meshQueue.then(run).finally(()=>{queuedBytes-=bytes;queuedJobs--;stats.meshQueueJobs=queuedJobs;stats.meshQueueBytes=queuedBytes;});meshQueue=task.catch(()=>{});return task;
         }
         function finishMesh(resource,result,error){
             if(!meshEnabled||!resource?.url)return;const job=meshJobs.get(meshKey(resource.url));if(!job)return;
@@ -998,7 +1037,7 @@
             residentTiles.set(tile,job);job.resident++;stats.meshResident++;if(!job.ready){job.ready=true;stats.meshReady++;}
         }
         function meshContentFailed(event){if(meshEnabled&&event?.url)finishMesh({url:event.url},null,stageError('cesium-content',event.message??'tile loading failed'));}
-        return {stats,rewrite,rootResource,coverageAt,meshInventory,prepareMesh,prepareHeaderCpu,finishMesh,meshResidency,meshContentFailed};
+        return {stats,rewrite,rootResource,coverageAt,meshScope,meshInventory,prepareMesh,prepareHeaderCpu,finishMesh,meshResidency,meshContentFailed};
     }
     const createBuildingExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'buildings',options);
     const createVegetationExperiment=(C,grid,options)=>createLocalGeometryExperiment(C,grid,'vegetation',options);

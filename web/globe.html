@@ -265,6 +265,21 @@
                 <option value="profile">Grafikprofil</option>
                 <option value="x1">1×</option><option value="x2">2×</option><option value="x4">4×</option>
             </select></label>
+            <label>Fernsicht <select id="flight-horizon" aria-label="Horizon">
+                <option value="standard">Standard</option>
+                <option value="reduced">Reduziert</option>
+                <option value="near">Nahbereich</option>
+            </select></label>
+            <label>Nachladen <select id="flight-streaming" aria-label="Streaming">
+                <option value="standard">Standard</option>
+                <option value="paced">Gleichmäßig</option>
+                <option value="sprint">Sprint</option>
+            </select></label>
+            <label>GPU-Modellabfragen <select id="flight-probes" aria-label="GPU model probes">
+                <option value="standard">Standard</option>
+                <option value="limited">Sparsam</option>
+            </select></label>
+            <small id="flight-probes-info" hidden>Sparsam kann bei schnellem Höhenflug Modellkontakte übersehen.</small>
             <div id="flight-time">
                 <label>Zeit <select id="flight-time-mode"><option value="map">Wie Karte</option><option value="now">Jetzt</option><option value="fixed">Datum und Uhrzeit</option></select></label>
                 <label id="flight-time-fixed" hidden>Lokale Zeit <input id="flight-time-value" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59"></label>
@@ -345,6 +360,7 @@
     <script src="features/infrastructure/bridge_supports.js"></script>
     <script src="features/scene/structure_cpu_registry.js"></script>
     <script src="features/scene/scene_tile_loading.js"></script>
+    <script src="features/scene/fixed_renderer_benchmark.js"></script>
     <script src="features/map/dated_imagery_overlay.js"></script>
     <script src="features/vegetation/forest_composition.js"></script>
     <script src="features/vegetation/vegetation_models.js"></script>

@@ -234,3 +234,37 @@ test('continuous hitch evidence timestamps individual intervals and never duplic
     profiler.stop();profiler.start();assert.equal(profiler.snapshot().frameHitches.count,0);
     profiler.dispose();
 });
+
+test('absolute stall totals survive ring rollover and separate first turn, return and paused intervals',()=>{
+    const scene={preRender:new Event(),postRender:new Event(),context:{draw(){}}};
+    let t=0,active=true,stage='speed-curve';
+    const p=create({scene},{capacity:16,now:()=>t,isContinuous:()=>active,flightStage:()=>stage,
+        hitchContext:()=>({gpuProbes:{ms:160,calls:1},horizontalSpeed:49,pendingTerrain:5})});
+    function frame(at){t=at;scene.preRender.fire();t+=5;scene.postRender.fire();}
+    p.start();frame(0);frame(250);const before=p.snapshot().frameStalls;
+    stage='speed-reverse';frame(500);
+    for(let i=1;i<=21;i++)frame(500+i*250);
+    active=false;frame(7500);active=true;frame(9000);
+    const stats=p.snapshot().frameStalls;
+    assert.equal(stats.total.over200Ms,23);assert.equal(stats.firstTurn.over100Ms,2);
+    assert.equal(stats.reverse.over100Ms,21);assert.equal(stats.total.excessOver100Ms,23*150);
+    assert.equal(stats.total.probeDominant,23);assert.equal(stats.total.pendingTerrain,23);
+    assert.equal(stats.total.fastLongGaps,23);assert.equal(stats.total.afterSnapshot,1);
+    assert.equal(before.total.over200Ms,1);p.stop();p.start();assert.equal(p.snapshot().frameStalls.total.intervals,0);
+    p.dispose();
+});
+
+test('long gap partitions previous render, next scene preparation and other wall time without inventing missing intervals',()=>{
+    const scene={preRender:new Event(),postRender:new Event(),preUpdate:new Event(),postUpdate:new Event(),context:{draw(){}}};
+    let t=0;
+    const p=create({scene},{now:()=>t,isContinuous:()=>true});
+    p.start();scene.preUpdate.fire();scene.postUpdate.fire();scene.preRender.fire();t=20;scene.postRender.fire();
+    t=40;scene.preUpdate.fire();t=190;scene.postUpdate.fire();t=220;scene.preRender.fire();t=230;scene.postRender.fire();
+    const h=p.snapshot().frameHitches.peak;
+    assert.equal(h.renderMs,20);assert.equal(h.preparationMs,180);assert.equal(h.updateMs,150);assert.equal(h.outsideSceneMs,20);
+    assert.equal(p.snapshot().frameStalls.total.scenePreparationDominant,1);
+    t=450;scene.preRender.fire();t=460;scene.postRender.fire();
+    assert.equal(p.snapshot().frameHitches.recent[1].preparationMs,null);
+    assert.equal(p.snapshot().frameStalls.total.unknownScenePartition,1);
+    p.dispose();
+});

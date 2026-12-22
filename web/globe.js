@@ -81,6 +81,7 @@ function postToFlutter(message) {
     let terrainManager = null;
     let adaptiveThermalUpdate=null,adaptiveCadencePause=null;
     let benchmarkSession = false, benchmarkAdaptiveAllowed=false, benchmarkCooldown=null;
+    let fixedBenchmarkAbort=null,fixedBenchmarkDone=null;
     let benchmarkPreparing=false,benchmarkTerrainProvider=null,benchmarkTerrainMode=null,benchmarkRegionalBuildings=null;
     function requireBenchmarkTerrain(){
         if(!benchmarkSession||regionalTerrainChanging||!terrainAvailable()||
@@ -805,6 +806,15 @@ function postToFlutter(message) {
 
     async function executeCommand(command, signal) {
         signal.throwIfAborted();
+        if(fixedBenchmarkAbort&&command.type!=='benchmark-fixed-cancel'){
+            if(command.type==='set-rendering-paused'&&typeof command.paused==='boolean'){
+                // Lifecycle visibility changed; let cleanup restore the newly
+                // requested loop state rather than accidentally resuming it.
+                if(benchmarkCooldown)benchmarkCooldown.loop=!command.paused;
+                fixedBenchmarkAbort.abort();await fixedBenchmarkDone;return {};
+            }
+            throw Error('Fixed reference is measuring; cancel it first');
+        }
         if(sceneryEditor?.active&&(['enter-simulation','enter-ground-view','start-route-playback','benchmark-prepare','enter-tunnel-flight','explore-tunnel-route','set-scenery-enabled','set-scenery-edit','retry-scenery'].includes(command.type)))throw Error('Close the scenery alignment editor before navigation or changing scenery.');
         if(command.type==='probe-scenery-tileset'){
             if(navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.loaded)throw Error('Stop navigation before checking a provider.');
@@ -973,6 +983,22 @@ function postToFlutter(message) {
             case "exit-simulation": stopNavigation(); return {};
             case "reset-simulation": return routePlayback?.loaded
                 ? routePlayback.control({action:'restart'}) : flyer.reset(signal);
+            case 'benchmark-fixed-reference': {
+                if(benchmarkSession||benchmarkPreparing||fixedBenchmarkAbort||navigationActive()||flyer?.pending||walker?.status().pending||routePlayback?.active||sceneryEditor?.active)
+                    throw Error('Fixed reference requires idle renderer');
+                const abort=new AbortController(),cancel=()=>abort.abort();
+                let done;fixedBenchmarkDone=new Promise(resolve=>{done=resolve;});
+                fixedBenchmarkAbort=abort;benchmarkSession=true;
+                signal.addEventListener('abort',cancel,{once:true});
+                try{
+                    setBenchmarkCooldown(true);
+                    return await FPVFixedRendererBenchmark.run(Cesium,{signal:abort.signal});
+                }finally{
+                    signal.removeEventListener('abort',cancel);
+                    try{setBenchmarkCooldown(false);}finally{fixedBenchmarkAbort=null;fixedBenchmarkDone=null;benchmarkSession=false;done();}
+                }
+            }
+            case 'benchmark-fixed-cancel': fixedBenchmarkAbort?.abort();if(fixedBenchmarkDone)await fixedBenchmarkDone;return {};
             case 'benchmark-prepare': {
                 if(benchmarkSession||benchmarkPreparing||regionalTerrainChanging||!terrainAvailable()||window.FPVMapProviderConfig?.terrain||window.FPVMapProviderConfig?.prepared)throw Error('Benchmark requires ready Swiss or experimental BKG terrain');
                 const mode=regionalTerrain?'bkg-native-agl':'swiss-reference',provider=terrainManager.provider;
@@ -1136,7 +1162,7 @@ function postToFlutter(message) {
                         acceleration:3,deceleration:4,
                         cameraFovDegrees:flightPreferences.cameraFovDegrees,
                         cameraTiltDegrees:flightPreferences.cameraTiltDegrees,
-                        hudStyle:flightPreferences.hudStyle,graphicsProfile:flightPreferences.graphicsProfile,msaaMode:flightPreferences.msaaMode,renderScale:flightPreferences.renderScale,hdFlightResolution:flightPreferences.hdFlightResolution,
+                        hudStyle:flightPreferences.hudStyle,graphicsProfile:flightPreferences.graphicsProfile,msaaMode:flightPreferences.msaaMode,terrainHorizon:flightPreferences.terrainHorizon,flightStreaming:flightPreferences.flightStreaming,modelProbes:flightPreferences.modelProbes,renderScale:flightPreferences.renderScale,hdFlightResolution:flightPreferences.hdFlightResolution,
                         physicsModel:flightPreferences.physicsModel,physicsStepHz:flightPreferences.physicsStepHz,
                         showCoordinates:flightPreferences.showCoordinates},signal);
                     signal.throwIfAborted();
@@ -1342,7 +1368,8 @@ function postToFlutter(message) {
             sceneries:sceneryManager?.snapshot()??[],tunnels:tunnelVolumes?.diagnostics()??null}),
         hello: () => {
             stopNavigation();
-            if(benchmarkSession){
+            if(fixedBenchmarkAbort)fixedBenchmarkAbort.abort();
+            else if(benchmarkSession){
                 setBenchmarkCooldown(false);flyer?.setPortableRfHints([]);benchmarkSession=false;benchmarkAdaptiveAllowed=false;routePlayback?.clearBenchmark();releaseBenchmarkTerrain();sceneEnvironment?.benchmark(null);
                 scenePerformance?.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);
             }
@@ -1444,6 +1471,7 @@ function postToFlutter(message) {
             (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
         const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,
             regionalTerrain:()=>regionalTerrain&&!regionalTerrainChanging,
+            onSprint:value=>sceneEnvironment?.flightSprint(value),
             regionalDesktop:!mobileBridgeBudget&&globalThis.navigator?.deviceMemory>=8,
             onProfile:value=>{sceneEnvironment?.performance(value);windLayer?.performance(value);
             tunnelVolumes?.setPerformanceProfile?.(value);},
@@ -1581,7 +1609,13 @@ function postToFlutter(message) {
             onAnimationGap:gap=>adaptive.noteCadence(gap),
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
-            hitchContext:({start,end})=>({step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.(),gpuProbes:modelCollisions?.gpuProbeTiming(start,end)}),
+            flightStage:()=>flyer?.benchmarkStageName,
+            hitchContext:({start,end})=>{
+                const stream=flightRenderer.streamingStatus();
+                return {step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.(),
+                    gpuProbes:modelCollisions?.gpuProbeTiming(start,end),pendingTerrain:pendingTerrainTiles,
+                    horizontalSpeed:stream.horizontalSpeed,sprint:stream.sprintActive};
+            },
             resources:()=>({...sceneEnvironment?.resourceStats(),flightMsaa:flightRenderer.msaaStatus(),radioRenderer:radioPerformance(),bkgStreamedVerticalObservation:regional3D?.verticalObservation()??null,swissTerrainDatumTest:terrainManager?.provider?.fpvSwissDatumTest?.stats??null,terrainVerticalReference:terrainManager?.provider?.fpvVerticalReference??globalThis.FPVVerticalReference?.describe(regionalTerrain?"bkgTerrain":"custom")??null,adaptiveRendering:{...adaptive.snapshot(),...adaptiveEffective,imageryDetail:imageryDetail.status(),satelliteFallback:activeBaseLayer?.imageryProvider?.fpvImageryFallback??null},infrastructure:infrastructurePerformance(),terrainRequests:{...terrainManager?.requestStats(),flightBudget:flightRenderer.streamingStatus(),qualification:{cesiumVersion:Cesium.VERSION,terrainRequested:new URLSearchParams(window.location.search).get('swissTerrainDatumTest')==='1',terrainActive:!!terrainManager?.provider?.fpvSwissDatumTest,buildingsRequested:new URLSearchParams(window.location.search).get('swissBuildingDatumTest')==='1',vegetationRequested:new URLSearchParams(window.location.search).get('swissVegetationDatumTest')==='1',structuresRequested:new URLSearchParams(window.location.search).get('swissStructuresDatumTest')==='1',nationwideRequested:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1',legacyRendering:new URLSearchParams(window.location.search).get('fpvLegacySceneRendering')==='1',wideHeaders:new URLSearchParams(window.location.search).get('fpvWideSceneHeadersTest')==='1',nativeRfAuthority:false},swissRegridWorker:terrainManager?.provider?.fpvSwissDatumTest?.workerStats??null,swissRfOnly:terrainManager?.provider?.fpvSwissDatumTest?.rfStats??null,liveRf:liveRadio?.terrainCacheDiagnostics?.()??null},bridgeCommands:bridge.diagnostics(),pendingTerrainTiles,terrainProvider:regionalTerrainChanging?'switching':terrainManager.status().state!=='ready'?'not ready':regionalTerrain?'BKG DGM5':window.FPVMapProviderConfig?.prepared?'prepared':window.FPVMapProviderConfig?.terrain?'custom':'swisstopo',scenery:sceneryManager?.performanceSnapshot()??null,buildingRf:sceneryManager?.buildingRfStatus()??null,flightPhysics:flyer?.status().physicsDiagnostics??null,flightStartup:{...flightStartup},physicsHeightCache:flightRenderer.heightDiagnostics(),activeFlightBenchmark:flyer?.benchmarkStatus()??null})
         });
         tunnels = typeof FPVTunnelInfrastructure !== 'undefined'
@@ -1644,7 +1678,7 @@ function postToFlutter(message) {
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,terrainProgress:()=>collisionTerrainRevision,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,nativeShadow:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1"?
+                {probePolicy:()=>flyer?.modelProbePolicy??'standard',scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,terrainProgress:()=>collisionTerrainRevision,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,nativeShadow:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1"?
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     obstacleVectors?.hasVisibleModels?.()===true),
@@ -1736,6 +1770,11 @@ function postToFlutter(message) {
         const cameraFovSlider=document.getElementById('flight-camera-fov'),cameraFovValue=document.getElementById('flight-camera-fov-value');
         const cameraTiltRow=document.getElementById('flight-camera-tilt-row');
         const msaaSelect=document.getElementById('flight-msaa');
+        const flightOptions={
+            terrainHorizon:document.getElementById('flight-horizon'),
+            flightStreaming:document.getElementById('flight-streaming'),
+            modelProbes:document.getElementById('flight-probes')
+        };
         const graphicsSelect=document.getElementById('flight-graphics-profile');
         const controllerPanel=FPVControllerInput.bindPanel(document,value=>flyer.controllerSettings(value),rendererLanguage);
         let flightTimeSettings={enabled:false,timeUtc:null};
@@ -1763,7 +1802,7 @@ function postToFlutter(message) {
                 // Remove previous session overrides before installing the new baseline.
                 imageryDetail.reset();imageryFlightProfile=profile;
                 configureAdaptive();
-                flightRenderer.applyGraphics(profile,scale,!benchmarkSession&&settings?.hdFlightResolution===true,settings?.msaaMode);
+                flightRenderer.applyGraphics(profile,scale,!benchmarkSession&&settings?.hdFlightResolution===true,settings?.msaaMode,settings?.terrainHorizon,settings?.flightStreaming);
                 adaptiveBaseScale=viewer.resolutionScale;configureAdaptive(settings);
             },
             prepareGraphics:async signal=>{
@@ -1886,13 +1925,18 @@ function postToFlutter(message) {
                 cameraSlider.value=String(state.cameraTiltDegrees);cameraValue.textContent=`${state.cameraTiltDegrees}°`;
                 cameraFovSlider.value=String(state.cameraFovDegrees);cameraFovValue.textContent=`${state.cameraFovDegrees}°`;
             }
-            if(mode==='flight'&&state.graphicsProfile){graphicsSelect.value=state.graphicsProfile;msaaSelect.value=state.msaaMode;msaaSelect.disabled=!!benchmarkSession;publishObstacleViewport();}
+            if(mode==='flight'&&state.graphicsProfile){graphicsSelect.value=state.graphicsProfile;msaaSelect.value=state.msaaMode;msaaSelect.disabled=!!benchmarkSession;
+                for(const [key,select] of Object.entries(flightOptions)){
+                    select.value=state[key]??'standard';select.disabled=!!benchmarkSession;
+                }
+                document.getElementById('flight-probes-info').hidden=state.modelProbes!=='limited';
+                publishObstacleViewport();}
             if(!state.active){disposeGroundControls?.reset();terrainInfo(terrainManager.status());}
             if(entering)viewer.canvas.focus();
             disposeGroundControls?.sync();
             sendToFlutter(mode==='flight'?'simulation-state':'ground-view-state',{
                 active:state.active,pending:state.pending,reason:state.active?null:state.reason??null,
-                ...(mode==='flight'?{cameraTiltDegrees:state.cameraTiltDegrees,cameraFovDegrees:state.cameraFovDegrees,graphicsProfile:state.graphicsProfile,msaaMode:state.msaaMode,renderScale:state.renderScale,hudStyle:state.hudStyle,showCoordinates:state.showCoordinates,
+                ...(mode==='flight'?{cameraTiltDegrees:state.cameraTiltDegrees,cameraFovDegrees:state.cameraFovDegrees,graphicsProfile:state.graphicsProfile,msaaMode:state.msaaMode,terrainHorizon:state.terrainHorizon,flightStreaming:state.flightStreaming,modelProbes:state.modelProbes,renderScale:state.renderScale,hudStyle:state.hudStyle,showCoordinates:state.showCoordinates,
                 showBatteryVoltage:state.showBatteryVoltage,showBatteryCellVoltage:state.showBatteryCellVoltage,
                 physicsModel:state.physicsModel,physicsStepHz:state.physicsStepHz,physicsDiagnostics:state.physicsDiagnostics,
                 lowBatteryCellVoltage:state.lowBatteryCellVoltage,criticalBatteryCellVoltage:state.criticalBatteryCellVoltage,
@@ -2061,6 +2105,9 @@ function postToFlutter(message) {
         });
         cameraSlider.addEventListener('input',()=>flyer.cameraTilt(Number(cameraSlider.value)));
         cameraFovSlider.addEventListener('input',()=>flyer.cameraFov(Number(cameraFovSlider.value)));
+        for(const [key,select] of Object.entries(flightOptions)){
+            select.addEventListener('change',()=>{if(!benchmarkSession)flyer.streaming({[key]:select.value});});
+        }
         msaaSelect.addEventListener('change',()=>{if(!benchmarkSession)flyer.msaaMode(msaaSelect.value);});
         graphicsSelect.addEventListener('change',()=>flyer.graphicsProfile(graphicsSelect.value));
         let lastWalkTime=performance.now(),lastActiveFlight=null;

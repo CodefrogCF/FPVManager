@@ -876,3 +876,37 @@ test('desktop small profiles spend a bounded reserve only on sustained severe ra
         f.manager.dispose();
     }
 });
+
+test('sprint limits speculative native requests and restores the current profile on release',async()=>{
+    let clock=0;const f=fixture(null,{stableSceneRendering:true,now:()=>clock});
+    f.manager.performance('quality');f.set({buildings:true});await flush();
+    const m=f.primitives[0],sse=m.maximumScreenSpaceError;
+    assert.equal(m.loadSiblings,true);
+    f.manager.flightSprint(true);assert.equal(m.loadSiblings,false);assert.equal(m.cullRequestsWhileMoving,true);
+    for(let i=0;i<4;i++){clock+=1000;f.viewer.scene.preUpdate.fire();}
+    assert.equal(m.cullRequestsWhileMoving,true);assert.equal(m.maximumScreenSpaceError,sse);
+    f.manager.flightSprint(false);assert.equal(m.loadSiblings,true);assert.equal(m.cullRequestsWhileMoving,false);
+    f.manager.flightSprint(true);f.manager.performance('balanced');f.manager.flightSprint(false);
+    assert.equal(m.loadSiblings,false);assert.equal(m.cullRequestsWhileMoving,false);f.manager.dispose();
+});
+
+test('native ray rejects empty space in conservative content boxes but retains edge, unknown and degenerate bounds',async()=>{
+    const C=require('../../web/cesium/index.cjs');
+    let f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event(),_selectedTiles:[]}));
+    f.C.OrientedBoundingBox=C.OrientedBoundingBox;
+    f.set({structures:true});await flush();
+    const t=f.manager.structuresTileset(),p={x:0,y:0,z:0},q={x:15,y:0,z:0};
+    const tile=(y,z=1)=>({contentBoundingVolume:{
+        boundingSphere:new C.BoundingSphere(new C.Cartesian3(50,y,0),60),
+        boundingVolume:new C.OrientedBoundingBox(new C.Cartesian3(50,y,0),C.Matrix3.fromScale(new C.Cartesian3(60,1,z)))},
+        boundingSphere:new C.BoundingSphere(new C.Cartesian3(),1000)});
+    const far=tile(10),near=tile(3),degenerate=tile(10,0);
+    t.tileLoad.fire(far);t._selectedTiles=[far];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),false,'sphere overlaps but narrow content box does not');
+    t.tileLoad.fire(near);assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'padded edge');
+    t.tileUnload.fire(near);t._selectedTiles=[degenerate];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'degenerate box fails open');
+    t._selectedTiles=[{contentBoundingVolume:{boundingSphere:{center:{x:50,y:0,z:0},radius:60}}}];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'unknown tight bound fails open');
+    f.manager.dispose();
+});

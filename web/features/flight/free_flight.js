@@ -43,8 +43,14 @@
         if(!['profile','x1','x2','x4'].includes(value))throw Error('Invalid flight MSAA mode');
         return value;
     }
+    function streamingOptions({terrainHorizon='standard',flightStreaming='standard',modelProbes='standard'}){
+        if(!['standard','reduced','near'].includes(terrainHorizon)||
+            !['standard','paced','sprint'].includes(flightStreaming)||
+            !['standard','limited'].includes(modelProbes))throw Error('Invalid flight streaming preference');
+        return {terrainHorizon,flightStreaming,modelProbes};
+    }
     function parameters(c){
-        const p={agl:c.agl??20,maxSpeed:c.maxSpeed??15,climbSpeed:c.climbSpeed??5,
+        const p={...streamingOptions(c),agl:c.agl??20,maxSpeed:c.maxSpeed??15,climbSpeed:c.climbSpeed??5,
             acceleration:c.acceleration??6,deceleration:c.deceleration??4,flightMode:c.flightMode??'angle',cameraTiltDegrees:c.cameraTiltDegrees??0,cameraFovDegrees:c.cameraFovDegrees??90,graphicsProfile:c.graphicsProfile??'balanced',msaaMode:validateMsaa(c.msaaMode===undefined?'profile':c.msaaMode),renderScale:c.renderScale??null,hdFlightResolution:c.hdFlightResolution===true,hudStyle:c.hudStyle??'goggles',physicsModel:c.physicsModel??'advanced',physicsStepHz:c.physicsStepHz??120,showCoordinates:c.showCoordinates??false,
             adaptiveRendering:c.adaptiveRendering??false,adaptiveTargetFps:c.adaptiveTargetFps??60,adaptiveMaxStructuresSse:c.adaptiveMaxStructuresSse??48,adaptiveMinRenderScale:c.adaptiveMinRenderScale??null,
             showBatteryVoltage:c.showBatteryVoltage??false,showBatteryCellVoltage:c.showBatteryCellVoltage??false,
@@ -123,7 +129,7 @@
             const f=rotate(attitude,{x:c,y:0,z:-s}),u=rotate(attitude,{x:-s,y:0,z:-c});
             return {direction:{north:f.x,east:f.y,up:-f.z},up:{north:u.x,east:u.y,up:-u.z}};
         }
-        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,msaaMode:config.msaaMode,renderScale:config.renderScale,hdFlightResolution:config.hdFlightResolution,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
+        function status(){return {active,pending,paused,playback,flightId:operation,mode:config.flightMode,cameraTiltDegrees:config.cameraTiltDegrees,cameraFovDegrees:config.cameraFovDegrees,graphicsProfile:config.graphicsProfile,msaaMode:config.msaaMode,terrainHorizon:config.terrainHorizon,flightStreaming:config.flightStreaming,modelProbes:config.modelProbes,renderScale:config.renderScale,hdFlightResolution:config.hdFlightResolution,hudStyle:config.hudStyle,physicsModel:config.physicsModel,physicsStepHz:config.physicsStepHz,aerodynamics:config.aerodynamics,rotation:config.rotation,
             descentAerodynamics:config.descentAerodynamics,descentEffects,
             collisionResponse:config.collisionResponse,lastCollision,physicsDiagnostics:runtime?.diagnostics()??null,showCoordinates:config.showCoordinates,showBatteryVoltage:config.showBatteryVoltage,
             showBatteryCellVoltage:config.showBatteryCellVoltage,signalHud:{...config.signalHud},
@@ -175,7 +181,7 @@
         }
         function clearBenchmarkPlans(){rfPlanCache.clear();nativePlanCache.clear();coursePlanCache.clear();rfPlanProvider=null;}
         const targetedBenchmark=()=>benchmarkScript?.script==='acro-targeted-v2';
-        const speedBenchmark=()=>targetedBenchmark()&&['speed-course','speed-terrain-course','native-slow-contact','native-fast-contact','native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact'].includes(benchmarkScript.scenario);
+        const speedBenchmark=()=>targetedBenchmark()&&['speed-course','speed-slow-course','speed-probe-control','speed-terrain-course','native-slow-contact','native-fast-contact','native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact'].includes(benchmarkScript.scenario);
         const courseBenchmark=()=>speedBenchmark()&&benchmarkScript.scenario.startsWith('speed-');
         const nativeContactBenchmark=()=>speedBenchmark()&&!courseBenchmark();
         const fastContactBenchmark=()=>nativeContactBenchmark()&&benchmarkScript.scenario.includes('fast');
@@ -250,7 +256,7 @@
             };
             if(speedBenchmark()){
                 const b=benchmarkV2,fast=fastContactBenchmark(),vertical=verticalContactBenchmark(),kind=scenario==='bridge-pier-contact'?'bridge':scenario.includes('structure')||scenario==='native-deck-contact'?'structure':'building';
-                b.speedTest={requestedSpeedMs:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:5};
+                b.speedTest={requestedSpeedMs:scenario==='speed-slow-course'?20:nativeContactBenchmark()&&!fast?3:50,peakHorizontalMs:0,peakApproachMs:0,impactSpeedMs:null,impactHorizontalMs:null,rfValidSteps:0,rfInvalidSteps:0,rfMaxInvalidSteps:0,rfInvalidStreak:0,rfPublications:0,rfLastId:null,rfMaxAgeMs:0,rfMaxRangeMeters:0,rfVisibility:{},rfStages:{},rfEvidence:[],turns:[],planVersion:5};
                 if(courseBenchmark()){
                     // Retry a failed full profile in smaller ordered batches.
                     // Never substitute warmup heights or relax corridor checks.
@@ -824,7 +830,7 @@
                     const index=phases.findIndex(p=>p[0]===b.stage),phase=phases[index];
                     if(!phase){finish('invalid-speed-stage');return;}
                     if(elapsed>=phase[1]){b.completed.push(b.stage);if(index===phases.length-1){finish('speed-course-completed');return;}benchmarkStage(phases[index+1][0]);return;}
-                    const direction=plan.heading+(b.stage==='speed-curve'?phase[2]*clamp(elapsed/(plan.terrainFollowing?4:phase[1]),0,1):phase[2]),speed=b.stage==='speed-brake'?0:50;
+                    const direction=plan.heading+(b.stage==='speed-curve'?phase[2]*clamp(elapsed/(plan.terrainFollowing?4:phase[1]),0,1):phase[2]),speed=b.stage==='speed-brake'?0:stats.requestedSpeedMs;
                     let desiredHeight=plan.cruise;
                     if(plan.terrainFollowing&&(!Number.isFinite(b.terrainDesiredHeight)||benchmarkSteps%Math.max(1,Math.floor(config.physicsStepHz/4))===0)){
                         const look=move(position,Math.cos(direction)*Math.max(100,horizontal*4),Math.sin(direction)*Math.max(100,horizontal*4));
@@ -1996,14 +2002,21 @@
                 portableRfHint:benchmarkV2.portableRfHint??null,rfActivationAttempt:benchmarkV2.rfActivationAttempt??null,rfPublicationEvidence:benchmarkV2.rfEvidence??[],rfActivationEvidence:benchmarkV2.rfActivationEvidence??null,rfContinuity:benchmarkV2.rfContinuity?{...benchmarkV2.rfContinuity,maxInvalidWallMs:Math.max(benchmarkV2.rfContinuity.maxInvalidWallMs,benchmarkV2.rfContinuity.invalidSinceWallMs===null?0:performance.now()-benchmarkV2.rfContinuity.invalidSinceWallMs)}:null,
                 geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,altitudeEnvelopeFingerprint:benchmarkV2.geographicRfPlan.altitudeEnvelope?.reduce((h,v)=>Math.imul(h^Math.round(v*100),16777619)>>>0,2166136261)??null,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
                 ...(detail?{approachPlan:benchmarkV2.approachPlan,speedPlan:compactSpeedPlan(benchmarkV2.speedPlan)}:{}),speedTest:benchmarkV2.speedTest?{...benchmarkV2.speedTest,rfEvidence:detail?benchmarkV2.speedTest.rfEvidence:undefined}:null,
-                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?benchmarkV2.terminalReason==='speed-course-completed'&&benchmarkV2.speedTest.peakHorizontalMs>=49&&(benchmarkV2.speedTest.curveCombinedRadians??0)>=Math.PI/3&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
+                probeMode:benchmarkScript.scenario==='speed-probe-control'?'disabled':config.modelProbes,
+                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?benchmarkV2.terminalReason==='speed-course-completed'&&(benchmarkScript.scenario==='speed-slow-course'?benchmarkV2.speedTest.peakHorizontalMs>=19&&benchmarkV2.speedTest.peakHorizontalMs<=22:benchmarkV2.speedTest.peakHorizontalMs>=49)&&(benchmarkV2.speedTest.curveCombinedRadians??0)>=Math.PI/3&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,
                 liveFailsafeHoldVerified:benchmarkScript.rfFailsafe===true&&!benchmarkScript.rfRescue&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkContacts===0&&benchmarkBlocked===0,
                 liveRescueActivationVerified:benchmarkScript.rfRescue===true&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkV2.liveRescuePhases?.includes('climb')===true&&benchmarkContacts===0&&benchmarkBlocked===0,
                 ...(detail?{liveActivationStep:benchmarkV2.liveActivationStep??null,liveActivationQuality:benchmarkV2.liveActivationQuality??null,liveRescuePhases:benchmarkV2.liveRescuePhases??[],benchmarkHome:spawn&&{...spawn,height:homeHeight}}:{}),
                 controlledRfVerified:benchmarkScript.scenario==='rf-regression'&&benchmarkV2.rfActivated&&!benchmarkV2.rfPremature&&benchmarkV2.rfRecovered&&failsafe.status().phase==='normal',
-                ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get benchmarkStep(){return benchmarkScript?benchmarkSteps:null;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
+                ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get benchmarkStageName(){return benchmarkV2?.stage??null;},
+            get modelProbePolicy(){
+                if(targetedBenchmark()&&benchmarkScript.scenario==='speed-probe-control')return 'disabled';
+                return config.modelProbes==='limited'&&active&&!paused&&Number.isFinite(ground)&&height-ground>=80&&
+                    velocity.up>=-5&&Math.hypot(velocity.north,velocity.east)>=30?'limited':'standard';
+            },
+            get benchmarkStep(){return benchmarkScript?benchmarkSteps:null;},get currentGraphicsProfile(){return config.graphicsProfile;},get horizontalVelocity(){return {east:velocity.east,north:velocity.north};},get position(){return position&&{...position};},get paused(){return paused;},get flightMode(){return config.flightMode;},
             get controller(){return config.controller;},
             controllerSettings(value){
                 config={...config,controller:controller.configuration(value)};clearKeys();
@@ -2031,6 +2044,12 @@
             showCoordinates(value){
                 if(typeof value!=='boolean')throw new Error('Invalid HUD coordinate visibility');
                 config={...config,showCoordinates:value};if(active){pose();publish();}
+            },
+            streaming(value){
+                if(benchmarkScript)return;
+                const next={...config,...streamingOptions({...config,...value})};
+                if(active)applyGraphics?.(next.graphicsProfile,next.renderScale,next);
+                config=next;if(active)publish();
             },
             msaaMode(value){
                 value=validateMsaa(value);

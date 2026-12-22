@@ -1,0 +1,828 @@
+{
+  "build": 187,
+  "productionApproved": false,
+  "scope": "Three single-repeat fixed 720p references and two single-repeat Bern urban profile matrices. Fixed throughput is render plus WebGL finish, not displayed FPS. Urban routes and actual raster are not identical between devices. Collision counters use last raw sample, stalls use whole-flight counters. RF percentages are physics-step coverage, not verified geometric line of sight.",
+  "sources": [
+    {
+      "file": "fpv-performance-1797975815284.json.gz",
+      "sha256": "d85127ee7249f94a80e67140ad45a67de95109a9700490d77b6a5af51e9cdb12",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "matrix": "cross-platform-720p-v1",
+      "status": "completed",
+      "samples": 9,
+      "repetitions": 1,
+      "reference": {
+        "fixture": {
+          "id": "fpv-offline-city-720p-v1",
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "warmupFrames": 60,
+          "measuredFrames": 180,
+          "verticalFovDegrees": 65,
+          "timeUtc": "2026-06-21T12:00:00Z",
+          "plan": "city-s-curve-180-v1",
+          "geometry": "terrain-grid-48-city-districts-16-v1",
+          "method": "render-plus-webgl-finish-v1",
+          "cesiumVersion": "1.145.0",
+          "geometryCounts": {
+            "boxes": 2413,
+            "trees": 341,
+            "triangles": 43112,
+            "groups": 18
+          }
+        },
+        "raster": {
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "webgl2": true
+        },
+        "commands": {
+          "min": 18,
+          "max": 18
+        },
+        "frames": 180,
+        "throughputFps": 4422.604469237738,
+        "medianRenderMs": 0.19999998807907104,
+        "p95RenderMs": 0.3999999761581421,
+        "maxRenderMs": 0.40000003576278687,
+        "wallFps": 194.61563412762462,
+        "wallMs": 924.8999999761581
+      }
+    },
+    {
+      "file": "fpv-performance-1797975884028.json.gz",
+      "sha256": "101c3c2daee511020169310c09cb4ae5ff371540d5a26c5ae8e293b92dd01c6c",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 (0x00001F07) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "platform": "windows",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "samples": 120,
+      "repetitions": 1,
+      "routeSha256": "97793becf4529adb0d81b0d25da3a9f9180a19563abff2bd633137aeca59153b",
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 27.13900309274436,
+          "medianFrameP95Ms": 105.55000000000001,
+          "raster": {
+            "width": 2560,
+            "height": 1377
+          },
+          "rfValidPercent": 97.17602217602217,
+          "rfMaxInvalidSeconds": 0.26666666666666666,
+          "stalls": {
+            "total": {
+              "intervals": 1287,
+              "wallMs": 48621.80000001192,
+              "over50Ms": 335,
+              "over100Ms": 57,
+              "over200Ms": 4,
+              "excessOver100Ms": 3095.999999821186,
+              "maxGapMs": 657.7999999523163,
+              "probeMsInLongGaps": 974.0000000000002,
+              "probeDominant": 2,
+              "renderDominant": 31,
+              "pendingTerrain": 51,
+              "withoutProbe": 29,
+              "fastLongGaps": 32,
+              "afterSnapshot": 6
+            },
+            "firstTurn": {
+              "intervals": 68,
+              "wallMs": 5987.400000035763,
+              "over50Ms": 68,
+              "over100Ms": 5,
+              "over200Ms": 0,
+              "excessOver100Ms": 184.80000001192093,
+              "maxGapMs": 182,
+              "probeMsInLongGaps": 195.3,
+              "probeDominant": 1,
+              "renderDominant": 3,
+              "pendingTerrain": 5,
+              "withoutProbe": 2,
+              "fastLongGaps": 5,
+              "afterSnapshot": 1
+            },
+            "reverse": {
+              "intervals": 357,
+              "wallMs": 9965.800000011921,
+              "over50Ms": 29,
+              "over100Ms": 2,
+              "over200Ms": 0,
+              "excessOver100Ms": 43.5,
+              "maxGapMs": 125.89999997615814,
+              "probeMsInLongGaps": 38.5,
+              "probeDominant": 0,
+              "renderDominant": 1,
+              "pendingTerrain": 2,
+              "withoutProbe": 1,
+              "fastLongGaps": 2,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 91,
+            "rayHits": 0,
+            "rayMs": 1364.8000002503395,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 68,
+            "pickMs": 577.2000001072884
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 16,
+            "meshPending": 554,
+            "meshFailed": 0,
+            "meshQueueJobs": 4,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 35.606515734671284,
+          "medianFrameP95Ms": 65.1,
+          "raster": {
+            "width": 2176,
+            "height": 1170
+          },
+          "rfValidPercent": 99.79209979209979,
+          "rfMaxInvalidSeconds": 0.05,
+          "stalls": {
+            "total": {
+              "intervals": 1986,
+              "wallMs": 48150.19999998808,
+              "over50Ms": 320,
+              "over100Ms": 13,
+              "over200Ms": 2,
+              "excessOver100Ms": 556.3999999165535,
+              "maxGapMs": 308.19999998807907,
+              "probeMsInLongGaps": 512.3,
+              "probeDominant": 3,
+              "renderDominant": 5,
+              "pendingTerrain": 9,
+              "withoutProbe": 5,
+              "fastLongGaps": 13,
+              "afterSnapshot": 0
+            },
+            "firstTurn": {
+              "intervals": 98,
+              "wallMs": 5996.100000023842,
+              "over50Ms": 75,
+              "over100Ms": 1,
+              "over200Ms": 1,
+              "excessOver100Ms": 208.19999998807907,
+              "maxGapMs": 308.19999998807907,
+              "probeMsInLongGaps": 262.7,
+              "probeDominant": 1,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 0,
+              "fastLongGaps": 1,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 594,
+              "wallMs": 10021.900000035763,
+              "over50Ms": 10,
+              "over100Ms": 2,
+              "over200Ms": 0,
+              "excessOver100Ms": 42.39999997615814,
+              "maxGapMs": 136.5,
+              "probeMsInLongGaps": 13.6,
+              "probeDominant": 0,
+              "renderDominant": 2,
+              "pendingTerrain": 2,
+              "withoutProbe": 1,
+              "fastLongGaps": 2,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 95,
+            "rayHits": 0,
+            "rayMs": 1437.6000000238419,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 83,
+            "pickMs": 600.6999998688698
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 28,
+            "meshPending": 542,
+            "meshFailed": 0,
+            "meshQueueJobs": 4,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 38.99416979112438,
+          "medianFrameP95Ms": 46.0,
+          "raster": {
+            "width": 1920,
+            "height": 1032
+          },
+          "rfValidPercent": 95.98059598059598,
+          "rfMaxInvalidSeconds": 0.6166666666666667,
+          "stalls": {
+            "total": {
+              "intervals": 2287,
+              "wallMs": 48302.30000001192,
+              "over50Ms": 74,
+              "over100Ms": 9,
+              "over200Ms": 3,
+              "excessOver100Ms": 865.8000000119209,
+              "maxGapMs": 468.30000001192093,
+              "probeMsInLongGaps": 269.4,
+              "probeDominant": 1,
+              "renderDominant": 4,
+              "pendingTerrain": 7,
+              "withoutProbe": 4,
+              "fastLongGaps": 7,
+              "afterSnapshot": 1
+            },
+            "firstTurn": {
+              "intervals": 147,
+              "wallMs": 6028.599999964237,
+              "over50Ms": 13,
+              "over100Ms": 3,
+              "over200Ms": 1,
+              "excessOver100Ms": 375.7999999523163,
+              "maxGapMs": 468.30000001192093,
+              "probeMsInLongGaps": 13.2,
+              "probeDominant": 0,
+              "renderDominant": 2,
+              "pendingTerrain": 3,
+              "withoutProbe": 2,
+              "fastLongGaps": 3,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 493,
+              "wallMs": 10004.099999964237,
+              "over50Ms": 8,
+              "over100Ms": 2,
+              "over200Ms": 2,
+              "excessOver100Ms": 357.39999997615814,
+              "maxGapMs": 326.80000001192093,
+              "probeMsInLongGaps": 19.4,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 2,
+              "withoutProbe": 1,
+              "fastLongGaps": 2,
+              "afterSnapshot": 1
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 99,
+            "rayHits": 0,
+            "rayMs": 1415.300000488758,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 84,
+            "pickMs": 589.1999998092651
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 32,
+            "meshPending": 538,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 62.73525835102568,
+          "medianFrameP95Ms": 25.5,
+          "raster": {
+            "width": 1664,
+            "height": 895
+          },
+          "rfValidPercent": 98.68329868329869,
+          "rfMaxInvalidSeconds": 0.35833333333333334,
+          "stalls": {
+            "total": {
+              "intervals": 3391,
+              "wallMs": 48206.80000001192,
+              "over50Ms": 25,
+              "over100Ms": 5,
+              "over200Ms": 3,
+              "excessOver100Ms": 733.3000000119209,
+              "maxGapMs": 479.5,
+              "probeMsInLongGaps": 260.3,
+              "probeDominant": 1,
+              "renderDominant": 1,
+              "pendingTerrain": 5,
+              "withoutProbe": 3,
+              "fastLongGaps": 3,
+              "afterSnapshot": 0
+            },
+            "firstTurn": {
+              "intervals": 305,
+              "wallMs": 5998.300000011921,
+              "over50Ms": 2,
+              "over100Ms": 0,
+              "over200Ms": 0,
+              "excessOver100Ms": 0,
+              "maxGapMs": 75.80000001192093,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 0,
+              "fastLongGaps": 0,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 778,
+              "wallMs": 9987.5,
+              "over50Ms": 5,
+              "over100Ms": 3,
+              "over200Ms": 2,
+              "excessOver100Ms": 282.89999997615814,
+              "maxGapMs": 253.29999995231628,
+              "probeMsInLongGaps": 86,
+              "probeDominant": 1,
+              "renderDominant": 0,
+              "pendingTerrain": 3,
+              "withoutProbe": 2,
+              "fastLongGaps": 1,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 99,
+            "rayHits": 0,
+            "rayMs": 1419.8000005483627,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 102,
+            "pickMs": 672.1999995708466
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 38,
+            "meshPending": 532,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        }
+      ]
+    },
+    {
+      "file": "fpv-performance-1797975922381.json.gz",
+      "sha256": "e80fb9aa772c91f4acebba36611895d5fe0760df12d4265d3a76d7491517bb1b",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "platform": "android",
+      "matrix": "cross-platform-720p-v1",
+      "status": "completed",
+      "samples": 9,
+      "repetitions": 1,
+      "reference": {
+        "fixture": {
+          "id": "fpv-offline-city-720p-v1",
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "warmupFrames": 60,
+          "measuredFrames": 180,
+          "verticalFovDegrees": 65,
+          "timeUtc": "2026-06-21T12:00:00Z",
+          "plan": "city-s-curve-180-v1",
+          "geometry": "terrain-grid-48-city-districts-16-v1",
+          "method": "render-plus-webgl-finish-v1",
+          "cesiumVersion": "1.145.0",
+          "geometryCounts": {
+            "boxes": 2413,
+            "trees": 341,
+            "triangles": 43112,
+            "groups": 18
+          }
+        },
+        "raster": {
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "webgl2": true
+        },
+        "commands": {
+          "min": 18,
+          "max": 18
+        },
+        "frames": 180,
+        "throughputFps": 600.8010679234487,
+        "medianRenderMs": 1.4000000059604645,
+        "p95RenderMs": 3.5,
+        "maxRenderMs": 6.4000000059604645,
+        "wallFps": 159.46137491183134,
+        "wallMs": 1128.7999999970198
+      }
+    },
+    {
+      "file": "fpv-performance-1797975926080.json.gz",
+      "sha256": "8210bad88599022bece13d1c89deb6600f5cdcfcac6d7c85bd1a6141c5005636",
+      "renderer": "Adreno (TM) 830",
+      "platform": "android",
+      "matrix": "cross-platform-720p-v1",
+      "status": "completed",
+      "samples": 9,
+      "repetitions": 1,
+      "reference": {
+        "fixture": {
+          "id": "fpv-offline-city-720p-v1",
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "warmupFrames": 60,
+          "measuredFrames": 180,
+          "verticalFovDegrees": 65,
+          "timeUtc": "2026-06-21T12:00:00Z",
+          "plan": "city-s-curve-180-v1",
+          "geometry": "terrain-grid-48-city-districts-16-v1",
+          "method": "render-plus-webgl-finish-v1",
+          "cesiumVersion": "1.145.0",
+          "geometryCounts": {
+            "boxes": 2413,
+            "trees": 341,
+            "triangles": 43112,
+            "groups": 18
+          }
+        },
+        "raster": {
+          "width": 1280,
+          "height": 720,
+          "msaa": 1,
+          "webgl2": true
+        },
+        "commands": {
+          "min": 18,
+          "max": 18
+        },
+        "frames": 180,
+        "throughputFps": 1892.7444775378865,
+        "medianRenderMs": 0.5,
+        "p95RenderMs": 0.8999999910593033,
+        "maxRenderMs": 1.4000000059604645,
+        "wallFps": 214.20921099683255,
+        "wallMs": 840.2999999970198
+      }
+    },
+    {
+      "file": "fpv-performance-1797975987091.json.gz",
+      "sha256": "d7f7eed55a96356d1e95064198c474e888cc0851853dba2da120ffc04ffffa52",
+      "renderer": "ANGLE ((Samsung Xclipse 920) on Vulkan 1.3.279)",
+      "platform": "android",
+      "matrix": "urban-streaming-profiles-v7",
+      "status": "completed",
+      "samples": 115,
+      "repetitions": 1,
+      "routeSha256": "7dcb0f594f80a4fa8f6b032301bb8e3b7c03ffb1b45aa4ce4e8cc299fb78fd94",
+      "runs": [
+        {
+          "case": "urban-streaming-quality",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 23.54933911487734,
+          "medianFrameP95Ms": 89.85,
+          "raster": {
+            "width": 360,
+            "height": 738
+          },
+          "rfValidPercent": 98.61399861399862,
+          "rfMaxInvalidSeconds": 0.24166666666666667,
+          "stalls": {
+            "total": {
+              "intervals": 1136,
+              "wallMs": 48342.60000000894,
+              "over50Ms": 281,
+              "over100Ms": 36,
+              "over200Ms": 2,
+              "excessOver100Ms": 1240.7000000178814,
+              "maxGapMs": 305.5,
+              "probeMsInLongGaps": 936.6999999999999,
+              "probeDominant": 3,
+              "renderDominant": 4,
+              "pendingTerrain": 14,
+              "withoutProbe": 21,
+              "fastLongGaps": 26,
+              "afterSnapshot": 3
+            },
+            "firstTurn": {
+              "intervals": 149,
+              "wallMs": 5996.0999999940395,
+              "over50Ms": 30,
+              "over100Ms": 5,
+              "over200Ms": 1,
+              "excessOver100Ms": 244.20000000298023,
+              "maxGapMs": 305.5,
+              "probeMsInLongGaps": 326.59999999999997,
+              "probeDominant": 1,
+              "renderDominant": 0,
+              "pendingTerrain": 4,
+              "withoutProbe": 2,
+              "fastLongGaps": 5,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 215,
+              "wallMs": 9981.5,
+              "over50Ms": 67,
+              "over100Ms": 4,
+              "over200Ms": 0,
+              "excessOver100Ms": 69.30000002682209,
+              "maxGapMs": 156.1000000089407,
+              "probeMsInLongGaps": 56.599999999999994,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 2,
+              "withoutProbe": 2,
+              "fastLongGaps": 3,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 79,
+            "rayHits": 0,
+            "rayMs": 3211.399999976158,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 3,
+            "pickMs": 139.69999998807907
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 2,
+            "meshPending": 568,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-balanced",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 32.29800290683322,
+          "medianFrameP95Ms": 67.7,
+          "raster": {
+            "width": 306,
+            "height": 627
+          },
+          "rfValidPercent": 99.74012474012474,
+          "rfMaxInvalidSeconds": 0.06666666666666667,
+          "stalls": {
+            "total": {
+              "intervals": 1588,
+              "wallMs": 48341.69999998808,
+              "over50Ms": 221,
+              "over100Ms": 15,
+              "over200Ms": 0,
+              "excessOver100Ms": 207.79999999701977,
+              "maxGapMs": 152.6000000089407,
+              "probeMsInLongGaps": 83.1,
+              "probeDominant": 1,
+              "renderDominant": 2,
+              "pendingTerrain": 0,
+              "withoutProbe": 13,
+              "fastLongGaps": 11,
+              "afterSnapshot": 1
+            },
+            "firstTurn": {
+              "intervals": 204,
+              "wallMs": 6000.5,
+              "over50Ms": 28,
+              "over100Ms": 1,
+              "over200Ms": 0,
+              "excessOver100Ms": 24,
+              "maxGapMs": 124,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 1,
+              "fastLongGaps": 1,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 300,
+              "wallMs": 9979.5,
+              "over50Ms": 52,
+              "over100Ms": 5,
+              "over200Ms": 0,
+              "excessOver100Ms": 43.30000001192093,
+              "maxGapMs": 117.80000001192093,
+              "probeMsInLongGaps": 25.6,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 4,
+              "fastLongGaps": 3,
+              "afterSnapshot": 1
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 98,
+            "rayHits": 0,
+            "rayMs": 3264.7000000327826,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 3,
+            "pickMs": 107.1000000089407
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 2,
+            "meshPending": 568,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-performance",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 39.2406925982626,
+          "medianFrameP95Ms": 56.9,
+          "raster": {
+            "width": 270,
+            "height": 553
+          },
+          "rfValidPercent": 89.91683991683992,
+          "rfMaxInvalidSeconds": 0.925,
+          "stalls": {
+            "total": {
+              "intervals": 1852,
+              "wallMs": 48241.39999999106,
+              "over50Ms": 181,
+              "over100Ms": 17,
+              "over200Ms": 0,
+              "excessOver100Ms": 381.7999999523163,
+              "maxGapMs": 147.70000000298023,
+              "probeMsInLongGaps": 114.8,
+              "probeDominant": 1,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 16,
+              "fastLongGaps": 9,
+              "afterSnapshot": 2
+            },
+            "firstTurn": {
+              "intervals": 216,
+              "wallMs": 6001.4000000059605,
+              "over50Ms": 25,
+              "over100Ms": 0,
+              "over200Ms": 0,
+              "excessOver100Ms": 0,
+              "maxGapMs": 97.70000000298023,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 0,
+              "fastLongGaps": 0,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 390,
+              "wallMs": 10038.40000000596,
+              "over50Ms": 37,
+              "over100Ms": 5,
+              "over200Ms": 0,
+              "excessOver100Ms": 106.3999999910593,
+              "maxGapMs": 135,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 5,
+              "fastLongGaps": 3,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 104,
+            "rayHits": 0,
+            "rayMs": 2957.800000011921,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 3,
+            "pickMs": 172.40000000596046
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 2,
+            "meshPending": 568,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        },
+        {
+          "case": "urban-streaming-compatibility",
+          "repetition": 1,
+          "validation": "observed",
+          "medianFps": 45.51143474805759,
+          "medianFrameP95Ms": 48.8,
+          "raster": {
+            "width": 234,
+            "height": 479
+          },
+          "rfValidPercent": 99.46292446292446,
+          "rfMaxInvalidSeconds": 0.225,
+          "stalls": {
+            "total": {
+              "intervals": 2203,
+              "wallMs": 48268.40000000596,
+              "over50Ms": 99,
+              "over100Ms": 13,
+              "over200Ms": 1,
+              "excessOver100Ms": 300.20000000298023,
+              "maxGapMs": 243.5,
+              "probeMsInLongGaps": 28.7,
+              "probeDominant": 0,
+              "renderDominant": 1,
+              "pendingTerrain": 0,
+              "withoutProbe": 12,
+              "fastLongGaps": 10,
+              "afterSnapshot": 0
+            },
+            "firstTurn": {
+              "intervals": 243,
+              "wallMs": 6016.79999999702,
+              "over50Ms": 17,
+              "over100Ms": 2,
+              "over200Ms": 0,
+              "excessOver100Ms": 46.900000005960464,
+              "maxGapMs": 141.79999999701977,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 2,
+              "fastLongGaps": 2,
+              "afterSnapshot": 0
+            },
+            "reverse": {
+              "intervals": 460,
+              "wallMs": 10004.29999999702,
+              "over50Ms": 20,
+              "over100Ms": 1,
+              "over200Ms": 0,
+              "excessOver100Ms": 22.80000001192093,
+              "maxGapMs": 122.80000001192093,
+              "probeMsInLongGaps": 0,
+              "probeDominant": 0,
+              "renderDominant": 0,
+              "pendingTerrain": 0,
+              "withoutProbe": 1,
+              "fastLongGaps": 1,
+              "afterSnapshot": 0
+            }
+          },
+          "lastCollisionCounters": {
+            "rayAttempts": 109,
+            "rayHits": 0,
+            "rayMs": 2938.500000014901,
+            "rayScopeSkipped": 0,
+            "pickAttempts": 1,
+            "pickMs": 28.700000002980232
+          },
+          "verticalQualification": {
+            "meshCandidates": 570,
+            "meshAccepted": 2,
+            "meshPending": 568,
+            "meshFailed": 0,
+            "meshQueueJobs": 0,
+            "cameraQuarantined": false,
+            "cameraNotResident": false,
+            "cameraCoverageUnknown": false
+          }
+        }
+      ]
+    }
+  ]
+}

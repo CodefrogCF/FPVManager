@@ -202,7 +202,7 @@ test('native CPU shadow is rate limited, diagnostic only and never changes the r
     }finally{f.probe.dispose();}
 });
 
-function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null,nativeRayMayHit=()=>true}={}){
+function directionalFixture({probePolicy,nativeBuildingSweep,hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null,nativeRayMayHit=()=>true}={}){
     const C=require('../../web/cesium/index.cjs');let time=1000,job=0,rays=0,depths=0,revision=0,selected=true,source=true,otherRevision=0;
     const timers=new Map(),listeners=new Set(),feature={content:{tile:{computedTransform:Array.from({length:16},(_,i)=>i%5===0?1:0)}}},excluded={};
     const a={longitude:8.2,latitude:46.8,height:130},origin=C.Cartesian3.fromDegrees(a.longitude,a.latitude,a.height),enu=C.Transforms.eastNorthUpToFixedFrame(origin);
@@ -220,7 +220,7 @@ function directionalFixture({hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='
             return {object:feature,position:C.Ray.getPoint(ray,distance)};},
         postRender:{addEventListener:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}}}};
     const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,now:()=>time,exclusionRevision:()=>otherRevision,residencySignature:()=>String(otherRevision),
-        nativeShadow,nativeRayMayHit,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
+        probePolicy,nativeBuildingSweep,nativeShadow,nativeRayMayHit,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     probe.setEnabled(true);probe.setDiagnosticsEnabled(true);
     return {probe,pos,viewer,flush(){for(const f of listeners)f();for(const [id,f] of [...timers]){timers.delete(id);f();}},rays:()=>rays,depths:()=>depths,
@@ -445,5 +445,43 @@ test('scope rejection skips only a native ray and keeps the independent top prob
         assert.equal(f.rays(),1);
         const timing=f.probe.gpuProbeTiming(0,3000);assert.equal(timing.rayCalls,1);assert.equal(timing.depthCalls,1);assert.equal(timing.maxMs,20);
         assert.equal(f.probe.collision(f.pos(1.7),f.pos(1.9)),'model');
+    }finally{f.probe.dispose();}
+});
+
+test('limited high flight splits misses across frames, throttles open space and clears on descent',()=>{
+    let mode='limited';
+    const f=directionalFixture({hitDistance:60,probePolicy:()=>mode});
+    const sample=()=>{f.probe.collision(f.pos(0,0,100),f.pos(.1,0,100));f.flush();};
+    try{
+        sample();assert.equal(f.rays(),1);assert.equal(f.depths(),0);
+        f.advance(410);sample();assert.equal(f.rays(),1);assert.equal(f.depths(),1);
+        f.advance(500);sample();assert.equal(f.rays(),1);assert.equal(f.depths(),1);
+        assert.equal(f.probe.diagnostics().limitedDeferrals,1);
+        mode='standard';sample();assert.equal(f.rays(),2);assert.equal(f.depths(),2);
+    }finally{f.probe.dispose();}
+});
+
+test('probe isolation suppresses scheduled and future GPU work, CPU collision stays live',()=>{
+    let mode='standard',hit=false;
+    const f=directionalFixture({probePolicy:()=>mode,nativeBuildingSweep:()=>({hit,state:'ready'})});
+    try{
+        f.probe.collision(f.pos(0),f.pos(.1));mode='disabled';f.flush();
+        f.probe.collision(f.pos(0),f.pos(.1));f.flush();
+        assert.equal(f.rays()+f.depths(),0);assert.ok(f.probe.diagnostics().probeSuppressed>0);
+        hit=true;assert.equal(f.probe.collision(f.pos(0),f.pos(.1)),'building');
+        hit=false;mode='standard';f.probe.collision(f.pos(0),f.pos(.1));f.flush();
+        assert.equal(f.rays(),1);
+    }finally{f.probe.dispose();}
+});
+
+test('standard costly directional misses defer and never starve independent depth probes',()=>{
+    const f=directionalFixture({hitDistance:60,rayCost:30});
+    const sample=()=>{f.probe.collision(f.pos(0,0,100),f.pos(.1,0,100));f.flush();};
+    try{
+        sample();assert.equal(f.rays(),1);assert.equal(f.depths(),0);
+        f.advance(600);sample();assert.equal(f.rays(),1);assert.equal(f.depths(),1);
+        f.advance(600);sample();assert.equal(f.rays(),2);assert.equal(f.depths(),1);
+        f.advance(600);sample();assert.equal(f.rays(),2);assert.equal(f.depths(),2);
+        assert.equal(f.probe.diagnostics().costlyRayDepthDeferrals,2);
     }finally{f.probe.dispose();}
 });

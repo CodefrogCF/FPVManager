@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.21.52] - 2026-12-22
+
+### Native probe scheduling, sprint pacing and stall attribution (+188)
+
+- Reject optional native directional GPU picks in empty space using conservative content bounds, including oriented boxes. Deduplicate selected/resident tiles; preserve fail-open behavior for unknown sources or bounds and all CPU collision/RF paths.
+- Alternate expensive directional misses with independent depth probes after the existing cooldown, including Standard mode. Retain positive contact evidence; no double synchronous GPU read in a costly-miss callback.
+- Start standard terrain loading pacing on the first backlog at sprint speeds with confirmed high clearance; preserve reactive behavior near terrain, on descent and when clearance is unknown. MSAA and selected graphics preferences remain unchanged.
+- Partition observed frame gaps into previous rendering, next scene preparation and other wall time where timing evidence exists; report physics/snapshot costs separately. Add local manifest-scope structure counts alongside unchanged nationwide qualification.
+- Label the fixed renderer throughput separately from displayed FPS and archive the five Build 187 recordings as a derived summary. Release approval still requires device evidence.
+
+
+## [0.21.51] - 2026-12-22
+
+### Cross-platform fixed renderer workload and cooperative streaming (+187)
+
+- Add a route-independent local Cesium city benchmark using a fixed 1280 × 720 WebGL2 buffer, MSAA ×1, 60 identical warmup poses and 180 measured poses. Export raw frame render costs, synchronized render throughput, tail latency, geometry/raster identity and device conditions; compare matching workloads across different platforms without declaring hardware differences regressions.
+- Limit the standard terrain loading slice during fast straight flight only after observed backlog and slow frames; restore on settlement, pause or exit. No additional SSE, pixel-resolution or collision changes.
+- Replace per-vertex microtask waits and fixed-frequency timer yields in deferred structure correction with bounded time/work slices. Reuse exactly identical pinned header jobs; incompatible transforms, regions and axes remain quarantined. Report queue occupancy and peaks.
+- Keep diagnostic streaming variants opt-in; production geometry and RF qualification remain unchanged. Actual device performance and WebGL runtime verification are pending.
+
+
+
+
+## [0.21.50] - 2026-12-22
+
+### Flight streaming and stall isolation (+186)
+
+- Add persistent horizon, streaming and GPU model probe settings in the simulator and in-flight menu. Keep the existing default behavior and manual MSAA selection.
+- Use Cesium fog to reduce distant terrain work. Pace terrain loading and suppress speculative sibling requests during sprints. Return to the regular request policy as speed drops.
+- Offer an opt-in high-flight probe cooldown with separate ray and depth frames. Preserve CPU sweeps. Sparse fallback probes can miss model contacts.
+- Add an eleven-case diagnostic benchmark on Balanced with timed 72 and 180 km/h courses, a repeated reference and isolated controls. Report whole-flight and first-turn pauses in the results.
+- Archive the four Build 185 exports as derived summaries. Desktop qualification and production approval remain open.
+
 ## [0.21.49] - 2026-12-22
 
 ### Native collision admission, streaming residency and frame hitch attribution (+185)

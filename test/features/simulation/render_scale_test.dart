@@ -2,6 +2,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
+  test(
+    'flight streaming is opt-in and survives storage and profile changes',
+    () {
+      final legacy = SimulationSettings.fromJson({});
+      expect(legacy.terrainHorizon, TerrainHorizon.standard);
+      expect(legacy.flightStreaming, FlightStreaming.standard);
+      expect(legacy.modelProbes, ModelProbes.standard);
+      for (final key in ['terrainHorizon', 'flightStreaming', 'modelProbes']) {
+        expect(legacy.toCommand().containsKey(key), isFalse);
+        expect(
+          () => SimulationSettings.fromJson({key: 'disabled'}),
+          throwsFormatException,
+        );
+      }
+      final choice = legacy.withCameraTilt(
+        0,
+        terrainHorizon: TerrainHorizon.near,
+        flightStreaming: FlightStreaming.sprint,
+        modelProbes: ModelProbes.limited,
+        msaaMode: SimulationMsaa.x4,
+      );
+      final restored = SimulationSettings.fromJson(
+        choice.toJson(),
+      ).withCameraTilt(10, graphicsProfile: SimulationGraphicsProfile.balanced);
+      expect(restored.toCommand()['terrainHorizon'], 'near');
+      expect(restored.toCommand()['flightStreaming'], 'sprint');
+      expect(restored.toCommand()['modelProbes'], 'limited');
+      expect(restored.toCommand()['msaaMode'], 'x4');
+    },
+  );
+
   test('MSAA selection survives persistence, camera and profile changes', () {
     expect(SimulationSettings.fromJson({}).msaaMode, SimulationMsaa.profile);
     final legacy = SimulationSettings.fromJson({'msaaMode': 'off'});

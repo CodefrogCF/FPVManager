@@ -627,7 +627,7 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         if(promote)target.signature=JSON.stringify([[0,0,200],[1000,0,200],[0,1000,200]]);
         const hiddenFace={...target,triangle:1,height:target.height-.2,signature:JSON.stringify([[0,0,0],[1000,0,0],[0,1000,0]])};
         if(vertical)target.normal={x:Math.cos(a.latitude*Math.PI/180)*Math.cos(a.longitude*Math.PI/180),y:Math.cos(a.latitude*Math.PI/180)*Math.sin(a.longitude*Math.PI/180),z:Math.sin(a.latitude*Math.PI/180)};
-        const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:60,benchmark:true,activePhysics:true,activeAcroBenchmark:true,physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced'}});
+        const route=base([a,{...b,latitude:46.705}],{benchmarkLimitSeconds:60,benchmark:true,activePhysics:true,activeAcroBenchmark:true,physicsInputScript:'acro-targeted-v2',physicsScenario:scenario,settings:{physicsStepHz:120,physicsModel:'advanced',modelProbes:budgetMode==='limited'?'limited':'standard'}});
         const wall=(from,to)=>!scenario.startsWith('speed-')&&available&&!vertical&&Math.min(from.latitude,to.latitude)<=target.latitude+.25/6378137*180/Math.PI&&Math.max(from.latitude,to.latitude)>=target.latitude-.25/6378137*180/Math.PI&&Math.abs(to.height-target.height)<2&&Math.abs(to.longitude-target.longitude)<.00015;
         const horizontalSurface=(from,to)=>vertical&&available&&Math.min(from.height,to.height)<=target.height+.25&&Math.max(from.height,to.height)>=target.height-.25&&Math.abs(to.latitude-target.latitude)<.000015&&Math.abs(to.longitude-target.longitude)<.00002;
         const contact=(from,to)=>wall(from,to)||horizontalSurface(from,to);
@@ -647,8 +647,16 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         await replay.prepareBenchmark(route,signal());await replay.start(route,signal());assert.equal(replay.status().duration,150);
         sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
         replay.control({action:'resume'});
-        for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++)replay.tick(1/fps);
+        const policies=new Set();
+        for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++){
+            replay.tick(1/fps);policies.add(sim.modelProbePolicy);
+        }
+        if(budgetMode==='limited'){
+            assert.equal(policies.has('limited'),scenario!=='speed-slow-course');
+            assert.ok(policies.has('standard'));
+        }else assert.deepEqual([...policies],[scenario==='speed-probe-control'?'disabled':'standard']);
         assert.equal(replay.status().phase,'finished');const report=sim.benchmarkStatus(true);replay.control({action:'stop'});
+        assert.equal(sim.modelProbePolicy,'standard');
         if(scenario==='speed-terrain-course'){
             await replay.start(route,signal());
             const reused=sim.benchmarkStatus(true);
@@ -659,6 +667,20 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         return report;
     }
     const course=await run('speed-course',60);assert.equal(course.terminalReason,'speed-course-completed');assert.ok(course.speedTest.peakHorizontalMs>=49,JSON.stringify(course.speedTest));assert.equal(course.speedScenarioVerified,true,JSON.stringify(course.speedTest));
+    const fastLimited=await run('speed-course',60,true,false,false,'limited');
+    assert.equal(fastLimited.probeMode,'limited');
+    assert.deepEqual(fastLimited.position,course.position);
+    const slowCourse=await run('speed-slow-course',60,true,false,false,'limited');
+    assert.equal(slowCourse.speedScenarioVerified,true,JSON.stringify(slowCourse.speedTest));
+    assert.equal(slowCourse.speedTest.requestedSpeedMs,20);
+    assert.ok(slowCourse.speedTest.peakHorizontalMs>=19&&slowCourse.speedTest.peakHorizontalMs<22);
+    assert.deepEqual(slowCourse.speedPlan,course.speedPlan);
+    const control=await run('speed-probe-control',60);
+    assert.equal(control.speedScenarioVerified,true);
+    assert.equal(control.probeMode,'disabled');
+    assert.equal(course.probeMode,'standard');
+    assert.deepEqual(control.speedPlan,course.speedPlan);
+    assert.deepEqual(control.position,course.position);
     const retry=await run('speed-course',60,true,false,false,'retry');
     assert.equal(retry.speedTest.courseRetryBatches,5);
     assert.equal(retry.speedTest.courseProfileRecovered,true);

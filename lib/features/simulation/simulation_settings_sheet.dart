@@ -241,6 +241,9 @@ class _SettingsState extends State<_Settings> {
       widget.initial.aerodynamics.propellerDragEnabled;
   late SimulationGraphicsProfile _graphics = widget.initial.graphicsProfile;
   late SimulationMsaa _msaaMode = widget.initial.msaaMode;
+  late TerrainHorizon _terrainHorizon = widget.initial.terrainHorizon;
+  late FlightStreaming _flightStreaming = widget.initial.flightStreaming;
+  late ModelProbes _modelProbes = widget.initial.modelProbes;
   late double? _renderScale = widget.initial.renderScale;
   late bool _hdFlightResolution = widget.initial.hdFlightResolution;
   late bool _adaptive = widget.initial.adaptiveRendering;
@@ -587,6 +590,9 @@ class _SettingsState extends State<_Settings> {
           collisionResponse: _collisionSettings,
           graphicsProfile: _graphics,
           msaaMode: _msaaMode,
+          terrainHorizon: _terrainHorizon,
+          flightStreaming: _flightStreaming,
+          modelProbes: _modelProbes,
           renderScale: _renderScale,
           hdFlightResolution: _hdFlightResolution,
           adaptiveRendering: _adaptive,
@@ -1752,6 +1758,101 @@ class _SettingsState extends State<_Settings> {
                             onChanged: (value) {
                               if (value != null) {
                                 setState(() => _msaaMode = value);
+                              }
+                            },
+                          ),
+                          DropdownButtonFormField<TerrainHorizon>(
+                            key: const ValueKey('simulation-horizon'),
+                            initialValue: _terrainHorizon,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: _aeroLabel('Fernsicht', 'Horizon'),
+                              helperText: _aeroLabel(
+                                'Dunst reduziert entfernte Geländedetails.',
+                                'Haze reduces distant terrain detail.',
+                              ),
+                              helperMaxLines: 4,
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: TerrainHorizon.standard,
+                                child: Text(_aeroLabel('Standard', 'Default')),
+                              ),
+                              DropdownMenuItem(
+                                value: TerrainHorizon.reduced,
+                                child: Text(_aeroLabel('Reduziert', 'Reduced')),
+                              ),
+                              DropdownMenuItem(
+                                value: TerrainHorizon.near,
+                                child: Text(_aeroLabel('Nahbereich', 'Near')),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _terrainHorizon = value);
+                              }
+                            },
+                          ),
+                          DropdownButtonFormField<FlightStreaming>(
+                            key: const ValueKey('simulation-streaming'),
+                            initialValue: _flightStreaming,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: _aeroLabel('Nachladen', 'Streaming'),
+                              helperText: _aeroLabel(
+                                'Sprint reduziert bei hohem Tempo Gelände- und 3D-Anfragen. Details können später erscheinen.',
+                                'Sprint limits terrain and 3D requests at speed. Detail may appear later.',
+                              ),
+                              helperMaxLines: 4,
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: FlightStreaming.standard,
+                                child: Text(_aeroLabel('Standard', 'Default')),
+                              ),
+                              DropdownMenuItem(
+                                value: FlightStreaming.paced,
+                                child: Text(_aeroLabel('Gleichmäßig', 'Paced')),
+                              ),
+                              DropdownMenuItem(
+                                value: FlightStreaming.sprint,
+                                child: Text(_aeroLabel('Sprint', 'Sprint')),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _flightStreaming = value);
+                              }
+                            },
+                          ),
+                          DropdownButtonFormField<ModelProbes>(
+                            key: const ValueKey('simulation-probes'),
+                            initialValue: _modelProbes,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: _aeroLabel(
+                                'GPU-Modellabfragen',
+                                'GPU model probes',
+                              ),
+                              helperText: _aeroLabel(
+                                'Sparsam prüft bei schnellem Höhenflug seltener. Einzelne Modellkontakte können fehlen.',
+                                'Limited probes less often during fast high flight. Some model contacts may be missed.',
+                              ),
+                              helperMaxLines: 4,
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: ModelProbes.standard,
+                                child: Text(_aeroLabel('Standard', 'Default')),
+                              ),
+                              DropdownMenuItem(
+                                value: ModelProbes.limited,
+                                child: Text(_aeroLabel('Sparsam', 'Limited')),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _modelProbes = value);
                               }
                             },
                           ),

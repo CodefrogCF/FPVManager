@@ -115,6 +115,17 @@ SimulationSettings _simulationSettingsFromJson(Object? source) {
       msaaMode: j.data['msaaMode'] == 'off'
           ? SimulationMsaa.x1
           : j.choice('msaaMode', SimulationMsaa.values, d.msaaMode),
+      terrainHorizon: j.choice(
+        'terrainHorizon',
+        TerrainHorizon.values,
+        d.terrainHorizon,
+      ),
+      flightStreaming: j.choice(
+        'flightStreaming',
+        FlightStreaming.values,
+        d.flightStreaming,
+      ),
+      modelProbes: j.choice('modelProbes', ModelProbes.values, d.modelProbes),
       renderScale: j.optionalNumber('renderScale'),
       hdFlightResolution: j.value<bool>('hdFlightResolution', false),
       adaptiveRendering: j.value<bool>(

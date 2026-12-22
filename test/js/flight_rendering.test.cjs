@@ -361,3 +361,110 @@ test('gentle quarter turn paces pending terrain without changing geometric error
     assert.equal(globe._surface._loadQueueTimeSlice,5);
     budget.stop();
 });
+
+test('flight horizon uses Cesium culling density and restores the exact original scene',()=>{
+    const fog=new C.Fog();
+    fog.renderable=false;fog.screenSpaceErrorFactor=3;fog.density=.0007;
+    const original={...fog},globe={maximumScreenSpaceError:2},budget=createStreamingBudget(globe,{fog});
+    const horizonDensity=(height,down=false)=>{
+        const state={fog:{},mode:C.SceneMode.SCENE3D,camera:{
+            positionCartographic:{height},positionWC:C.Cartesian3.UNIT_X,
+            directionWC:down?C.Cartesian3.UNIT_X:C.Cartesian3.UNIT_Y}};
+        fog.update(state);return state.fog.density;
+    };
+    budget.start('standard','reduced');
+    const reduced=horizonDensity(500);
+    assert.ok(reduced>0);assert.equal(fog.renderable,true);
+    budget.start('standard','near');
+    assert.equal(budget.status().horizonApplied,true);
+    assert.ok(horizonDensity(500)>reduced*2);
+    assert.equal(horizonDensity(2500),horizonDensity(500));
+    assert.equal(horizonDensity(500,true),0);
+    budget.start();assert.deepEqual({...fog},original);
+    budget.start('sprint','near');budget.stop();assert.deepEqual({...fog},original);
+    assert.throws(()=>budget.start('bad'),/Invalid terrain/);
+    const fallback=createStreamingBudget(globe,{fog:{}});
+    fallback.start('sprint','near');assert.equal(fallback.status().horizonApplied,false);
+    fallback.stop();
+});
+
+test('sprint anticipates 180 km/h on a straight, protects low flight and releases after deceleration',()=>{
+    let time=0;const switches=[];
+    const globe={maximumScreenSpaceError:2,tilesLoaded:true,preloadSiblings:true,
+        loadingDescendantLimit:20,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time,onSprint:v=>switches.push(v)});
+    const fly=(speed,extra={})=>budget.update({horizontalSpeed:speed,agl:200,verticalSpeed:0,heading:1,...extra});
+    budget.start();fly(50);assert.equal(globe._surface._loadQueueTimeSlice,5);
+    budget.start('paced');fly(50);assert.equal(globe._surface._loadQueueTimeSlice,1);
+    assert.equal(globe.maximumScreenSpaceError,2);assert.deepEqual(switches,[]);
+    budget.start('sprint');fly(20);assert.equal(globe._surface._loadQueueTimeSlice,1.5);
+    fly(50);assert.equal(globe._surface._loadQueueTimeSlice,.75);
+    assert.equal(globe.maximumScreenSpaceError,5);assert.equal(globe.loadingDescendantLimit,4);
+    assert.equal(globe.preloadSiblings,false);
+    time+=400;fly(19);assert.deepEqual(switches,[true]);
+    time+=100;fly(50,{agl:35});assert.equal(globe.maximumScreenSpaceError,2);
+    fly(50,{verticalSpeed:-10});assert.equal(globe.maximumScreenSpaceError,2);
+    time+=1500;fly(20);assert.deepEqual(switches,[true,false]);
+    assert.equal(globe.preloadSiblings,true);assert.equal(globe.loadingDescendantLimit,20);
+    fly(45);fly(45,{paused:true});assert.equal(globe._surface._loadQueueTimeSlice,5);
+    fly(50);budget.stop();assert.equal(globe._surface._loadQueueTimeSlice,5);
+    assert.equal(switches.at(-1),false);assert.equal(globe.loadingDescendantLimit,20);
+});
+
+test('live flight options survive profile and reset, invalid mode cannot replace the running settings',async()=>{
+    const f=fixture(),a=f.adapter;
+    let state;
+    const sim=createSimulator({sampleHeight:async()=>1000,renderedHeight:()=>1000,
+        captureCamera:()=>({heading:0,graphics:a.captureGraphics()}),restoreCamera:s=>a.restoreGraphics(s.graphics),
+        applyGraphics:(p,scale,c)=>a.applyGraphics(p,scale,false,c.msaaMode,c.terrainHorizon,c.flightStreaming),
+        applyPose:a.applyPose,isTerrainReady:()=>true,onState:s=>{state=s;}});
+    await sim.start({latitude:46.7,longitude:8.4,msaaMode:'x4',renderScale:.7},new AbortController().signal);
+    try{
+        const id=sim.flightId;
+        sim.streaming({terrainHorizon:'near'});sim.streaming({flightStreaming:'sprint',modelProbes:'limited'});
+        assert.equal(sim.flightId,id);
+        assert.equal(sim.modelProbePolicy,'standard','no reduction in a hover');
+        assert.throws(()=>sim.streaming({modelProbes:'disabled'}),/Invalid flight/);
+        sim.graphicsProfile('quality');await sim.reset();
+        assert.equal(state.terrainHorizon,'near');assert.equal(state.modelProbes,'limited');
+        assert.equal(a.streamingStatus().flightStreaming,'sprint');
+        assert.equal(f.viewer.resolutionScale,.7);assert.equal(f.viewer.scene.msaaSamples,4);
+    }finally{sim.stop();}
+    assert.equal(a.streamingStatus().flightStreaming,'standard');
+});
+
+test('standard high-speed backlog limits loading slices, without additional SSE loss',()=>{
+    let time=0;
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time});
+    const p={heading:0,pitch:0,roll:0,agl:150,horizontalSpeed:40,verticalSpeed:0};
+    budget.start();budget.update(p);
+    assert.equal(globe._surface._loadQueueTimeSlice,5);
+    time+=65;budget.update(p);
+    assert.equal(globe._surface._loadQueueTimeSlice,2);
+    assert.equal(globe.maximumScreenSpaceError,2);
+    assert.equal(budget.status().backlogSlices,1);
+    time+=16;budget.update(p);assert.equal(globe._surface._loadQueueTimeSlice,2);
+    globe.tilesLoaded=true;time+=16;budget.update(p);assert.equal(globe._surface._loadQueueTimeSlice,5);
+    globe.tilesLoaded=false;time+=65;budget.update(p);
+    time+=16;budget.update({...p,paused:true});assert.equal(globe._surface._loadQueueTimeSlice,5);
+    budget.stop();assert.equal(globe._surface._loadQueueTimeSlice,5);
+});
+
+
+test('standard sprint at known high clearance paces the first backlog and restores ordinary slices on descent',()=>{
+    let time=0;
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time});
+    const p={heading:0,pitch:0,roll:0,agl:150,horizontalSpeed:50,verticalSpeed:0};
+    budget.start();budget.update(p);
+    assert.equal(globe._surface._loadQueueTimeSlice,2);
+    assert.equal(globe.maximumScreenSpaceError,2);
+    time+=16;budget.update({...p,verticalSpeed:-6});
+    assert.equal(globe._surface._loadQueueTimeSlice,5);
+    time+=16;budget.update(p);
+    assert.equal(globe._surface._loadQueueTimeSlice,2);
+    time+=16;budget.update({...p,agl:NaN});
+    assert.equal(globe._surface._loadQueueTimeSlice,5);
+    budget.stop();
+});

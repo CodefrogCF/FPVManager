@@ -93,6 +93,191 @@ Map<String, dynamic> _bridgeCoverage(Object? snapshot) {
   return result;
 }
 
+const _fixedMatrix = 'cross-platform-720p-v1';
+
+Map<String, dynamic> _parseFixedReference(
+  Map<String, dynamic> metadata,
+  List runs,
+  List samples,
+) {
+  final compact = <String, dynamic>{};
+  for (final raw in runs) {
+    final run = _map(raw);
+    final reference = _map(run['fixedReference']);
+    final fixture = _map(reference['fixture']);
+    final raster = _map(reference['raster']);
+    final commandRange = _map(reference['commands']);
+    final frames = reference['frameRenderMs'];
+    final repeat = run['repetition'];
+    final first = run['firstSample'], count = run['sampleCount'];
+    if (run['case'] != 'offline-city-720p' ||
+        repeat is! int ||
+        repeat < 1 ||
+        repeat > 3 ||
+        fixture['id'] != 'fpv-offline-city-720p-v1' ||
+        fixture['method'] != 'render-plus-webgl-finish-v1' ||
+        fixture['cesiumVersion'] is! String ||
+        fixture['geometryCounts'] is! Map ||
+        fixture['warmupFrames'] != 60 ||
+        fixture['measuredFrames'] != 180 ||
+        raster['width'] != 1280 ||
+        raster['height'] != 720 ||
+        raster['msaa'] != 1 ||
+        raster['webgl2'] != true ||
+        (_number(commandRange['min']) ?? 0) <= 0 ||
+        reference['frames'] != 180 ||
+        frames is! List ||
+        frames.length != 180 ||
+        frames.any((v) => _number(v) == null || (v as num) < 0) ||
+        first is! int ||
+        count != 9 ||
+        first < 0 ||
+        first + 9 > samples.length ||
+        run['technicalCompletion'] != true ||
+        run['status'] != 'finished') {
+      throw const FormatException('Invalid fixed reference run');
+    }
+    final key = 'offline-city-720p#$repeat';
+    if (compact.containsKey(key)) {
+      throw const FormatException('Duplicate fixed reference run');
+    }
+    final values = frames.cast<num>().toList()..sort();
+    final total = values.fold<double>(0, (sum, v) => sum + v);
+    final reported = _number(reference['throughputFps']);
+    if (total <= 0 ||
+        reported == null ||
+        (reported - 180000 / total).abs() > 0.001) {
+      throw const FormatException('Inconsistent fixed reference timings');
+    }
+    for (final rawSample in samples.skip(first).take(9)) {
+      final sample = _map(rawSample);
+      if (sample['benchmarkCase'] != run['case'] ||
+          sample['benchmarkRepetition'] != repeat ||
+          sample['canvas.bufferWidth'] != 1280 ||
+          sample['canvas.bufferHeight'] != 720) {
+        throw const FormatException('Invalid fixed reference samples');
+      }
+    }
+    compact[key] = {
+      'case': 'offline-city-720p',
+      'measurementKind': 'fixed-renderer-throughput',
+      'fixture': fixture,
+      'raster': raster,
+      'commands': commandRange,
+      'renderer': reference['renderer'],
+      'deviceConditions': {
+        'thermalClassification': run['thermalClassification'],
+        'powerSaveObserved': run['powerSaveObserved'],
+        'nonInteractiveObserved': run['nonInteractiveObserved'],
+      },
+      'metrics': {
+        'throughputFps': 180000 / total,
+        'medianRenderMs': (values[89] + values[90]) / 2,
+        'p95RenderMs': values[170],
+        'maxRenderMs': values.last,
+      },
+    };
+  }
+  return {
+    'version': metadata['applicationVersion'],
+    'matrix': _fixedMatrix,
+    'platform': metadata['platform'],
+    'runs': compact,
+  };
+}
+
+Map<String, Object?> _compareFixedReference(
+  Map<String, dynamic> baseline,
+  Map<String, dynamic> after,
+) {
+  final aRuns = _map(baseline['runs']), bRuns = _map(after['runs']);
+  final bothFixed =
+      baseline['matrix'] == _fixedMatrix && after['matrix'] == _fixedMatrix;
+  final rows = <Map<String, Object?>>[];
+  final keys = {...aRuns.keys, ...bRuns.keys}.toList()..sort();
+  for (final key in keys) {
+    final a = _map(aRuns[key]), b = _map(bRuns[key]);
+    final same =
+        bothFixed &&
+        a.isNotEmpty &&
+        b.isNotEmpty &&
+        _signature(a['fixture']) == _signature(b['fixture']) &&
+        _signature(a['raster']) == _signature(b['raster']) &&
+        _signature(a['commands']) == _signature(b['commands']);
+    final am = _map(a['metrics']), bm = _map(b['metrics']);
+    final metrics = <String, Object?>{};
+    if (same) {
+      for (final name in [
+        'throughputFps',
+        'medianRenderMs',
+        'p95RenderMs',
+        'maxRenderMs',
+      ]) {
+        final x = _number(am[name]), y = _number(bm[name]);
+        if (x != null && y != null) {
+          metrics[name] = {
+            'before': x, 'after': y,
+            'deltaPercent': x == 0 ? null : (y - x) / x * 100,
+            // A GPU/platform comparison is not an application regression.
+            'regressionCandidate': false,
+          };
+        }
+      }
+    }
+    rows.add({
+      'key': key,
+      'case': 'offline-city-720p',
+      'measurementKind': 'fixed-renderer-throughput',
+      'timingComparable': same,
+      'sameConfiguration': same,
+      'missingRun': a.isEmpty || b.isEmpty,
+      'beforeRenderer': a['renderer'],
+      'afterRenderer': b['renderer'],
+      'beforeDeviceConditions': a['deviceConditions'],
+      'afterDeviceConditions': b['deviceConditions'],
+      'metrics': metrics,
+    });
+  }
+  final matched = rows.where((r) => r['timingComparable'] == true);
+  final metrics = <String, Object?>{};
+  for (final name in [
+    'throughputFps',
+    'medianRenderMs',
+    'p95RenderMs',
+    'maxRenderMs',
+  ]) {
+    final pairs = matched
+        .map((r) => _map(_map(r['metrics'])[name]))
+        .where((m) => m.isNotEmpty);
+    final x = _median(pairs.map((m) => m['before'] as num));
+    final y = _median(pairs.map((m) => m['after'] as num));
+    if (x != null && y != null) {
+      metrics[name] = {
+        'beforeMedian': x,
+        'afterMedian': y,
+        'deltaPercent': x == 0 ? null : (y - x) / x * 100,
+      };
+    }
+  }
+  return {
+    'baselineVersion': baseline['version'],
+    'candidateVersion': after['version'],
+    'baselineMatrix': baseline['matrix'],
+    'candidateMatrix': after['matrix'],
+    'baselinePlatform': baseline['platform'],
+    'candidatePlatform': after['platform'],
+    'fixedWorkload': true,
+    'runs': rows,
+    'cases': [
+      {
+        'case': 'offline-city-720p',
+        'comparableRepetitions': matched.length,
+        'metrics': metrics,
+      },
+    ],
+  };
+}
+
 /// Called in an isolate on native platforms. Each file is parsed separately so
 /// complete raw sample arrays from multiple 32 MiB files are not retained.
 Map<String, dynamic> parseBenchmarkForComparison(String source) {
@@ -110,8 +295,12 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
       runs.length > 100 ||
       samples is! List ||
       samples.length > 1500 ||
-      metadata['routeSha256'] is! String) {
+      (metadata['matrix'] != _fixedMatrix &&
+          metadata['routeSha256'] is! String)) {
     throw const FormatException('Unsupported benchmark export');
+  }
+  if (metadata['matrix'] == _fixedMatrix) {
+    return _parseFixedReference(metadata, runs, samples);
   }
   final compact = <String, dynamic>{};
   for (final raw in runs) {
@@ -171,7 +360,13 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
     final eventMetrics = _map(
       run['rfEventMetrics'] ?? run['collisionEventMetrics'],
     );
+    final stalls = _map(run['frameStalls']);
+    final gaps = _map(stalls['total']);
     final metrics = <String, Object?>{
+      'maxGapMs': _number(gaps['maxGapMs']),
+      'gapsOver100Ms': _number(gaps['over100Ms']),
+      'excessOver100Ms': _number(gaps['excessOver100Ms']),
+      'firstTurnMaxMs': _number(_map(stalls['firstTurn'])['maxGapMs']),
       'medianFps': _number(run['medianFps'] ?? eventMetrics['medianFps']),
       'medianFrameP95Ms': _number(
         run['medianFrameP95Ms'] ?? eventMetrics['medianFrameP95Ms'],
@@ -207,6 +402,10 @@ Map<String, dynamic> parseBenchmarkForComparison(String source) {
           'adaptiveTargetFpsRequested',
           'physicsPhasesRequested',
           'physicsScenario',
+          'targetKmh',
+          'terrainHorizon',
+          'flightStreaming',
+          'modelProbes',
           'requestedRfDistanceMeters',
           'liveFailsafeRequested',
           'liveGpsRescueRequested',
@@ -369,6 +568,10 @@ Map<String, dynamic> compareBenchmarkReports(
   final baseline = reports.first;
   final comparisons = <Map<String, Object?>>[];
   for (final after in reports.skip(1)) {
+    if (baseline['matrix'] == _fixedMatrix || after['matrix'] == _fixedMatrix) {
+      comparisons.add(_compareFixedReference(baseline, after));
+      continue;
+    }
     final rows = <Map<String, Object?>>[];
     final baseRuns = _map(baseline['runs']), nextRuns = _map(after['runs']);
     final keys = {...baseRuns.keys, ...nextRuns.keys}.toList()..sort();
@@ -489,6 +692,10 @@ Map<String, dynamic> compareBenchmarkReports(
       for (final name in [
         'medianFps',
         'medianFrameP95Ms',
+        'maxGapMs',
+        'gapsOver100Ms',
+        'excessOver100Ms',
+        'firstTurnMaxMs',
         'longTaskMs',
         'collisionPickMs',
         'collisionPicks',
