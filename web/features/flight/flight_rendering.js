@@ -508,6 +508,47 @@
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,tileCacheSize:globe.tileCacheSize})
         };
     }
+    // Cesium 1.145's scene JobScheduler otherwise allows 50 ms of
+    // buffer/texture/program creation per update. Keep its native starvation
+    // and job ownership semantics, but use a smaller flight-scoped budget.
+    // Individual synchronous WebGL operations may still exceed this budget.
+    function createFlightGpuBudget(C,scene,{now=()=>performance.now()}={}){
+        const limits={standard:[7,3,2],paced:[5,2,1],sprint:[3,2,1]};
+        const types=C.JobType,valid=C.VERSION==='1.145.0'&&typeof C.JobScheduler==='function'&&
+            [types?.BUFFER,types?.TEXTURE,types?.PROGRAM].every(Number.isInteger)&&
+            new Set([types.BUFFER,types.TEXTURE,types.PROGRAM]).size===3;
+        let original=null,owned=null,mode=null,configured=null,baseBudget=null,appliedBudget=null;
+        let admitted=0,deferred=0,totalMs=0,maxMs=0;
+        function restore(){
+            if(!owned)return;
+            if(scene._jobScheduler===owned)scene._jobScheduler=original;
+            if(scene.frameState?.jobScheduler===owned)scene.frameState.jobScheduler=original;
+            original=owned=null;mode=null;
+        }
+        function install(next){
+            if(owned&&mode===next&&scene._jobScheduler===owned&&scene.frameState?.jobScheduler===owned)return;
+            restore();
+            const scheduler=scene._jobScheduler,state=scene.frameState;
+            if(!valid||!(scheduler instanceof C.JobScheduler)||state?.jobScheduler!==scheduler||!limits[next])return;
+            const [b,t,p]=limits[next],budgets=[];
+            budgets[types.BUFFER]=b;budgets[types.TEXTURE]=t;budgets[types.PROGRAM]=p;
+            const replacement=new C.JobScheduler(budgets),execute=replacement.execute;
+            replacement.execute=function(...args){
+                const start=now();
+                try{const accepted=execute.apply(this,args);if(accepted)admitted++;else deferred++;return accepted;}
+                finally{const ms=Math.max(0,now()-start);totalMs+=ms;maxMs=Math.max(maxMs,ms);}
+            };
+            original=scheduler;baseBudget=scheduler.totalBudget;owned=replacement;mode=next;appliedBudget=replacement.totalBudget;
+            scene._jobScheduler=state.jobScheduler=replacement;
+        }
+        return {
+            start(next){configured=next;admitted=deferred=totalMs=maxMs=0;appliedBudget=mode===next?owned?.totalBudget??null:null;install(next);},
+            update(point){if(!configured)return;if(point.paused||point.pending)restore();else install(configured);},
+            stop(){configured=null;restore();},
+            status:()=>({supported:!!valid,active:!!owned&&scene._jobScheduler===owned&&scene.frameState?.jobScheduler===owned,
+                mode,configuredMode:configured,baseBudgetMs:baseBudget,budgetMs:owned?.totalBudget??null,appliedBudgetMs:appliedBudget,admitted,deferred,totalMs,maxMs})
+        };
+    }
     function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false,onSprint}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
@@ -517,6 +558,7 @@
         const euler={heading:0,pitch:0,roll:0},body={direction,up},view={destination,orientation:euler};
         const ellipsoid=viewer.scene.globe.ellipsoid;
         const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,fog:viewer.scene.fog});
+        const gpuBudget=createFlightGpuBudget(C,viewer.scene,{now});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);
         // Exact coordinates only, scoped to a synchronous physics update.
@@ -551,7 +593,7 @@
                 tileCacheSize:viewer.scene.globe.tileCacheSize,maximumScreenSpaceError:viewer.scene.globe.maximumScreenSpaceError}),
             restoreGraphics(saved){
                 flightMsaa=null;
-                streaming.stop();
+                streaming.stop();gpuBudget.stop();
                 meshPicker.stop();
                 viewer.resolutionScale=saved.resolutionScale;viewer.scene.msaaSamples=saved.msaaSamples;
                 viewer.scene.globe.tileCacheSize=saved.tileCacheSize;
@@ -562,7 +604,7 @@
                 const samples=requestedMsaa(profile,msaaMode);
                 if(renderScale!==null&&(!Number.isFinite(renderScale)||renderScale<.4||renderScale>1))throw Error('Invalid render scale');
                 const settings=profiles[profile];
-                streaming.start(flightStreaming,terrainHorizon);
+                streaming.start(flightStreaming,terrainHorizon);gpuBudget.start(flightStreaming);
                 viewer.scene.globe.maximumScreenSpaceError=2;
                 meshPicker.start();
                 // Choose one baseline before the physics/depth locks engage.
@@ -623,9 +665,10 @@
                 view.orientation=orientation;viewer.camera.setView(view);
                 // Shader preparation is a pending transition, not a slow
                 // flight frame. Start the streaming clock with active motion.
-                if(!point.pending)streaming.update(point);
+                if(!point.pending)streaming.update(point);gpuBudget.update(point);
             },
-            streamingStatus:streaming.status,
+            setFlightPaused(value){gpuBudget.update({paused:!!value});},
+            streamingStatus:()=>({...streaming.status(),gpuJobBudget:gpuBudget.status()}),
             terrainPickerStatus:meshPicker.status,
             prepareGraphics:shaderWarmup.prepare,
             shaderWarmupStatus:shaderWarmup.status,
@@ -645,5 +688,5 @@
             }
         };
     }
-    return {profiles,create,perspectiveFov,createStreamingBudget,terrainSegmentIntersects,createTerrainMeshPicker,createTerrainShaderWarmup};
+    return {profiles,create,perspectiveFov,createStreamingBudget,createFlightGpuBudget,terrainSegmentIntersects,createTerrainMeshPicker,createTerrainShaderWarmup};
 });

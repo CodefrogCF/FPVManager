@@ -1896,6 +1896,10 @@ function postToFlutter(message) {
             if(mode==='flight'){
                 obstacleVectors?.setFlightPresentation(state.active||state.pending===true);
                 if(!state.active||entering){modelCollisions?.resetContacts();sceneEnvironment?.setNativeFlightFocus(null);}
+                if(state.active){
+                    flightRenderer.setFlightPaused(state.paused||state.pending);
+                    sceneEnvironment?.setNativeFlightPaused(state.paused||state.pending);
+                }
                 if(!state.active&&!state.pending&&routePlayback?.active)routePlayback.interrupt('Flight simulator stopped');
                 if(!state.active&&!state.pending&&tunnelVolumes?.flight)tunnelVolumes.stop();
                 if(entering)applyFlightTime(requestedFlightTime??undefined);

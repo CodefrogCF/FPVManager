@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.53] - 2026-12-23
+
+### Native renderer job budgets and layer isolation (+189)
+
+- Use a flight-scoped pinned Cesium JobScheduler with 12/8/6 ms aggregate GPU resource-creation budgets in Standard/Paced/Sprint. Restore the original paired scene/frame-state scheduler during pause and on exit; unsupported runtimes retain their original path.
+- Pace official native 3D Tile processing in the existing priority queue, with separate per-layer soft time slices. Deferred tiles remain pending and retain ordinary readiness, cache and failure accounting. Measure native pre-pass work independently of visible tileset updates.
+- In the opt-in Near + Sprint combination with known high clearance, apply distance-dependent native SSE relaxation. Keep base SSE and MSAA unchanged; restore on descent, low clearance, pause or exit.
+- Exclude confirmed traversal-only JSON/implicit hierarchy nodes from the optional native ray gate; retain expired/unknown content, selected and off-camera geometry. Raise the bounded resident scope to 8,192 per layer and expose fail-open/overlap counters plus hierarchy/renderable load counts.
+- Add an eight-case diagnostic Native layer isolation matrix at 180 km/h, retaining the existing 72/180 km/h matrix and Urban profiles. Archive the three Build 188 PC recordings; production approval remains pending.
+
+
 ## [0.21.52] - 2026-12-22
 
 ### Native probe scheduling, sprint pacing and stall attribution (+188)

@@ -161,6 +161,27 @@
             // content factory settles. Four max-size sources fit the existing
             // 64 MiB input queue budget; the converter remains serial.
             const requestContent=C.VERSION==='1.145.0'&&typeof tilePrototype?.requestContent==='function'?tilePrototype.requestContent:null;
+            // Pinned processTiles() removes only non-PROCESSING tiles and
+            // checks contentReady after each call. Deferring a call leaves
+            // the tile in Cesium's own sorted processing queue; no readiness,
+            // request-state, cache or failure counters are fabricated.
+            const processContent=C.VERSION==='1.145.0'&&typeof tilePrototype?.process==='function'?tilePrototype.process:null;
+            function processPaced(tileset,frameState,...rest){
+                const owner=owners.get(tileset);
+                if(!owner?.processBudget||this._tileset!==tileset||!Number.isInteger(frameState?.frameNumber))
+                    return processContent.call(this,tileset,frameState,...rest);
+                let limit;try{limit=owner.processBudget();}catch(_){limit=null;}
+                if(!Number.isFinite(limit)||limit<=0)return processContent.call(this,tileset,frameState,...rest);
+                const d=owner.processing;
+                if(d.frame!==frameState.frameNumber){d.frame=frameState.frameNumber;d.ms=0;d.calls=0;d.frames++;}
+                d.limitMs=limit;
+                // Always give the owner's first priority item a chance.
+                // Keep the remaining items pending for subsequent frames.
+                if(d.calls>0&&d.ms>=limit){d.deferred++;return;}
+                const start=now();d.calls++;d.admitted++;
+                try{return processContent.call(this,tileset,frameState,...rest);}
+                finally{const elapsed=Math.max(0,now()-start);d.ms+=elapsed;d.totalMs+=elapsed;d.maxMs=Math.max(d.maxMs,elapsed);d.maxFrameMs=Math.max(d.maxFrameMs,d.ms);}
+            }
             const meshRequestLimit=4,activeMeshTiles=new WeakSet(),deferredMeshTiles=new WeakSet();
             let meshRequestsActive=0,meshRequestsPeak=0,meshRequestsAdmitted=0,meshRequestsDeferred=0,meshRequestsSchedulerDeferred=0;
             function requestMeshContent(...args){
@@ -311,24 +332,26 @@
                 acquire(){if(references++===0){factory.externalTileset=slicedExternal;resourcePrototype.getUrlComponent=urlComponent;
                     resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;
                     if(requestContent)tilePrototype.requestContent=requestMeshContent;
+                    if(processContent)tilePrototype.process=processPaced;
                     for(const [kind,fn] of meshWrappers)factory[kind]=fn;}},
                 release(){if(--references===0){
                     if(factory.externalTileset===slicedExternal)factory.externalTileset=external;
                     if(resourcePrototype.getUrlComponent===urlComponent)resourcePrototype.getUrlComponent=getUrl;
                     if(resourcePrototype.fetchArrayBuffer===fetchArrayBuffer)resourcePrototype.fetchArrayBuffer=fetchBuffer;
                     if(requestContent&&tilePrototype.requestContent===requestMeshContent)tilePrototype.requestContent=requestContent;
+                    if(processContent&&tilePrototype.process===processPaced)tilePrototype.process=processContent;
                     for(const [kind,fn] of meshWrappers)if(factory[kind]===fn)factory[kind]=binaryFactories.get(kind);
                 }},
                 owners,releaseOwner:release,prepare,
-                status:()=>({supported:true,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
+                status:()=>({supported:true,processPacingSupported:!!processContent,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
             };
             registries.set(factory,registry);
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null,processBudget=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[]};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[],processBudget,processing:{frame:null,ms:0,calls:0,frames:0,limitMs:null,admitted:0,deferred:0,totalMs:0,maxMs:0,maxFrameMs:0}};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);
@@ -360,7 +383,7 @@
             },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
-                return owner?{headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
+                return owner?{processingPacing:owner.processBudget?{...owner.processing}:null,headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
             },
             dispose(){if(disposed)return;disposed=true;for(const owner of active)registry.releaseOwner(owner);active.clear();registry.release();}
         };

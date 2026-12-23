@@ -910,3 +910,37 @@ test('native ray rejects empty space in conservative content boxes but retains e
     assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'unknown tight bound fails open');
     f.manager.dispose();
 });
+
+test('ray scope excludes traversal-only JSON, tolerates dense native caches, and retains expired content',async()=>{
+    let f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event(),_selectedTiles:[]}));
+    f.set({structures:true});await flush();
+    const t=f.manager.structuresTileset(),p={x:0,y:0,z:0},q={x:15,y:0,z:0};
+    const header={hasRenderableContent:false,boundingSphere:{center:p,radius:10000}};
+    const far=()=>({hasRenderableContent:true,boundingSphere:{center:{x:50,y:0,z:0},radius:2}});
+    for(let i=0;i<2500;i++)t.tileLoad.fire({...header});
+    const residents=Array.from({length:3000},far);for(const tile of residents)t.tileLoad.fire(tile);
+    t._selectedTiles=[header,residents[0]];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),false,'hierarchy and dense cache do not disable the gate');
+    t._selectedTiles=[{...header,_expiredContent:{}}];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'expired renderable evidence remains conservative');
+    t._selectedTiles=[{boundingSphere:{center:p,radius:1}}];
+    assert.equal(f.manager.nativeCollisionRayMayHit(p,q),true,'unknown content remains eligible');
+    f.manager.dispose();
+});
+
+test('optional near sprint relaxes distant native SSE only with known clearance and restores on descent',async()=>{
+    const f=fixture(null,{urbanBuildingStreaming:true,deviceMemoryGiB:8});
+    f.C.Cartesian3=require('../../web/cesium/index.cjs').Cartesian3;
+    f.set({buildings:true,structures:true});await flush();
+    const [building,structure]=f.primitives,base=building.maximumScreenSpaceError;
+    const point={longitude:8,latitude:46,height:600,agl:115,verticalSpeed:0,terrainHorizon:'near'};
+    assert.equal(building.dynamicScreenSpaceError,false);
+    f.manager.flightSprint(true);f.manager.setNativeFlightFocus(point);
+    for(const t of [building,structure]){assert.equal(t.dynamicScreenSpaceError,true);assert.equal(t.dynamicScreenSpaceErrorDensity,.0008);}
+    assert.equal(building.maximumScreenSpaceError,base);
+    f.manager.setNativeFlightFocus({...point,verticalSpeed:-6});
+    assert.equal(building.dynamicScreenSpaceError,false);assert.equal(building.dynamicScreenSpaceErrorDensity,.0002);
+    f.manager.setNativeFlightFocus({...point,terrainHorizon:'standard'});assert.equal(building.dynamicScreenSpaceError,false);
+    f.manager.setNativeFlightFocus(point);f.manager.flightSprint(false);assert.equal(building.dynamicScreenSpaceError,false);
+    f.manager.dispose();
+});

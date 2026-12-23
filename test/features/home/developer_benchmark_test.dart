@@ -41,6 +41,43 @@ void main() {
     }
   });
 
+  test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
+    final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
+    expect(cases, hasLength(8));
+    expect(cases.map((c) => c.id).toSet(), hasLength(8));
+    expect(cases.first.layers, cases.last.layers);
+    expect(
+      cases.where((c) => c.buildings && !c.structures && !c.vegetation),
+      hasLength(1),
+    );
+    expect(
+      cases.where((c) => !c.buildings && c.structures && !c.vegetation),
+      hasLength(1),
+    );
+    expect(
+      cases.where((c) => !c.buildings && !c.structures && c.vegetation),
+      hasLength(1),
+    );
+    expect(
+      cases.where((c) => !c.buildings && !c.structures && !c.vegetation),
+      hasLength(1),
+    );
+    expect(cases.where((c) => !c.gpuTiming), hasLength(1));
+    expect(
+      cases.every(
+        (c) =>
+            c.rf &&
+            c.infrastructure?.collisions == true &&
+            c.physicsScenario == 'speed-course',
+      ),
+      isTrue,
+    );
+    expect(
+      BenchmarkCase.order(2, nativeLayerStudy: true),
+      cases.reversed.toList(),
+    );
+  });
+
   test('normalized streaming counters reject changed generations', () {
     final start = {
       'buildings': {

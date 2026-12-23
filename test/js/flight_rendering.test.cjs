@@ -468,3 +468,35 @@ test('standard sprint at known high clearance paces the first backlog and restor
     assert.equal(globe._surface._loadQueueTimeSlice,5);
     budget.stop();
 });
+
+test('pinned flight GPU job budgets preserve native scheduler semantics and restore on pause or exit',()=>{
+    const {createFlightGpuBudget}=require('../../web/features/flight/flight_rendering.js');
+    const original=new C.JobScheduler(),scene={_jobScheduler:original,frameState:{jobScheduler:original}};
+    let time=0;
+    const timestamp=C.JobScheduler.getTimestamp;C.JobScheduler.getTimestamp=()=>time;
+    const budget=createFlightGpuBudget(C,scene,{now:()=>time});
+    try{
+        assert.equal(original.totalBudget,50);
+        budget.start('standard');const flight=scene._jobScheduler;
+        assert.notEqual(flight,original);assert.equal(scene.frameState.jobScheduler,flight);
+        assert.equal(flight.totalBudget,12);assert.equal(budget.status().baseBudgetMs,50);
+        const job={execute(){time+=13;}};
+        assert.equal(flight.execute(job,C.JobType.BUFFER),true,'first native job is admitted even when individually expensive');
+        assert.equal(flight.execute(job,C.JobType.BUFFER),false,'remaining creation is deferred by Cesium');
+        assert.equal(budget.status().admitted,1);assert.equal(budget.status().deferred,1);
+        flight.resetBudgets();assert.equal(flight.execute(job,C.JobType.BUFFER),true);
+        budget.update({paused:true});assert.equal(scene._jobScheduler,original);assert.equal(scene.frameState.jobScheduler,original);
+        budget.update({paused:false});assert.equal(scene._jobScheduler.totalBudget,12);
+        budget.start('sprint');assert.equal(scene._jobScheduler.totalBudget,6);
+        budget.stop();assert.equal(scene._jobScheduler,original);assert.equal(scene.frameState.jobScheduler,original);
+    }finally{budget.stop();C.JobScheduler.getTimestamp=timestamp;}
+});
+
+test('unsupported or inconsistent scene scheduler never replaces an unrelated scheduler',()=>{
+    const {createFlightGpuBudget}=require('../../web/features/flight/flight_rendering.js');
+    const original=new C.JobScheduler(),different=new C.JobScheduler();
+    for(const [runtime,state] of [[{...C,VERSION:'1.146.0'},original],[C,different]]){
+        const scene={_jobScheduler:original,frameState:{jobScheduler:state}},b=createFlightGpuBudget(runtime,scene);
+        b.start('paced');assert.equal(scene._jobScheduler,original);assert.equal(scene.frameState.jobScheduler,state);assert.equal(b.status().active,false);b.stop();
+    }
+});

@@ -654,6 +654,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         ? (german
                               ? 'Feste lokale 3D-Szene · identischer Kamerakurs · keine Route erforderlich. Vergleichbar über Plattformen, ohne Karten-Downloads.'
                               : 'Fixed local 3D scene, identical camera path, no saved route or map downloads required.')
+                        : matrixSelection == 16
+                        ? (german
+                              ? 'Gleicher 180-km/h-Kurs ab dem Startpunkt einer gespeicherten Route. Misst den Einfluss jeder nativen 3D-Ebene auf Bildpausen.'
+                              : 'Same 180 km/h course from a saved route start. Measures each native 3D layer contribution to frame gaps.')
                         : matrixSelection == 14
                         ? (german
                               ? 'Wähle eine gespeicherte Route für den Startpunkt. Vergleiche die Pausen über 100 ms und die längste Pause in der ersten Rechtskurve. Der langsamere Flug legt in derselben Zeit weniger Strecke zurück.'
@@ -666,7 +670,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                   Text(
                     matrixSelection == 15
                         ? '1280 × 720 · WebGL2 · MSAA ×1'
-                        : matrixSelection == 14
+                        : (matrixSelection == 14 || matrixSelection == 16)
                         ? 'Balanced · ${german ? 'Profilauflösung' : 'profile resolution'} · ${_simulationSettings.physicsStepHz} Hz'
                         : '${_simulationSettings.graphicsProfile.name} · ${_simulationSettings.renderScale == null ? (german ? 'Profilauflösung' : 'profile resolution') : '${(_simulationSettings.renderScale! * 100).round()} %'} · ${_simulationSettings.physicsStepHz} Hz',
                   ),
@@ -811,6 +815,15 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         ),
                       ),
                       DropdownMenuItem(
+                        value: 16,
+                        child: Text(
+                          german
+                              ? '3D-Layer · Freeze-Isolation (180 km/h)'
+                              : '3D layers · stall isolation (180 km/h)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
                         value: 14,
                         child: Text(
                           german
@@ -861,6 +874,10 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                         ? (german
                               ? '60 Aufwärm- und 180 Messframes pro Wiederholung. Render-Durchsatz inkl. GPU-Synchronisierung, nicht Bildschirm-FPS. Temperatur und Energiemodus soweit verfügbar protokolliert. Keine Aussage über RF, Physik oder Streaming.'
                               : '60 warmup and 180 measured frames per repetition. Render throughput including GPU synchronization, not display FPS. Thermal and power state recorded when available. Not an RF, physics or streaming test.')
+                        : matrixSelection == 16
+                        ? (german
+                              ? '8 Diagnosevarianten: alle 3D-Ebenen, einzelne Ebenen, ohne native Ebenen, GPU-Zeitmessung aus, Nahsicht/Sprint und wiederholte Referenz. Eine Wiederholung reicht zum Start.'
+                              : '8 diagnostic cases: all native layers, each layer alone, none, GPU timer off, near horizon/sprint and repeated reference. Start with one repetition.')
                         : matrixSelection == 14
                         ? (german
                               ? '11 Varianten mit Aufwärm- und Messflug auf Balanced. Vergleicht Tempo, Fernsicht, Nachladen und GPU-Abfragen. Zwei Diagnoseflüge verzichten jeweils auf GPU-Modellabfragen oder drei 3D-Ebenen. Für den ersten Vergleich reicht eine Wiederholung.'
@@ -1256,6 +1273,7 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
               speedAcro: choice.$3 == 12 || choice.$3 == 13,
               urbanStreaming: choice.$3 == 13,
               streamingStudy: choice.$3 == 14,
+              nativeLayerStudy: choice.$3 == 16,
               standardizeExtras: choice.$4 != 0,
               benchmarkTunnels: choice.$4 == 2 || choice.$4 == 3,
               benchmarkObstacles: choice.$4 == 2 || choice.$4 == 4,

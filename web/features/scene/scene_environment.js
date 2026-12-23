@@ -303,10 +303,15 @@
         }
         let flightFocus=null;
         function setNativeFlightFocus(point){
-            if(!point||![point.latitude,point.longitude,point.height].every(Number.isFinite)){flightFocus=null;radioFocusCache=null;return;}
+            if(!point||![point.latitude,point.longitude,point.height].every(Number.isFinite)){flightFocus=null;radioFocusCache=null;syncNativeFar(false);return;}
             const current=nativePoint(point),previous=flightFocus?.current;
             const dx=previous?current.x-previous.x:0,dy=previous?current.y-previous.y:0,dz=previous?current.z-previous.z:0,length=Math.hypot(dx,dy,dz);
-            flightFocus={current,ahead:length>.05&&length<30?{x:current.x+dx/length*120,y:current.y+dy/length*120,z:current.z+dz/length*120}:length<.05&&previous?flightFocus.ahead:current};
+            flightFocus={current,paused:point.paused===true||point.pending===true,ahead:length>.05&&length<30?{x:current.x+dx/length*120,y:current.y+dy/length*120,z:current.z+dz/length*120}:length<.05&&previous?flightFocus.ahead:current};
+            // Optional near+sprint combination: only with confirmed high
+            // clearance, not while descending, paused or in normal flight.
+            syncNativeFar(flightSprint&&!flightFocus.paused&&point.terrainHorizon==='near'&&
+                Number.isFinite(point.agl)&&point.agl>=(nativeFar?90:100)&&
+                Number.isFinite(point.verticalSpeed)&&point.verticalSpeed>=-5);
         }
         function segmentGap(sphere,a,b){
             const c=sphere.center,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy+(c.z-a.z)*dz)/l)):0;
@@ -315,6 +320,8 @@
         // Native content bounds are tighter than traversal bounds, which may
         // contain kilometres of empty space. Only reject a ray using a
         // validated conservative bound; unknown or degenerate boxes fail open.
+        const rayResidentLimit=8192;
+        const rayRenderable=tile=>tile?.hasRenderableContent!==false||!!tile?._expiredContent;
         function nativeRayIntersects(tile,a,b){
             const volume=tile?.contentBoundingVolume;
             const sphere=volume?.boundingSphere??tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
@@ -392,23 +399,24 @@
             return Math.max(0,Math.min(loanLimit,policy.maximum-Math.ceil(buildings.cacheBytes/1048576)));
         }
         function observeTilesetUpdates(key,tileset){
-            if(typeof tileset.update!=='function')return;
-            const original=tileset.update;
-            try{tileset.update=function(...args){
-                const active=diagnostics;
-                if(!active)return original.apply(this,args);
-                const d=active[key]??(active[key]={peak:0,events:0}),timings=d.updateTimings??(d.updateTimings=[]),start=performance.now();
-                try{return original.apply(this,args);}finally{
-                    const ms=performance.now()-start;
-                    if(Number.isFinite(ms)&&ms>=0){
-                        const count=d.updateCount??0;timings[count%120]=ms;d.updateCount=count+1;d.updateTotalMs=(d.updateTotalMs??0)+ms;
+            for(const [method,prefix] of [['update','update'],['prePassesUpdate','prePasses']]){
+                const original=tileset[method];if(typeof original!=='function')continue;
+                try{tileset[method]=function(...args){
+                    const active=diagnostics;
+                    if(!active)return original.apply(this,args);
+                    const d=active[key]??(active[key]={peak:0,events:0}),timings=d[prefix+'Timings']??(d[prefix+'Timings']=[]),start=performance.now();
+                    try{return original.apply(this,args);}finally{
+                        const ms=performance.now()-start;
+                        if(Number.isFinite(ms)&&ms>=0){
+                            const count=d[prefix+'Count']??0;timings[count%120]=ms;d[prefix+'Count']=count+1;d[prefix+'TotalMs']=(d[prefix+'TotalMs']??0)+ms;
+                        }
                     }
-                }
-            };}catch(_){/* unsupported owner: timings remain unavailable */}
+                };}catch(_){/* unsupported owner: timings remain unavailable */}
+            }
         }
-        function updateTiming(d){
-            const values=d.updateTimings?.slice().sort((a,b)=>a-b)??[];
-            return {samples:values.length,calls:d.updateCount??0,totalMs:d.updateTotalMs??0,p50Ms:values.length?values[Math.ceil((values.length-1)*.5)]:null,p95Ms:values.length?values[Math.ceil((values.length-1)*.95)]:null};
+        function updateTiming(d,prefix='update'){
+            const values=d[prefix+'Timings']?.slice().sort((a,b)=>a-b)??[];
+            return {samples:values.length,calls:d[prefix+'Count']??0,totalMs:d[prefix+'TotalMs']??0,p50Ms:values.length?values[Math.ceil((values.length-1)*.5)]:null,p95Ms:values.length?values[Math.ceil((values.length-1)*.95)]:null};
         }
         function recordTileResidency(layer,tile,loading){
             const r=layer.residency,identity=tile?._contentResource?.url??tile?.content?.url;
@@ -418,13 +426,38 @@
             history.delete(identity);history.set(identity,{unloadedAt:loading?null:instant});
             if(history.size>4096){history.delete(history.keys().next().value);r.historyEvictions++;}
         }
-        let flightSprint=false;
+        let flightSprint=false,nativeFar=false;
+        const farDefaults={dynamicScreenSpaceError:true,dynamicScreenSpaceErrorDensity:.0002,dynamicScreenSpaceErrorFactor:24,dynamicScreenSpaceErrorHeightFalloff:.25};
+        function syncNativeFar(enabled){
+            if(nativeFar===enabled)return;
+            nativeFar=enabled;
+            for(const key of ['buildings','structures']){
+                const t=layers[key].tileset;if(!t||(urls[key]??sources[key])!==sources[key])continue;
+                const policy=options(key);
+                for(const [name,fallback] of Object.entries(farDefaults)){const value=policy[name]??fallback;if(t[name]!==value)t[name]=value;}
+            }
+        }
+        function nativeProcessBudget(key){
+            // Pace only official owned native layers during an active flight.
+            // Mapping, startup, pause and unknown/custom content use the
+            // original Cesium path. The current native priority queue is kept.
+            if(!flightFocus||flightFocus.paused||(urls[key]??sources[key])!==sources[key])return null;
+            return flightSprint?({buildings:2,structures:1.5,vegetation:1}[key]??null):
+                ({buildings:4,structures:3,vegetation:2}[key]??null);
+        }
         function options(key){
             const base=baseOptions(key);
             if(flightSprint&&(key==='buildings'||key==='structures')){
                 base.loadSiblings=false;
                 base.cullRequestsWhileMoving=true;
                 base.cullRequestsWhileMovingMultiplier=24;
+            }
+            if(nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key]){
+                // Distance-dependent relaxation, not a global base SSE change.
+                base.dynamicScreenSpaceError=true;
+                base.dynamicScreenSpaceErrorDensity=.0008;
+                base.dynamicScreenSpaceErrorFactor=24;
+                base.dynamicScreenSpaceErrorHeightFalloff=.5;
             }
             return base;
         }
@@ -722,7 +755,7 @@
                 if(l.detailShader){try{l.detailShader.destroy?.();}catch(_){}}
                 l.detailShader=null;l.shaderMode=null;scene.primitives.remove(l.tileset);l.tileset=null;
             }
-            l.appliedOpacity=null;l.rayResident=null;
+            l.appliedOpacity=null;l.rayResident=null;l.rayScopeOverflow=false;
         }
         function load(key){
             const l=layers[key];if(disposed||l.pending||l.tileset||!l.requested)return;
@@ -750,7 +783,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,processBudget:()=>nativeProcessBudget(key),cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
                     if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
                     const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
@@ -771,10 +804,14 @@
                 }
                 tileset.fpvVerticalReference=Vertical?.describe(url===sources[key]?({buildings:"swissBuildings",vegetation:"swissVegetation",structures:"swissStructures"})[key]:"custom");
                 if(experiment){tileset.fpvVerticalExperiment=experiment.stats;tileset.fpvVerticalCoverageAt=experiment.coverageAt;tileset.fpvVerticalMeshScope=experiment.meshScope;tileset.fpvStructureMeshInventory=experiment.meshInventory;}
-                l.residency={loads:0,unloads:0,visibleEvents:0,reloads:0,rapidReloads:0,unidentifiedLoads:0,historyEvictions:0};l.reloadHistory=new Map();l.rayResident=['buildings','structures'].includes(key)&&tileset.tileLoad?.addEventListener&&tileset.tileUnload?.addEventListener?new Set():null;l.tileFailureCount=0;l.cacheGrowths=0;l.cacheReclaims=0;l.borrowedMiB=0;l.budgetSample=null;
+                l.residency={loads:0,unloads:0,renderableLoads:0,renderableUnloads:0,hierarchyLoads:0,hierarchyUnloads:0,unknownLoads:0,unknownUnloads:0,visibleEvents:0,reloads:0,rapidReloads:0,unidentifiedLoads:0,historyEvictions:0};l.reloadHistory=new Map();l.rayResident=['buildings','structures'].includes(key)&&tileset.tileLoad?.addEventListener&&tileset.tileUnload?.addEventListener?new Set():null;l.rayScopeOverflow=false;l.rayScopeChecks=0;l.rayScopeUnknown=0;l.rayScopeOverlaps=0;l.rayScopeClear=0;l.tileFailureCount=0;l.cacheGrowths=0;l.cacheReclaims=0;l.borrowedMiB=0;l.budgetSample=null;
                 for(const [event,counter] of [['tileLoad','loads'],['tileUnload','unloads'],['tileVisible','visibleEvents']]){
                     // Avoid per-tile visible callbacks in the render hot path.
-                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;if(event==='tileLoad'){l.rayResident?.add(tile);if(l.rayResident?.size>2048)l.rayResident=null;}else if(event==='tileUnload')l.rayResident?.delete(tile);if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
+                    if(counter!=='visibleEvents'&&tileset[event]?.addEventListener)l.removers.push(tileset[event].addEventListener(tile=>{if(current()){l.residency[counter]++;const loading=event==='tileLoad',suffix=loading?'Loads':'Unloads';
+                        const classification=tile?.hasRenderableContent===false&&!tile?._expiredContent?'hierarchy':tile?.hasRenderableContent===true?'renderable':'unknown';
+                        l.residency[classification+suffix]++;
+                        if(loading&&rayRenderable(tile)){l.rayResident?.add(tile);if(l.rayResident?.size>rayResidentLimit){l.rayResident=null;l.rayScopeOverflow=true;}}
+                        else if(!loading)l.rayResident?.delete(tile);if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
                 }
                 l.tileset=tileset;observeTilesetUpdates(key,tileset);applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);
@@ -1014,14 +1051,18 @@
                 const seen=new Set();
                 for(const key of ['buildings','structures']){
                     const l=layers[key],t=l.tileset;if(t?.show!==true)continue;
-                    if((urls[key]??sources[key])!==sources[key]||!l.rayResident||!Array.isArray(t._selectedTiles)||!l.rayResident.size)return true;
-                    // Include both resident off-camera content and current
-                    // selection. Duplicate entries must not consume the cap.
+                    l.rayScopeChecks++;
+                    if((urls[key]??sources[key])!==sources[key]||!l.rayResident||!Array.isArray(t._selectedTiles)||!l.rayResident.size){l.rayScopeUnknown++;return true;}
+                    // Include all actual renderable resident leaves, even
+                    // outside the camera, plus any selected content. External
+                    // JSON/implicit hierarchy nodes without renderable or
+                    // expired content cannot themselves produce a ray hit.
                     for(const tiles of [l.rayResident,t._selectedTiles])for(const tile of tiles){
-                        if(seen.has(tile))continue;
-                        seen.add(tile);if(seen.size>2048)return true;
-                        try{if(nativeRayIntersects(tile,p,q))return true;}catch(_){return true;}
+                        if(!rayRenderable(tile)||seen.has(tile))continue;
+                        seen.add(tile);if(seen.size>2*rayResidentLimit){l.rayScopeUnknown++;return true;}
+                        try{if(nativeRayIntersects(tile,p,q)){l.rayScopeOverlaps++;return true;}}catch(_){l.rayScopeUnknown++;return true;}
                     }
+                    l.rayScopeClear++;
                 }
                 // This only gates an optional positive native ray, never
                 // declares an unloaded region collision-free.
@@ -1147,7 +1188,8 @@
             flightSprint(value){
                 if(flightSprint===value)return;
                 flightSprint=value;
-                // Only change request policy. Do not invalidate bridge LOD,
+                if(!value)syncNativeFar(false);
+                // Change request policy. Do not invalidate bridge LOD,
                 // the selection, geometry or the CPU caches at a speed crossing.
                 for(const key of ['buildings','structures']){
                     const t=layers[key]?.tileset;if(!t)continue;
@@ -1203,9 +1245,14 @@
                             .filter(stage=>Number.isSafeInteger(experiment.meshStageFailures?.[stage]))
                             .map(stage=>[stage,experiment.meshStageFailures[stage]])),
                         failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
-                    return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,cpuTilesetUpdate:updateTiming(d),
-                        layerFailed:!!l.failed,verticalQualification,partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
+                    return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,cpuTilesetUpdate:updateTiming(d),cpuTilesetPrePassesUpdate:updateTiming(d,'prePasses'),
+                        layerFailed:!!l.failed,verticalQualification,nativeDistantDetail:nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key],partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,tileReloads:l.residency?.reloads??0,tileRapidReloads:l.residency?.rapidReloads??0,tileUnidentifiedLoads:l.residency?.unidentifiedLoads??0,tileHistoryEvictions:l.residency?.historyEvictions??0,sharedCacheBorrowedMiB:key==='structures'&&t&&urbanBuildingPolicy(key)?Math.max(0,t.cacheBytes/1048576-urbanBuildingPolicy(key).maximum):0,sharedCacheReclaims:l.cacheReclaims??0,
+                        renderableLoads:l.residency?.renderableLoads??0,renderableUnloads:l.residency?.renderableUnloads??0,
+                        hierarchyLoads:l.residency?.hierarchyLoads??0,hierarchyUnloads:l.residency?.hierarchyUnloads??0,
+                        unknownLoads:l.residency?.unknownLoads??0,unknownUnloads:l.residency?.unknownUnloads??0,
+                        rayScope: ['buildings','structures'].includes(key)?{resident:l.rayResident?.size??null,overflow:!!l.rayScopeOverflow,
+                            checks:l.rayScopeChecks??0,unknown:l.rayScopeUnknown??0,overlaps:l.rayScopeOverlaps??0,clear:l.rayScopeClear??0}:null,
                         residencyGeneration:l.revision,siblingPrefetch:t?.loadSiblings??null,
                         rapidReserveMiB:l.rapidReserveMiB??0,rapidWindows:l.rapidWindows??0,cacheGrowths:l.cacheGrowths??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,movingRequestCull:l.movingRequestCull===true,movingCullChanges:l.movingCullChanges??0,movingChurnWindows:l.movingChurnWindows??0,cullQuietWindows:l.cullQuietWindows??0,cullLowPressureWindows:l.cullLowPressureWindows??0,
                         cacheOccupancy:l.cacheOccupancy??null,tileLoadRate:l.loadRate??null,tileUnloadRate:l.unloadRate??null,
@@ -1235,6 +1282,7 @@
             },
             sceneStabilityObservation(){return {experimental:stableSceneRendering,mobile,profile,navigating,tileLoading:tileLoader.status?.()??null,layers:Object.fromEntries(Object.entries(layers).map(([key,l])=>{const t=l.tileset,s=t?.statistics??t?._statistics;return [key,{visible:t?.show===true,phase:l.phase,loads:l.residency?.loads??0,unloads:l.residency?.unloads??0,ready:s?.numberOfTilesWithContentReady??null,selected:t?._selectedTiles?.length??null,bytes:t?.totalMemoryUsageInBytes??null,cacheBytes:t?.cacheBytes??null,overflowBytes:t?.maximumCacheOverflowBytes??null,sse:t?.maximumScreenSpaceError??null,effectiveSse:t?.memoryAdjustedScreenSpaceError??null,quarantined:t?.fpvVerticalExperiment?.quarantined??0,cachePressure:l.cachePressure??0,churnPressure:l.churnPressure??0,...tileLoader.ownerStats?.(t)}];}))};},
             setNativeFlightFocus,
+            setNativeFlightPaused(value){if(flightFocus)flightFocus.paused=!!value;if(value)syncNativeFar(false);},
             beginNativeBuildingCollisionFrame(){buildingCollisionFrame=true;buildingCandidates={};},
             endNativeBuildingCollisionFrame(){buildingCollisionFrame=false;buildingCandidates={};},
             benchmarkNativeTargets,benchmarkNativeContact,benchmarkNativeFirstSurface,benchmarkNativeCorridorReport,nativeRfShadow,setNativeBenchmarkFocus,

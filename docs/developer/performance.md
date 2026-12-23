@@ -2737,3 +2737,100 @@ depth reads, timing partition, RF step ratio and local mesh scope.
 Run the normal Urban profiles again and confirm normal CPU/native model
 roof, wall and bridge contacts plus imported scenery contact. Do not
 approve release from diagnostic modes or synthetic throughput alone.
+
+## Build 189 – direct native renderer pacing and additive layer isolation
+
+The three Windows Build 188 exports include 33 isolation flights (three
+repeats of eleven cases), 12 Urban flights (three repeats of four profiles)
+and a 104-row manual recording. Derived evidence:
+`tool/benchmarks/reference/desktop_build188_2026-12-23_summary.json`.
+Both scripted matrices used the Bern route hash; the isolation matrix
+uses the Balanced profile raster, unlike the independent Urban matrix.
+The slower course covers less ground during the same fixed-step duration.
+
+| 180 km/h isolation case | Median of run median FPS | Gaps >100 ms (3 runs) | Worst gap |
+|---|---:|---:|---:|
+| Reference | 37.92 | 25 | 256.8 ms |
+| Near horizon | 42.36 | 16 | 185.9 ms |
+| Paced | 38.83 | 24 | 254.9 ms |
+| Sprint | 42.57 | 22 | 283.5 ms |
+| Limited GPU probes | 38.78 | 22 | 234.9 ms |
+| Combined | 45.60 | 13 | 204.5 ms |
+| No GPU model probes | 40.71 | 22 | 310.0 ms |
+| No native buildings/structures/vegetation | 123.51 | 0 | 78.5 ms |
+| Repeated reference | 38.67 | 22 | 275.5 ms |
+
+The 72 km/h reference reaches 28.37 median FPS with 15 gaps above
+100 ms across three repetitions; Combined reaches 32.04 FPS with eight.
+The slower course sees a different scene footprint and more selected
+native commands. Do not infer a general speed/FPS law from these passes.
+
+The no-native-layers control retains infrastructure preferences and RF,
+but cannot qualify collision or RF geometry for disabled content.
+Compared with the baseline, disabling GPU model probes removes the
+probe-dominant gaps but leaves 19 render-dominant gaps. In Urban Quality
+there were 153 gaps above 100 ms across three runs, of which 96 were
+render-dominant (worst gap 744.2 ms). The manual recording's continuous
+61.5 s contained three gaps above 100 ms, including one 475.3 ms gap
+dominated by the prior measured render (463.4 ms). These findings
+prioritize native visual rendering and resource preparation; they do
+not establish which individual native layer or GPU job caused each gap.
+
+Urban medians (Quality/Balanced/Performance/Compatibility):
+22.23 / 40.06 / 43.10 / 64.55 FPS. Three Quality repetitions recorded
+RF valid-step ratios as low as 80.89%, Performance as low as 91.70%.
+Do not declare production RF qualified from these observations.
+
+Implementation:
+
+- The pinned 1.145 renderer creates a JobScheduler with 30 ms buffer,
+  10 ms texture and 10 ms program budgets (50 ms aggregate). During
+  flight use the same Cesium scheduler with aggregate 12 ms (7/3/2),
+  8 ms (5/2/1), or 6 ms (3/2/1) in Standard/Paced/Sprint respectively.
+  The scene and frame-state references must match; otherwise leave them
+  untouched. Pause/exit restore the original object. Report native
+  accepted/deferred work and the budget actually installed. This
+  preserves Cesium's starvation handling, not a hard synchronous
+  execution limit. Some uploads/shader work is outside its control.
+- Limit ordinary native tile process calls per owner/frame to 4/3/2 ms
+  (buildings/structures/vegetation), or 2/1.5/1 ms during Sprint.
+  Allow the first priority item per owner even if it is expensive.
+  Only official scene-owned sources in active unpaused flight use
+  pacing; the pinned processing queue and native readiness accounting
+  stay intact. Subsequent frames continue unfinished work. This can
+  increase time-to-detail; verify loaded geometry and RF before release.
+- Opt-in Near + Sprint at known >=100 m AGL and >=-5 m/s vertical speed
+  enables native dynamic SSE relaxation with a modest distance fog
+  density (0.0008) and factor 24. Exit the mode on descent, unknown
+  clearance, <90 m AGL, pause or loss of the options. Base SSE, MSAA,
+  CPU collision/RF and selected graphics profile are unchanged.
+  Cesium's distance- and view/height-dependent term limits distant
+  detail. No guarantee that all near geometry is loaded.
+- Prior ray scope never rejected a ray in these measurements. Dense
+  native caches approached or exceeded the old 2,048-entry limit, and
+  Cesium's tileLoad events can also include external hierarchy content.
+  Bound actual renderable residency to 8,192 per layer. Explicitly
+  non-renderable hierarchy nodes with no expired content cannot yield
+  a native positive ray. Unknown, expired, selected and off-camera
+  geometry remain conservative; cap overflow fails open. Expose actual
+  resident set/overflow and scope counts, and distinguish renderable,
+  hierarchy and unknown load/unload counts without redefining prior
+  total tileLoad metrics.
+- Report native prePassesUpdate timing, separate from normal tileset
+  update, and per-layer processing admissions, deferrals and elapsed time.
+  This captures native processing that may not be included in the old
+  update measurement. No caching policy changes are inferred from the
+  render-only timings.
+
+Next: Developer options → Automated benchmarks → **3D layers · stall
+isolation (180 km/h)**. Eight cases: all layers, buildings alone,
+structures alone, vegetation alone, no native layers, GPU timer off
+(all layers), Near+Sprint with standard model probes, repeated reference.
+Same Balanced profile, route and course; retain RF and available
+collision work. This is diagnostic only and does not replace existing
+Urban or 72/180 km/h matrices. Start with one repetition, then confirm
+the best ordinary settings with at least three repeats and manual
+roof/wall/bridge/imported-scene contacts. Run the existing Urban profiles
+for the performance gate. Monitor first-turn tails, aggregate gaps,
+native pacing, local mesh coverage and RF valid steps. No nationwide
+production approval is implied.

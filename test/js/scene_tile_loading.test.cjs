@@ -209,3 +209,30 @@ test('pinned Cesium defers corrected mesh requests before fetching; capacity rec
     }finally{if(!native.isDestroyed())native.destroy();loader.dispose();factory.b3dm=original;C.Resource.prototype.fetchArrayBuffer=fetch;}
     assert.equal(C.Cesium3DTile.prototype.requestContent,request,'Restore the native request hook after last owner');
 });
+
+test('native processing pacing leaves unprocessed tiles in the ordinary queue and restores original method',async()=>{
+    const f=fixture();let limit=.5,calls=0;
+    class Tile{
+        constructor(owner){this._tileset=owner;this.contentReady=false;}
+        process(owner,frame){
+            calls++;const start=performance.now();while(performance.now()-start<1){}
+            this.contentReady=true;return frame.frameNumber;
+        }
+    }
+    const original=Tile.prototype.process, runtime={...f.runtime,VERSION:'1.145.0',Cesium3DTile:Tile};
+    const loader=create(runtime),owned=await loader.load(base,{},null,null,{processBudget:()=>limit});
+    const a=new Tile(owned),b=new Tile(owned),c=new Tile(owned),outside=new Tile({});
+    try{
+        assert.equal(loader.status().processPacingSupported,true);
+        const frame={frameNumber:1};
+        assert.equal(a.process(owned,frame),1);assert.equal(a.contentReady,true);
+        b.process(owned,frame);assert.equal(b.contentReady,false,'do not publish or fail deferred content');
+        outside.process(outside._tileset,frame);assert.equal(outside.contentReady,true,'unowned models unaffected');
+        assert.equal(b.process(owned,{frameNumber:2}),2);assert.equal(b.contentReady,true,'native queue resumes on next frame');
+        limit=null;c.process(owned,{frameNumber:2});assert.equal(c.contentReady,true,'pause/unrestricted path');
+        const stats=loader.ownerStats(owned).processingPacing;
+        assert.equal(stats.admitted,2);assert.equal(stats.deferred,1);assert.equal(stats.frames,2);
+        assert.equal(calls,4);
+    }finally{owned.destroy();loader.dispose();}
+    assert.equal(Tile.prototype.process,original);
+});

@@ -712,6 +712,103 @@ class BenchmarkCase {
     ),
   ];
 
+  // Separate additive layer controls retain the same 180 km/h course,
+  // Balanced raster, RF and available collision work. Diagnostic only.
+  static const nativeLayerStudyMatrix = [
+    BenchmarkCase(
+      'native-reference-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-buildings-only-180',
+      physicsScenario: 'speed-course',
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-structures-only-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-vegetation-only-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-gpu-timing-180',
+      physicsScenario: 'speed-course',
+      gpuTiming: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-near-sprint-180',
+      physicsScenario: 'speed-course',
+      terrainHorizon: TerrainHorizon.near,
+      flightStreaming: FlightStreaming.sprint,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-repeat-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+  ];
+
   static Iterable<BenchmarkCase> order(
     int repetition, {
     bool tuning = false,
@@ -728,9 +825,12 @@ class BenchmarkCase {
     bool speedAcro = false,
     bool urbanStreaming = false,
     bool streamingStudy = false,
+    bool nativeLayerStudy = false,
     String? speedScenario,
   }) {
-    final cases = streamingStudy
+    final cases = nativeLayerStudy
+        ? nativeLayerStudyMatrix
+        : streamingStudy
         ? streamingStudyMatrix
         : urbanStreaming
         ? urbanStreamingMatrix
@@ -920,6 +1020,12 @@ Map<String, Object?> benchmarkStreamingDelta(
       'tileRapidReloads',
       'tileUnidentifiedLoads',
       'tileHistoryEvictions',
+      'renderableLoads',
+      'renderableUnloads',
+      'hierarchyLoads',
+      'hierarchyUnloads',
+      'unknownLoads',
+      'unknownUnloads',
     ]) {
       final x = a[metric], y = b[metric];
       if (x is num && y is num && y >= x) {
@@ -928,6 +1034,16 @@ Map<String, Object?> benchmarkStreamingDelta(
           values['${metric}PerSimSecond'] = (y - x) / seconds;
         }
       }
+    }
+    final pa = a['processingPacing'], pb = b['processingPacing'];
+    if (pa is Map && pb is Map) {
+      values['processingPacing'] = {
+        for (final metric in ['admitted', 'deferred', 'frames', 'totalMs'])
+          if (pa[metric] is num &&
+              pb[metric] is num &&
+              (pb[metric] as num) >= (pa[metric] as num))
+            metric: (pb[metric] as num) - (pa[metric] as num),
+      };
     }
     output[key] = values;
   }
@@ -1285,6 +1401,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     bool speedAcro = false,
     bool urbanStreaming = false,
     bool streamingStudy = false,
+    bool nativeLayerStudy = false,
     String? speedScenario,
     bool standardizeExtras = false,
     bool enableBenchmarkExtras = false,
@@ -1295,6 +1412,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     required String platform,
     required Future<void> Function() quiesceProfiler,
   }) async {
+    if (nativeLayerStudy) streamingStudy = true;
     if (streamingStudy && urbanStreaming) {
       throw StateError('Choose one benchmark matrix');
     }
@@ -1427,7 +1545,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     runIndex = 0;
     runCount =
-        (streamingStudy
+        (nativeLayerStudy
+            ? BenchmarkCase.nativeLayerStudyMatrix.length
+            : streamingStudy
             ? BenchmarkCase.streamingStudyMatrix.length
             : urbanStreaming
             ? BenchmarkCase.urbanStreamingMatrix.length
@@ -1495,7 +1615,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : 'fresh-structures-tileset-per-case-warmup-no-http-cache-flush')
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
-      'matrix': streamingStudy
+      'matrix': nativeLayerStudy
+          ? 'native-layer-isolation-v1'
+          : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
           ? 'urban-streaming-profiles-v7'
@@ -1644,6 +1766,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           speedAcro: speedAcro,
           urbanStreaming: urbanStreaming,
           streamingStudy: streamingStudy,
+          nativeLayerStudy: nativeLayerStudy,
           speedScenario: speedScenario,
         )) {
           check();
@@ -2916,6 +3039,31 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                     : null;
                 final collision = finalScene['infrastructure'];
                 result['flightBudget'] = budget;
+                if (layers is Map) {
+                  result['nativeLayerWork'] = {
+                    for (final name in [
+                      'buildings',
+                      'structures',
+                      'vegetation',
+                    ])
+                      if (layers[name] case final Map layer)
+                        name: {
+                          for (final key in [
+                            'processingPacing',
+                            'cpuTilesetPrePassesUpdate',
+                            'cpuTilesetUpdate',
+                            'rayScope',
+                            'renderableLoads',
+                            'hierarchyLoads',
+                            'unknownLoads',
+                            'commands',
+                            'selectedTriangles',
+                            'estimatedBytes',
+                          ])
+                            key: layer[key],
+                        },
+                  };
+                }
                 result['raster'] = finalScene['graphicsRaster'];
                 final probes = collision is Map
                     ? collision['modelCollision']
