@@ -1835,8 +1835,8 @@ class _SettingsState extends State<_Settings> {
                                 'GPU model probes',
                               ),
                               helperText: _aeroLabel(
-                                'Sparsam prüft bei schnellem Höhenflug seltener. Einzelne Modellkontakte können fehlen.',
-                                'Limited probes less often during fast high flight. Some model contacts may be missed.',
+                                'Sparsam reduziert bei sicher gemeldetem Bodenabstand GPU-Proben anhand lokaler Modellgrenzen und beim schnellen Höhenflug. Einzelne Modellkontakte können fehlen.',
+                                'Limited reduces GPU probes using local model bounds when clearance is known, and during fast high flight. Some model contacts may be missed.',
                               ),
                               helperMaxLines: 4,
                             ),

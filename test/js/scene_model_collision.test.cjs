@@ -2,14 +2,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {FPVSceneModelCollision}=require('../../web/features/scene/scene_environment.js');
-function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null,terrainProgress,exclusionRevision}={}){
+function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope}={}){
     let calls=0,time=1000,job=0,lastPoint=null;
     const timers=new Map(),listeners=new Set();
     const C={Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},SceneMode:{SCENE3D:3}};
     const viewer={scene:{mode:3,sampleHeightSupported:supported,
         sampleHeight:point=>{calls++;time+=cost;lastPoint=point;return top;},globe:{getHeight:()=>ground}}};
     if(postRender)viewer.scene.postRender={addEventListener:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
-    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,terrainProgress,exclusionRevision,
+    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope,
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     const a={latitude:46.8,longitude:8.2,height:130},b={...a,longitude:8.200001};
     const render=()=>{for(const listener of listeners)listener();};
@@ -484,4 +484,34 @@ test('standard costly directional misses defer and never starve independent dept
         f.advance(600);sample();assert.equal(f.rays(),2);assert.equal(f.depths(),2);
         assert.equal(f.probe.diagnostics().costlyRayDepthDeferrals,2);
     }finally{f.probe.dispose();}
+});
+
+test('optional depth scope skips only a clear envelope, retries soon, and restores standard probes immediately',()=>{
+    let enabled=true,scope='clear';
+    const f=fixture({depthScopeEnabled:()=>enabled,nativeDepthScope:()=>scope});
+    f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+    try{
+        f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.attempts(),0);
+        const first=f.probe.diagnostics();
+        assert.equal(first.depthScopeChecks,1);assert.equal(first.depthScopeSkipped,1);
+        assert.equal(first.cached,false,'a negative scope is not cached as collision evidence');
+        f.advance(99);f.probe.collision(f.a,f.b);f.flush();assert.equal(f.probe.diagnostics().depthScopeChecks,1);
+        f.advance(1);scope='overlap';f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.attempts(),1);assert.equal(f.probe.diagnostics().depthScopeOverlap,1);
+        f.probe.resetContacts();scope='unknown';f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.attempts(),2);assert.equal(f.probe.diagnostics().depthScopeUnknown,1);
+        f.probe.resetContacts();scope='clear';f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.attempts(),2);
+        enabled=false;f.probe.collision(f.a,f.b);f.flush();
+        assert.equal(f.attempts(),3,'descent or preference change releases scope retry immediately');
+        assert.equal(f.probe.diagnostics().depthScopeReleases,1);
+        assert.equal(f.probe.collision(f.a,f.b),'model','positive depth contact still works');
+    }finally{f.probe.dispose();}
+});
+test('exception in optional depth scope retains the ordinary GPU fallback',()=>{
+    const f=fixture({depthScopeEnabled:()=>true,nativeDepthScope:()=>{throw Error('unknown bounds');}});
+    f.probe.setEnabled(true);
+    f.probe.collision(f.a,f.b);f.flush();
+    assert.equal(f.attempts(),1);f.probe.dispose();
 });

@@ -876,8 +876,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                               : '60 warmup and 180 measured frames per repetition. Render throughput including GPU synchronization, not display FPS. Thermal and power state recorded when available. Not an RF, physics or streaming test.')
                         : matrixSelection == 16
                         ? (german
-                              ? '20 Diagnosevarianten: native Ebenen, Tunnel und Hindernisse getrennt, GPU-Zeitmessung aus, Nahsicht und Sprint separat bzw. kombiniert. Zusätzliche Vergleiche mit begrenzten Modellproben und ohne Modellproben bei weiterhin aktivierter Infrastruktur. Wiederholte Referenz. Eine Wiederholung reicht zum Start.'
-                              : '20 diagnostic cases: independent native layers, tunnels and obstacles, GPU timer off, near horizon and Sprint separately and combined. Extra limited-probe and no-probe controls with infrastructure still enabled. Repeated reference. Start with one repetition.')
+                              ? '22 Diagnosevarianten: native Ebenen, Tunnel und Hindernisse getrennt, GPU-Zeitmessung aus, Nahsicht und Sprint separat bzw. kombiniert. Zusätzliche Vergleiche mit begrenzten Modellproben und ohne Modellproben bei weiterhin aktivierter Infrastruktur, vollständige Szene ohne GPU-Proben sowie Nahsicht + Sprint + sparsame Proben. Wiederholte Referenz. Eine Wiederholung reicht zum Start.'
+                              : '22 diagnostic cases: independent native layers, tunnels and obstacles, GPU timer off, near horizon and Sprint separately and combined. Extra limited-probe and no-probe controls with infrastructure still enabled, full scene without GPU probes, and Near + Sprint + Limited. Repeated reference. Start with one repetition.')
                         : matrixSelection == 14
                         ? (german
                               ? '11 Varianten mit Aufwärm- und Messflug auf Balanced. Vergleicht Tempo, Fernsicht, Nachladen und GPU-Abfragen. Zwei Diagnoseflüge verzichten jeweils auf GPU-Modellabfragen oder drei 3D-Ebenen. Für den ersten Vergleich reicht eine Wiederholung.'

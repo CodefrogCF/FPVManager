@@ -1689,6 +1689,18 @@ function postToFlutter(message) {
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
                     nativeRayMayHit:(p,q)=>sceneEnvironment?.nativeCollisionRayMayHit(p,q)??true,
+                    depthScopeEnabled:()=>flyer?.modelProbeScopeEnabled===true,
+                    nativeDepthScope:point=>{
+                        // Other geometry uses the original fallback unless it
+                        // is independently covered/excluded. No gate for
+                        // regional terrain, replacement/imported scenery, or
+                        // obstacles without committed CPU collision records.
+                        if(regionalTerrain||regionalTerrainChanging||
+                            (sceneryManager?.visualOnlyModels()?.length??0)>0||
+                            obstacleVectors?.hasRenderedCollisionModels?.()!==false||
+                            ![point?.longitude,point?.latitude,point?.height].every(Number.isFinite))return 'unknown';
+                        return sceneEnvironment?.nativeDepthScope(Cesium.Cartesian3.fromDegrees(point.longitude,point.latitude,point.height))??'unknown';
+                    },
                     nativeRayExclusions:()=>sceneEnvironment?.nativeCollisionRayExclusions()??[],nativeRayRevision:()=>sceneryReplacement?.revision()??0,
                     extraVisualOnly:()=>[...(sceneryManager?.visualOnlyModels()??[]),...(regional3D?.visualOnlyModels()??[]),...(obstacleVectors?.visualOnlyModels()??[])]}) : null;
         infrastructureClearance = typeof FPVInfrastructureClearance !== 'undefined'

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.57] - 2026-12-23
+
+### Bounded model-depth admission at high clearance (+193)
+
+- Extend opt-in Limited model probes with an independently gated high-clearance depth scope, including slow reversals. Check visible official native buildings, structures and vegetation against padded resident/selected content bounds before an offscreen depth query. A clear local envelope defers only the depth read for 100 ms; unknown, overlapping, custom, unindexed or over-budget data retain the usual fallback. Preserve directional/CPU contacts, standard probes, terrain, and RF.
+- Enforce bounded broad-phase work and expose scope checks, overlaps, unknowns, deferrals, time and policy releases. Scope is not proof of global collision clearance or complete residency.
+- Extend Native layer isolation v5 to 22 cases, adding full-scene GPU-probe-off diagnostic and Near+Sprint+Limited control. Retain the independent layer and infrastructure controls. Archive the 40 Build 192 runs and record the user's RustDesk-streaming condition on PC. Release qualification remains open.
+
 ## [0.21.56] - 2026-12-23
 
 ### Scoped native LOD and redundant rendered-probe avoidance (+192)

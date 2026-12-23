@@ -738,6 +738,16 @@ class BenchmarkCase {
       ),
     ),
     BenchmarkCase(
+      'native-full-no-probes-180',
+      physicsScenario: 'speed-probe-control',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
       'native-buildings-only-180',
       physicsScenario: 'speed-course',
       structures: false,
@@ -851,6 +861,19 @@ class BenchmarkCase {
       physicsScenario: 'speed-course',
       terrainHorizon: TerrainHorizon.near,
       flightStreaming: FlightStreaming.sprint,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-near-sprint-limited-probes-180',
+      physicsScenario: 'speed-course',
+      terrainHorizon: TerrainHorizon.near,
+      flightStreaming: FlightStreaming.sprint,
+      modelProbes: ModelProbes.limited,
       infrastructure: (
         tunnels: true,
         vectors: true,
@@ -1768,7 +1791,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v4'
+          ? 'native-layer-isolation-v5'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -3261,6 +3284,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'costlyRayDepthDeferrals',
                       'rayScopeSkipped',
                       'probeSuppressed',
+                      'depthScopeChecks',
+                      'depthScopeSkipped',
+                      'depthScopeOverlap',
+                      'depthScopeUnknown',
+                      'depthScopeMs',
+                      'depthScopeReleases',
                     ])
                       name: probes[name],
                   };

@@ -976,3 +976,40 @@ test('Sprint tile visual SSE ramp protects aircraft, RF, unknown bounds and desc
         assert.equal(scale(far),1);
     }finally{f.manager.dispose();}
 });
+
+test('depth scope includes vegetation, selected and off-camera resident tiles, and fails open for unknown bounds',async()=>{
+    let f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event(),_selectedTiles:[]}));
+    f.set({buildings:true,structures:true,vegetation:true});await flush();
+    // The test fixture uses the actual request order, independent of source metadata.
+    const all=f.primitives;
+    assert.equal(all.length,3);
+    const p={x:0,y:0,z:100},far=()=>({hasRenderableContent:true,boundingSphere:{center:{x:1000,y:0,z:0},radius:2}});
+    assert.equal(f.manager.nativeDepthScope(p),'unknown','empty visible resident cache');
+    for(const t of all){const tile=far();t.tileLoad.fire(tile);t._selectedTiles=[tile];}
+    try{
+        assert.equal(f.manager.nativeDepthScope(p),'clear');
+        // All three native layers must contribute possible nearby geometry.
+        const near={hasRenderableContent:true,boundingSphere:{center:{x:0,y:0,z:100},radius:1}};
+        for(const t of all){t.tileLoad.fire(near);assert.equal(f.manager.nativeDepthScope(p),'overlap');t.tileUnload.fire(near);}
+        const t=all[0],previous=t._selectedTiles;
+        t._selectedTiles=[near];assert.equal(f.manager.nativeDepthScope(p),'overlap');
+        t._selectedTiles=[{hasRenderableContent:true}];assert.equal(f.manager.nativeDepthScope(p),'unknown');
+        t._selectedTiles=[{hasRenderableContent:false,boundingSphere:{center:p,radius:1000}}];
+        assert.equal(f.manager.nativeDepthScope(p),'clear','hierarchy only is not a renderable mesh');
+        t._selectedTiles=[{hasRenderableContent:false,_expiredContent:{},boundingSphere:{center:p,radius:1}}];
+        assert.equal(f.manager.nativeDepthScope(p),'overlap','expired renderable coverage remains relevant');
+        t._selectedTiles=previous;
+        assert.equal(f.manager.nativeDepthScope({x:NaN,y:0,z:0}),'unknown');
+    }finally{f.manager.dispose();}
+});
+
+test('depth scope does not certify custom native model sources',async()=>{
+    let f;f=fixture((_url,options)=>Promise.resolve({...f.tile(options),tileLoad:new Event(),tileUnload:new Event(),_selectedTiles:[]}),
+        {urls:{buildings:'https://example.test/tileset.json'}});
+    f.set({buildings:true});await flush();
+    try{
+        const t=f.primitives[0],far={hasRenderableContent:true,boundingSphere:{center:{x:1000,y:0,z:1000},radius:1}};
+        t.tileLoad.fire(far);t._selectedTiles=[far];
+        assert.equal(f.manager.nativeDepthScope({x:0,y:0,z:0}),'unknown');
+    }finally{f.manager.dispose();}
+});

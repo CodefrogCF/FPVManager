@@ -44,8 +44,8 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(20));
-    expect(cases.map((c) => c.id).toSet(), hasLength(20));
+    expect(cases, hasLength(22));
+    expect(cases.map((c) => c.id).toSet(), hasLength(22));
     expect(cases.first.layers, cases.last.layers);
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
@@ -114,8 +114,22 @@ void main() {
     expect(noLayerProbe.physicsScenario, 'speed-probe-control');
     expect(
       cases.where((c) => c.modelProbes == ModelProbes.limited),
-      hasLength(2),
+      hasLength(3),
     );
+    final fullNoProbes = cases.singleWhere(
+      (c) => c.id == 'native-full-no-probes-180',
+    );
+    expect(fullNoProbes.layers, cases.first.layers);
+    expect(fullNoProbes.infrastructure, cases.first.infrastructure);
+    expect(fullNoProbes.physicsScenario, 'speed-probe-control');
+    final combined = cases.singleWhere(
+      (c) => c.id == 'native-near-sprint-limited-probes-180',
+    );
+    expect(combined.layers, cases.first.layers);
+    expect(combined.infrastructure, cases.first.infrastructure);
+    expect(combined.modelProbes, ModelProbes.limited);
+    expect(combined.flightStreaming, FlightStreaming.sprint);
+    expect(combined.terrainHorizon, TerrainHorizon.near);
     expect(
       !residual.buildings && !residual.structures && !residual.vegetation,
       isTrue,

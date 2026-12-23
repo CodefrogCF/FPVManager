@@ -3090,3 +3090,92 @@ RF validity, collision and cache churn against the matching 191
 cases. Verify the effect of limited probes separately. Repeat on a
 cooled mobile device if thermal status rises; keep all layers and
 production collision enabled in a separate release-qualification run.
+
+
+### Build 192 device evidence (2026-12-23)
+
+The 40 Native isolation v4 runs (20 each on S22 and RTX 2070 PC)
+are archived in
+`tool/benchmarks/reference/devices_build192_2026-12-23_summary.json`.
+Both match their previous per-device route and raster. The PC was
+actively streaming its desktop via RustDesk (user report); the exact
+additional CPU/GPU/encoder load is not measured. FPS comparisons
+are indicative, not a controlled renderer-only speedup. The S22
+mostly ran at none/light or moderate temperature instead of the
+severe thermal pressure in most Build 191 cases.
+
+| Metric / case | Build 191 PC | Build 192 PC | Build 191 S22 | Build 192 S22 |
+| --- | ---: | ---: | ---: | ---: |
+| Reference FPS | 38.4 | 39.1 | 32.2 | 50.2 |
+| Sprint FPS | 48.0 | 58.6 | 23.0 | 43.3 |
+| Near + Sprint FPS | 49.5 | 68.5 | 29.0 | 43.2 |
+| No native layers FPS | 120.5 | 123.5 | 57.3 | 93.2 |
+| No native layers depth queries | 137 | 5 | 105 | 3 |
+| No native layers depth query ms | 1102 | 35 | 3344 | 72 |
+| No native layers gaps >100 ms | 0 | 0 | 6 | 0 |
+
+Build 192's PC Sprint scripted speed-west median building command
+count fell from 1,313 to 445; total scene commands from 1,607 to 690.
+Near+Sprint fell from 819 to 445 building commands (1,034 to 646
+total). These are three-sample owner/scene observations, not GPU
+timing attribution. The PC Sprint post-reversal gaps above 50 ms
+fell from 6 to 0; Near+Sprint had 2. SSE relaxation counters explicitly
+confirm use of the optional policy. Reference remains render-heavy:
+7 of 9 long gaps render-dominant, 1,353 median speed-west building
+commands. The S22 reference still recorded 113 depth reads (3.09 s
+cumulative) and 3 of 5 long gaps probe-dominant. Limited alone
+reduced S22 attempts to 91, but cumulative cost was still 3.01 s;
+this does not solve the readback bottleneck.
+
+Both no-layer reference controls observed complete CPU obstacle
+model coverage at the end and almost eliminated depth reads,
+with the remaining 3/5 reads consistent with transient fallback.
+The exact time-varying coverage requires per-sample evidence.
+Full-scene model probe suppression was not measured in v4.
+The diagnostic controls do not establish safe global collision
+coverage. Requested structure coverage remains incomplete in
+reference passes; RF validity is not uniformly 100% across S22
+cases. No production release approval follows from these runs.
+
+### Build 193 model-depth scope
+
+- Existing opt-in Limited (Sparsam) mode retains its fast-flight
+  pacing and adds a separate high-clearance spatial admission
+  check at known AGL >=80 m and vertical speed >=-5 m/s.
+  It may remain active during a slower high-clearance reversal.
+  It does not activate in Standard, when paused, on descent,
+  or with unknown clearance.
+- At a deferred depth probe, check the current point against all
+  renderable resident and selected bounds of visible official
+  native buildings, structures and vegetation. Use a broad
+  sphere and conservative padded oriented bounds where supported,
+  with a 40 m margin (60 m vegetation because substituted tree
+  visuals differ from original geometry). Missing/invalid bounds,
+  custom sources, empty/overflowed residency, or the bounded
+  CPU budget (8,192 candidates, periodic deadline 2.5 ms mobile /
+  4 ms desktop) return unknown. Imported scenery, regional terrain
+  and obstacles without committed CPU collision coverage retain
+  original fallback. Terrain and other dedicated collision paths
+  continue to run. No new negative collision or RF evidence is cached.
+- A clear envelope skips only one rendered-depth request, not the
+  directional native ray, authoritative CPU collision or RF. Retry
+  after 100 ms, and release the scope cooldown immediately when the
+  high-clearance policy ceases. Actual callback cadence depends on
+  render scheduling. Scope describes currently known renderable
+  content, not future/unloaded geometry. This is an optional,
+  approximate optimization, not a qualification of collision accuracy.
+- Native layer isolation v5 includes two more matched cases:
+  full scene with GPU probes disabled (diagnostic-only; retains
+  CPU collision, infrastructure and RF), and Near+Sprint+Limited.
+  Export `depthScopeChecks`, `depthScopeSkipped`,
+  `depthScopeOverlap`, `depthScopeUnknown`, `depthScopeMs` and
+  `depthScopeReleases` to distinguish actual benefits from fallback.
+
+For the next round, use comparable RustDesk state for PC reference
+and repeat; ideally run without streaming once if practical.
+Use cooled mobile devices. Compare full scene reference / Limited /
+full no probes, and Near+Sprint / Near+Sprint+Limited. Verify if the
+CPU scope costs less than the avoided GPU work; if most bounds are
+unknown/overlapping the performance benefit is not established.
+Re-run production collision and RF qualification independently
+and include actual native contact, descent and low-altitude flights.

@@ -647,16 +647,21 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         await replay.prepareBenchmark(route,signal());await replay.start(route,signal());assert.equal(replay.status().duration,150);
         sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
         replay.control({action:'resume'});
-        const policies=new Set();
+        const policies=new Set(),scopePolicies=new Set();
         for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++){
-            replay.tick(1/fps);policies.add(sim.modelProbePolicy);
+            replay.tick(1/fps);policies.add(sim.modelProbePolicy);scopePolicies.add(sim.modelProbeScopeEnabled);
         }
         if(budgetMode==='limited'){
             assert.equal(policies.has('limited'),scenario!=='speed-slow-course');
             assert.ok(policies.has('standard'));
-        }else assert.deepEqual([...policies],[scenario==='speed-probe-control'?'disabled':'standard']);
+            assert.ok(scopePolicies.has(true),'high clearance scope remains eligible even at slow course speed');
+        }else{
+            assert.deepEqual([...policies],[scenario==='speed-probe-control'?'disabled':'standard']);
+            assert.deepEqual([...scopePolicies],[false],'default/diagnostic modes do not enable scope');
+        }
         assert.equal(replay.status().phase,'finished');const report=sim.benchmarkStatus(true);replay.control({action:'stop'});
         assert.equal(sim.modelProbePolicy,'standard');
+        assert.equal(sim.modelProbeScopeEnabled,false);
         if(scenario==='speed-terrain-course'){
             await replay.start(route,signal());
             const reused=sim.benchmarkStatus(true);

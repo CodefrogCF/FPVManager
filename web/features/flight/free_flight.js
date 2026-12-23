@@ -2011,6 +2011,10 @@
                 ...(detail?{liveActivationStep:benchmarkV2.liveActivationStep??null,liveActivationQuality:benchmarkV2.liveActivationQuality??null,liveRescuePhases:benchmarkV2.liveRescuePhases??[],benchmarkHome:spawn&&{...spawn,height:homeHeight}}:{}),
                 controlledRfVerified:benchmarkScript.scenario==='rf-regression'&&benchmarkV2.rfActivated&&!benchmarkV2.rfPremature&&benchmarkV2.rfRecovered&&failsafe.status().phase==='normal',
                 ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get benchmarkStageName(){return benchmarkV2?.stage??null;},
+            // Maintain bounded spatial probe admission during a slow high-clearance
+            // reversal; ordinary limited cadence still requires real speed.
+            get modelProbeScopeEnabled(){return config.modelProbes==='limited'&&active&&!paused&&
+                Number.isFinite(ground)&&Number.isFinite(height)&&height-ground>=80&&Number.isFinite(velocity.up)&&velocity.up>=-5;},
             get modelProbePolicy(){
                 if(targetedBenchmark()&&benchmarkScript.scenario==='speed-probe-control')return 'disabled';
                 return config.modelProbes==='limited'&&active&&!paused&&Number.isFinite(ground)&&height-ground>=80&&
