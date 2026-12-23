@@ -1681,7 +1681,7 @@ function postToFlutter(message) {
                 {probePolicy:()=>flyer?.modelProbePolicy??'standard',scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,terrainProgress:()=>collisionTerrainRevision,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,nativeShadow:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1"?
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
-                    obstacleVectors?.hasVisibleModels?.()===true),
+                    (obstacleVectors?.hasRenderedCollisionModels?.()??obstacleVectors?.hasVisibleModels?.())===true),
                     nativeBuildingSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius,preferredTile)=>sceneEnvironment?.nativeBuildingCollisionSweep(from,to,radius,preferredTile)??null):null,
                     nativeBuildingAllowed:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneryManager?.hasBuildingReplacement?.()!==true,
                     nativeStructureSweep:new URLSearchParams(window.location.search).get('swissNationwideDatumTest')==='1'?((from,to,radius,preferredTile)=>sceneEnvironment?.nativeStructureCollisionSweep(from,to,radius,preferredTile)??null):null,

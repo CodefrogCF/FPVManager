@@ -151,7 +151,8 @@ test('full original CPU obstacle collision is invariant across visual LOD and pe
     const point=C.Cartographic.fromCartesian(C.Matrix4.multiplyByPoint(B.modelMatrix(C,base,20),local,new C.Cartesian3()));
     const contact={longitude:C.Math.toDegrees(point.longitude),latitude:C.Math.toDegrees(point.latitude),height:point.height};
     const clear={...contact,height:contact.height+100};
-    models.sync(ids);assert.equal(models.collision(contact,contact),true,'physical collision exists before a GPU batch');assert.equal(models.collision(clear,clear),false);
+    assert.equal(models.requiresRenderedFallback(),true,'unpublished physical data fails open');
+    models.sync(ids);assert.equal(models.requiresRenderedFallback(),false,'all models have the same CPU-indexed geometry excluded from depth');assert.equal(models.collision(contact,contact),true,'physical collision exists before a GPU batch');assert.equal(models.collision(clear,clear),false);
     const revision=models.collisionRevision();assert.ok(models.exclusions().includes(a.entity));
     h.settle();let d=models.diagnostics();assert.equal(d.lodFar,1);assert.equal(d.physical.triangles,t.indices.length/3);assert.ok(d.triangles<d.physical.triangles);assert.equal(d.physical.builds,1);
     const originalPrimitive=h.scene.frameState.commandList[0].owner;assert.ok(models.exclusions().includes(originalPrimitive));
@@ -161,7 +162,7 @@ test('full original CPU obstacle collision is invariant across visual LOD and pe
     h.settle();d=models.diagnostics();assert.equal(d.lodFull,1);assert.equal(d.triangles,t.indices.length/3);assert.equal(d.physical.builds,1);
     assert.equal(models.collision(contact,contact),true);assert.equal(models.collision(clear,clear),false);
     const builds=d.chunkBuilds;clock+=2500;h.settle();assert.equal(models.diagnostics().chunkBuilds,builds,'stationary camera does not rebuild');
-    models.remove(a.entity);models.sync(new Set());assert.equal(models.collision(contact,contact),false);assert.equal(models.diagnostics().physical.objects,0);models.dispose();
+    models.remove(a.entity);models.sync(new Set());assert.equal(models.requiresRenderedFallback(),false);assert.equal(models.collision(contact,contact),false);assert.equal(models.diagnostics().physical.objects,0);models.dispose();
 });
 
 test('visual LOD replacement preserves full mesh fallback and physical data on GPU failure',()=>{
@@ -260,4 +261,22 @@ test('three desktop slots still admit only one model chunk per frame',()=>{
         h.C.Primitive.prototype.update=original;
         h.settle();assert.equal(models.diagnostics(ids).readyEligible,4);
     }finally{h.C.Primitive.prototype.update=original;models.dispose();}
+});
+
+test('rendered obstacle fallback stays enabled until every model has committed CPU coverage',()=>{
+    const h=harness(),C=h.C,models=Models.create(C,h.viewer);
+    try{
+        const a=h.add(models,'a'),b=h.add(models,'b');
+        const ids=new Set([a.entity.id]);
+        models.sync(ids);
+        assert.equal(models.requiresRenderedFallback(),true,'an unindexed entry prevents global suppression');
+        ids.add(b.entity.id);models.sync(ids);
+        assert.equal(models.requiresRenderedFallback(),false);
+        const c=h.add(models,'c');
+        assert.equal(models.requiresRenderedFallback(),true,'new entry invalidates coverage');
+        models.sync(ids);
+        assert.equal(models.requiresRenderedFallback(),true,'unchanged active IDs cannot certify missing geometry');
+        models.remove(c.entity);models.sync(ids);
+        assert.equal(models.requiresRenderedFallback(),false);
+    }finally{models.dispose();}
 });

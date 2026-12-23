@@ -236,3 +236,59 @@ test('native processing pacing leaves unprocessed tiles in the ordinary queue an
     }finally{owned.destroy();loader.dispose();}
     assert.equal(Tile.prototype.process,original);
 });
+
+test('Sprint SSE override is scoped to the pinned visual render pass and owned tiles',async()=>{
+    const f=fixture();let scale=3;
+    class Tile{
+        constructor(owner){this._tileset=owner;}
+        getScreenSpaceError(frame,parent,fraction=1){return (parent?90:60)*fraction;}
+    }
+    const original=Tile.prototype.getScreenSpaceError;
+    const runtime={...f.runtime,VERSION:'1.145.0',Cesium3DTile:Tile,Cesium3DTilePass:C.Cesium3DTilePass,SceneMode:C.SceneMode};
+    const loader=create(runtime),owned=await loader.load(base,{},null,null,{visualSseScale:()=>scale});
+    owned._pass=C.Cesium3DTilePass.RENDER;
+    const a=new Tile(owned),outside=new Tile({_pass:0});
+    const frame={mode:C.SceneMode.SCENE3D,tilesetPassState:{pass:0},passes:{render:true}};
+    try{
+        assert.equal(loader.status().visualSseSupported,true);
+        assert.equal(a.getScreenSpaceError(frame,false),20);
+        assert.equal(a.getScreenSpaceError(frame,false,.5),10);
+        assert.equal(a.getScreenSpaceError(frame,true),90);
+        assert.equal(outside.getScreenSpaceError(frame,false),60);
+        for(const pass of [1,2,3,4,5,6,7]){
+            owned._pass=pass;
+            assert.equal(a.getScreenSpaceError(frame,false),60,'direct non-render tileset pass is untouched');
+        }
+        owned._pass=0;
+        for(const passes of [{render:true,pick:true},{render:true,offscreen:true},{render:true,depth:true},{render:false}]){
+            assert.equal(a.getScreenSpaceError({...frame,passes},false),60);
+        }
+        assert.equal(a.getScreenSpaceError({...frame,mode:C.SceneMode.SCENE2D},false),60);
+        scale=Infinity;assert.equal(a.getScreenSpaceError(frame,false),60);
+        scale=1;assert.equal(a.getScreenSpaceError(frame,false),60);
+        assert.deepEqual(loader.ownerStats(owned).visualSse,{relaxedCalls:2,maxScale:3});
+    }finally{owned.destroy();loader.dispose();}
+    assert.equal(Tile.prototype.getScreenSpaceError,original);
+});
+
+test('pinned Cesium SSE math is unchanged for pick and parent error; only owned visible tile is relaxed',async()=>{
+    const f=fixture(),runtime={...f.runtime,VERSION:C.VERSION,Cesium3DTile:C.Cesium3DTile,
+        Cesium3DTilePass:C.Cesium3DTilePass,SceneMode:C.SceneMode};
+    const original=C.Cesium3DTile.prototype.getScreenSpaceError,loader=create(runtime);
+    const owned=await loader.load(base,{},null,null,{visualSseScale:()=>2});
+    owned._pass=C.Cesium3DTilePass.RENDER;owned._scaledGeometricError=100;
+    const tile={_tileset:owned,_distanceToCamera:1000,geometricError:50};
+    const frame={camera:{frustum:new C.PerspectiveFrustum({fov:1,aspectRatio:1,near:1,far:10000})},
+        context:{drawingBufferWidth:1000,drawingBufferHeight:1000},mode:C.SceneMode.SCENE3D,
+        pixelRatio:1,tilesetPassState:{pass:0},passes:{render:true}};
+    const native=original.call(tile,frame,false);
+    try{
+        assert.ok(native>0);
+        const get=C.Cesium3DTile.prototype.getScreenSpaceError;
+        assert.equal(get.call(tile,frame,false),native/2);
+        assert.equal(get.call(tile,frame,true),original.call(tile,frame,true));
+        owned._pass=C.Cesium3DTilePass.MOST_DETAILED_PICK;
+        assert.equal(get.call(tile,frame,false),native);
+    }finally{owned.destroy();loader.dispose();}
+    assert.equal(C.Cesium3DTile.prototype.getScreenSpaceError,original);
+});

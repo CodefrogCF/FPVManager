@@ -3012,3 +3012,81 @@ performance qualification. Confirm the westbound recurrence remains
 absent with obstacles enabled, compare Standard/Sprint/Near controls,
 and validate that loading, collision and RF remain reliable. Build 191
 is not itself a release qualification.
+
+
+### Build 191 device evidence (2026-12-23)
+
+The 34 measured Native isolation v3 cases (17 each on RTX 2070 and
+Samsung Xclipse 920/S22) are archived in
+`tool/benchmarks/reference/devices_build191_2026-12-23_summary.json`.
+Compared with Build 190 at the same per-device route fingerprint and
+raster, reference obstacle payload preparation CPU time fell from
+756.0 to 269.1 ms on PC (-64.4%) and 934.5 to 437.2 ms on S22 (-53.2%).
+PC reference had 45,233 payload cache hits and 63 misses (99.86%),
+S22 35,541 hits and 105 misses (99.71%). All reference near queries
+were reused (24/19 hits; no new query batches). These counters describe
+preparation CPU work, not total frame time.
+
+| Variant (180 km/h) | PC median FPS | PC gaps >100 ms | S22 median FPS | S22 gaps >100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 38.4 | 11 | 32.2 | 11 |
+| Buildings only | 49.0 | 1 | 40.1 | 9 |
+| Structures only | 72.3 | 2 | 56.5 | 6 |
+| No native layers | 120.5 | 0 | 57.3 | 6 |
+| Sprint | 48.0 | 5 | 23.0 | 44 |
+| Near horizon | 41.3 | 2 | 26.4 | 54 |
+| Near + Sprint | 49.5 | 2 | 29.0 | 28 |
+| No layers, no obstacles | 139.3 | 0 | 77.7 | 3 |
+| No layers, no infrastructure | 140.3 | 1 | 80.5 | 0 |
+| No layers, no infrastructure, no probes | 141.2 | 0 | 112.7 | 0 |
+| Repeat | 39.3 | 10 | 23.5 | 68 |
+
+The PC reference had nine render-dominant long gaps and 1,305
+median native building commands (1,796 total) in the scripted
+speed-west window (three samples, not a compass heading).
+The S22 no-native-layer run still had 105 depth probes costing 3.34 s
+cumulatively and five of six long gaps were probe-dominant. Both
+no-infrastructure controls already had zero recorded model probes;
+their FPS difference cannot establish the effect of disabling probes.
+The S22 began at moderate thermal status and later runs reached
+severe-or-higher; comparing rates across the sequence is confounded.
+Reference rendering is still unqualified, including incomplete global
+vertical structure coverage. Do not treat diagnostic layer controls
+as production or collision/RF qualification.
+
+### Build 192 changes
+
+- Optional Sprint now has a tile-local visual-only SSE relaxation on
+  the pinned Cesium 1.145 render pass. It adds a continuous factor
+  from 1 at 450 m to 3 at 1,800 m distance-to-tile. It applies only
+  outside the protected current/predicted 300 m flight volume and the
+  existing RF and benchmark geometry admission scope; unknown station,
+  invalid bounds, unsupported engine, pause or descent keep the
+  original calculation. No change to source geometry, CPU collision
+  indexing, MSAA, configured base SSE or pick/most-detailed passes.
+  Selection/residency may change, so device evidence is mandatory
+  before trusting the optional policy for collision or RF coverage.
+- When native layers are hidden, fully CPU-indexed generated obstacle
+  meshes no longer trigger a rendered-depth fallback that would exclude
+  those same meshes anyway. Exact entity coverage is cached only on
+  successful model synchronization; adding or removing entries invalidates
+  it. Unknown or partially indexed populations retain normal fallback.
+- Native layer isolation v4 (20 cases) adds full and no-native
+  limited-model-probe cases with identical infrastructure settings and
+  a no-native-layer scripted no-probe case **with** infrastructure.
+  Probe disablement remains diagnostic only. New fields
+  `visualSseRelaxedCalls` (generation-verified delta),
+  `nativeLayerWork.*.visualSse` (owner-lifetime counters) and
+  `obstacleRenderedProbeCoverage` identify whether a policy was
+  exercised. `requiresRenderedFallback` false does not imply
+  native or global collision completeness.
+
+For Build 192, start with a cooled device and one Native isolation
+repetition. Compare standard/no-native/no-native-no-probe with the
+same infrastructure; if fallback suppression was exercised, depth
+reads should drop to zero only when no native models request probes.
+Compare Sprint and Near+Sprint command counts, gaps >50/100 ms,
+RF validity, collision and cache churn against the matching 191
+cases. Verify the effect of limited probes separately. Repeat on a
+cooled mobile device if thermal status rises; keep all layers and
+production collision enabled in a separate release-qualification run.

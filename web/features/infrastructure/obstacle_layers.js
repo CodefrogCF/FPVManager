@@ -695,7 +695,7 @@
                 models.setPriority?.(protectedIds.flatMap(id=>(records.get(id)?.entities??[]).filter(entity=>entity.model).map(entity=>entity.id)));
                 return true;
             },setAdaptivePressure:value=>models.setAdaptivePressure(value), collision:(from,to)=>models.collision(from,to),
-            visualOnlyModels:()=>models.exclusions(),collisionRevision:()=>models.collisionRevision(), hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
+            visualOnlyModels:()=>models.exclusions(),collisionRevision:()=>models.collisionRevision(), hasVisibleModels:()=>!disposed && !!source?.show && hasLoadedModels, hasRenderedCollisionModels:()=>!disposed && !!source?.show && hasLoadedModels && models.requiresRenderedFallback()===true, pick(entity) { return source?.show && entity ? selection.get(entity.id) : undefined; },
             dispose() { disposed = true; revision++; for (const stop of listeners) stop?.();
                 terrain?.dispose(); terrain = null;
                 for (const record of pendingRecords) forget(record);

@@ -110,6 +110,8 @@ test('optional models use exactly the published AGL at cached terrain base and r
         parts:[{kind:'Point',elevated:true,heightAgl:10,coordinates:[[8,46,580]]}]};
     await p.vectors.replace({revision:1,useModels:true,features:[feature,line]});
     const source=p.sources[0], model=source.entities.values.find(e=>e.model);
+    assert.equal(p.vectors.hasVisibleModels(),true);
+    assert.equal(p.vectors.hasRenderedCollisionModels(),true,'runtime without physical index must retain GPU fallback');
     assert.equal(model.model.uri,'models/obstacles/power-pylon.glb');
     assert.equal(model.model.scale,10);
     assert.equal(model.model.minimumPixelSize,0);
@@ -137,6 +139,7 @@ test('optional models use exactly the published AGL at cached terrain base and r
     // Toggle off swaps the entire representation and releases model listeners.
     await p.vectors.replace({revision:2,useModels:false,features:[feature,line]});
     assert.equal(p.sources[0].entities.values.some(e=>e.model),false);
+    assert.equal(p.vectors.hasRenderedCollisionModels(),false);
     assert.equal(primitive.readyEvent.size,0);assert.equal(primitive.errorEvent.size,0);
     assert.equal(p.viewer.scene.primitives.primitiveAdded.size,0);
     assert.equal(p.vectors.pick(model),undefined);

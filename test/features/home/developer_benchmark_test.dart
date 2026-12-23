@@ -44,8 +44,8 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(17));
-    expect(cases.map((c) => c.id).toSet(), hasLength(17));
+    expect(cases, hasLength(20));
+    expect(cases.map((c) => c.id).toSet(), hasLength(20));
     expect(cases.first.layers, cases.last.layers);
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
@@ -61,7 +61,7 @@ void main() {
     );
     expect(
       cases.where((c) => !c.buildings && !c.structures && !c.vegetation),
-      hasLength(5),
+      hasLength(7),
     );
     expect(cases.where((c) => !c.gpuTiming), hasLength(1));
     expect(
@@ -103,7 +103,18 @@ void main() {
     expect(near.flightStreaming, FlightStreaming.standard);
     expect(near.terrainHorizon, TerrainHorizon.near);
     final residual = cases.singleWhere(
-      (c) => c.physicsScenario == 'speed-probe-control',
+      (c) => c.id == 'native-no-layers-no-infrastructure-no-probes-180',
+    );
+    final noLayerProbe = cases.singleWhere(
+      (c) => c.id == 'native-no-layers-no-probes-180',
+    );
+    expect(noLayerProbe.infrastructure?.tunnels, isTrue);
+    expect(noLayerProbe.infrastructure?.vectors, isTrue);
+    expect(noLayerProbe.infrastructure?.models, isTrue);
+    expect(noLayerProbe.physicsScenario, 'speed-probe-control');
+    expect(
+      cases.where((c) => c.modelProbes == ModelProbes.limited),
+      hasLength(2),
     );
     expect(
       !residual.buildings && !residual.structures && !residual.vegetation,
@@ -120,7 +131,7 @@ void main() {
 
   test('normalized streaming counters reject changed generations', () {
     final start = {
-      'buildings': {
+      'buildings': <String, Object?>{
         'residencyGeneration': 1,
         'tileLoads': 10,
         'tileReloads': 2,
@@ -128,10 +139,11 @@ void main() {
         'tileUnloads': 3,
         'tileFailureCount': 0,
         'cacheGrowths': 0,
+        'visualSse': {'relaxedCalls': 90},
       },
     };
     final end = {
-      'buildings': {
+      'buildings': <String, Object?>{
         'residencyGeneration': 1,
         'tileLoads': 30,
         'tileReloads': 8,
@@ -139,19 +151,35 @@ void main() {
         'tileUnloads': 5,
         'tileFailureCount': 1,
         'cacheGrowths': 2,
+        'visualSse': {'relaxedCalls': 310},
       },
     };
-    final stats = benchmarkStreamingDelta(start, end, 10)['buildings'] as Map;
-    expect(stats['verified'], isTrue);
-    expect(stats['tileLoadsPerSimSecond'], 2);
-    expect(stats['tileUnloads'], 2);
-    expect(stats['tileReloads'], 6);
-    expect(stats['tileRapidReloadsPerSimSecond'], .3);
-    (end['buildings']!)['residencyGeneration'] = 2;
-    expect(
-      (benchmarkStreamingDelta(start, end, 10)['buildings'] as Map)['verified'],
-      isFalse,
-    );
+    Map stats() => benchmarkStreamingDelta(start, end, 10)['buildings'] as Map;
+
+    expect(stats()['verified'], isTrue);
+    expect(stats()['tileLoadsPerSimSecond'], 2);
+    expect(stats()['tileUnloads'], 2);
+    expect(stats()['tileReloads'], 6);
+    expect(stats()['tileRapidReloadsPerSimSecond'], .3);
+    expect(stats()['visualSseRelaxedCalls'], 220);
+
+    // Older builds and unsupported runtimes may omit the optional counter.
+    end['buildings']!.remove('visualSse');
+    expect(stats()['verified'], isTrue);
+    expect(stats().containsKey('visualSseRelaxedCalls'), isFalse);
+
+    // A counter reset must not be interpreted as negative work.
+    end['buildings']!['visualSse'] = {'relaxedCalls': 10};
+    expect(stats().containsKey('visualSseRelaxedCalls'), isFalse);
+
+    // A genuine unchanged counter is distinguishable from missing evidence.
+    end['buildings']!['visualSse'] = {'relaxedCalls': 90};
+    expect(stats()['visualSseRelaxedCalls'], 0);
+
+    end['buildings']!['visualSse'] = {'relaxedCalls': 310};
+    end['buildings']!['residencyGeneration'] = 2;
+    expect(stats()['verified'], isFalse);
+    expect(stats().containsKey('visualSseRelaxedCalls'), isFalse);
   });
 
   test(

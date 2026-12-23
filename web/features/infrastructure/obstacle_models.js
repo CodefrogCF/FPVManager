@@ -92,7 +92,7 @@
         const entries = new Map();
         let disposed = false, stopAdded = null, stopRemoved = null, metrics=null;
         const physical=Batches?.createPhysicalIndex(C,C.Matrix4?.inverse&&C.Cartesian3?.fromDegrees?collisionKernel?.():null);
-        let physicalItems=[],lastLodCheck=-Infinity,lastCamera=null,lastProjection=null;
+        let physicalItems=[],allModelsCpuCovered=false,lastLodCheck=-Infinity,lastCamera=null,lastProjection=null;
         const lods=new Map(),baselineLods=new Map();let adaptivePressure=0,lodPressureDirty=false;
         function view(){const camera=viewer.camera,p=camera?.positionWC,fovy=camera?.frustum?.fovy,
             height=viewer.scene.drawingBufferHeight??viewer.scene.canvas?.height;
@@ -135,6 +135,13 @@
             e.stem.polyline.distanceDisplayCondition=new C.DistanceDisplayCondition(0,Number.MAX_VALUE);
             if(failed){e.legacy=true;e.entity.model.show=true;listen();}
         }});
+        // The rendered-depth fallback excludes exactly these CPU-indexed entities.
+        // Cache coverage at publication, not during every collision/physics step.
+        function refreshCpuCoverage(){
+            if(!physical?.available){allModelsCpuCovered=false;return;}
+            const covered=new Set(physical.entities());
+            allModelsCpuCovered=[...entries.values()].every(e=>covered.has(e.entity));
+        }
         function sync(ids=activeIds){
             activeIds=ids;
             if(!batches?.enabled&&!physical?.available)return;
@@ -143,8 +150,9 @@
                 const item=Batches.modelItem(C,e,time);if(item)items.push({...item,physicalSignature:item.signature});}
             const prior=new Map(physicalItems.map(item=>[item.id,item]));
             const unchanged=items.length===physicalItems.length&&items.every(item=>{const old=prior.get(item.id);return old?.entity===item.entity&&old.physicalSignature===item.physicalSignature;});
-            if(unchanged&&physicalItems.length){if(metrics)metrics.unchangedModelSyncs++;return;}
-            physicalItems=items;physical?.replace(items);
+            if(unchanged&&physicalItems.length){if(!allModelsCpuCovered)refreshCpuCoverage();if(metrics)metrics.unchangedModelSyncs++;return;}
+            allModelsCpuCovered=false;
+            physical?.replace(items);physicalItems=items;refreshCpuCoverage();
             for(const id of lods.keys())if(!ids.has(id)){lods.delete(id);baselineLods.delete(id);}
             if(batches?.enabled)batches.reconcile(visualItems(view(),true).items);
         }
@@ -180,7 +188,7 @@
             const list=viewer.scene.frameState?.commandList;
             let ownerMatchedCommands=null;
             if(Array.isArray(list)&&list.length<=8192){ownerMatchedCommands=batched?.ownerMatchedCommands??0;for(const command of list)if(owners.has(command.owner))ownerMatchedCommands++;}
-            return {...metrics,...(batched??{}),requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),eligibleFailed,eligibleBatchWaiting,eligibleLegacyWaiting,
+            return {...metrics,...(batched??{}),allModelsCpuCovered,requiresRenderedFallback:entries.size>0&&!allModelsCpuCovered,requested,eligible,readyEligible,legacyRequested,legacyReady,primitives:primitives+(batched?.primitives??0),ready,failed,pending:Math.max(0,requested-ready-failed),eligibleFailed,eligibleBatchWaiting,eligibleLegacyWaiting,
                 statsKnownModels:known,triangles:known===ready?triangles+(batched?.triangles??0):null,estimatedBytes:known===ready?bytes+(batched?.estimatedBytes??0):null,
                 physical:physical?.diagnostics()??null,sourceTriangles:physicalItems.reduce((n,i)=>n+i.triangles,0),
                 rendered:null,culled:null,instances:batched?.instances??null,vertices:batched?.vertices??null,commands:null,ownerMatchedCommands,spatialChunks:batched?.spatialChunks??null,gpuMs:null};
@@ -260,7 +268,7 @@
                 return {verified:!!item&&contacts.length===1&&targetIdentity(item,target),hit:!!item,ambiguous:contacts.length>1,
                     targetFeatureId:target?.featureId??null,contacts:contacts.map(describe)};
             },
-            setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,setPriority:ids=>batches?.setPriority(ids),
+            setDiagnosticsEnabled,diagnostics,sync,exclusions,collision,requiresRenderedFallback:()=>!disposed&&entries.size>0&&!allModelsCpuCovered,setPriority:ids=>batches?.setPriority(ids),
             preparationStatus(entity){const e=entries.get(entity.id);if(!e)return {visual:false,physical:false};
                 return {visual:!!(e.batchedReady||e.primitive?.ready),physical:!!(entity.show&&(physical?.available?physical.has(entity.id):e.primitive?.ready))};},collisionRevision:()=>physical?.revision()??0,
             add(sourceType,agl,position,source,marker,stem,osmTags={},coordinates=null,key=null) {
@@ -275,13 +283,14 @@
                     enableVerticalExaggeration:false,heightReference:C.HeightReference.NONE,
                     runAnimations:false,shadows:C.ShadowMode.DISABLED,
                     distanceDisplayCondition:new C.DistanceDisplayCondition(0,visibleRange)}});
+                allModelsCpuCovered=false;
                 entries.set(entity.id,{entity,marker,stem,range:visibleRange,asset,agl,key,legacy,batchedReady:false});
                 if(d){d.created++;d.buildMs+=Math.max(0,now()-started);}
                 return entity;
             },
             remove(entity) {
                 const entry=entries.get(entity.id);
-                if (entry) {const d=metrics,started=d?now():0;detach(entry); entries.delete(entity.id);if(d){d.removed++;d.disposeMs+=Math.max(0,now()-started);} }
+                if (entry) {const d=metrics,started=d?now():0;detach(entry); allModelsCpuCovered=false; entries.delete(entity.id);if(d){d.removed++;d.disposeMs+=Math.max(0,now()-started);} }
                 if (!entries.size) { stopAdded?.(); stopRemoved?.(); stopAdded=stopRemoved=null; }
             },
             dispose() {

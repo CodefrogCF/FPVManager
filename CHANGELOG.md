@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.56] - 2026-12-23
+
+### Scoped native LOD and redundant rendered-probe avoidance (+192)
+
+- In optional high-clearance Sprint, ramp the visual screen-space error tolerance for distant official native buildings and structures from 1x at 450 m to 3x at 1800 m, outside the protected flight/RF geometry scope. The pinned Cesium 1.145 hook leaves Standard/Paced, custom layers, near geometry, map browsing, non-render passes, parent error, MSAA and configured base SSE unchanged; fail open on unknown bounds, station or runtime.
+- Avoid rendered collision probes when native layers are off and all generated obstacle models already have CPU collision records and are excluded from those probes. Cache coverage at committed model synchronization, invalidate on population changes, and preserve the rendered fallback for missing CPU geometry.
+- Extend native-layer isolation v4 to 20 cases with matched full/no-native limited-probe cases and a no-native/no-probe case retaining infrastructure. Export visual SSE relaxation counts and CPU-backed obstacle probe coverage. Archive the 34 Build 191 diagnostic runs; production qualification remains open.
+
 ## [0.21.55] - 2026-12-23
 
 ### Reusable obstacle preparation and reversal-stable Sprint (+191)

@@ -182,6 +182,25 @@
                 try{return processContent.call(this,tileset,frameState,...rest);}
                 finally{const elapsed=Math.max(0,now()-start);d.ms+=elapsed;d.totalMs+=elapsed;d.maxMs=Math.max(d.maxMs,elapsed);d.maxFrameMs=Math.max(d.maxFrameMs,d.ms);}
             }
+            // The pinned traversal uses tile-local SSE for visual selection.
+            // Never change most-detailed/pick/shadow/preload passes or foreign owners.
+            const nativeSse=C.VERSION==='1.145.0'&&typeof tilePrototype?.getScreenSpaceError==='function'&&
+                C.Cesium3DTilePass?.RENDER===0&&C.SceneMode?.SCENE3D===3?tilePrototype.getScreenSpaceError:null;
+            function visualSse(frameState,useParentGeometricError,...rest){
+                const result=nativeSse.call(this,frameState,useParentGeometricError,...rest);
+                if(!(result>0)||useParentGeometricError||frameState?.mode!==C.SceneMode.SCENE3D||
+                    this._tileset?._pass!==C.Cesium3DTilePass.RENDER||
+                    frameState?.tilesetPassState?.pass!==C.Cesium3DTilePass.RENDER||
+                    frameState?.passes?.render!==true||frameState.passes.pick||frameState.passes.depth||
+                    frameState.passes.offscreen||frameState.passes.pickVoxel)return result;
+                const owner=owners.get(this._tileset);
+                if(!owner?.visualSseScale||owner.abort.signal.aborted)return result;
+                let scale;try{scale=owner.visualSseScale(this);}catch(_){return result;}
+                if(!Number.isFinite(scale)||scale<=1||scale>3)return result;
+                owner.visualSse.relaxedCalls++;
+                owner.visualSse.maxScale=Math.max(owner.visualSse.maxScale,scale);
+                return result/scale;
+            }
             const meshRequestLimit=4,activeMeshTiles=new WeakSet(),deferredMeshTiles=new WeakSet();
             let meshRequestsActive=0,meshRequestsPeak=0,meshRequestsAdmitted=0,meshRequestsDeferred=0,meshRequestsSchedulerDeferred=0;
             function requestMeshContent(...args){
@@ -333,6 +352,7 @@
                     resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;
                     if(requestContent)tilePrototype.requestContent=requestMeshContent;
                     if(processContent)tilePrototype.process=processPaced;
+                    if(nativeSse)tilePrototype.getScreenSpaceError=visualSse;
                     for(const [kind,fn] of meshWrappers)factory[kind]=fn;}},
                 release(){if(--references===0){
                     if(factory.externalTileset===slicedExternal)factory.externalTileset=external;
@@ -340,18 +360,19 @@
                     if(resourcePrototype.fetchArrayBuffer===fetchArrayBuffer)resourcePrototype.fetchArrayBuffer=fetchBuffer;
                     if(requestContent&&tilePrototype.requestContent===requestMeshContent)tilePrototype.requestContent=requestContent;
                     if(processContent&&tilePrototype.process===processPaced)tilePrototype.process=processContent;
+                    if(nativeSse&&tilePrototype.getScreenSpaceError===visualSse)tilePrototype.getScreenSpaceError=nativeSse;
                     for(const [kind,fn] of meshWrappers)if(factory[kind]===fn)factory[kind]=binaryFactories.get(kind);
                 }},
                 owners,releaseOwner:release,prepare,
-                status:()=>({supported:true,processPacingSupported:!!processContent,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
+                status:()=>({supported:true,processPacingSupported:!!processContent,visualSseSupported:!!nativeSse,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
             };
             registries.set(factory,registry);
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null,processBudget=null}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null,processBudget=null,visualSseScale=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[],processBudget,processing:{frame:null,ms:0,calls:0,frames:0,limitMs:null,admitted:0,deferred:0,totalMs:0,maxMs:0,maxFrameMs:0}};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[],processBudget,visualSseScale,visualSse:{relaxedCalls:0,maxScale:1},processing:{frame:null,ms:0,calls:0,frames:0,limitMs:null,admitted:0,deferred:0,totalMs:0,maxMs:0,maxFrameMs:0}};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);
@@ -383,7 +404,7 @@
             },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
-                return owner?{processingPacing:owner.processBudget?{...owner.processing}:null,headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
+                return owner?{processingPacing:owner.processBudget?{...owner.processing}:null,visualSse:owner.visualSseScale?{...owner.visualSse}:null,headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
             },
             dispose(){if(disposed)return;disposed=true;for(const owner of active)registry.releaseOwner(owner);active.clear();registry.release();}
         };

@@ -727,6 +727,17 @@ class BenchmarkCase {
       ),
     ),
     BenchmarkCase(
+      'native-limited-probes-180',
+      physicsScenario: 'speed-course',
+      modelProbes: ModelProbes.limited,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
       'native-buildings-only-180',
       physicsScenario: 'speed-course',
       structures: false,
@@ -765,6 +776,33 @@ class BenchmarkCase {
     BenchmarkCase(
       'native-no-layers-180',
       physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-limited-probes-180',
+      physicsScenario: 'speed-course',
+      modelProbes: ModelProbes.limited,
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-no-probes-180',
+      physicsScenario: 'speed-probe-control',
       buildings: false,
       structures: false,
       vegetation: false,
@@ -1149,6 +1187,15 @@ Map<String, Object?> benchmarkStreamingDelta(
               (pb[metric] as num) >= (pa[metric] as num))
             metric: (pb[metric] as num) - (pa[metric] as num),
       };
+    }
+    final va = a['visualSse'], vb = b['visualSse'];
+    if (va is Map &&
+        vb is Map &&
+        va['relaxedCalls'] is num &&
+        vb['relaxedCalls'] is num &&
+        (vb['relaxedCalls'] as num) >= (va['relaxedCalls'] as num)) {
+      values['visualSseRelaxedCalls'] =
+          (vb['relaxedCalls'] as num) - (va['relaxedCalls'] as num);
     }
     output[key] = values;
   }
@@ -1721,7 +1768,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v3'
+          ? 'native-layer-isolation-v4'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -3171,6 +3218,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                         name: {
                           for (final key in [
                             'processingPacing',
+                            'visualSse',
                             'cpuTilesetPrePassesUpdate',
                             'cpuTilesetUpdate',
                             'rayScope',
@@ -3186,6 +3234,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   };
                 }
                 result['raster'] = finalScene['graphicsRaster'];
+                final obstacleModels = collision is Map
+                    ? collision['obstacleModels']
+                    : null;
+                if (obstacleModels is Map) {
+                  result['obstacleRenderedProbeCoverage'] = {
+                    'allModelsCpuCovered':
+                        obstacleModels['allModelsCpuCovered'],
+                    'requiresRenderedFallback':
+                        obstacleModels['requiresRenderedFallback'],
+                  };
+                }
                 final probes = collision is Map
                     ? collision['modelCollision']
                     : null;
