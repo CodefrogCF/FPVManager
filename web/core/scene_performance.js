@@ -118,14 +118,30 @@
         const hitches=[];
         // Fixed thresholds count each continuous pre-render interval once.
         // Keep whole-pass totals even when the rolling sample buffer wraps.
-        const stallBucket=()=>({intervals:0,wallMs:0,over50Ms:0,over100Ms:0,over200Ms:0,
+        const stallBucket=()=>({intervals:0,wallMs:0,over20Ms:0,over33Ms:0,over50Ms:0,over100Ms:0,over200Ms:0,
             excessOver100Ms:0,maxGapMs:0,probeMsInLongGaps:0,probeDominant:0,renderDominant:0,
             pendingTerrain:0,withoutProbe:0,fastLongGaps:0,afterSnapshot:0,
             scenePreparationDominant:0,outsideSceneDominant:0,unknownScenePartition:0,
-            preparationMsInLongGaps:0,outsideSceneMsInLongGaps:0,physicsMsInLongGaps:0,snapshotMsInLongGaps:0});
-        const stallTotals=()=>({total:stallBucket(),firstTurn:stallBucket(),reverse:stallBucket()});
+            preparationMsInLongGaps:0,outsideSceneMsInLongGaps:0,physicsMsInLongGaps:0,snapshotMsInLongGaps:0,microHitches:0,microCadenceNear1s:0,microCadenceNear2s:0});
+        const stallTotals=()=>({total:stallBucket(),firstTurn:stallBucket(),reverse:stallBucket(),afterReverse:stallBucket()});
         let stalls=stallTotals(),previousStage=null,lastSnapshotAt=-Infinity,previousPhysicsTotal=0,previousSnapshotTotal=0;
-        function accumulate(bucket,gap,context,partition){
+        // Cadence uses relatively slow frames, not every frame of a low-FPS run.
+        // Count consecutive anomalous intervals only; this indicates recurrence,
+        // not an attribution to a timer. Keep state outside exported buckets.
+        let microAt=new Map();
+        function accumulate(bucket,gap,context,partition,micro){
+            if(gap>20)bucket.over20Ms++;
+            if(gap>33.34)bucket.over33Ms++;
+            if(micro){
+                bucket.microHitches++;
+                const previous=microAt.get(bucket);
+                if(previous!==undefined){
+                    const distance=lastFrame-previous;
+                    if(distance>=800&&distance<=1200)bucket.microCadenceNear1s++;
+                    if(distance>=1800&&distance<=2200)bucket.microCadenceNear2s++;
+                }
+                microAt.set(bucket,lastFrame);
+            }
             bucket.intervals++;bucket.wallMs+=gap;bucket.maxGapMs=Math.max(bucket.maxGapMs,gap);
             if(gap>50)bucket.over50Ms++;
             if(gap<=100)return;
@@ -166,9 +182,11 @@
             const baseline=cadence??16.67;
             const hitch=gap>=Math.max(33.34,baseline*1.8);
             const context=hitch||gap>100?hitchContext({start:lastFrame,end:lastFrame+gap}):null;
-            accumulate(stalls.total,gap,context,partition);
-            if(previousStage==='speed-curve')accumulate(stalls.firstTurn,gap,context,partition);
-            if(previousStage==='speed-reverse')accumulate(stalls.reverse,gap,context,partition);
+            const micro=gap>=Math.max(20,baseline*1.8);
+            accumulate(stalls.total,gap,context,partition,micro);
+            if(previousStage==='speed-curve')accumulate(stalls.firstTurn,gap,context,partition,micro);
+            if(previousStage==='speed-reverse')accumulate(stalls.reverse,gap,context,partition,micro);
+            if(previousStage==='speed-west')accumulate(stalls.afterReverse,gap,context,partition,micro);
             if(hitch){
                 const at=lastFrame-longStarted;
                 const event={sequence:++hitchCount,frame:allFrames,atMs:Math.round(at),
@@ -177,6 +195,7 @@
                     endStep:context?.step??null,endApertureRevision:context?.apertureRevision??null,
                     gpuProbes:context?.gpuProbes??null,
                     firstTurn:previousStage==='speed-curve',reverse:previousStage==='speed-reverse',
+                    afterReverse:previousStage==='speed-west',stage:previousStage,
                     pendingTerrain:context?.pendingTerrain??null,horizontalSpeed:context?.horizontalSpeed??null,
                     sprint:context?.sprint??false,
                     drawSampled:drawSampler.lastSampledFrame()===allFrames-1};
@@ -191,7 +210,7 @@
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
             hitchCount=hitches.length=0;previousGapAt=hitchPeak=cadence=previousRender=null;
-            stalls=stallTotals();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
+            stalls=stallTotals();microAt.clear();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
             drawSampler.reset();snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
@@ -236,12 +255,12 @@
                 const continuous=isContinuous();
                 if(gap>=1&&(gap<=250||(continuous&&gap<60000)))record(interval,intervalCount++,gap);
                 if(continuous&&previousRender!==null&&gap>=1&&gap<60000)noteGap(gap);
-                else previousGapAt=cadence=null;
+                else {previousGapAt=cadence=null;microAt.clear();}
             }
             updateEnd=null;previousPhysicsTotal=physicsTotalMs;previousSnapshotTotal=snapshotTotalMs;
             previousRender=null;previousStage=flightStage();
             lastFrame=isForeground()&&Number.isFinite(frameStart)?frameStart:null;
-            if(lastFrame===null)previousGapAt=cadence=null;
+            if(lastFrame===null){previousGapAt=cadence=null;microAt.clear();}
         }
         function post(){
             drawSampler.finish(true);gpuSampler?.post();
@@ -337,7 +356,7 @@
                 physicsPhaseTiming,physicsHeightCache:resource.physicsHeightCache??null,activeFlightBenchmark:resource.activeFlightBenchmark??null,physicsPhases:Object.fromEntries([...physicsPhases].map(([name,p])=>[name,{...p}])),flightStartup:resource.flightStartup??null,
                 pendingTerrainTiles:resource.pendingTerrainTiles??null,scenery:resource.scenery??null,flightPhysics:resource.flightPhysics??null,
                 frameHitches:{count:hitchCount,peak:hitchPeak,recent:{...hitches}},
-                frameStalls:{total:{...stalls.total},firstTurn:{...stalls.firstTurn},reverse:{...stalls.reverse}},
+                frameStalls:{total:{...stalls.total},firstTurn:{...stalls.firstTurn},reverse:{...stalls.reverse},afterReverse:{...stalls.afterReverse}},
                 framePacingMs:{p50:intervalStats.p50,p95:intervalStats.p95,max:intervalStats.max},
                 over33Ms:intervalMs.filter(ms=>ms>33.34).length,
                 over100Ms:intervalMs.filter(ms=>ms>100).length,

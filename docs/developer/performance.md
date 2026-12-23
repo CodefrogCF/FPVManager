@@ -2834,3 +2834,93 @@ roof/wall/bridge/imported-scene contacts. Run the existing Urban profiles
 for the performance gate. Monitor first-turn tails, aggregate gaps,
 native pacing, local mesh coverage and RF valid steps. No nationwide
 production approval is implied.
+
+## Build 190 – post-reversal cadence and infrastructure isolation
+
+The five Build 189 recordings comprise 8 Native isolation and 12 Urban
+flights on each of the Windows RTX 2070 and Android Xclipse 920 devices,
+plus a 72-row Windows manual export. The derived evidence (including
+uniquely identified no-native-layer hitches, obstacle update traces and
+source hashes) is in
+`tool/benchmarks/reference/devices_build189_2026-12-23_summary.json`.
+Both scripted sets use Bern Altstadt; route hashes and raster dimensions
+differ between devices. The Android reference begins at moderate thermal
+pressure; all other Android cases are classified severe-or-higher.
+Compare matched cases on the same device, preferably after cooling.
+
+| Native-layer control (180 km/h) | PC median FPS | PC gaps >100 ms | S22 median FPS | S22 gaps >100 ms |
+|---|---:|---:|---:|---:|
+| Reference | 38.9 | 9 | 30.8 | 26 |
+| Buildings only | 50.8 | 2 | 49.3 | 9 |
+| Structures only | 71.4 | 1 | 67.6 | 8 |
+| Vegetation only | 103.8 | 0 | 81.6 | 6 |
+| No native layers | 122.7 | 0 | 89.4 | 11 |
+| GPU timing off | 39.1 | 6 | 25.5 | 49 |
+| Near + Sprint | 51.7 | 1 | 27.2 | 44 |
+| Repeated reference | 36.8 | 8 | 25.4 | 47 |
+
+The Android no-native-layer control has observed gaps at 27.017,
+29.008, 31.019, 33.015 and 35.034 s (72.7, 108.6, 90.0, 103.9 and
+86.6 ms). All five report zero GPU model probe calls and zero pending
+terrain tiles. Of the 11 gaps above 100 ms in this run, all are dominated
+by wall time outside the observed scene callbacks and nine have no GPU
+probe. During the same interval local obstacle viewport refreshes recur
+at about two-second intervals, with cumulative payload preparation
+increasing by approximately 40–49 ms per refresh and no new broad
+database query. This is a credible periodic CPU-work suspect, not a
+per-hitch causal attribution. The PC no-layer control has no gaps above
+100 ms but has an 86.6 ms maximum; its two observed over-50 ms reversal
+gaps are dominated by measured render time with terrain still pending.
+The previous hitch filter cannot establish the cadence of smaller gaps.
+
+Urban Quality remains a release blocker: median of three run median FPS
+is 26.6 (214 gaps >100 ms) on PC and 13.9 (361 gaps) on S22. Balanced,
+Performance and Compatibility achieve 37.4/39.7/62.1 FPS on PC and
+26.2/34.1/41.3 on S22, respectively. All four S22 profiles were thermally
+severe-or-higher. The PC manual recording contains 14 gaps >100 ms
+during 43.8 s of counted continuous intervals (maximum 560.1 ms).
+These are diagnostic results, not release approval.
+
+### Changes to the isolation matrix and measurements
+
+The `native-layer-isolation-v2` matrix retains the original eight cases
+and adds seven matched controls: schematic tunnels off, obstacle
+vectors/models off and both off, each with all native layers enabled
+and disabled; the final residual control additionally disables model
+probes. "No infrastructure" in these case IDs specifically means
+schematic tunnels plus obstacle vectors/models, not every possible
+scenery or bridge source. Global collision preference and RF remain
+enabled. Disabling geometry or probes cannot qualify production
+collision/RF. Exports distinguish `infrastructureRequested`,
+effective map settings and `infrastructureVerified`.
+
+Cumulative frame events count >20 and >33.34 ms independently of the
+older >50/100/200 ms thresholds. The five-second `speed-west` return
+leg has its own `frameStalls.afterReverse` bucket. Relative anomalies
+(at least 20 ms and 1.8 times recent cadence) are counted independently
+of the older hitch-event ring; consecutive anomalous intervals near
+one or two seconds have separate counters. The counters are not timer
+identification or display-refresh measurements.
+
+The obstacle controller yields to the event loop after approximately
+4 ms of candidate scoring, payload conversion/serialization or near
+coverage scanning during flight. Ranking, exact serialized signatures,
+heights, retained near priorities, and full-population publication are
+preserved; stale operations cancel at the yield boundary. A single
+expensive feature, final sort, bridge serialization or other work can
+still exceed this soft budget. Disabled hazard areas no longer build
+and serialize a second payload. Compare `admissionYields`,
+`admissionWallMs`, `admissionCpuMs`, `admissionMaxSliceMs`,
+`payloadBuildYields`, `payloadBuildCpuMs` and
+`payloadBuildMaxSliceMs`; `payloadBuildMs` is wall time and now
+includes cooperative yielding, so it is not directly comparable as
+CPU time to older builds.
+
+Next device verification: run Native layer isolation once per cool
+device before running Urban profiles. Compare matched no-native-layer
+cases with tunnels/obstacles individually disabled, then the combined
+and no-probes residual controls. Compare reversal and westbound return
+counts as well as overall gaps, obstacle work, thermal classification,
+terrain streaming, RF and preparation coverage. Repeat matched
+references before interpreting small differences. Build 190 is not a
+production qualification or evidence that the periodic stalls are fixed.

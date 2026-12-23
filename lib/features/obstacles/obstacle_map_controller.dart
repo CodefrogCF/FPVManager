@@ -94,6 +94,13 @@ class ObstacleMapController extends ChangeNotifier {
         'cacheHits': 0,
         'queryWallMs': 0,
         'payloadBuildMs': 0,
+        'admissionYields': 0,
+        'admissionWallMs': 0,
+        'admissionCpuMs': 0,
+        'admissionMaxSliceMs': 0,
+        'payloadBuildYields': 0,
+        'payloadBuildCpuMs': 0,
+        'payloadBuildMaxSliceMs': 0,
         'viewportWallMs': 0,
         'failedUpdates': 0,
       };
@@ -853,7 +860,29 @@ class ObstacleMapController extends ChangeNotifier {
           ])
             if (categories.contains(f.category)) f.id: f,
         }.values.toList();
-        features = focus.admit(allCandidates, retainedIds);
+        final admissionClock = metrics == null ? null : (Stopwatch()..start());
+        final admitted = await focus.admitCooperative(
+          allCandidates,
+          retainedIds,
+          current: current,
+          observeSlice: metrics == null
+              ? null
+              : (us) {
+                  count('admissionCpuMs', us / 1000);
+                  if (us / 1000 > (metrics['admissionMaxSliceMs'] ?? 0)) {
+                    metrics['admissionMaxSliceMs'] = us / 1000;
+                  }
+                },
+          yieldControl: () async {
+            count('admissionYields', 1);
+            await Future<void>.delayed(Duration.zero);
+          },
+        );
+        if (admitted == null || !current()) return;
+        features = admitted;
+        if (admissionClock != null) {
+          count('admissionWallMs', admissionClock.elapsedMicroseconds / 1000);
+        }
         // Attachment points can remain valid even when their visible marker is
         // not admitted. Keep selected source points in the anchor pool.
         supports = {
@@ -869,6 +898,18 @@ class ObstacleMapController extends ChangeNotifier {
       final heights = await (_heights ??= SwissObstacleHeights.load());
       if (!current()) return;
       final buildClock = metrics == null ? null : (Stopwatch()..start());
+      final buildSlice = Stopwatch()..start();
+      var buildCpuUs = 0;
+      void finishBuildSlice() {
+        final us = buildSlice.elapsedMicroseconds;
+        buildCpuUs += us;
+        if (metrics != null &&
+            us / 1000 > (metrics['payloadBuildMaxSliceMs'] ?? 0)) {
+          metrics['payloadBuildMaxSliceMs'] = us / 1000;
+        }
+      }
+
+      final canonicalEntries = <String, String>{};
       var vertices = 0, parts = 0, projected = 0;
       final payload = <Map<String, dynamic>>[];
       final rendered = <String, ObstacleFeature>{};
@@ -887,6 +928,13 @@ class ObstacleMapController extends ChangeNotifier {
               ...supports.map((f) => (f, true)),
             ];
       for (final (f, supportOnly) in candidates) {
+        if (focus != null && buildSlice.elapsedMicroseconds >= 4000) {
+          finishBuildSlice();
+          count('payloadBuildYields', 1);
+          await Future<void>.delayed(Duration.zero);
+          if (!current()) return;
+          buildSlice.reset();
+        }
         if (emittedIds.contains(f.id)) continue;
         if (supportOnly && focus != null) {
           if (f.parts.length != 1 || f.parts.first.kind != 'Point') continue;
@@ -979,17 +1027,33 @@ class ObstacleMapController extends ChangeNotifier {
           if (supportOnly) 'supportOnly': true,
           'parts': converted,
         });
+        // Encode each feature inside the cooperative slice, rather than one
+        // large synchronous serialization of the complete population.
+        canonicalEntries[f.id] = jsonEncode(payload.last);
         if (!supportOnly) rendered[f.id] = f;
       }
       if (!current()) return;
-      final canonical = [...payload]
-        ..sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
-      final signature = jsonEncode([
-        snapshot.key,
-        modelsVisible,
-        featureLimit,
-        canonical,
-      ]);
+      final canonicalIds = canonicalEntries.keys.toList()..sort();
+      final header = jsonEncode([snapshot.key, modelsVisible, featureLimit]);
+      // Preserve the previous canonical JSON byte representation.
+      final canonicalBody = canonicalIds
+          .map((id) => canonicalEntries[id]!)
+          .join(',');
+      final signature =
+          '${header.substring(0, header.length - 1)},[$canonicalBody]]';
+      final near = <ObstacleFeature>[];
+      if (focus != null) {
+        for (final f in allCandidates) {
+          if (buildSlice.elapsedMicroseconds >= 4000) {
+            finishBuildSlice();
+            count('payloadBuildYields', 1);
+            await Future<void>.delayed(Duration.zero);
+            if (!current()) return;
+            buildSlice.reset();
+          }
+          if (focus.protectedNear(f)) near.add(f);
+        }
+      }
       if (metrics != null) {
         metrics['featureLimit'] = featureLimit;
         metrics['candidateFeatures'] = focus == null
@@ -1000,7 +1064,6 @@ class ObstacleMapController extends ChangeNotifier {
             (focus == null ? features.length : allCandidates.length) -
             rendered.length;
         if (focus != null) {
-          final near = allCandidates.where(focus.protectedNear).toList();
           final admittedNear = near
               .where((f) => rendered.containsKey(f.id))
               .toList();
@@ -1034,22 +1097,19 @@ class ObstacleMapController extends ChangeNotifier {
         }
       }
       if (buildClock != null) {
+        finishBuildSlice();
         count('payloadBuildMs', buildClock.elapsedMicroseconds / 1000);
+        count('payloadBuildCpuMs', buildCpuUs / 1000);
       }
       final nearIds =
-          (focus == null
-                ? <String>[]
-                : rendered.values
-                      .where(focus.protectedNear)
-                      .map((f) => f.id)
-                      .toList())
+          near
+              .where((f) => rendered.containsKey(f.id))
+              .map((f) => f.id)
+              .toList()
             ..sort();
       final preparationState =
           focus != null &&
-              (nearCandidateSaturated ||
-                  allCandidates
-                      .where(focus.protectedNear)
-                      .any((f) => !rendered.containsKey(f.id)))
+              (nearCandidateSaturated || nearIds.length != near.length)
           ? 'partial'
           : 'committed';
       void recordAdmission(Map<String, ObstacleFeature> next) {
@@ -1179,47 +1239,49 @@ class ObstacleMapController extends ChangeNotifier {
         await _reportPreparation(flightId, preparationState, nearIds: nearIds);
       }
       if (!current()) return;
-      final hazardPayload = <Map<String, dynamic>>[];
-      var hazardVertices = 0, hazardParts = 0;
-      for (final f in payload) {
-        if (focus != null && f['supportOnly'] == true ||
-            hazardPayload.length >= 1200) {
-          continue;
+      if (hazardsVisible) {
+        final hazardPayload = <Map<String, dynamic>>[];
+        var hazardVertices = 0, hazardParts = 0;
+        for (final f in payload) {
+          if (focus != null && f['supportOnly'] == true ||
+              hazardPayload.length >= 1200) {
+            continue;
+          }
+          final ps = f['parts'] as List;
+          final n = ps.fold<int>(
+            0,
+            (n, p) => n + (p['coordinates'] as List).length,
+          );
+          if (hazardVertices + n > 40000 || hazardParts + ps.length > 4000) {
+            continue;
+          }
+          hazardVertices += n;
+          hazardParts += ps.length;
+          hazardPayload.add(f);
         }
-        final ps = f['parts'] as List;
-        final n = ps.fold<int>(
-          0,
-          (n, p) => n + (p['coordinates'] as List).length,
-        );
-        if (hazardVertices + n > 40000 || hazardParts + ps.length > 4000) {
-          continue;
+        final hazardSignature = jsonEncode([
+          snapshot.key,
+          bufferMeters,
+          hazardPayload,
+        ]);
+        if (_sentHazards != hazardSignature) {
+          final revision = ++_hazardRevision;
+          await send({
+            'type': 'set-hazard-areas',
+            'revision': revision,
+            'bufferMeters': bufferMeters,
+            'features': hazardPayload,
+          });
+          if (!_disposed && _ready && revision == _hazardRevision) {
+            _hazardsRendered = {
+              for (final f in hazardPayload)
+                if (rendered.containsKey(f['id']))
+                  f['id'] as String: rendered[f['id']]!,
+            };
+            _sentHazards = hazardSignature;
+          }
+          if (!current()) return;
         }
-        hazardVertices += n;
-        hazardParts += ps.length;
-        hazardPayload.add(f);
-      }
-      final hazardSignature = jsonEncode([
-        snapshot.key,
-        bufferMeters,
-        hazardPayload,
-      ]);
-      if (hazardsVisible && _sentHazards != hazardSignature) {
-        final revision = ++_hazardRevision;
-        await send({
-          'type': 'set-hazard-areas',
-          'revision': revision,
-          'bufferMeters': bufferMeters,
-          'features': hazardPayload,
-        });
-        if (!_disposed && _ready && revision == _hazardRevision) {
-          _hazardsRendered = {
-            for (final f in hazardPayload)
-              if (rendered.containsKey(f['id']))
-                f['id'] as String: rendered[f['id']]!,
-          };
-          _sentHazards = hazardSignature;
-        }
-        if (!current()) return;
       }
       final limited =
           (focus == null ? features.length : allCandidates.length) >

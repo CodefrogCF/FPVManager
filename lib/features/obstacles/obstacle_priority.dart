@@ -2,6 +2,14 @@ import 'dart:math' as math;
 
 import 'obstacle_models.dart';
 
+typedef _ObstacleScore = ({
+  ObstacleFeature feature,
+  int tier,
+  double score,
+  double distance,
+  double approach,
+});
+
 /// Flight admission uses actual line segments, not feature IDs or endpoint distance.
 /// The view-independent near tier is never displaced by distant scenery.
 class ObstacleFocus {
@@ -93,26 +101,11 @@ class ObstacleFocus {
     return (distance: best, forward: forward);
   }
 
-  List<
-    ({
-      ObstacleFeature feature,
-      int tier,
-      double score,
-      double distance,
-      double approach,
-    })
-  >
-  _scores(Iterable<ObstacleFeature> candidates, Set<String> retained) {
-    final scored =
-        <
-          ({
-            ObstacleFeature feature,
-            int tier,
-            double score,
-            double distance,
-            double approach,
-          })
-        >[];
+  // The synchronous and cooperative paths use the same scoring and selection.
+  Iterable<_ObstacleScore?> _scoreCandidates(
+    Iterable<ObstacleFeature> candidates,
+    Set<String> retained,
+  ) sync* {
     final ahead = predicted;
     for (final f in candidates) {
       final p = proximity(f);
@@ -124,7 +117,10 @@ class ObstacleFocus {
       final heldNear = old && p.distance <= (cable ? 3500 : 2000);
       // A retained landmark cannot exceed its real model range. Local detail
       // gets a small exit margin, never an unbounded session cache.
-      if (p.distance > range(f) + (old && !landmark ? 500 : 0)) continue;
+      if (p.distance > range(f) + (old && !landmark ? 500 : 0)) {
+        yield null;
+        continue;
+      }
       final tier = near
           ? 0
           : heldNear
@@ -145,14 +141,17 @@ class ObstacleFocus {
                 direction *
                 (cable ? .65 : 1) /
                 (landmark ? math.max(1, height / 80) : 1);
-      scored.add((
+      yield (
         feature: f,
         tier: tier,
         score: score,
         distance: p.distance,
         approach: approach,
-      ));
+      );
     }
+  }
+
+  List<_ObstacleScore> _sortScores(List<_ObstacleScore> scored) {
     scored.sort((a, b) {
       final tier = a.tier.compareTo(b.tier);
       if (tier != 0) return tier;
@@ -161,6 +160,13 @@ class ObstacleFocus {
     });
     return scored;
   }
+
+  List<_ObstacleScore> _scores(
+    Iterable<ObstacleFeature> candidates,
+    Set<String> retained,
+  ) => _sortScores(
+    _scoreCandidates(candidates, retained).whereType<_ObstacleScore>().toList(),
+  );
 
   List<ObstacleFeature> rank(
     Iterable<ObstacleFeature> candidates,
@@ -174,7 +180,45 @@ class ObstacleFocus {
     Iterable<ObstacleFeature> candidates,
     Set<String> retained,
   ) {
-    final scored = _scores(candidates, retained);
+    return _admitScores(_scores(candidates, retained), retained);
+  }
+
+  /// Yield to the event loop during long candidate scans. An invalidated
+  /// request never publishes a partially selected obstacle population.
+  Future<List<ObstacleFeature>?> admitCooperative(
+    Iterable<ObstacleFeature> candidates,
+    Set<String> retained, {
+    required bool Function() current,
+    Duration sliceBudget = const Duration(milliseconds: 4),
+    Future<void> Function()? yieldControl,
+    void Function(int microseconds)? observeSlice,
+  }) async {
+    if (!current()) return null;
+    final scored = <_ObstacleScore>[];
+    final slice = Stopwatch()..start();
+    for (final score in _scoreCandidates(candidates, retained)) {
+      if (score != null) scored.add(score);
+      if (slice.elapsed >= sliceBudget) {
+        observeSlice?.call(slice.elapsedMicroseconds);
+        if (yieldControl == null) {
+          await Future<void>.delayed(Duration.zero);
+        } else {
+          await yieldControl();
+        }
+        if (!current()) return null;
+        slice.reset();
+      }
+    }
+    if (!current()) return null;
+    final result = _admitScores(_sortScores(scored), retained);
+    observeSlice?.call(slice.elapsedMicroseconds);
+    return result;
+  }
+
+  List<ObstacleFeature> _admitScores(
+    List<_ObstacleScore> scored,
+    Set<String> retained,
+  ) {
     final chosen = <String>{};
     void add(ObstacleFeature f) {
       if (chosen.length < limit) chosen.add(f.id);

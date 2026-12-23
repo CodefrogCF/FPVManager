@@ -712,8 +712,9 @@ class BenchmarkCase {
     ),
   ];
 
-  // Separate additive layer controls retain the same 180 km/h course,
-  // Balanced raster, RF and available collision work. Diagnostic only.
+  // Matched native-layer and infrastructure controls retain the 180 km/h
+  // course, Balanced raster and RF. Collision preference stays on; the
+  // last infrastructure-off control also disables model probes. Diagnostic only.
   static const nativeLayerStudyMatrix = [
     BenchmarkCase(
       'native-reference-180',
@@ -794,6 +795,88 @@ class BenchmarkCase {
         tunnels: true,
         vectors: true,
         models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-tunnels-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-obstacles-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: true,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-infrastructure-180',
+      physicsScenario: 'speed-course',
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-no-tunnels-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: false,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-no-obstacles-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: true,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-no-infrastructure-180',
+      physicsScenario: 'speed-course',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-no-layers-no-infrastructure-no-probes-180',
+      physicsScenario: 'speed-probe-control',
+      buildings: false,
+      structures: false,
+      vegetation: false,
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
         collisions: true,
       ),
     ),
@@ -1616,7 +1699,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v1'
+          ? 'native-layer-isolation-v2'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -1788,6 +1871,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'status': 'warming',
             'firstSample': recording.count,
             'layers': variant.layers,
+            if (variant.infrastructure != null)
+              'infrastructureRequested': {
+                'schematicTunnels': variant.infrastructure!.tunnels,
+                'obstacleVectors': variant.infrastructure!.vectors,
+                'obstacleModels': variant.infrastructure!.models,
+                'modelCollisions': variant.infrastructure!.collisions,
+              },
             'rfEnabled': variant.rf,
             'gpuTiming': variant.gpuTiming,
             'adaptiveRequested': variant.adaptive,

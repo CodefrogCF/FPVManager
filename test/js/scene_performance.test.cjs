@@ -268,3 +268,30 @@ test('long gap partitions previous render, next scene preparation and other wall
     assert.equal(p.snapshot().frameStalls.total.unknownScenePartition,1);
     p.dispose();
 });
+
+test('post-reversal small hitches and cadence remain visible independently of turn and long stalls',()=>{
+    const scene={preRender:new Event(),postRender:new Event(),context:{draw(){}}};
+    let t=0,stage='speed-reverse',active=true;
+    const p=create({scene},{now:()=>t,isContinuous:()=>active,flightStage:()=>stage});
+    const frame=at=>{t=at;scene.preRender.fire();t+=2;scene.postRender.fire();};
+    p.start();frame(0);for(let i=10;i<=100;i+=10)frame(i);
+    frame(160);
+    stage='speed-west';frame(170);
+    // 25-ms hitches are below the old 33.34-ms event threshold.
+    for(let i=180;i<=5000;i+=10){
+        if([1000,2000,4000].includes(i)){frame(i+15);i+=20;}
+        else frame(i);
+    }
+    const stats=p.snapshot().frameStalls;
+    assert.equal(stats.reverse.over50Ms,1);
+    assert.equal(stats.afterReverse.over20Ms,3);
+    assert.equal(stats.afterReverse.over33Ms,0);
+    assert.equal(stats.afterReverse.microHitches,3);
+    assert.equal(stats.afterReverse.microCadenceNear1s,1);
+    assert.equal(stats.afterReverse.microCadenceNear2s,1);
+    assert.equal(stats.afterReverse.over100Ms,0);
+    active=false;frame(7000);active=true;frame(9000);frame(9025);
+    assert.equal(p.snapshot().frameStalls.afterReverse.microCadenceNear2s,1);
+    p.stop();p.start();assert.equal(p.snapshot().frameStalls.afterReverse.over20Ms,0);
+    p.dispose();
+});

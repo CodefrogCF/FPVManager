@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.54] - 2026-12-23
+
+### Turn cadence and independent infrastructure controls (+190)
+
+- Extend the native-layer isolation course to fifteen matched diagnostic variants: tunnels and obstacle vectors/models independently and jointly off, both with and without native 3D layers, plus an infrastructure-off, no-model-probes residual control. Keep the 180 km/h flight, Balanced raster, RF and global collision preference unchanged.
+- Track absolute 20/33/50/100/200 ms frame intervals and anomalous 1/2-second recurrence separately during the first turn, reversal and five-second westbound return leg.
+- Cooperatively yield during obstacle flight admission, payload preparation and protection checks; cancel invalidated work without publishing a partial population. Avoid building or encoding unused hazard-area payloads. Keep exact canonical vector signatures, near priorities, height conversion and collision/RF data unchanged.
+- Export obstacle admission/payload work metrics and archive the Build 189 PC and S22 evidence. Severe thermal readings on the S22 constrain cross-case comparisons; the residual cadence remains a device validation target, not a closed release blocker.
+
+
+
 ## [0.21.53] - 2026-12-23
 
 ### Native renderer job budgets and layer isolation (+189)

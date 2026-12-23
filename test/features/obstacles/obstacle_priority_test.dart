@@ -164,6 +164,50 @@ void main() {
     expect(withCable.first.id, cable.id);
     expect(withCable.length, 1200);
   });
+  test(
+    'cooperative flight admission preserves ranking and cancels stale scans',
+    () async {
+      const focus = ObstacleFocus(8.4, 46.7, 0, false, velocityEast: 50);
+      final candidates = List.generate(
+        1400,
+        (i) => point(
+          'candidate-$i',
+          8.4 + (i % 40) * .001,
+          46.7 + (i ~/ 40) * .001,
+        ),
+      );
+      // Include out-of-range candidates, which must also permit yielding.
+      candidates.add(point('outside', 9.4, 47.7));
+      final retained = candidates.take(1100).map((f) => f.id).toSet();
+      var yields = 0;
+      final result = await focus.admitCooperative(
+        candidates,
+        retained,
+        current: () => true,
+        sliceBudget: Duration.zero,
+        yieldControl: () async {
+          yields++;
+        },
+      );
+      expect(
+        result!.map((f) => f.id),
+        focus.admit(candidates, retained).map((f) => f.id),
+      );
+      expect(yields, candidates.length);
+      var valid = true;
+      final cancelled = await focus.admitCooperative(
+        candidates,
+        retained,
+        current: () => valid,
+        sliceBudget: Duration.zero,
+        yieldControl: () async {
+          valid = false;
+        },
+      );
+      expect(cancelled, isNull);
+    },
+  );
+
   test('rotation alone does not replace equally distant retained objects', () {
     const focus = ObstacleFocus(8.4, 46.7, 0, false);
     final south = List.generate(1200, (i) => point('south-$i', 8.4, 46.65));
