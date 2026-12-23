@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/models/user_preferences.dart';
 import '../../core/osint/osint_cache_database.dart';
 import 'obstacle_models.dart';
+import 'obstacle_payload_cache.dart';
 import 'obstacle_priority.dart';
 import 'swiss_obstacle_heights.dart';
 import 'swiss_obstacle_provider.dart';
@@ -58,7 +59,11 @@ class ObstacleMapController extends ChangeNotifier {
   Map<String, ObstacleFeature> _hazardsRendered = {};
   int _hazardRevision = 0;
   Future<SwissObstacleHeights>? _heights;
-  ObstacleViewport? _coverage;
+  ObstacleViewport? _coverage, _nearCoverage, _nearPaddingRejected;
+  String? _nearCoverageKey, _nearPaddingRejectedKey;
+  List<ObstacleFeature> _nearFeatures = [];
+  final _payloadCache = ObstaclePayloadCache();
+  Map<String, String> _sentVectorEntries = {};
   String? _coverageKey, _sentVectors, _sentHazards, _admissionKey;
   int? _focusFlightId;
   int _populationHash = ObstacleFocus.populationHash(const []);
@@ -101,6 +106,11 @@ class ObstacleMapController extends ChangeNotifier {
         'payloadBuildYields': 0,
         'payloadBuildCpuMs': 0,
         'payloadBuildMaxSliceMs': 0,
+        'nearQueryBatches': 0,
+        'nearQueryCacheHits': 0,
+        'nearQuerySaturated': 0,
+        'payloadCacheHits': 0,
+        'payloadCacheMisses': 0,
         'viewportWallMs': 0,
         'failedUpdates': 0,
       };
@@ -296,6 +306,10 @@ class ObstacleMapController extends ChangeNotifier {
     final key = provider.status.dataset?.data.key;
     if (key != _snapshotKey) {
       _snapshotKey = key;
+      _nearCoverage = _nearPaddingRejected = null;
+      _nearCoverageKey = _nearPaddingRejectedKey = null;
+      _nearFeatures = [];
+      _payloadCache.clear();
       clearSelection();
       if (_ready && _needsData) unawaited(updateViewport());
     }
@@ -334,6 +348,7 @@ class ObstacleMapController extends ChangeNotifier {
     _query++;
     _debounce?.cancel();
     _sentVectors = _sentHazards = null;
+    _sentVectorEntries = {};
     if (!_ready || _disposed) return;
     // Clear old admission before restoring or switching to another profile.
     // Otherwise a hazard-only preference could leave benchmark vectors visible.
@@ -356,6 +371,7 @@ class ObstacleMapController extends ChangeNotifier {
     _rendered = {};
     _hazardsRendered = {};
     _sentVectors = _sentHazards = null;
+    _sentVectorEntries = {};
     if (value != false) await rendererReady(force: true);
   }
 
@@ -363,6 +379,10 @@ class ObstacleMapController extends ChangeNotifier {
       setBenchmarkExtras(value ? false : null);
 
   void rendererLost() {
+    _nearCoverage = _nearPaddingRejected = null;
+    _nearCoverageKey = _nearPaddingRejectedKey = null;
+    _nearFeatures = [];
+    _payloadCache.clear();
     _residencyExpiry?.cancel();
     _keepFlightResidency = false;
     setDiagnosticsEnabled(false);
@@ -378,6 +398,7 @@ class ObstacleMapController extends ChangeNotifier {
     _rendered = {};
     _hazardsRendered = {};
     _sentVectors = _sentHazards = null;
+    _sentVectorEntries = {};
     selected = null;
     wmsState = 'off';
     wmsError = null;
@@ -624,6 +645,7 @@ class ObstacleMapController extends ChangeNotifier {
     _preparationSignature = null;
     _admissionKey = null;
     _sentVectors = null;
+    _sentVectorEntries = {};
     try {
       await send({
         'type': 'set-obstacle-vectors',
@@ -806,18 +828,69 @@ class ObstacleMapController extends ChangeNotifier {
           .05,
           .035,
         );
-        final nearby = features.length >= 12000 || !_contains(_coverage!, near)
-            ? await provider.cache.queryObstacles(
+        var nearby = <ObstacleFeature>[];
+        if (features.length >= 12000 || !_contains(_coverage!, near)) {
+          bool intersects(ObstacleFeature f) =>
+              f.west <= near.east &&
+              f.east >= near.west &&
+              f.south <= near.north &&
+              f.north >= near.south;
+          if (_nearCoverageKey == cacheKey &&
+              _nearCoverage != null &&
+              _contains(_nearCoverage!, near)) {
+            count('nearQueryCacheHits', 1);
+            nearby = _nearFeatures.where(intersects).toList();
+          } else {
+            Future<List<ObstacleFeature>> queryNear(ObstacleViewport area) {
+              count('nearQueryBatches', 1);
+              return provider.cache.queryObstacles(
                 snapshot.key,
-                near,
+                area,
                 categories,
                 limit: 12000,
                 localViewOnly: false,
                 focusLongitude: focus.longitude,
                 focusLatitude: focus.latitude,
-              )
-            : <ObstacleFeature>[];
-        if (!current()) return;
+              );
+            }
+
+            // Reuse a complete window with ~1 km margin; filter it to the
+            // exact old query footprint before admission. A capped result
+            // cannot prove coverage and is never reused as complete.
+            final padded = _expand(near, .015, .01);
+            final attemptPadding =
+                _nearPaddingRejectedKey != cacheKey ||
+                _nearPaddingRejected == null ||
+                !_contains(_nearPaddingRejected!, near);
+            final area = attemptPadding ? padded : near;
+            final candidates = await queryNear(area);
+            if (!current()) return;
+            if (candidates.length < 12000) {
+              _nearCoverage = area;
+              _nearCoverageKey = cacheKey;
+              _nearFeatures = candidates;
+              nearby = candidates.where(intersects).toList();
+            } else {
+              count('nearQuerySaturated', 1);
+              _nearCoverage = null;
+              _nearCoverageKey = null;
+              _nearFeatures = [];
+              if (attemptPadding) {
+                _nearPaddingRejected = padded;
+                _nearPaddingRejectedKey = cacheKey;
+                nearby = await queryNear(near);
+                if (!current()) return;
+                if (nearby.length < 12000) {
+                  _nearCoverage = near;
+                  _nearCoverageKey = cacheKey;
+                  _nearFeatures = nearby;
+                }
+              } else {
+                nearby = candidates;
+              }
+            }
+          }
+        }
         nearCandidateSaturated = nearby.length >= 12000;
         final landmarkArea = ObstacleViewport(
           focus.longitude - .78,
@@ -910,14 +983,15 @@ class ObstacleMapController extends ChangeNotifier {
       }
 
       final canonicalEntries = <String, String>{};
+      final cachePass = _payloadCache.begin(snapshot.key, heights);
       var vertices = 0, parts = 0, projected = 0;
       final payload = <Map<String, dynamic>>[];
       final rendered = <String, ObstacleFeature>{};
       final emittedIds = <String>{};
       var supportCount = 0;
-      final anchorCells = <String>{};
-      String cell(double x, double y) =>
-          '${(x * 10000).floor()}:${(y * 10000).floor()}';
+      final anchorCells = <(int, int)>{};
+      (int, int) cell(double x, double y) =>
+          ((x * 10000).floor(), (y * 10000).floor());
       // Source feature admission and attachment anchors have separate budgets.
       final Iterable<(ObstacleFeature, bool)> candidates = focus == null
           ? {
@@ -954,11 +1028,10 @@ class ObstacleMapController extends ChangeNotifier {
         if (!supportOnly && focus != null) {
           for (final p in f.parts.where((p) => p.kind == 'LineString')) {
             for (final a in p.coordinates) {
+              final (cx, cy) = cell(a[0], a[1]);
               for (var x = -1; x <= 1; x++) {
                 for (var y = -1; y <= 1; y++) {
-                  anchorCells.add(
-                    '${(a[0] * 10000).floor() + x}:${(a[1] * 10000).floor() + y}',
-                  );
+                  anchorCells.add((cx + x, cy + y));
                 }
               }
             }
@@ -966,81 +1039,17 @@ class ObstacleMapController extends ChangeNotifier {
         }
         vertices += size;
         parts += f.parts.length;
-        final converted = <Map<String, dynamic>>[];
-        for (final p in f.parts) {
-          final positions = p.coordinates
-              .map(
-                (a) => <double?>[
-                  a[0],
-                  a[1],
-                  p.mode == 'absolute' && a.length == 3
-                      ? heights.ellipsoidHeight(a[0], a[1], a[2])
-                      : null,
-                ],
-              )
-              .toList();
-          final elevated = positions.every((p) => p[2] != null);
-          // For an isolated Point, the published maxHeightAGL describes
-          // the actual object height at the same position. For a line or
-          // polygon it may apply anywhere on the feature, not each vertex.
-          final agl = double.tryParse(f.attributes['maxHeightAGL'] ?? '');
-          final heightAgl =
-              p.kind == 'Point' &&
-                  f.parts.length == 1 &&
-                  agl != null &&
-                  agl.isFinite &&
-                  agl > 0 &&
-                  agl < 1500
-              ? agl
-              : null;
-          if (!elevated && heightAgl == null) projected++;
-          converted.add({
-            'kind': p.kind,
-            'elevated': elevated,
-            'coordinates': positions,
-            'heightAgl': ?heightAgl,
-          });
-        }
-        // Optional OSM-style tags from imported metadata refine only the
-        // schematic model selection. The BAZL obstacle classification and
-        // source geometry remain authoritative for safety/route analysis.
-        const towerKeys = <String>{
-          'man_made',
-          'tower:type',
-          'tower:construction',
-          'construction',
-          'power',
-          'communication:mobile_phone',
-          'communication:radio',
-          'communication:television',
-        };
-        final osmTags = <String, String>{
-          for (final entry in f.attributes.entries)
-            if (towerKeys.contains(entry.key) && entry.value.length <= 100)
-              entry.key: entry.value,
-        };
-        payload.add({
-          'id': f.id,
-          'category': f.category.name,
-          'sourceType': f.sourceType,
-          if (osmTags.isNotEmpty) 'osmTags': osmTags,
-          if (supportOnly) 'supportOnly': true,
-          'parts': converted,
-        });
-        // Encode each feature inside the cooperative slice, rather than one
-        // large synchronous serialization of the complete population.
-        canonicalEntries[f.id] = jsonEncode(payload.last);
+        final prepared = cachePass.prepare(f, supportOnly);
+        count(prepared.reused ? 'payloadCacheHits' : 'payloadCacheMisses', 1);
+        projected += prepared.entry.projected;
+        payload.add(prepared.entry.payload);
+        canonicalEntries[f.id] = prepared.entry.encoded;
         if (!supportOnly) rendered[f.id] = f;
       }
       if (!current()) return;
-      final canonicalIds = canonicalEntries.keys.toList()..sort();
-      final header = jsonEncode([snapshot.key, modelsVisible, featureLimit]);
-      // Preserve the previous canonical JSON byte representation.
-      final canonicalBody = canonicalIds
-          .map((id) => canonicalEntries[id]!)
-          .join(',');
-      final signature =
-          '${header.substring(0, header.length - 1)},[$canonicalBody]]';
+      // Exact per-feature string comparison, independent of ordering.
+      // No allocation of a second population-sized JSON string.
+      final signature = jsonEncode([snapshot.key, modelsVisible, featureLimit]);
       final near = <ObstacleFeature>[];
       if (focus != null) {
         for (final f in allCandidates) {
@@ -1139,7 +1148,11 @@ class ObstacleMapController extends ChangeNotifier {
         }
       }
 
-      if (vectorsVisible && _sentVectors != signature) {
+      if (!current()) return;
+      cachePass.commit();
+      if (vectorsVisible &&
+          (_sentVectors != signature ||
+              !mapEquals(_sentVectorEntries, canonicalEntries))) {
         _preparationSignature = null;
         if (focus != null && _rendered.isEmpty && rendered.length > 240) {
           // Publish nearby hazards before preparing distant visual scenery.
@@ -1147,7 +1160,7 @@ class ObstacleMapController extends ChangeNotifier {
           // slice also retain source points used as cable anchors.
           final first = <Map<String, dynamic>>[];
           final firstIds = <String>{};
-          final firstCells = <String>{};
+          final firstCells = <(int, int)>{};
           for (final f in payload) {
             if (f['supportOnly'] == true) continue;
             final source = rendered[f['id']]!;
@@ -1164,11 +1177,10 @@ class ObstacleMapController extends ChangeNotifier {
             firstIds.add(f['id'] as String);
             for (final p in source.parts.where((p) => p.kind == 'LineString')) {
               for (final a in p.coordinates) {
+                final (cx, cy) = cell(a[0], a[1]);
                 for (var x = -1; x <= 1; x++) {
                   for (var y = -1; y <= 1; y++) {
-                    firstCells.add(
-                      '${(a[0] * 10000).floor() + x}:${(a[1] * 10000).floor() + y}',
-                    );
+                    firstCells.add((cx + x, cy + y));
                   }
                 }
               }
@@ -1203,6 +1215,7 @@ class ObstacleMapController extends ChangeNotifier {
               _rendered = admitted;
               _populationHash = ObstacleFocus.populationHash(admitted.keys);
               _sentVectors = null;
+              _sentVectorEntries = {};
               _admissionKey = admissionKey;
             }
             if (flightId != null && current()) {
@@ -1231,6 +1244,7 @@ class ObstacleMapController extends ChangeNotifier {
           _rendered = rendered;
           _populationHash = ObstacleFocus.populationHash(rendered.keys);
           _sentVectors = signature;
+          _sentVectorEntries = canonicalEntries;
           _admissionKey = admissionKey;
         }
       }
@@ -1318,6 +1332,9 @@ class ObstacleMapController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _payloadCache.clear();
+    _nearFeatures = [];
+    _sentVectorEntries = {};
     _residencyExpiry?.cancel();
     _disposed = true;
     _query++;

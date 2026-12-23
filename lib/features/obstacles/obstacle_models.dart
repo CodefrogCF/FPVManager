@@ -55,10 +55,21 @@ class ObstacleFeature {
   ObstacleFeature({
     required this.id,
     required this.name,
-    required this.attributes,
-    required this.parts,
-  }) {
-    final points = parts.expand((part) => part.coordinates);
+    required Map<String, String> attributes,
+    required List<ObstaclePart> parts,
+  }) : attributes = Map<String, String>.unmodifiable(attributes),
+       parts = List<ObstaclePart>.unmodifiable(
+         parts.map(
+           (p) => ObstaclePart(
+             p.kind,
+             p.mode,
+             List<List<double>>.unmodifiable(
+               p.coordinates.map(List<double>.unmodifiable),
+             ),
+           ),
+         ),
+       ) {
+    final points = this.parts.expand((part) => part.coordinates);
     west = points.map((p) => p[0]).reduce(math.min);
     east = points.map((p) => p[0]).reduce(math.max);
     south = points.map((p) => p[1]).reduce(math.min);

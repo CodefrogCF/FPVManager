@@ -787,6 +787,28 @@ class BenchmarkCase {
       ),
     ),
     BenchmarkCase(
+      'native-sprint-180',
+      physicsScenario: 'speed-course',
+      flightStreaming: FlightStreaming.sprint,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-near-only-180',
+      physicsScenario: 'speed-course',
+      terrainHorizon: TerrainHorizon.near,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
       'native-near-sprint-180',
       physicsScenario: 'speed-course',
       terrainHorizon: TerrainHorizon.near,
@@ -1699,7 +1721,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v2'
+          ? 'native-layer-isolation-v3'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -2374,6 +2396,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final fps = <double>[];
             final p95 = <double>[];
             final visibleLayers = <String>{};
+            final observedLayerSettings = <String>{};
             final incompleteLayers = <String>{};
             final incompleteLayerReasons = <String, int>{};
             var modelMaxReadyDeficit = 0,
@@ -2410,6 +2433,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 modelObserved = false,
                 tunnelObserved = false;
             var diagnosticsObserved = false, collisionPreferenceVerified = true;
+            var tunnelPreferenceVerified = true;
             var modelReadySnapshots = 0, modelCompleteSnapshots = 0;
             var modelFullyBatchedSnapshots = 0, modelMaxEligible = 0;
             var modelMaxLegacy = 0, modelMaxRequested = 0;
@@ -2545,6 +2569,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   }
                   tunnelObserved |= positive('schematicTunnels', 'admitted');
                   if (infra != null) {
+                    final tunnelStats = infrastructure['schematicTunnels'];
+                    tunnelPreferenceVerified &=
+                        tunnelStats is Map &&
+                        tunnelStats['enabled'] == infra.tunnels;
                     final stats = infrastructure['modelCollision'];
                     collisionPreferenceVerified &=
                         stats is Map && stats['enabled'] == infra.collisions;
@@ -2851,6 +2879,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   for (final layer in variant.layers.entries) {
                     final layerSample = layerStats[layer.key];
                     if (layerSample is! Map) continue;
+                    if (layerSample['visible'] is bool) {
+                      observedLayerSettings.add(layer.key);
+                    }
                     if (layerSample['visible'] == true) {
                       visibleLayers.add(layer.key);
                     }
@@ -3175,6 +3206,18 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       name: probes[name],
                   };
                 }
+                if (variant.physicsScenario == 'speed-probe-control') {
+                  result['probeControlExercised'] =
+                      probes is Map &&
+                      probes['probeSuppressed'] is num &&
+                      probes['probeSuppressed'] > 0;
+                  result['probeDisabledVerified'] =
+                      endpoint is Map &&
+                      endpoint['probeMode'] == 'disabled' &&
+                      probes is Map &&
+                      probes['rayAttempts'] == 0 &&
+                      probes['pickAttempts'] == 0;
+                }
                 result['streamingSettingsApplied'] =
                     budget is Map &&
                     budget['flightStreaming'] == variant.flightStreaming.name &&
@@ -3462,6 +3505,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             result['visibleLayers'] = visibleLayers.toList();
             result['incompleteLayers'] = incompleteLayers.toList();
             result['incompleteLayerReasons'] = incompleteLayerReasons;
+            result['layerSettingsVerified'] = variant.layers.entries.every(
+              (layer) =>
+                  observedLayerSettings.contains(layer.key) &&
+                  layer.value == visibleLayers.contains(layer.key),
+            );
+            result['requestedIncompleteLayers'] = incompleteLayers
+                .where((layer) => variant.layers[layer] == true)
+                .toList();
             result['layerVisibilityVerified'] = variant.layers.entries.every(
               (layer) =>
                   layer.value == visibleLayers.contains(layer.key) &&
@@ -3537,6 +3588,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               };
               result['collisionPreferenceVerified'] =
                   diagnosticsObserved && collisionPreferenceVerified;
+              result['tunnelPreferenceVerified'] =
+                  diagnosticsObserved && tunnelPreferenceVerified;
               result['infrastructureVerified'] =
                   diagnosticsObserved &&
                   collisionPreferenceVerified &&

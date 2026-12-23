@@ -372,7 +372,7 @@
     }
     function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{}}={}){
         let flightStreaming='standard',terrainHorizon='standard',savedFog=null,siblings,descendants;
-        let fast=false,fastUntil=0,sprintActive=false,horizontalSpeed=0,turnRate=0;
+        let fast=false,fastUntil=0,sprintActive=false,horizontalSpeed=0,turnRate=0,lastFastAt=-Infinity,turnHoldUntil=0,turnCarryFrames=0;
         let fastFrames=0,pacedFrames=0,sprintFrames=0,minSlice=null;
         function sprint(value){
             if(value===sprintActive)return;
@@ -410,7 +410,7 @@
                     throw Error('Invalid terrain streaming parameters');
                 if(active)this.stop();
                 flightStreaming=mode;horizon(view);
-                fastFrames=pacedFrames=sprintFrames=0;minSlice=null;
+                fastFrames=pacedFrames=sprintFrames=turnCarryFrames=0;minSlice=null;lastFastAt=-Infinity;turnHoldUntil=0;
                 siblings=globe.preloadSiblings;descendants=globe.loadingDescendantLimit;
                 surface=globe._surface;
                 normalLoadSlice=surface?._loadQueueTimeSlice;
@@ -419,7 +419,7 @@
             stop(){
                 if(active&&Number.isFinite(normalLoadSlice))surface._loadQueueTimeSlice=normalLoadSlice;
                 sprint(false);horizon('standard');flightStreaming='standard';
-                fast=false;fastUntil=horizontalSpeed=turnRate=0;
+                fast=false;fastUntil=horizontalSpeed=turnRate=turnHoldUntil=0;lastFastAt=-Infinity;
                 active=false;reset();
             },
             update(point){
@@ -435,8 +435,21 @@
                 horizontalSpeed=Number.isFinite(point.horizontalSpeed)?Math.max(0,point.horizontalSpeed):0;
                 // Trigger before the first tile backlog. Keep the policy stable
                 // through a bank, then release on a sustained slowdown.
-                if(horizontalSpeed>=30)fastUntil=time+1200;
-                fast=!point.paused&&(horizontalSpeed>=30||(fast&&(horizontalSpeed>=22||time<fastUntil)));
+                const safeCarry=!point.paused&&flightStreaming==='sprint'&&
+                    Number.isFinite(point.agl)&&point.agl>=100&&Number.isFinite(point.verticalSpeed)&&point.verticalSpeed>=-5;
+                if(horizontalSpeed>=30&&!point.paused){fastUntil=time+1200;lastFastAt=time;}
+                // A reversal crosses low horizontal speed while the camera
+                // still exposes a new tile population. Avoid toggling native
+                // request/LOD and terrain budgets twice during that turn.
+                // Bounded from the last real high-speed pose; a slow hover,
+                // descending flight or pause cannot keep this policy alive.
+                if(point.paused){lastFastAt=-Infinity;fastUntil=0;}
+                if(!safeCarry)turnHoldUntil=0;
+                else if(turnRate>=.20&&time-lastFastAt<=3500)
+                    turnHoldUntil=Math.max(turnHoldUntil,Math.min(lastFastAt+3500,time+1800));
+                const carry=safeCarry&&time<turnHoldUntil;
+                if(carry&&horizontalSpeed<22)turnCarryFrames++;
+                fast=!point.paused&&(horizontalSpeed>=30||(fast&&(horizontalSpeed>=22||time<fastUntil))||carry);
                 if(fast)fastFrames++;
                 sprint(flightStreaming==='sprint'&&fast);
                 if(sprintActive)sprintFrames++;
@@ -503,7 +516,7 @@
                 }
             },
             status:()=>({active,flightStreaming,terrainHorizon,horizonApplied:!!savedFog,
-                fast,sprintActive,horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,minLoadSliceMs:minSlice,
+                fast,sprintActive,horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,turnCarryFrames,minLoadSliceMs:minSlice,
                 terrainScreenSpaceError:target,adjustments:changes,
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,tileCacheSize:globe.tileCacheSize})
         };

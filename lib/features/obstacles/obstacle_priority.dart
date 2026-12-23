@@ -40,9 +40,24 @@ class ObstacleFocus {
         : 0;
   }
 
-  bool protectedNear(ObstacleFeature f, {bool retained = false}) =>
-      proximity(f).distance <=
-      (isCable(f) ? 3000 : 1500) + (retained ? 500 : 0);
+  // Same local metric as proximity(). Bounds are a conservative lower
+  // bound for every vertex and segment, even when both endpoints are far.
+  bool _outsideBounds(ObstacleFeature f, double distance, double sx) {
+    final x =
+        math.max(0.0, math.max(f.west - longitude, longitude - f.east)) * sx;
+    final y =
+        math.max(0.0, math.max(f.south - latitude, latitude - f.north)) *
+        111320;
+    return x * x + y * y > (distance + .001) * (distance + .001);
+  }
+
+  bool protectedNear(ObstacleFeature f, {bool retained = false}) {
+    final distance = (isCable(f) ? 3000.0 : 1500.0) + (retained ? 500 : 0);
+    final sx = 111320 * math.cos(latitude * math.pi / 180);
+    return !_outsideBounds(f, distance, sx) &&
+        proximity(f).distance <= distance;
+  }
+
   double range(ObstacleFeature f) {
     final height = landmarkHeight(f);
     return height > 0 ? math.min(50000.0, height * 400) : 15000.0;
@@ -70,6 +85,7 @@ class ObstacleFocus {
 
   ({double distance, double forward}) proximity(ObstacleFeature feature) {
     final sx = 111320 * math.cos(latitude * math.pi / 180);
+    final sinHeading = math.sin(heading), cosHeading = math.cos(heading);
     var best = double.infinity, forward = 0.0;
     for (final part in feature.parts) {
       List<double>? previous;
@@ -92,7 +108,7 @@ class ObstacleFocus {
         if (distance < best) {
           best = distance;
           forward = distance > 0
-              ? (px * math.sin(heading) + py * math.cos(heading)) / distance
+              ? (px * sinHeading + py * cosHeading) / distance
               : 1;
         }
         previous = point;
@@ -107,17 +123,25 @@ class ObstacleFocus {
     Set<String> retained,
   ) sync* {
     final ahead = predicted;
+    final sx = 111320 * math.cos(latitude * math.pi / 180);
     for (final f in candidates) {
-      final p = proximity(f);
       final old = retained.contains(f.id);
       final height = landmarkHeight(f);
       final landmark = height > 0;
+      final maxRange =
+          (landmark ? math.min(50000.0, height * 400) : 15000.0) +
+          (old && !landmark ? 500 : 0);
+      if (_outsideBounds(f, maxRange, sx)) {
+        yield null;
+        continue;
+      }
+      final p = proximity(f);
       final cable = isCable(f);
       final near = p.distance <= (cable ? 3000 : 1500);
       final heldNear = old && p.distance <= (cable ? 3500 : 2000);
       // A retained landmark cannot exceed its real model range. Local detail
       // gets a small exit margin, never an unbounded session cache.
-      if (p.distance > range(f) + (old && !landmark ? 500 : 0)) {
+      if (p.distance > maxRange) {
         yield null;
         continue;
       }

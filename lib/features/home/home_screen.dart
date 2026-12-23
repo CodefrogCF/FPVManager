@@ -876,8 +876,8 @@ class _FPVHomeScreenState extends State<FPVHomeScreen> {
                               : '60 warmup and 180 measured frames per repetition. Render throughput including GPU synchronization, not display FPS. Thermal and power state recorded when available. Not an RF, physics or streaming test.')
                         : matrixSelection == 16
                         ? (german
-                              ? '15 Diagnosevarianten: einzelne native Ebenen, ohne native Ebenen, Tunnel und Hindernisse getrennt sowie gemeinsam aus, zusätzlich ohne Modellproben, GPU-Zeitmessung aus, Nahsicht/Sprint und wiederholte Referenz. Eine Wiederholung reicht zum Start.'
-                              : '8 diagnostic cases: all native layers, each layer alone, none, GPU timer off, near horizon/sprint and repeated reference. Start with one repetition.')
+                              ? '17 Diagnosevarianten: einzelne native Ebenen, ohne native Ebenen, Tunnel und Hindernisse getrennt sowie gemeinsam aus, zusätzlich ohne Modellproben, GPU-Zeitmessung aus, Nahsicht und Sprint separat sowie kombiniert, wiederholte Referenz. Eine Wiederholung reicht zum Start.'
+                              : '17 diagnostic cases: independent native layers, tunnels and obstacles, model probes off control, GPU timer off, near horizon and Sprint separately and combined, repeated reference. Start with one repetition.')
                         : matrixSelection == 14
                         ? (german
                               ? '11 Varianten mit Aufwärm- und Messflug auf Balanced. Vergleicht Tempo, Fernsicht, Nachladen und GPU-Abfragen. Zwei Diagnoseflüge verzichten jeweils auf GPU-Modellabfragen oder drei 3D-Ebenen. Für den ersten Vergleich reicht eine Wiederholung.'

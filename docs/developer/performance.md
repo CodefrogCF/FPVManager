@@ -2924,3 +2924,91 @@ counts as well as overall gaps, obstacle work, thermal classification,
 terrain streaming, RF and preparation coverage. Repeat matched
 references before interpreting small differences. Build 190 is not a
 production qualification or evidence that the periodic stalls are fixed.
+
+## Build 191 – reusable obstacle preparation and reversal-stable Sprint
+
+The three Build 190 Native isolation v2 recordings contain 45 flights in
+Bern Altstadt (15 per device). Derived run totals, stage-specific observations,
+source hashes and final obstacle counters are in
+`tool/benchmarks/reference/devices_build190_2026-12-23_summary.json`.
+The RTX 2070 used a 2176×1170 canvas, the S22/Xclipse 920 306×627,
+and the S25 Ultra/Adreno 830 326×665. Thermal conditions also differ;
+the initial S22 runs are cooler than in Build 189. Do not equate FPS
+across devices or attribute all changes to software.
+
+| Case | RTX 2070 FPS / >100 ms | S22 FPS / >100 ms | S25 Ultra FPS / >100 ms |
+|---|---:|---:|---:|
+| All native layers | 41.1 / 11 | 46.5 / 4 | 87.6 / 0 |
+| Buildings only | 52.0 / 4 | 39.2 / 7 | 104.8 / 0 |
+| No native layers | 117.4 / 0 | 83.4 / 1 | 118.2 / 0 |
+| No native layers or obstacles | 136.3 / 0 | 96.7 / 0 | 120.2 / 0 |
+| No native layers, tunnels or obstacles | 141.6 / 0 | 111.7 / 0 | 120.2 / 0 |
+| Near + Sprint | 51.9 / 0 | 46.4 / 11 | 76.0 / 0 |
+| Repeat reference | 38.0 / 5 | 38.1 / 14 | 78.4 / 0 |
+
+The No Layers S22 run falls from 11 gaps above 100 ms in Build 189 to
+one in Build 190, subject to different thermal conditions. The PC No Layers
+run remains at zero, although its FPS decreases slightly. The S25 Ultra
+has no gaps over 100 ms in the recorded 15 runs; this is not proof of
+uniform frame cadence. On the five-second westbound leg, comparing
+No Layers with No Layers/No Obstacles, counts above 20 ms decrease
+from 16 to 2 on PC, 37 to 3 on S22, and 4 to 0 on S25 Ultra. This
+supports obstacle overhead as one contributor, not the only cause.
+On the PC the reference still shows 11 long gaps, eight dominated by
+the measured render callback. Westbound sampled command medians are
+1,746 overall and 1,309 buildings in the reference, versus 1,053 and
+856 in Near + Sprint. The latter has zero gaps over 100 ms on PC but
+does not show the same benefit on either phone. These are sample-window
+medians, not exact per-frame command counts.
+
+The residual PC no-native/no-infrastructure/no-probes control contains
+one 319.2 ms gap dominated by unpartitioned outside-scene time. Do not
+attribute that to a disabled subsystem. The S22 still has RF-invalid
+snapshots in some runs; disabled geometry cannot establish RF/collision
+accuracy. The S22/S25 runs with tunnels enabled but no admitted tunnels
+also cannot establish actual tunnel geometry behavior. Layer quarantine
+remains visible even in diagnostic controls where the relevant layer
+was disabled.
+
+### Build 191 changes
+
+- Complete supplementary near-window queries can be reused with a
+  bounded spatial margin (0.015° longitude, 0.01° latitude); cached
+  features are filtered to the original near window before admission.
+  A result reaching the 12,000-feature cap is not cached as complete.
+  Fall back to the exact original query; avoid repeating an unsuccessful
+  padded query while its rejected scope covers the request.
+- Prepared obstacle payloads retain only the last admitted population.
+  Exact feature content, attachment role, dataset and height grid are
+  compared before reuse. Source geometry and prepared payloads are
+  immutable; superseded cache transactions cannot publish stale state.
+  Avoid population-sized JSON concatenation: compare per-ID encoded
+  entries exactly, preserving geometry and height semantics.
+- Conservative local-metric bounding-box rejection precedes point/line
+  distance scans. It cannot exclude a line crossing the protected area.
+  Attachment grid cells use integer pairs rather than repeated formatting.
+- In the optional Sprint mode, carry fast streaming through a turn for
+  at most 3.5 s after a real high-speed pose (when high clearance is
+  known and not descending). The ordinary fast hysteresis remains;
+  turn carry ends on pause, low/unknown clearance or descent.
+  The existing distance-dependent native relaxation is independent of
+  the terrain horizon in Sprint; base native SSE and MSAA remain unchanged.
+  This changes optional distant visual refinement, so collision and
+  RF geometry must still be device-verified.
+
+The `native-layer-isolation-v3` matrix retains the 15 v2 cases and adds
+Sprint-only and Near-only with otherwise identical settings. It exports
+`turnCarryFrames`, `nearQueryBatches`, `nearQueryCacheHits`,
+`nearQuerySaturated`, `payloadCacheHits` and `payloadCacheMisses`.
+Compare those counters and CPU/slice cost against v2 on the same
+route, raster and thermal state. `layerSettingsVerified`,
+`requestedIncompleteLayers`, `tunnelPreferenceVerified`,
+`probeDisabledVerified` and `probeControlExercised` distinguish observed
+settings from actual geometry/probe evidence. Strict production
+qualification remains unchanged.
+
+Run one Native isolation repetition per device before a separate Urban
+performance qualification. Confirm the westbound recurrence remains
+absent with obstacles enabled, compare Standard/Sprint/Near controls,
+and validate that loading, collision and RF remain reliable. Build 191
+is not itself a release qualification.

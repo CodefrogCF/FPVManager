@@ -118,7 +118,7 @@ function postToFlutter(message) {
         if(!scenePerformance?.running)return null;
         const obstacles=obstacleVectors?.diagnostics(),tunnel=tunnelVolumes?.performanceDiagnostics();
         return {scheduler:infrastructureScheduler?.diagnostics()??null,obstacleVectors:obstacles?.vectors??null,obstacleModels:obstacles?.models??null,
-            tunnelDiscovery:tunnels?.performanceDiagnostics()??null,schematicTunnels:tunnel?.visual??null,
+            tunnelDiscovery:tunnels?.performanceDiagnostics()??null,schematicTunnels:tunnel?.visual?{...tunnel.visual,enabled:schematicTunnelsEnabled}:null,
             tunnelCollision:tunnel?.collision??null,modelCollision:modelCollisions?.diagnostics()??null};
     }
 

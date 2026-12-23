@@ -928,19 +928,20 @@ test('ray scope excludes traversal-only JSON, tolerates dense native caches, and
     f.manager.dispose();
 });
 
-test('optional near sprint relaxes distant native SSE only with known clearance and restores on descent',async()=>{
+test('optional sprint native distant SSE does not require near terrain horizon and restores on descent',async()=>{
     const f=fixture(null,{urbanBuildingStreaming:true,deviceMemoryGiB:8});
     f.C.Cartesian3=require('../../web/cesium/index.cjs').Cartesian3;
     f.set({buildings:true,structures:true});await flush();
     const [building,structure]=f.primitives,base=building.maximumScreenSpaceError;
-    const point={longitude:8,latitude:46,height:600,agl:115,verticalSpeed:0,terrainHorizon:'near'};
+    const point={longitude:8,latitude:46,height:600,agl:115,verticalSpeed:0,terrainHorizon:'standard',flightStreaming:'sprint'};
     assert.equal(building.dynamicScreenSpaceError,false);
     f.manager.flightSprint(true);f.manager.setNativeFlightFocus(point);
     for(const t of [building,structure]){assert.equal(t.dynamicScreenSpaceError,true);assert.equal(t.dynamicScreenSpaceErrorDensity,.0008);}
     assert.equal(building.maximumScreenSpaceError,base);
     f.manager.setNativeFlightFocus({...point,verticalSpeed:-6});
     assert.equal(building.dynamicScreenSpaceError,false);assert.equal(building.dynamicScreenSpaceErrorDensity,.0002);
-    f.manager.setNativeFlightFocus({...point,terrainHorizon:'standard'});assert.equal(building.dynamicScreenSpaceError,false);
+    f.manager.setNativeFlightFocus({...point,terrainHorizon:'near'});assert.equal(building.dynamicScreenSpaceError,true);
+    f.manager.setNativeFlightFocus({...point,flightStreaming:'paced'});assert.equal(building.dynamicScreenSpaceError,false);
     f.manager.setNativeFlightFocus(point);f.manager.flightSprint(false);assert.equal(building.dynamicScreenSpaceError,false);
     f.manager.dispose();
 });

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpvmanager/features/globe/globe_controller.dart';
 import 'package:fpvmanager/features/home/developer_benchmark.dart';
 import 'package:fpvmanager/features/home/developer_performance_recording.dart';
+import 'package:fpvmanager/features/simulation/simulation_settings.dart';
 
 void main() {
   test('streaming study isolates controls and preserves the Acro matrix', () {
@@ -43,8 +44,8 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(15));
-    expect(cases.map((c) => c.id).toSet(), hasLength(15));
+    expect(cases, hasLength(17));
+    expect(cases.map((c) => c.id).toSet(), hasLength(17));
     expect(cases.first.layers, cases.last.layers);
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
@@ -95,6 +96,12 @@ void main() {
         }
       }
     }
+    final sprint = cases.singleWhere((c) => c.id == 'native-sprint-180');
+    final near = cases.singleWhere((c) => c.id == 'native-near-only-180');
+    expect(sprint.flightStreaming, FlightStreaming.sprint);
+    expect(sprint.terrainHorizon, TerrainHorizon.standard);
+    expect(near.flightStreaming, FlightStreaming.standard);
+    expect(near.terrainHorizon, TerrainHorizon.near);
     final residual = cases.singleWhere(
       (c) => c.physicsScenario == 'speed-probe-control',
     );

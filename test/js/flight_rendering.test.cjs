@@ -500,3 +500,24 @@ test('unsupported or inconsistent scene scheduler never replaces an unrelated sc
         b.start('paced');assert.equal(scene._jobScheduler,original);assert.equal(scene.frameState.jobScheduler,state);assert.equal(b.status().active,false);b.stop();
     }
 });
+
+test('sprint holds native and terrain streaming policy through high-clearance reversal only',()=>{
+    let time=0,heading=0;const switches=[];
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,preloadSiblings:true,
+        loadingDescendantLimit:20,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time,onSprint:v=>switches.push(v)});
+    const fly=(speed,extra={})=>budget.update({horizontalSpeed:speed,agl:200,verticalSpeed:0,heading,...extra});
+    budget.start('sprint','standard');fly(50);
+    for(let i=0;i<20;i++){time+=100;heading+=.075;fly(10);}
+    assert.deepEqual(switches,[true]);
+    assert.ok(budget.status().turnCarryFrames>0);
+    for(let i=0;i<20;i++){time+=100;heading+=.075;fly(5);}
+    assert.deepEqual(switches,[true,false],'carry must expire even if turning');
+    fly(50);time+=100;heading+=.075;fly(10,{agl:50});
+    assert.ok(budget.status().sprintActive,'ordinary fast hysteresis remains available');
+    assert.ok(globe.maximumScreenSpaceError<=4,'low clearance promptly restores ordinary terrain policy');
+    time+=1400;fly(0,{agl:50});assert.equal(budget.status().sprintActive,false);
+    fly(50);time+=100;heading+=.075;fly(10,{paused:true});assert.equal(budget.status().sprintActive,false);
+    time+=100;heading+=.075;fly(10);assert.equal(budget.status().sprintActive,false);
+    budget.stop();
+});

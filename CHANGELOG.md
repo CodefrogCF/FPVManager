@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.55] - 2026-12-23
+
+### Reusable obstacle preparation and reversal-stable Sprint (+191)
+
+- Reuse complete padded near-obstacle queries, filtered to the original requested footprint; capped queries fall back to the exact near query and are not treated as complete. Keep the existing protected near and attachment budgets.
+- Cache exact immutable converted feature payloads for the previous admitted population; compare source geometry, attributes, support role, dataset and height grid before reuse. Compare exact per-feature encoded entries without joining a population-sized signature. Scope and cancel cache transactions with the existing viewport generation.
+- Reject conservatively out-of-range obstacle bounds before segment scans and reuse integer attachment grid coordinates. Keep exact segment tests, RF geometry, height conversion and protected candidate priorities.
+- Preserve optional Sprint policy through high-clearance reversals for a bounded interval after actual high-speed motion. Restore ordinary policy when the carry expires or clearance becomes uncertain, low or descending. Enable its existing native distant-detail relaxation independently of the terrain horizon.
+- Extend Native layer isolation with matched Sprint-only and Near-only cases; report observed layer settings, requested incomplete layers, tunnel preference and probe exercise separately from strict qualification. Archive the 45 Build 190 diagnostic runs; no release blocker is considered closed solely by those runs.
+
+
+
 ## [0.21.54] - 2026-12-23
 
 ### Turn cadence and independent infrastructure controls (+190)

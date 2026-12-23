@@ -307,9 +307,11 @@
             const current=nativePoint(point),previous=flightFocus?.current;
             const dx=previous?current.x-previous.x:0,dy=previous?current.y-previous.y:0,dz=previous?current.z-previous.z:0,length=Math.hypot(dx,dy,dz);
             flightFocus={current,paused:point.paused===true||point.pending===true,ahead:length>.05&&length<30?{x:current.x+dx/length*120,y:current.y+dy/length*120,z:current.z+dz/length*120}:length<.05&&previous?flightFocus.ahead:current};
-            // Optional near+sprint combination: only with confirmed high
-            // clearance, not while descending, paused or in normal flight.
-            syncNativeFar(flightSprint&&!flightFocus.paused&&point.terrainHorizon==='near'&&
+            // Optional Sprint native detail control is independent of the
+            // terrain horizon. Only confirmed high clearance; immediately
+            // restore ordinary native detail on descent, pause or exit.
+            syncNativeFar(flightSprint&&!flightFocus.paused&&
+                point.flightStreaming==='sprint'&&
                 Number.isFinite(point.agl)&&point.agl>=(nativeFar?90:100)&&
                 Number.isFinite(point.verticalSpeed)&&point.verticalSpeed>=-5);
         }

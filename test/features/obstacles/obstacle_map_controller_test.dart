@@ -357,6 +357,41 @@ void main() {
       isEmpty,
     );
   });
+  test(
+    'flight focus reuses a complete near query and exact geometry payload',
+    () async {
+      void view(double lon) => renderer.emit({
+        'type': 'obstacle-viewport',
+        'west': 8.39,
+        'south': 46.69,
+        'east': 8.41,
+        'north': 46.71,
+        'focusLongitude': lon,
+        'focusLatitude': 46.7,
+        'focusHeading': 0.0,
+        'quality': false,
+      });
+      globe.obstacles.setDiagnosticsEnabled(true);
+      view(8.4);
+      await globe.obstacles.setVectorsVisible(true);
+      await globe.obstacles.updateViewport();
+      final before = globe.obstacles.performanceDiagnostics!;
+      expect(before['nearQueryBatches'], greaterThan(0));
+      view(8.401);
+      await globe.obstacles.updateViewport();
+      final after = globe.obstacles.performanceDiagnostics!;
+      expect(after['nearQueryBatches'], before['nearQueryBatches']);
+      expect(
+        after['nearQueryCacheHits'],
+        greaterThan(before['nearQueryCacheHits']!),
+      );
+      expect(
+        after['payloadCacheHits'],
+        greaterThan(before['payloadCacheHits']!),
+      );
+    },
+  );
+
   test('WMS requested settings persist and restore after renderer reload, with local failure/retry', () async {
     await globe.obstacles.setWmsVisible(true);
     await globe.obstacles.setWmsOpacity(.35);
