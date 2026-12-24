@@ -1033,7 +1033,7 @@ function postToFlutter(message) {
                 if(command.adaptive!==undefined&&typeof command.adaptive!=='boolean')throw Error('Invalid benchmark adaptive flag');
                 benchmarkAdaptiveAllowed=benchmarkSession&&command.adaptive===true;
                 if(!benchmarkAdaptiveAllowed)adaptiveReset?.();
-                const result=sceneEnvironment.benchmark(command.layers,command.structureTuning??null,command.preserveStructures===true);
+                const result=sceneEnvironment.benchmark(command.layers,command.structureTuning??null,command.preserveStructures===true,command.mobileBuildingCacheMode??null);
                 if(regionalTerrain){benchmarkRegionalBuildings=command.layers?.buildings??null;regional3D?.tick(true);}
                 return result;
             }
@@ -1086,6 +1086,7 @@ function postToFlutter(message) {
                 regional3D?.tick(true);
                 return {enabled:regional3DEnabled,active:regional3D?.region()===true};
             }
+            case 'trim-scene-memory': return sceneEnvironment.trimMobileMemory();
             case 'set-scene-environment': {
                 const result=sceneEnvironment.set(command);
                 regionalBuildingsRequested=command.buildings;regional3D?.tick(true);

@@ -940,6 +940,16 @@ class GlobeController extends ChangeNotifier {
     }
   }
 
+  Future<void> trimSceneMemory() async {
+    if (!_ready || _disposed) return;
+    try {
+      await _send({'type': 'trim-scene-memory'});
+    } catch (_) {
+      // The WebView may already have been reclaimed or be restarting.
+      // A replacement renderer starts from its conservative initial budget.
+    }
+  }
+
   Future<void> setRenderingPaused(bool paused) async {
     if (_disposed) return;
     _renderingPaused = paused;
@@ -1475,6 +1485,7 @@ class GlobeController extends ChangeNotifier {
     Map<String, Object>? structureTuning,
     bool adaptive = false,
     bool preserveStructures = false,
+    String? mobileBuildingCacheMode,
   }) async {
     if (!_benchmarkActive || !developerMenusEnabled) {
       throw StateError('Benchmark inactive');
@@ -1485,6 +1496,7 @@ class GlobeController extends ChangeNotifier {
       if (adaptive) 'adaptive': true,
       if (preserveStructures) 'preserveStructures': true,
       'structureTuning': ?structureTuning,
+      'mobileBuildingCacheMode': ?mobileBuildingCacheMode,
     });
   }
 

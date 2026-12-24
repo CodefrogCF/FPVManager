@@ -3417,3 +3417,62 @@ structure layer does not invalidate a no-structures diagnostic, but
 a requested incomplete layer or missing/mismatched visibility still
 does. Diagnostic runs do not establish production qualification;
 the global structure vertical quarantine remains open.
+
+### Build 197 – adaptive mobile building render residency
+
+Build 196 confirms exact CPU reuse during repeated native building
+loading. In 14 matched S22 v6 cases with same-generation counters,
+478 exact cache hits accompany a decrease from 673 to 168 worker
+jobs and 87.0 to 22.3 seconds total worker compute. These are matched
+cross-build observations, not controlled A/B timings; temperatures
+and cache histories varied. The reference case still reloaded 117
+of 117 building tiles, and the final repeat reloaded 138 of 138.
+Median building memory in the reference was approximately 31.5 MiB
+against a 32 MiB nominal Cesium budget, with repeated actual
+renderable unloads; the new visual residency policy targets this
+specific churn. PC full/no-probe had five >100 ms gaps with
+render-dominant attribution; both Near+Sprint controls with normal
+and Limited probes had zero. Standard full-scene hitches remain.
+
+For the official mobile building tileset, retain the original
+profile/navigation cache at startup. Sample once per second and
+grow by 1.5x (rounded MiB) only after two pressure windows with
+occupancy >=85%, at least 1.5 reloads/s and at least one renderable
+unload/s. Decay the pressure on quiet intervals, ignore long sample
+gaps, and do not shrink and regrow on a turn. Above the base,
+maximum visual cache allowances (MiB) are:
+
+| Navigator-reported memory | Performance | Balanced | Quality |
+| --- | ---: | ---: | ---: |
+| 3 to <4 GiB | 32 | 48 | 64 |
+| 4 to <8 GiB or unknown | 40 | 64 | 80 |
+| >=8 GiB | 48 | 96 | 128 |
+
+Compatibility, legacy scene rendering and known memory <3 GiB
+disable growth. A native Flutter memory-pressure notification
+restores the original visual budget and disables the optional
+CPU reload memo and visual growth for the current renderer
+lifetime. No active tileset is recreated, no collision job is
+cancelled, and no requested SSE or overflow setting is changed.
+Cesium's nominal visual cache is not a hard process or GPU memory
+cap: selected content can exceed it. Check Android PSS, available
+memory, thermal status and actual estimated tile bytes. This policy
+does not apply to desktop or custom/regional building providers.
+
+Native layer isolation v7 appends two cases to the original 23:
+`native-buildings-fixed-cache-180` and
+`native-buildings-adaptive-cache-180`. Both use only native
+buildings (same RF, infrastructure, probes and speed), each begins
+with a new building tileset generation and the normal warmup; in
+repetitions with reversed order the two controls reverse as well.
+The CPU memo remains enabled in both unless memory pressure or
+profile policy disables it. The comparison is not applicable on
+desktop or an ineligible renderer. Compare
+`mobileBuildingCacheStart/End`, `mobileBuildingCacheVerified`,
+`mobileBuildingCacheApplicable`, `streamingDelta.buildings`
+reloads/unloads/growths, raw estimated cache bytes, frame gaps and
+thermal/memory evidence. Growth may occur during warmup; the
+absolute start/end cache allowance matters in addition to deltas.
+The usual v6 cases preserve their ordinary warm-cache policy.
+Neither an inapplicable control nor a diagnostic completion
+establishes production release qualification.

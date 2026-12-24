@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.61] - 2026-12-24
+
+### Adaptive mobile native building render residency (+197)
+
+- Allow the official mobile building tileset to retain already-loaded render content within a device-memory and graphics-profile dependent visual cache cap. Increase the existing Cesium budget by bounded 1.5x steps only after high occupancy and repeated reload/unload pressure in two sampled windows. Keep requested SSE, overflow, terrain, collision/RF admission and custom datasets unchanged. Compatibility, legacy rendering and known low-memory devices retain the previous budget.
+- Handle native Flutter memory-pressure notifications by restoring the original mobile building render budget and dropping the optional CPU reload memo for the current renderer lifetime, without destroying the active tileset or cancelling live collision workers.
+- Extend Native layer isolation v7 to 25 cases: retain the original 23 controls and append two matched buildings-only fixed/adaptive mobile visual-cache cases with fresh building owners and normal warmup. Export endpoint policy and generation verification; desktop and unavailable policies are explicitly not applicable.
+- Archive both Build 196 exports (46 cases). Across 14 matched S22 building-heavy runs, exact CPU cache hits total 478, worker jobs decrease 673 to 168 and total compute 87.0 to 22.3 seconds (not a controlled A/B). Persistent tile reloads and residual frame gaps motivate the render-residency experiment. PC Near+Sprint and Near+Sprint+Limited both achieve zero gaps over 100 ms; production qualification remains open.
+
+
 ## [0.21.60] - 2026-12-24
 
 ### Exact mobile native building CPU reload reuse (+196)

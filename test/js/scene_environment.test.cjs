@@ -1031,3 +1031,103 @@ test('mobile official native tile reload diagnostics are bounded and count actua
         t.tileLoad.fire(tile);assert.equal(stats().tileReloads,1);
     }finally{q.manager.dispose();}
 });
+
+test('mobile native building cache grows only on sustained actual reload pressure, bounded and without LOD changes',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({buildings:true});await flush();q.manager.setDiagnosticsEnabled(true);
+    try{
+        const t=q.manager.buildingsTileset();
+        const stats=()=>q.manager.resourceStats().layerStats.buildings;
+        const old={sse:t.maximumScreenSpaceError,overflow:t.maximumCacheOverflowBytes,cull:t.cullRequestsWhileMoving,foveated:t.foveatedScreenSpaceError};
+        const tiles=Array.from({length:6},(_,i)=>({_contentResource:{url:'https://test/building/'+i},hasRenderableContent:true}));
+        function tick(reload=false,occupancy=1){
+            if(reload)for(const x of tiles){t.tileUnload.fire(x);t.tileLoad.fire(x);}
+            t.totalMemoryUsageInBytes=t.cacheBytes*occupancy;clock+=1000;q.viewer.scene.preUpdate.fire();
+        }
+        // New content, low occupancy, and a single burst do not grow the cache.
+        for(const x of tiles)t.tileLoad.fire(x);tick();tick();tick();assert.equal(t.cacheBytes,32*mb);
+        tick(true,.5);tick(true,.5);assert.equal(t.cacheBytes,32*mb);
+        tick(true);tick();assert.equal(t.cacheBytes,32*mb);
+        tick(true);tick(true);assert.equal(t.cacheBytes,48*mb);
+        tick(true);tick(true);assert.equal(t.cacheBytes,72*mb);
+        tick(true);tick(true);assert.equal(t.cacheBytes,96*mb);
+        for(let i=0;i<8;i++)tick(true);
+        assert.equal(t.cacheBytes,96*mb);assert.equal(stats().cacheGrowths,3);
+        assert.deepEqual({sse:t.maximumScreenSpaceError,overflow:t.maximumCacheOverflowBytes,cull:t.cullRequestsWhileMoving,foveated:t.foveatedScreenSpaceError},old);
+        assert.equal(stats().mobileBuildingCache.maximumMiB,96);
+        assert.equal(stats().mobileBuildingCache.enabled,true);
+        q.manager.navigationActive(true);q.manager.navigationActive(false);assert.equal(t.cacheBytes,96*mb);
+        for(let i=0;i<5;i++)tick(false,.2);assert.equal(t.cacheBytes,96*mb,'quiet intervals do not evict the cache');
+        q.manager.performance('performance');assert.equal(t.cacheBytes,24*mb);
+        tick(true);tick(true);tick(true);tick(true);tick(true);assert.ok(t.cacheBytes<=48*mb);
+        q.manager.performance('compatibility');assert.equal(t.cacheBytes,16*mb);
+        for(let i=0;i<6;i++)tick(true);assert.equal(t.cacheBytes,16*mb);assert.equal(stats().mobileBuildingCache.enabled,false);
+    }finally{q.manager.dispose();}
+});
+
+test('matched mobile cache benchmark controls get fresh building owners and restore automatic policy',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {mobile:true,urbanBuildingStreaming:true,now:()=>clock,deviceMemoryGiB:null});
+    const layers={buildings:true,structures:false,vegetation:false};
+    q.set({buildings:true});await flush();q.manager.setDiagnosticsEnabled(true);
+    try{
+        const stats=()=>q.manager.resourceStats().layerStats.buildings;
+        const original=q.manager.buildingsTileset();
+        assert.equal(stats().mobileBuildingCache.maximumMiB,64);
+        q.manager.benchmark(layers,null,false,'fixed');await flush();
+        const fixed=q.manager.buildingsTileset();assert.notEqual(fixed,original);assert.equal(original.isDestroyed(),true);
+        assert.equal(stats().mobileBuildingCache.mode,'fixed');assert.equal(stats().mobileBuildingCache.enabled,false);
+        const tile={hasRenderableContent:true,_contentResource:{url:'https://test/building'}};
+        for(let i=0;i<5;i++){for(let j=0;j<4;j++){fixed.tileUnload.fire(tile);fixed.tileLoad.fire(tile);}fixed.totalMemoryUsageInBytes=32*mb;clock+=1000;q.viewer.scene.preUpdate.fire();}
+        assert.equal(fixed.cacheBytes,32*mb);
+        q.manager.benchmark(layers,null,false,'fixed');await flush();assert.equal(q.manager.buildingsTileset(),fixed);
+        q.manager.benchmark(layers,null,false,'adaptive');await flush();const adaptive=q.manager.buildingsTileset();assert.notEqual(adaptive,fixed);
+        assert.equal(stats().mobileBuildingCache.mode,'adaptive');assert.equal(stats().mobileBuildingCache.enabled,true);assert.equal(adaptive.cacheBytes,32*mb);
+        assert.throws(()=>q.manager.benchmark(layers,null,false,'invalid'),/Invalid benchmark mobile building cache/);
+        assert.throws(()=>q.manager.benchmark({...layers,buildings:false},null,false,'fixed'),/Invalid benchmark mobile building cache/);
+        q.manager.benchmark(null);await flush();assert.notEqual(q.manager.buildingsTileset(),adaptive);assert.equal(stats().mobileBuildingCache.mode,'automatic');
+    }finally{q.manager.dispose();}
+});
+
+test('mobile cache expansion disabled for legacy/custom/low memory and never changes desktop policy',async()=>{
+    const mb=1048576;
+    for(const options of [{mobile:true,urbanBuildingStreaming:false},{mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:2},
+        {mobile:true,urbanBuildingStreaming:true,urls:{buildings:'https://test/custom'}},{mobile:false,urbanBuildingStreaming:true,deviceMemoryGiB:8}]){
+        const q=fixture(null,options);q.set({buildings:true});await flush();q.manager.setDiagnosticsEnabled(true);
+        try{
+            const before=q.manager.buildingsTileset();const cap=before.cacheBytes;
+            const layers={buildings:true,structures:false,vegetation:false};
+            q.manager.benchmark(layers,null,false,'fixed');await flush();
+            assert.equal(q.manager.buildingsTileset(),before);
+            assert.equal(before.cacheBytes,options.mobile?32*mb:cap);
+            assert.equal(q.manager.resourceStats().layerStats.buildings.mobileBuildingCache.applicable,false);
+        }finally{q.manager.dispose();}
+    }
+});
+
+test('mobile memory pressure restores baseline and does not permit further optional growth',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({buildings:true});await flush();q.manager.setDiagnosticsEnabled(true);
+    try{
+        const t=q.manager.buildingsTileset();
+        const tiles=Array.from({length:5},(_,i)=>({hasRenderableContent:true,_contentResource:{url:'https://test/'+i}}));
+        function tick(){for(const x of tiles){t.tileUnload.fire(x);t.tileLoad.fire(x);}
+            t.totalMemoryUsageInBytes=t.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();}
+        for(let i=0;i<5;i++)tick();
+        assert.ok(t.cacheBytes>32*mb);
+        assert.equal(q.manager.trimMobileMemory().applied,true);
+        assert.equal(q.manager.buildingsTileset(),t);assert.equal(t.cacheBytes,32*mb);
+        for(let i=0;i<9;i++)tick();
+        assert.equal(t.cacheBytes,32*mb);
+        const stats=q.manager.resourceStats().layerStats.buildings.mobileBuildingCache;
+        assert.equal(stats.memoryPressure,true);assert.equal(stats.enabled,false);assert.equal(stats.applicable,false);
+        q.manager.performance('quality');assert.equal(t.cacheBytes,48*mb);
+        for(let i=0;i<5;i++)tick();assert.equal(t.cacheBytes,48*mb);
+        assert.equal(q.manager.trimMobileMemory().applied,false);
+    }finally{q.manager.dispose();}
+});

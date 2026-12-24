@@ -44,6 +44,7 @@ class BenchmarkCase {
     this.terrainHorizon = TerrainHorizon.standard,
     this.flightStreaming = FlightStreaming.standard,
     this.modelProbes = ModelProbes.standard,
+    this.mobileBuildingCacheMode,
     this.rfDistance,
     this.rfFailsafe = false,
     this.rfRescue = false,
@@ -58,6 +59,7 @@ class BenchmarkCase {
   final TerrainHorizon terrainHorizon;
   final FlightStreaming flightStreaming;
   final ModelProbes modelProbes;
+  final String? mobileBuildingCacheMode;
   final int? rfDistance;
   final bool rfFailsafe, rfRescue;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
@@ -986,6 +988,34 @@ class BenchmarkCase {
         collisions: true,
       ),
     ),
+    // Matched mobile visual-residency controls start with a fresh building
+    // tileset and ordinary warmup; desktop reports the policy inapplicable.
+    BenchmarkCase(
+      'native-buildings-fixed-cache-180',
+      physicsScenario: 'speed-course',
+      structures: false,
+      vegetation: false,
+      mobileBuildingCacheMode: 'fixed',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-buildings-adaptive-cache-180',
+      physicsScenario: 'speed-course',
+      structures: false,
+      vegetation: false,
+      mobileBuildingCacheMode: 'adaptive',
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
   ];
 
   static Iterable<BenchmarkCase> order(
@@ -1157,6 +1187,57 @@ bool benchmarkRfContinuityVerified(Map endpoint, int distance, int physicsHz) {
       publications >= 2 &&
       range is num &&
       range >= distance - 10;
+}
+
+/// A diagnostic policy must be observed at both endpoints, with the
+/// same live building generation, and never claim an unsupported A/B.
+Map<String, Object?> benchmarkMobileBuildingCacheEvidence(
+  String mode,
+  Object? start,
+  Object? end,
+) {
+  final a = start is Map ? start['mobileBuildingCache'] : null;
+  final b = end is Map ? end['mobileBuildingCache'] : null;
+  final sameGeneration =
+      start is Map &&
+      end is Map &&
+      start['residencyGeneration'] != null &&
+      start['residencyGeneration'] == end['residencyGeneration'];
+  final applicable =
+      a is Map &&
+      b is Map &&
+      a['applicable'] == true &&
+      b['applicable'] == true;
+  bool matches(Object? observation) {
+    if (observation is! Map || observation['mode'] != mode) return false;
+    if (observation['applicable'] == false) {
+      return observation['enabled'] == false;
+    }
+    final bytes = observation['cacheBytes'];
+    final initial = observation['initialMiB'];
+    final cap = observation['maximumMiB'];
+    return observation['applicable'] == true &&
+        observation['enabled'] == (mode == 'adaptive') &&
+        bytes is num &&
+        initial is num &&
+        cap is num &&
+        bytes >= initial * 1048576 &&
+        bytes <= cap * 1048576 &&
+        (mode != 'fixed' || bytes == initial * 1048576);
+  }
+
+  return {
+    'mobileBuildingCacheStart': a,
+    'mobileBuildingCacheEnd': b,
+    'mobileBuildingCacheApplicable': applicable,
+    'mobileBuildingCacheVerified':
+        sameGeneration &&
+        matches(a) &&
+        matches(b) &&
+        a is Map &&
+        b is Map &&
+        a['applicable'] == b['applicable'],
+  };
 }
 
 /// Disabled layers may be quarantined or offline without invalidating a
@@ -1973,7 +2054,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v6'
+          ? 'native-layer-isolation-v7'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -2136,6 +2217,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   ? 72
                   : 180,
               'terrainHorizon': variant.terrainHorizon.name,
+              if (variant.mobileBuildingCacheMode != null)
+                'mobileBuildingCacheMode': variant.mobileBuildingCacheMode,
               'flightStreaming': variant.flightStreaming.name,
               'modelProbes': variant.physicsScenario == 'speed-probe-control'
                   ? 'disabled'
@@ -2261,6 +2344,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               structureTuning: variant.structureTuning,
               adaptive: variant.adaptive,
               preserveStructures: physicsTuning,
+              mobileBuildingCacheMode: variant.mobileBuildingCacheMode,
             );
             check();
             await globe.liveRadio.configure(
@@ -3330,6 +3414,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               final physics = finalScene['flightPhysics'];
               final steps = finalScene['physicsStep'];
               result['activeFlight'] = endpoint;
+              if (variant.mobileBuildingCacheMode != null) {
+                final startLayers = initialRevisit['layerStats'];
+                final startBuilding = startLayers is Map
+                    ? startLayers['buildings']
+                    : null;
+                final endBuilding = layers is Map ? layers['buildings'] : null;
+                result.addAll(
+                  benchmarkMobileBuildingCacheEvidence(
+                    variant.mobileBuildingCacheMode!,
+                    startBuilding,
+                    endBuilding,
+                  ),
+                );
+              }
               result['streamingDelta'] = benchmarkStreamingDelta(
                 initialRevisit['layerStats'],
                 layers,
@@ -3495,6 +3593,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       probes['pickAttempts'] == 0;
                 }
                 result['streamingSettingsApplied'] =
+                    result['mobileBuildingCacheVerified'] != false &&
                     budget is Map &&
                     budget['flightStreaming'] == variant.flightStreaming.name &&
                     (variant.flightStreaming == FlightStreaming.standard ||

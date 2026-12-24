@@ -256,6 +256,11 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
     }
   }
 
+  @override
+  void didHaveMemoryPressure() {
+    if (_supported) unawaited(widget.controller.trimSceneMemory());
+  }
+
   Future<void> _resumeRenderer() async {
     try {
       await _controller?.runJavaScript('window.FPVManager?.hello();');

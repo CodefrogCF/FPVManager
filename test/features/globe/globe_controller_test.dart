@@ -89,6 +89,23 @@ void main() {
       expect(controller.terrainAvailable, isTrue);
     });
 
+    test(
+      'memory pressure forwards a best-effort renderer trim only when ready',
+      () async {
+        await controller.trimSceneMemory();
+        expect(
+          commands.where((command) => command['type'] == 'trim-scene-memory'),
+          isEmpty,
+        );
+        renderer.ready();
+        await controller.trimSceneMemory();
+        expect(
+          commands.where((command) => command['type'] == 'trim-scene-memory'),
+          hasLength(1),
+        );
+      },
+    );
+
     test('sends reset camera command', () async {
       controller.handleEvent(
         renderer.encode({'source': 'fpvmanager-globe', 'type': 'globe-ready'}),

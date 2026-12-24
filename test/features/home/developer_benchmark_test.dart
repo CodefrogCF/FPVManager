@@ -44,13 +44,20 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(23));
-    expect(cases.map((c) => c.id).toSet(), hasLength(23));
-    expect(cases.first.layers, cases.last.layers);
+    expect(cases, hasLength(25));
+    expect(cases.map((c) => c.id).toSet(), hasLength(25));
+    expect(cases.first.layers, cases[22].layers);
+    expect(cases[22].id, 'native-repeat-180');
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
-      hasLength(1),
+      hasLength(3),
     );
+    final fixedCache = cases[23], adaptiveCache = cases[24];
+    expect(fixedCache.mobileBuildingCacheMode, 'fixed');
+    expect(adaptiveCache.mobileBuildingCacheMode, 'adaptive');
+    expect(fixedCache.layers, adaptiveCache.layers);
+    expect(fixedCache.infrastructure, adaptiveCache.infrastructure);
+    expect(fixedCache.physicsScenario, adaptiveCache.physicsScenario);
     expect(
       cases.where((c) => !c.buildings && c.structures && !c.vegetation),
       hasLength(1),
@@ -148,6 +155,89 @@ void main() {
       BenchmarkCase.order(2, nativeLayerStudy: true),
       cases.reversed.toList(),
     );
+  });
+
+  test('mobile cache controls verify both endpoints and generation', () {
+    Map<String, Object?> observation({
+      String mode = 'adaptive',
+      bool applicable = true,
+      bool enabled = true,
+      int mib = 48,
+      int cap = 64,
+      int generation = 1,
+    }) => {
+      'residencyGeneration': generation,
+      'mobileBuildingCache': {
+        'mode': mode,
+        'applicable': applicable,
+        'enabled': enabled,
+        'initialMiB': 32,
+        'maximumMiB': cap,
+        'cacheBytes': mib * 1048576,
+      },
+    };
+    final a = observation();
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'adaptive',
+        a,
+        observation(mib: 64),
+      )['mobileBuildingCacheVerified'],
+      isTrue,
+    );
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'adaptive',
+        a,
+        observation(mib: 65),
+      )['mobileBuildingCacheVerified'],
+      isFalse,
+    );
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'adaptive',
+        a,
+        observation(generation: 2),
+      )['mobileBuildingCacheVerified'],
+      isFalse,
+    );
+    final fixed = observation(mode: 'fixed', enabled: false, mib: 32, cap: 32);
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'fixed',
+        fixed,
+        fixed,
+      )['mobileBuildingCacheVerified'],
+      isTrue,
+    );
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'fixed',
+        fixed,
+        a,
+      )['mobileBuildingCacheVerified'],
+      isFalse,
+    );
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'fixed',
+        fixed,
+        null,
+      )['mobileBuildingCacheVerified'],
+      isFalse,
+    );
+    final desktop = observation(
+      mode: 'fixed',
+      applicable: false,
+      enabled: false,
+    );
+    final result = benchmarkMobileBuildingCacheEvidence(
+      'fixed',
+      desktop,
+      desktop,
+    );
+    expect(result['mobileBuildingCacheVerified'], isTrue);
+    expect(result['mobileBuildingCacheApplicable'], isFalse);
   });
 
   test('isolation evidence ignores only disabled-layer quarantine', () {
