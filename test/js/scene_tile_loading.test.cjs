@@ -292,3 +292,54 @@ test('pinned Cesium SSE math is unchanged for pick and parent error; only owned 
     }finally{owned.destroy();loader.dispose();}
     assert.equal(C.Cesium3DTile.prototype.getScreenSpaceError,original);
 });
+
+test('pinned Cesium distant binary admission caps pending requests and protects other content',async()=>{
+    const fetch=C.Resource.prototype.fetchArrayBuffer,request=C.Cesium3DTile.prototype.requestContent;
+    const factory=C.Cesium3DTileContentFactory,original=factory.b3dm;
+    const raw=require('node:fs').readFileSync('test/fixtures/vertical_reference/meshes/3-3-2.b3dm');
+    const bytes=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+    const requests=new Map();let decline=false,limit=2;
+    C.Resource.prototype.fetchArrayBuffer=function(){
+        if(decline){decline=false;return undefined;}
+        let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
+        requests.set(new URL(this.url).pathname,{resource:this,resolve,reject});return promise;
+    };
+    factory.b3dm=async()=>({destroy(){},isDestroyed(){return false;}});
+    const native=new C.Cesium3DTileset({});native._modelUpAxis=C.Axis.Y;native._modelForwardAxis=C.Axis.X;
+    // Independent registry: the earlier pinned fixture installs a different
+    // mock native transport captured by its registry.
+    const modulePath=require.resolve('../../web/features/scene/scene_tile_loading.js');
+    delete require.cache[modulePath];
+    const isolatedCreate=require(modulePath).create;
+    const loader=isolatedCreate({...C,Cesium3DTileset:{async fromUrl(){return native;}}});
+    const pathFor=i=>'/test/'+i;
+    const complete=(i,ext='.b3dm')=>{const x=requests.get(pathFor(i)+ext);x.resource.request.state=C.RequestState.RECEIVED;x.resolve(bytes);};
+    try{
+        const tileset=await loader.load(base,{},null,null,{distantRequestLimit:tile=>tile._header.extras?.protected?null:limit});tileset._pass=C.Cesium3DTilePass.RENDER;
+        assert.equal(loader.status().distantRequestPacingSupported,true);
+        const region=[.1,.8,.2,.9,0,100];
+        const root=tileset.loadTileset(new C.Resource(base),{asset:{version:'1.0'},root:{boundingVolume:{region},geometricError:100,children:Array.from({length:7},(_,i)=>({boundingVolume:{region},geometricError:0,content:{uri:i===6?'6.json':i+'.b3dm'},extras:{protected:i===4}}))}});
+        tileset._root=root;const t=root.children,state=t[0]._contentState;
+        const stats=()=>loader.ownerStats(tileset).distantRequests;
+        decline=true;assert.equal(t[0].requestContent(),undefined);assert.equal(stats().schedulerDeferred,1);
+        const a=t[0].requestContent(),b=t[1].requestContent();assert.equal(stats().active,2);
+        const before=tileset.statistics.numberOfAttemptedRequests;
+        assert.equal(t[2].requestContent(),undefined);assert.equal(t[2].requestContent(),undefined);assert.equal(t[2]._contentState,state);
+        assert.equal(stats().deferred,1);assert.equal(tileset.statistics.numberOfAttemptedRequests,before+2);
+        const near=t[4].requestContent();assert.ok(near);assert.equal(stats().active,2);complete(4);await near;
+        tileset._pass=C.Cesium3DTilePass.MOST_DETAILED_PICK;
+        const detailed=t[5].requestContent();assert.ok(detailed);assert.equal(stats().active,2);
+        requests.get(pathFor(5)+'.b3dm').resource.request.cancel();complete(5);await detailed;
+        tileset._pass=C.Cesium3DTilePass.RENDER;
+        // A JSON hierarchy request must not be paced even when slots are full.
+        const header=t[6].requestContent();assert.ok(header);assert.equal(stats().active,2);
+        requests.get(pathFor(6)+'.json').reject(Error('fixture header'));await assert.rejects(header,/fixture header/);
+        complete(0);await a;assert.equal(stats().active,1);
+        const retry=t[2].requestContent();assert.ok(retry);assert.equal(stats().active,2);
+        requests.get(pathFor(1)+'.b3dm').resource.request.cancel();complete(1);await b;assert.equal(stats().active,1);
+        const failing=t[3].requestContent();requests.get(pathFor(3)+'.b3dm').reject(Error('fixture failure'));await assert.rejects(failing,/fixture failure/);assert.equal(stats().active,1);
+        limit=null;const unpaced=t[5].requestContent();assert.ok(unpaced);assert.equal(stats().active,1);complete(5);await unpaced;
+        complete(2);await retry;assert.deepEqual(stats(),{active:0,peak:2,admitted:4,deferred:1,settled:4,schedulerDeferred:1});
+    }finally{if(!native.isDestroyed())native.destroy();loader.dispose();factory.b3dm=original;C.Resource.prototype.fetchArrayBuffer=fetch;}
+    assert.equal(C.Cesium3DTile.prototype.requestContent,request);
+});

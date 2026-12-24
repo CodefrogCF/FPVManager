@@ -846,6 +846,17 @@ class BenchmarkCase {
       ),
     ),
     BenchmarkCase(
+      'native-sprint-no-probes-180',
+      physicsScenario: 'speed-probe-control',
+      flightStreaming: FlightStreaming.sprint,
+      infrastructure: (
+        tunnels: true,
+        vectors: true,
+        models: true,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
       'native-near-only-180',
       physicsScenario: 'speed-course',
       terrainHorizon: TerrainHorizon.near,
@@ -1209,6 +1220,21 @@ Map<String, Object?> benchmarkStreamingDelta(
               pb[metric] is num &&
               (pb[metric] as num) >= (pa[metric] as num))
             metric: (pb[metric] as num) - (pa[metric] as num),
+      };
+    }
+    final ra = a['distantRequests'], rb = b['distantRequests'];
+    if (ra is Map && rb is Map) {
+      values['distantRequests'] = {
+        for (final metric in [
+          'admitted',
+          'deferred',
+          'settled',
+          'schedulerDeferred',
+        ])
+          if (ra[metric] is num &&
+              rb[metric] is num &&
+              (rb[metric] as num) >= (ra[metric] as num))
+            metric: (rb[metric] as num) - (ra[metric] as num),
       };
     }
     final va = a['visualSse'], vb = b['visualSse'];
@@ -1791,7 +1817,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v5'
+          ? 'native-layer-isolation-v6'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -3242,6 +3268,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                           for (final key in [
                             'processingPacing',
                             'visualSse',
+                            'distantRequests',
                             'cpuTilesetPrePassesUpdate',
                             'cpuTilesetUpdate',
                             'rayScope',

@@ -144,10 +144,12 @@ test('long-task metrics are opt-in, session bounded and distinguish unsupported 
     const profiler=create({scene},{now:()=>100,Observer});
     assert.equal(profiler.snapshot().mainThreadLongTasks.supported,false);
     profiler.start();observer.records.push({startTime:90,duration:80},{startTime:110,duration:55},{startTime:180,duration:75});
-    assert.deepEqual(profiler.snapshot().mainThreadLongTasks,{supported:true,count:2,totalMs:130,maxMs:75});
+    assert.deepEqual(profiler.snapshot().mainThreadLongTasks,{supported:true,count:2,totalMs:130,maxMs:75,recent:{0:{sequence:1,atMs:10,durationMs:55},1:{sequence:2,atMs:80,durationMs:75}}});
     assert.equal(profiler.snapshot().sceneCommands.count,3);
+    for(let i=0;i<20;i++)observer.records.push({startTime:300+i*100,duration:50});
+    const bounded=profiler.snapshot().mainThreadLongTasks;assert.equal(bounded.count,22);assert.equal(Object.keys(bounded.recent).length,16);assert.equal(Math.min(...Object.values(bounded.recent).map(x=>x.sequence)),7);
     profiler.stop();assert.equal(observer.disconnected,true);
-    profiler.start();assert.equal(profiler.snapshot().mainThreadLongTasks.count,0);profiler.dispose();
+    profiler.start();const reset=profiler.snapshot().mainThreadLongTasks;assert.equal(reset.count,0);assert.deepEqual(reset.recent,{});profiler.dispose();
 });
 
 

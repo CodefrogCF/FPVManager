@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.21.58] - 2026-12-24
+
+### Distant native request admission and long-task timing (+194)
+
+- In optional high-clearance Sprint, bound concurrent requests for distant official native building/structure binary content to 2/1 on mobile and 4/2 on desktop. Use the existing protected aircraft/flight/RF envelope; near, unknown, custom, hierarchy, non-render and Standard requests retain native behavior. Leave Cesium selection, existing processing and corrected-mesh queues intact. Do not cancel admitted requests or synthesize readiness.
+- Record per-owner admitted/deferred/settled/scheduler-deferred request counters and same-generation deltas, and retain the latest 16 browser long-task intervals on the same time origin as frame hitches.
+- Extend Native layer isolation v6 to 23 cases with a matched Sprint + GPU probes disabled diagnostic. Archive the two new 22-case Build 193 S22 and Windows recordings (44 cases), excluding the byte-identical Build 192 PC duplicate. Spatial depth admission reduces GPU reads; Near+Sprint+Limited removes >100 ms gaps in the PC pass, but substantial full-scene residual stalls remain and production qualification is open.
+
+
 ## [0.21.57] - 2026-12-23
 
 ### Bounded model-depth admission at high clearance (+193)

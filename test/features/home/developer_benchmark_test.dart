@@ -44,8 +44,8 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(22));
-    expect(cases.map((c) => c.id).toSet(), hasLength(22));
+    expect(cases, hasLength(23));
+    expect(cases.map((c) => c.id).toSet(), hasLength(23));
     expect(cases.first.layers, cases.last.layers);
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
@@ -122,6 +122,13 @@ void main() {
     expect(fullNoProbes.layers, cases.first.layers);
     expect(fullNoProbes.infrastructure, cases.first.infrastructure);
     expect(fullNoProbes.physicsScenario, 'speed-probe-control');
+    final sprintNoProbes = cases.singleWhere(
+      (c) => c.id == 'native-sprint-no-probes-180',
+    );
+    expect(sprintNoProbes.layers, fullNoProbes.layers);
+    expect(sprintNoProbes.infrastructure, fullNoProbes.infrastructure);
+    expect(sprintNoProbes.physicsScenario, fullNoProbes.physicsScenario);
+    expect(sprintNoProbes.flightStreaming, FlightStreaming.sprint);
     final combined = cases.singleWhere(
       (c) => c.id == 'native-near-sprint-limited-probes-180',
     );
@@ -154,6 +161,12 @@ void main() {
         'tileFailureCount': 0,
         'cacheGrowths': 0,
         'visualSse': {'relaxedCalls': 90},
+        'distantRequests': {
+          'admitted': 30,
+          'deferred': 2,
+          'settled': 20,
+          'schedulerDeferred': 10,
+        },
       },
     };
     final end = {
@@ -166,6 +179,12 @@ void main() {
         'tileFailureCount': 1,
         'cacheGrowths': 2,
         'visualSse': {'relaxedCalls': 310},
+        'distantRequests': {
+          'admitted': 50,
+          'deferred': 12,
+          'settled': 40,
+          'schedulerDeferred': 10,
+        },
       },
     };
     Map stats() => benchmarkStreamingDelta(start, end, 10)['buildings'] as Map;
@@ -176,6 +195,12 @@ void main() {
     expect(stats()['tileReloads'], 6);
     expect(stats()['tileRapidReloadsPerSimSecond'], .3);
     expect(stats()['visualSseRelaxedCalls'], 220);
+    expect(stats()['distantRequests'], {
+      'admitted': 20,
+      'deferred': 10,
+      'settled': 20,
+      'schedulerDeferred': 0,
+    });
 
     // Older builds and unsupported runtimes may omit the optional counter.
     end['buildings']!.remove('visualSse');
@@ -194,6 +219,7 @@ void main() {
     end['buildings']!['residencyGeneration'] = 2;
     expect(stats()['verified'], isFalse);
     expect(stats().containsKey('visualSseRelaxedCalls'), isFalse);
+    expect(stats().containsKey('distantRequests'), isFalse);
   });
 
   test(

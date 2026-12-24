@@ -955,22 +955,23 @@ test('Sprint tile visual SSE ramp protects aircraft, RF, unknown bounds and desc
     const point={...at(0,0),agl:115,verticalSpeed:0,flightStreaming:'sprint'};
     const tile=(x,y,d,radius=2)=>{const p=at(x,y);return {_distanceToCamera:d,boundingSphere:{center:C.Cartesian3.fromDegrees(p.longitude,p.latitude,p.height),radius}};};
     const scale=t=>f.manager.nativeDistantSseScale('buildings',t);
+    const requestLimit=t=>f.manager.nativeDistantRequestLimit('buildings',t);
     const far=tile(2400,0,2400);
     try{
         f.manager.flightSprint(true);f.manager.setNativeFlightFocus(point);
-        assert.equal(scale(far),1,'unknown RF station fails open');
+        assert.equal(scale(far),1,'unknown RF station fails open');assert.equal(requestLimit(far),null);
         radio={required:false};
         assert.equal(scale(tile(1000,0,450)),1);
         assert.equal(scale(tile(1000,0,1125)),2);
-        assert.equal(scale(far),3);
-        assert.equal(scale(tile(100,0,1600)),1,'close geometry protected even with inconsistent camera distance');
+        assert.equal(scale(far),3);assert.equal(requestLimit(far),4);
+        assert.equal(scale(tile(100,0,1600)),1,'close geometry protected even with inconsistent camera distance');assert.equal(requestLimit(tile(100,0,1600)),null);
         assert.equal(scale({...far,boundingSphere:null}),1);
         radio={required:true,pilot:at(3000,0)};
-        assert.equal(scale(far),1,'RF corridor protected');
+        assert.equal(scale(far),1,'RF corridor protected');assert.equal(requestLimit(far),null);
         assert.equal(scale(tile(2400,2400,3000)),3);
         assert.equal(f.manager.nativeDistantSseScale('vegetation',far),1);
         f.manager.setNativeFlightFocus({...point,verticalSpeed:-6});
-        assert.equal(scale(far),1);
+        assert.equal(scale(far),1);assert.equal(requestLimit(far),null);
         f.manager.setNativeFlightFocus(point);
         f.manager.setNativeFlightFocus({...point,paused:true});
         assert.equal(scale(far),1);

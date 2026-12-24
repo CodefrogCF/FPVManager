@@ -224,6 +224,35 @@
                     return Promise.resolve(pending).finally(releaseSlot);
                 }catch(error){releaseSlot();throw error;}
             }
+            // Optional distant-mesh admission, separate from the corrected-mesh
+            // safety queue. Leave hierarchy, unknown content, near/RF geometry
+            // and unowned tiles alone. Never cancel an already admitted request.
+            function requestNativeContent(...args){
+                const owner=owners.get(this._tileset);
+                const content=this._header?.content;
+                const uri=content?.uri??content?.url;
+                if(!owner?.distantRequestLimit||C.Cesium3DTilePass?.RENDER!==0||this._tileset?._pass!==C.Cesium3DTilePass.RENDER||this._header?.contents||
+                    typeof uri!=='string'||!/\.(?:b3dm|i3dm|cmpt|pnts|glb|gltf)(?:[?#]|$)/i.test(uri))
+                    return requestMeshContent.apply(this,args);
+                let limit;try{limit=owner.distantRequestLimit(this);}catch(_){limit=null;}
+                if(!Number.isSafeInteger(limit)||limit<1)return requestMeshContent.apply(this,args);
+                const d=owner.distantRequests;
+                if(owner.abort.signal.aborted||d.activeTiles.has(this))return undefined;
+                if(d.active>=limit){
+                    if(!d.deferredTiles.has(this)){d.deferredTiles.add(this);d.deferred++;}
+                    this._tileset.statistics.numberOfAttemptedRequests++;
+                    return undefined;
+                }
+                d.deferredTiles.delete(this);d.activeTiles.add(this);d.active++;
+                const tile=this;
+                const releaseSlot=()=>{if(d.activeTiles.delete(tile))d.active--;};
+                try{
+                    const pending=requestMeshContent.apply(tile,args);
+                    if(!pending){releaseSlot();d.schedulerDeferred++;return pending;}
+                    d.admitted++;d.peak=Math.max(d.peak,d.active);
+                    return Promise.resolve(pending).finally(()=>{releaseSlot();d.settled++;});
+                }catch(error){releaseSlot();throw error;}
+            }
             const owners=new WeakMap(),localFragments=new Map(),queue=[];
             const encoder=new TextEncoder(),prefix='fpv-scene-fragment://local/';
             let references=0,timer=null,prepared=0,fragments=0,liveBytes=0,expandedBounds=0,maxConstructionMs=0,preparation=Promise.resolve();
@@ -350,7 +379,7 @@
             registry={
                 acquire(){if(references++===0){factory.externalTileset=slicedExternal;resourcePrototype.getUrlComponent=urlComponent;
                     resourcePrototype.fetchArrayBuffer=fetchArrayBuffer;
-                    if(requestContent)tilePrototype.requestContent=requestMeshContent;
+                    if(requestContent)tilePrototype.requestContent=requestNativeContent;
                     if(processContent)tilePrototype.process=processPaced;
                     if(nativeSse)tilePrototype.getScreenSpaceError=visualSse;
                     for(const [kind,fn] of meshWrappers)factory[kind]=fn;}},
@@ -358,21 +387,21 @@
                     if(factory.externalTileset===slicedExternal)factory.externalTileset=external;
                     if(resourcePrototype.getUrlComponent===urlComponent)resourcePrototype.getUrlComponent=getUrl;
                     if(resourcePrototype.fetchArrayBuffer===fetchArrayBuffer)resourcePrototype.fetchArrayBuffer=fetchBuffer;
-                    if(requestContent&&tilePrototype.requestContent===requestMeshContent)tilePrototype.requestContent=requestContent;
+                    if(requestContent&&tilePrototype.requestContent===requestNativeContent)tilePrototype.requestContent=requestContent;
                     if(processContent&&tilePrototype.process===processPaced)tilePrototype.process=processContent;
                     if(nativeSse&&tilePrototype.getScreenSpaceError===visualSse)tilePrototype.getScreenSpaceError=nativeSse;
                     for(const [kind,fn] of meshWrappers)if(factory[kind]===fn)factory[kind]=binaryFactories.get(kind);
                 }},
                 owners,releaseOwner:release,prepare,
-                status:()=>({supported:true,processPacingSupported:!!processContent,visualSseSupported:!!nativeSse,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
+                status:()=>({supported:true,processPacingSupported:!!processContent,distantRequestPacingSupported:!!requestContent,visualSseSupported:!!nativeSse,meshCorrectionSupported:meshWrappers.has('b3dm')&&!!C.Axis&&!!requestContent,meshRequestLimit,meshRequestsActive,meshRequestsPeak,meshRequestsAdmitted,meshRequestsDeferred,meshRequestsSchedulerDeferred,prepared,fragments,liveFragments:localFragments.size,liveBytes,queued:queue.length,expandedBounds,maxConstructionMs})
             };
             registries.set(factory,registry);
         }
         registry.acquire();const active=new Set();let disposed=false;
         return {
-            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null,processBudget=null,visualSseScale=null}={}){
+            async load(url,options,configureRoot,rewrite,{preserveHierarchy=false,maxHeaderNodes=preserveHierarchy?16384:64,prepareMesh=null,prepareHeaderCpu=null,finishMesh=null,cpuPilot=null,processBudget=null,visualSseScale=null,distantRequestLimit=null}={}){
                 if(![64,512,16384].includes(maxHeaderNodes))throw Error('Invalid scene header budget');
-                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[],processBudget,visualSseScale,visualSse:{relaxedCalls:0,maxScale:1},processing:{frame:null,ms:0,calls:0,frames:0,limitMs:null,admitted:0,deferred:0,totalMs:0,maxMs:0,maxFrameMs:0}};active.add(owner);
+                const owner={abort:new AbortController(),urls:new Map(),bytes:0,headerBudgetBytes,rewrite,preserveHierarchy,maxHeaderNodes,prepareMesh,prepareHeaderCpu,finishMesh,cpuPilot,cpuRemovers:[],processBudget,visualSseScale,distantRequestLimit,distantRequests:{activeTiles:new WeakSet(),deferredTiles:new WeakSet(),active:0,peak:0,admitted:0,deferred:0,settled:0,schedulerDeferred:0},visualSse:{relaxedCalls:0,maxScale:1},processing:{frame:null,ms:0,calls:0,frames:0,limitMs:null,admitted:0,deferred:0,totalMs:0,maxMs:0,maxFrameMs:0}};active.add(owner);
                 try{
                     configureRoot?.((json,resource)=>registry.prepare(owner,resource,json));
                     const tileset=await C.Cesium3DTileset.fromUrl(url,options);
@@ -404,7 +433,7 @@
             },
             ownerStats(tileset){
                 const owner=tileset&&registry.owners.get(tileset);
-                return owner?{processingPacing:owner.processBudget?{...owner.processing}:null,visualSse:owner.visualSseScale?{...owner.visualSse}:null,headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
+                return owner?{processingPacing:owner.processBudget?{...owner.processing}:null,visualSse:owner.visualSseScale?{...owner.visualSse}:null,distantRequests:owner.distantRequestLimit&&registry.status().distantRequestPacingSupported?Object.fromEntries(['active','peak','admitted','deferred','settled','schedulerDeferred'].map(key=>[key,owner.distantRequests[key]])):null,headerFragments:owner.urls.size,headerBytes:owner.bytes,nativeCpu:owner.cpuPilot?.status()??null,preserveHierarchy:owner.preserveHierarchy,maxHeaderNodes:owner.maxHeaderNodes}:null;
             },
             dispose(){if(disposed)return;disposed=true;for(const owner of active)registry.releaseOwner(owner);active.clear();registry.release();}
         };

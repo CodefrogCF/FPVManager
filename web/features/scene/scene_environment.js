@@ -451,6 +451,12 @@
             // 1800 m. Do not edit the chosen tileset-wide SSE or RF admission.
             return 1+2*Math.min(1,(distance-450)/1350);
         }
+        function nativeDistantRequestLimit(key,tile){
+            // Use the same high-clearance/protected flight & RF envelope as
+            // visual SSE. Unknown scope, low flight, pause and Standard bypass.
+            if(nativeDistantSseScale(key,tile)<=1)return null;
+            return key==='buildings'?(mobile?2:4):(mobile?1:2);
+        }
         function nativeProcessBudget(key){
             // Pace only official owned native layers during an active flight.
             // Mapping, startup, pause and unknown/custom content use the
@@ -797,7 +803,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,processBudget:()=>nativeProcessBudget(key),visualSseScale:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantSseScale(key,tile):null,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,processBudget:()=>nativeProcessBudget(key),visualSseScale:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantSseScale(key,tile):null,distantRequestLimit:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantRequestLimit(key,tile):null,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
                     if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
                     const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
@@ -1059,7 +1065,7 @@
             // Directional positive contacts are tied to the actual native
             // feature/content, not to an unrelated vegetation or terrain tile.
             hasNativeCollisionModels(){return ['buildings','structures'].some(k=>layers[k].tileset?.show===true);},
-            nativeGeometryInterested,nativeDistantSseScale,
+            nativeGeometryInterested,nativeDistantSseScale,nativeDistantRequestLimit,
             nativeCollisionRayMayHit(p,q){
                 if(![p?.x,p?.y,p?.z,q?.x,q?.y,q?.z].every(Number.isFinite))return true;
                 const seen=new Set();

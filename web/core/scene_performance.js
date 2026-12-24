@@ -107,6 +107,7 @@
         let running=false,disposed=false,removePre=null,removePost=null,removeUpdate=null,removeUpdated=null,gpuSampler=null,gpuCount=0;
         let updateCount=0,sceneCount=0,rafCount=0,updateStart=null,sceneStart=null,lastRaf=null,rafHandle=null,rafGeneration=0,info=null;
         let longObserver=null,longSupported=false,longCount=0,longTotal=0,longMax=0,longStarted=0;
+        const recentLongTasks=[];
         let pendingTerrain=null,terrainSince=null,terrainLastMs=null,terrainPeak=0,terrainBatches=0;
         let physicsCount=0,physicsTotalMs=0,physicsMaxMs=0;
         const physicsPhases=new Map();
@@ -215,7 +216,7 @@
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
             pendingTerrain=terrainSince=terrainLastMs=null;terrainPeak=terrainBatches=0;
-            longSupported=false;longCount=longTotal=longMax=0;
+            longSupported=false;longCount=longTotal=longMax=0;recentLongTasks.length=0;
         }
         function beforeUpdate(){sceneStart=updateStart=now();updateEnd=null;}
         function afterUpdate(){
@@ -277,6 +278,8 @@
             for(const entry of entries){
                 if(!Number.isFinite(entry.startTime)||entry.startTime<longStarted||!Number.isFinite(entry.duration)||entry.duration<50)continue;
                 longCount++;longTotal+=entry.duration;longMax=Math.max(longMax,entry.duration);
+                // Same time origin as frameHitches.atMs; not a causal attribution.
+                recentLongTasks[(longCount-1)%16]={sequence:longCount,atMs:Math.round((entry.startTime-longStarted)*10)/10,durationMs:Math.round(entry.duration*10)/10};
             }
         }
         function stop(){
@@ -344,7 +347,7 @@
                 renderer:info,graphicsRaster:{...resource.flightMsaa,resolutionScale:finite(viewer.resolutionScale),msaaSamples:finite(scene.msaaSamples)},canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:sortedPercentile(sortedRaf,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
-                mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax},
+                mainThreadLongTasks:{supported:longSupported,count:longCount,totalMs:longTotal,maxMs:longMax,recent:{...recentLongTasks}},
                 radioRenderer:resource.radioRenderer??null,adaptiveRendering:resource.adaptiveRendering??null,infrastructure:resource.infrastructure??null,sceneTileLoading:resource.sceneTileLoading??null,bridgeSupports:resource.bridgeSupports??null,bridgeCommands:resource.bridgeCommands??null,
                 // Command list is an observed Cesium list, not actual GPU draw calls.
                 sceneCommands:{count:finite(commands?.length),observedPasses:passes,executedSample:drawSampler.snapshot(allFrames),passScanTruncated:Array.isArray(commands)&&commands.length>8192},

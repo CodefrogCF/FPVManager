@@ -3179,3 +3179,107 @@ CPU scope costs less than the avoided GPU work; if most bounds are
 unknown/overlapping the performance benefit is not established.
 Re-run production collision and RF qualification independently
 and include actual native contact, descent and low-altitude flights.
+
+### Build 193 device evidence (S22 and Windows, 2026-12-24)
+
+The new v5 S22 capture has 22 cases, identical Bern route hash and
+306 x 627 buffer. The other upload is byte-identical to the already
+archived Build 192 Windows recording (RustDesk active); it is not
+new Build 193 evidence. The corrected Windows export arrived later,
+and has been included below. No new S25 measurement is available.
+
+| Case | Median FPS | Gaps >100 ms | Post-reversal gaps >50 ms | Depth attempts | Cumulative depth ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 52.0 | 3 | 3 | 114 | 3095.5 |
+| Limited | 40.6 | 6 | 28 | 55 | 1771 |
+| Full, probes off | 38.8 | 11 | 16 | 0 | 0 |
+| Near + Sprint | 47.5 | 8 | 13 | 110 | 3031 |
+| Near + Sprint + Limited | 42.3 | 8 | 16 | 52 | 1605 |
+| No native layers | 91.4 | 0 | 1 | 2 | 60 |
+| No native layers or infrastructure visuals | 113.8 | 0 | 0 | 0 | 0 |
+| Reference repeat | 41.0 | 12 | 18 | 107 | 3180 |
+
+Limited defers 149 of 204 scope checks (47 overlaps, 8 unknown),
+with 34.7 ms total scope CPU work. This saves 51.8% of depth reads
+and 42.8% of cumulative synchronous depth time relative to the
+reference, but does not demonstrate a median-FPS or hitch improvement.
+Reference/repeat drift and changing thermal state preclude interpreting
+the FPS difference as a controlled regression. Near+Sprint+Limited
+also reduces depth calls (110 to 52).
+
+Full-scene probes off still records 11 gaps >100 ms, all outside-scene
+dominant and without a GPU model probe. Main-thread long-task time
+is 1,869 ms / 21 tasks versus 726 ms / 11 tasks in the reference.
+Building processing deferrals increase from 66 to 397, with
+141 renderable tile loads vs 131. This supports investigating bursty
+native streaming and asynchronous work; neither long-task time nor
+request pressure alone proves decode/upload caused the freezes.
+Incomplete structure-layer qualification remains a release blocker.
+
+The corrected PC capture includes 22 v5 cases with the same PC
+route and 2176 x 1170 raster as Build 192, not the mobile route hash.
+RustDesk activity is confirmed for the earlier PC recording only;
+its state in this corrected capture was not independently confirmed.
+
+| PC case | Median FPS | Gaps >100 ms | Post-reversal gaps >50 ms | Depth attempts | Cumulative depth ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 38.6 | 10 | 56 | 121 | 1092 |
+| Limited | 40.8 | 4 | 49 | 59 | 508 |
+| Full, probes off | 39.3 | 7 | 52 | 0 | 0 |
+| Sprint | 57.2 | 3 | 0 | 129 | 1043 |
+| Near + Sprint | 68.0 | 1 | 0 | 127 | 925 |
+| Near + Sprint + Limited | 69.5 | 0 | 0 | 67 | 456 |
+| No native layers | 124.7 | 0 | 0 | 3 | 19 |
+| Reference repeat | 37.3 | 4 | 64 | 120 | 1054 |
+
+The PC combined control has **zero gaps >100 ms over the measured
+pass and zero gaps >50 ms after reversal**, with a post-reversal
+maximum of 36.4 ms. This is promising for desktop Sprint, not proof
+of qualification: standard/full-no-probes still stutter, and the
+requested structures are incomplete. In the full-no-probes run,
+all seven gaps >100 ms are render-dominant, unlike S22's
+outside-scene-dominant residual. The PC Limited case reduces depth
+attempts by 51.2% and cumulative depth time by 53.5% vs reference,
+with 204.9 ms scope work. In the combined control, adding Limited
+reduces attempts from 127 to 67 and depth time from 925 to 456 ms,
+with 218.4 ms scope work. The next benchmark should verify that the
+new request pacing does not regress the already promising PC
+combined control; the mobile asynchronous-streaming hypothesis
+remains separate from the desktop render bottleneck.
+
+### Build 194 optional distant native request admission
+
+- Reuse the qualified Sprint visual SSE scope: high clearance
+  (>=100 m to engage, 90 m hysteresis), no steep descent, active
+  flight, known official native building/structure bounds, distance
+  >450 m, outside the padded current/predicted flight and RF geometry
+  envelopes. No other flight mode or source is intentionally changed.
+- For recognized single binary content in Cesium 1.145's render
+  pass, cap concurrent admitted distant-content requests per layer:
+  buildings 2 mobile / 4 desktop, structures 1 mobile / 2 desktop.
+  Unknown scope, near/RF geometry, headers, other render passes,
+  multiple content, and unowned sources bypass the new limiter.
+  Native scheduler backpressure and corrected mesh admission still
+  apply independently. Slots are released on promise settlement,
+  scheduler decline or synchronous failure; pending requests are
+  not cancelled on mode transitions. This limits fetch/factory
+  concurrency, not the whole later Cesium processing or GPU queue.
+- Observe `distantRequests` (active/peak and lifetime admitted,
+  deferred wait episodes, settled, schedulerDeferred). Per-run
+  same-generation deltas report only monotonic counters; never
+  subtract peak occupancy or compare a replaced tileset instance.
+  A nonzero deferred count establishes that pacing was applied;
+  it does not establish improved performance or complete residency.
+- Retain the latest 16 browser Long Task intervals in
+  `mainThreadLongTasks.recent`: sequence, relative start and
+  duration, using the same recording time origin as frame hitches.
+  The bounded events aid temporal correlation; they do not
+  identify task function, native decoder or GPU workload.
+- v6 adds `native-sprint-no-probes-180`: compare reference,
+  Sprint, full probes off, Sprint probes off and reference repeat
+  with the same route, RF and infrastructure. GPU-off remains
+  diagnostic only. Check building and structure admission counters,
+  post-reversal hitch counts, layer readiness and RF validity.
+  On mobile, compare cooled devices and repeat in reverse order.
+  Run dedicated standard collision and RF qualification before
+  releasing; do not make optional Sprint the default on these data.
