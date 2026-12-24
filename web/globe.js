@@ -898,7 +898,7 @@ function postToFlutter(message) {
                     if(benchmarkSession&&!command.benchmarkWarmup)sceneEnvironment?.beginBenchmarkMeasurement?.();
                     scenePerformance.start({gpuTiming:command.gpuTiming??true,physicsPhases:command.physicsPhases??true});
                 }
-                else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false};}
+                else if(command.action==='stop'){scenePerformance.stop();terrainManager?.setDiagnosticsEnabled(false);sceneEnvironment?.setDiagnosticsEnabled(false);bridge.setDiagnosticsEnabled(false);setInfrastructureDiagnostics(false);return {running:false,rendererVisibility:scenePerformance.visibilityStatus()};}
                 else if(command.action!=='snapshot')throw Error('Invalid scene diagnostics action');
                 // Keep bulk profiler, flight evidence and obstacle identity in
                 // separate replies below the fixed WebView frame limit.

@@ -26,6 +26,28 @@ function build(geometry,limit=200000){
             for(let j=0;j<3;j++){const [lo,hi]=triangleBounds(k,j);boxes[6*i+j]=lo;boxes[6*i+j+3]=hi;centers[3*i+j]=(lo+hi)/2;}
         }return {boxes,centers};
     }
+    // Select the exact median under the original total ordering, rather than
+    // fully sorting every internal subtree. Median-of-three partitioning
+    // uses deterministic triangle IDs for ties; a bounded work fallback
+    // prevents adversarial input from causing quadratic selection.
+    function median(start,end,mid,compare){
+        let left=start,right=end-1,budget=4*(end-start);
+        while(right-left>=64&&budget>0){
+            budget-=right-left+1;
+            const a=order[left],b=order[(left+right)>>>1],c=order[right];
+            const pivot=compare(a,b)<0?(compare(b,c)<0?b:compare(a,c)<0?c:a):
+                (compare(a,c)<0?a:compare(b,c)<0?c:b);
+            let i=left,j=right;
+            while(i<=j){
+                while(compare(order[i],pivot)<0)i++;
+                while(compare(order[j],pivot)>0)j--;
+                if(i<=j){const x=order[i];order[i++]=order[j];order[j--]=x;}
+            }
+            if(mid<=j)right=j;else if(mid>=i)left=i;else return;
+        }
+        // Sorting only the unresolved partition preserves the exact split.
+        order.subarray(left,right+1).sort(compare);
+    }
     function split(start,end,local=null){
         if(!local&&(!segmented||end-start<=segmentLimit)){local=scratch(start,end);segments++;}
         const box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -40,14 +62,19 @@ function build(geometry,limit=200000){
             }
         }
         const node=children.length/2;bounds.push(...box);children.push(0,0);
-        if(end-start<=16){children[2*node]=-start-1;children[2*node+1]=end-start;}
+        if(end-start<=16){
+            // Every immediate parent of a leaf is <=33 triangles and takes
+            // the full-sort path, preserving legacy byte ordering in leaves.
+            children[2*node]=-start-1;children[2*node+1]=end-start;
+        }
         else{
             let axis=0;for(let j=1;j<3;j++)if(hi[j]-lo[j]>hi[axis]-lo[axis])axis=j;
             if(!local)for(let i=start;i<end;i++){const k=order[i],b=triangleBounds(k,axis);axisCenters[k]=(b[0]+b[1])/2;}
             // Tie-break on original triangle identity for reproducible bytes.
             const center=k=>local?local.centers[3*slot(k)+axis]:axisCenters[k];
-            order.subarray(start,end).sort((a,b)=>center(a)-center(b)||a-b);
-            const mid=start+Math.floor((end-start)/2);children[2*node]=split(start,mid,local);children[2*node+1]=split(mid,end,local);
+            const compare=(a,b)=>center(a)-center(b)||a-b;
+            const mid=start+Math.floor((end-start)/2);median(start,end,mid,compare);
+            children[2*node]=split(start,mid,local);children[2*node+1]=split(mid,end,local);
         }
         return node;
     }

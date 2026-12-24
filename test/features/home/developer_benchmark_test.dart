@@ -150,6 +150,39 @@ void main() {
     );
   });
 
+  test('isolation evidence ignores only disabled-layer quarantine', () {
+    final requested = {'buildings': true, 'structures': false};
+    final observed = {'buildings', 'structures'};
+    final visible = {'buildings'};
+    Map evidence(Set<String> incomplete) => benchmarkLayerVisibilityEvidence(
+      requested,
+      observed,
+      visible,
+      incomplete,
+    );
+    expect(evidence({'structures'})['layerVisibilityVerified'], isTrue);
+    expect(evidence({'buildings'})['requestedIncompleteLayers'], ['buildings']);
+    expect(evidence({'buildings'})['layerVisibilityVerified'], isFalse);
+    expect(
+      benchmarkLayerVisibilityEvidence(
+        requested,
+        {'buildings'},
+        visible,
+        {},
+      )['layerVisibilityVerified'],
+      isFalse,
+    );
+    expect(
+      benchmarkLayerVisibilityEvidence(
+        requested,
+        observed,
+        observed,
+        {},
+      )['layerVisibilityVerified'],
+      isFalse,
+    );
+  });
+
   test('normalized streaming counters reject changed generations', () {
     final start = {
       'buildings': <String, Object?>{
@@ -166,6 +199,12 @@ void main() {
           'deferred': 2,
           'settled': 20,
           'schedulerDeferred': 10,
+        },
+        'nativeCpu': {
+          'workerComputeSamples': 20,
+          'workerBvhTotalMs': 100,
+          'workerExtractTotalMs': 50,
+          'reloadCacheHits': 2,
         },
       },
     };
@@ -185,6 +224,12 @@ void main() {
           'settled': 40,
           'schedulerDeferred': 10,
         },
+        'nativeCpu': {
+          'workerComputeSamples': 30,
+          'workerBvhTotalMs': 140,
+          'workerExtractTotalMs': 70,
+          'reloadCacheHits': 8,
+        },
       },
     };
     Map stats() => benchmarkStreamingDelta(start, end, 10)['buildings'] as Map;
@@ -200,6 +245,12 @@ void main() {
       'deferred': 10,
       'settled': 20,
       'schedulerDeferred': 0,
+    });
+    expect(stats()['nativeCpuWork'], {
+      'workerComputeSamples': 10,
+      'workerBvhTotalMs': 40,
+      'workerExtractTotalMs': 20,
+      'reloadCacheHits': 6,
     });
 
     // Older builds and unsupported runtimes may omit the optional counter.
@@ -220,6 +271,7 @@ void main() {
     expect(stats()['verified'], isFalse);
     expect(stats().containsKey('visualSseRelaxedCalls'), isFalse);
     expect(stats().containsKey('distantRequests'), isFalse);
+    expect(stats().containsKey('nativeCpuWork'), isFalse);
   });
 
   test(

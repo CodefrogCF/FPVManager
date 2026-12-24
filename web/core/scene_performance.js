@@ -96,7 +96,7 @@
     }
     function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),hitchContext=()=>null,flightStage=()=>null,
         isContinuous=()=>false,isForeground=()=>globalThis.document?.visibilityState!=='hidden',gpuContext=()=>viewer.scene.context?._gl,
-        Observer=globalThis.PerformanceObserver,
+        Observer=globalThis.PerformanceObserver,visibilityTarget=globalThis.document,
         requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{},onStart=()=>{}}={}){
         if(!Number.isSafeInteger(capacity)||capacity<16||capacity>MAX_SAMPLES)throw Error('Invalid frame sample limit');
         const scene=viewer.scene,drawSampler=drawSubmissionSampler(scene,now);
@@ -108,6 +108,19 @@
         let updateCount=0,sceneCount=0,rafCount=0,updateStart=null,sceneStart=null,lastRaf=null,rafHandle=null,rafGeneration=0,info=null;
         let longObserver=null,longSupported=false,longCount=0,longTotal=0,longMax=0,longStarted=0;
         const recentLongTasks=[];
+        let visibleLast=null,hiddenTransitions=0;
+        function noteVisibility(){
+            const visible=isForeground()===true;
+            if(running&&visible!==visibleLast){
+                if(!visible){hiddenTransitions++;lastFrame=null;lastRaf=null;}
+                visibleLast=visible;
+            }
+            return visible;
+        }
+        // Keep evidence sticky even if the application becomes visible
+        // again before Flutter asks for the next measurement.
+        function visibilityStatus(){return {visible:noteVisibility(),hiddenTransitions};}
+
         let pendingTerrain=null,terrainSince=null,terrainLastMs=null,terrainPeak=0,terrainBatches=0;
         let physicsCount=0,physicsTotalMs=0,physicsMaxMs=0;
         const physicsPhases=new Map();
@@ -216,7 +229,7 @@
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
             pendingTerrain=terrainSince=terrainLastMs=null;terrainPeak=terrainBatches=0;
-            longSupported=false;longCount=longTotal=longMax=0;recentLongTasks.length=0;
+            longSupported=false;longCount=longTotal=longMax=0;recentLongTasks.length=0;visibleLast=null;hiddenTransitions=0;
         }
         function beforeUpdate(){sceneStart=updateStart=now();updateEnd=null;}
         function afterUpdate(){
@@ -229,7 +242,7 @@
             rafHandle=requestFrame(timestamp=>{
                 if(!running||generation!==rafGeneration)return;
                 rafHandle=null;
-                if(isForeground()&&Number.isFinite(timestamp)){
+                if(noteVisibility()&&Number.isFinite(timestamp)){
                     const gap=lastRaf===null?null:timestamp-lastRaf;
                     if(gap!==null&&gap>=1&&gap<=250){record(raf,rafCount++,gap);onAnimationGap(gap);}
                     lastRaf=timestamp;
@@ -249,7 +262,7 @@
             if(!Number.isFinite(frameStart))frameStart=null;
             if(frameStart===null)return;
             if(updateEnd!==null&&frameStart>=updateEnd&&frameStart-updateEnd<60000)record(between,betweenCount++,frameStart-updateEnd);
-            if(lastFrame!==null&&isForeground()){
+            if(noteVisibility()&&lastFrame!==null){
                 const gap=frameStart-lastFrame;
                 // Request-render / background / paused periods must not be
                 // mistaken for dropped frames during continuously rendered motion.
@@ -260,7 +273,7 @@
             }
             updateEnd=null;previousPhysicsTotal=physicsTotalMs;previousSnapshotTotal=snapshotTotalMs;
             previousRender=null;previousStage=flightStage();
-            lastFrame=isForeground()&&Number.isFinite(frameStart)?frameStart:null;
+            lastFrame=noteVisibility()&&Number.isFinite(frameStart)?frameStart:null;
             if(lastFrame===null){previousGapAt=cadence=null;microAt.clear();}
         }
         function post(){
@@ -284,6 +297,7 @@
         }
         function stop(){
             if(!running)return;
+            noteVisibility();visibilityTarget?.removeEventListener?.('visibilitychange',noteVisibility);
             running=false;drawSampler.finish(false);if(longObserver){recordLongTasks(longObserver.takeRecords?.()??[]);longObserver.disconnect();longObserver=null;}removePre?.();removePost?.();removeUpdate?.();removeUpdated?.();
             removePre=removePost=removeUpdate=removeUpdated=null;frameStart=updateStart=sceneStart=null;gpuSampler?.clear();
             rafGeneration++;if(rafHandle!==null)cancelFrame?.(rafHandle);rafHandle=null;lastRaf=null;
@@ -294,6 +308,7 @@
             if(typeof gpuTiming!=='boolean')throw Error('Invalid GPU timing option');
             if(typeof phaseTiming!=='boolean')throw Error('Invalid physics timing option');
             gpuTimingEnabled=gpuTiming;physicsPhaseTiming=phaseTiming;reset();onStart();running=true;longStarted=now();
+            visibilityTarget?.addEventListener?.('visibilitychange',noteVisibility);noteVisibility();
             if(Observer?.supportedEntryTypes?.includes('longtask'))try{
                 const observer=new Observer(list=>{if(running&&longObserver===observer)recordLongTasks(list.getEntries());});
                 observer.observe({type:'longtask',buffered:false});longObserver=observer;longSupported=true;
@@ -343,7 +358,7 @@
                 const pass=commands[i]?.pass,key=Number.isInteger(pass)&&pass>=0&&pass<=32?String(pass):'unknown';passes[key]=(passes[key]??0)+1;
             }
             const commandScanMs=Math.max(0,now()-commandStart);
-            const result={running,frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
+            const result={running,rendererVisibility:visibilityStatus(),frames:allFrames,frameAgeMs:lastFrame===null?null:Math.max(0,now()-lastFrame),continuous:isContinuous(),renderFps:totalIntervalMs>0?1000*intervalMs.length/totalIntervalMs:null,renderSamples:renderMs.length,intervalSamples:intervalMs.length,
                 renderer:info,graphicsRaster:{...resource.flightMsaa,resolutionScale:finite(viewer.resolutionScale),msaaSamples:finite(scene.msaaSamples)},canvas:{width:finite(canvas?.width),height:finite(canvas?.height),cssWidth:finite(canvas?.clientWidth),cssHeight:finite(canvas?.clientHeight),bufferWidth:finite(gl?.drawingBufferWidth),bufferHeight:finite(gl?.drawingBufferHeight),devicePixelRatio:finite(globalThis.devicePixelRatio),resolutionScale:finite(viewer.resolutionScale)},
                 animationCadence:{samples:rafMs.length,fastHz:rafFast>0?1000/rafFast:null,medianHz:rafMedian>0?1000/rafMedian:null,p95Ms:sortedPercentile(sortedRaf,.95)},
                 cpuUpdateMs:stats(updateMs),cpuSceneMs:stats(sceneMs),cpuBetweenUpdateAndRenderMs:stats(samples(between,betweenCount)),
@@ -371,7 +386,7 @@
             result.diagnosticCollection={count:snapshotCount,totalMs:snapshotTotalMs,maxMs:snapshotMaxMs,lastMs:wallMs,resourceMs,commandScanMs};
             return result;
         }
-        return {start,stop,snapshot,measurePhysicsStep,measurePhysicsPhase,recordTerrainProgress,get running(){return running;},get detailedPhysics(){return running&&physicsPhaseTiming;},dispose(){if(disposed)return;stop();disposed=true;reset();}};
+        return {start,stop,snapshot,visibilityStatus,measurePhysicsStep,measurePhysicsPhase,recordTerrainProgress,get running(){return running;},get detailedPhysics(){return running&&physicsPhaseTiming;},dispose(){if(disposed)return;stop();disposed=true;reset();}};
     }
     // Independent from Developer recording: bounded, non-overlapping frame windows.
     function adaptiveConfiguration(value={}){

@@ -88,10 +88,16 @@
     }
     const workerUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('./structure_cpu_worker.js',document.currentScript.src).href:null;
     function create({mobile=false,workerFactory=workerUrl&&typeof Worker!=='undefined'?()=>new Worker(workerUrl):null,
-        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,headerGeometryLimit=200000,protectedTile=()=>false,interestedTile=()=>true}={}){
+        budgetBytes=(mobile?24:48)*1048576,maxPending=mobile?2:4,timeoutMs=30000,loadTimeoutMs=60000,building=false,reuseWorker=building,priority=()=>Infinity,deferredBudgetBytes=0,prioritized=false,maximumBudgetBytes=budgetBytes,maximumDeferredBudgetBytes=deferredBudgetBytes,reloadCacheBytes=0,headerGeometryLimit=200000,protectedTile=()=>false,interestedTile=()=>true}={}){
         headerGeometryLimit=headerGeometryLimit===400000?400000:200000;
+        const qualifiedReloadBudget=value=>mobile&&building&&Number.isSafeInteger(value)&&value>=0?Math.min(value,64*1048576):0;
+        reloadCacheBytes=qualifiedReloadBudget(reloadCacheBytes);
+        // Only immutable worker output and exact compressed input proofs are
+        // retained here. No Cesium tile, GPU object or old residency survives.
+        const reloadCache=new Map();let reloadBytes=0;
+
         const records=new Map(),queue=[],deferred=new Map(),spatial=createSpatialIndex(),segments=createSegmentSpatialIndex();let active=null,idleWorker=null,disposed=false,bytes=0,deferredBytes=0,nextRetry=0;
-        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,exactReloadProofBytes:0,exactReloadProofAdmissions:0,exactCrossTileReloadReuses:0,segmentedBuilds:0,maxSegments:0,focusDeferred:0,focusFallback:0,focusReadmitted:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerBvhMaxMs:0,workerValidateMaxMs:0,slowestWorker:null,lastError:null};
+        const counters={headerDeclaredPreflights:0,headerDeclaredRejected:0,headerDeclaredDeferredForProtection:0,headerExtendedAdmissions:0,headerDeclaredMaxVertices:0,headerDeclaredMaxTriangles:0,budgetGrowths:0,exactReloadReuses:0,exactReloadRetained:0,exactReloadRejected:0,exactReloadProofBytes:0,exactReloadProofAdmissions:0,exactCrossTileReloadReuses:0,reloadCacheLookups:0,reloadCacheHits:0,reloadCacheRejected:0,reloadCacheBudgetDeferred:0,reloadCacheRetained:0,reloadCacheEvictions:0,reloadCachePeakBytes:0,segmentedBuilds:0,maxSegments:0,focusDeferred:0,focusFallback:0,focusReadmitted:0,deferredRetained:0,deferredReadmitted:0,deferredParked:0,deferredRestored:0,deferredDropped:0,deferredPeakBytes:0,workerFailureReasons:{},workerSizeFailureReasons:{},evictedForNear:0,workerReuses:0,staged:0,started:0,built:0,published:0,failed:0,cancelled:0,budgetDeferred:0,unsupported:0,headerStaged:0,headerStarted:0,headerBuilt:0,headerPublished:0,headerFailed:0,headerCancelled:0,headerDeferred:0,headerWorkerTotalMs:0,headerDecodeSamples:0,headerDecodeTotalMs:0,headerDecodeMaxMs:0,peakBytes:0,peakPending:0,copyTotalMs:0,copyMaxMs:0,workerTotalMs:0,workerMaxMs:0,workerComputeSamples:0,workerComputeTotalMs:0,workerComputeMaxMs:0,workerOverheadMaxMs:0,workerExtractMaxMs:0,workerExtractTotalMs:0,workerBvhMaxMs:0,workerBvhTotalMs:0,workerValidateMaxMs:0,workerValidateTotalMs:0,slowestWorker:null,lastError:null};
         function grow(required,header=false){
             if(disposed||!prioritized)return;
             const headerBytes=header?[...records.values()].filter(r=>r.source.headerCorrected).reduce((sum,r)=>sum+r.bytes,0):0;
@@ -101,9 +107,10 @@
             deferredBudgetBytes=Math.min(maximumDeferredBudgetBytes,Math.max(deferredBudgetBytes,Math.ceil(budgetBytes/4)));
             counters.budgetGrowths++;
         }
-        function configureBudget({initial,maximum,deferredInitial,deferredMaximum,headerGeometryLimit:limit=headerGeometryLimit}={}){
+        function configureBudget({initial,maximum,deferredInitial,deferredMaximum,reloadCacheBytes:reloadLimit=reloadCacheBytes,headerGeometryLimit:limit=headerGeometryLimit}={}){
             if(![initial,maximum,deferredInitial,deferredMaximum].every(Number.isSafeInteger)||initial<=0||maximum<initial||deferredInitial<0||deferredMaximum<deferredInitial)return;
             maximumBudgetBytes=maximum;maximumDeferredBudgetBytes=deferredMaximum;headerGeometryLimit=limit===400000?400000:200000;
+            reloadCacheBytes=qualifiedReloadBudget(reloadLimit);trimReloadCache();
             budgetBytes=Math.min(maximum,Math.max(initial,budgetBytes));deferredBudgetBytes=Math.min(deferredMaximum,Math.max(deferredInitial,deferredBudgetBytes));
             // Profile change is an explicit budget reduction. Active jobs can
             // be cancelled here; regular admission never cancels an active job.
@@ -139,6 +146,7 @@
                             const compute=timing.extractMs+timing.bvhMs+timing.validateMs;
                             counters.workerComputeSamples++;counters.workerComputeTotalMs+=compute;counters.workerComputeMaxMs=Math.max(counters.workerComputeMaxMs,compute);
                             counters.workerOverheadMaxMs=Math.max(counters.workerOverheadMaxMs,wall-compute);
+                            counters.workerExtractTotalMs+=timing.extractMs;counters.workerBvhTotalMs+=timing.bvhMs;counters.workerValidateTotalMs+=timing.validateMs;
                             counters.workerExtractMaxMs=Math.max(counters.workerExtractMaxMs,timing.extractMs);counters.workerBvhMaxMs=Math.max(counters.workerBvhMaxMs,timing.bvhMs);counters.workerValidateMaxMs=Math.max(counters.workerValidateMaxMs,timing.validateMs);
                         }
                         if(wall>=counters.workerMaxMs)counters.slowestWorker={wallMs:wall,headerCorrected:s.headerCorrected===true,headerDecodeMs:Number.isFinite(timing?.headerDecodeMs)?timing.headerDecodeMs:null,vertices:v,triangles:t,inputBytes:r.bytes-r.outputReserve-(r.proof?.byteLength??0),outputBytes:b.byteLength,
@@ -173,10 +181,66 @@
             const size=b.byteLength-offset;if(!makeDeferredRoom(tile,size))return null;
             try{return storeDeferred({tile,url,source:s,buffer:b.slice(offset),size,deferred:true,committed:false,loaded:false,created:performance.now()});}catch(_){return null;}
         }
+        const reloadEntryLimit=64,reloadProofLimit=256*1024;
+        function reloadIdentity(url,source){
+            if(typeof url!=='string'||!url.length||url.length>4096)return null;
+            try{const signature=JSON.stringify(source);return typeof signature==='string'&&signature.length<=4096?signature:null;}catch(_){return null;}
+        }
+        function removeReloadEntry(url,evicted=false){
+            const entry=reloadCache.get(url);if(!entry)return;
+            reloadCache.delete(url);reloadBytes-=entry.size;if(evicted)counters.reloadCacheEvictions++;
+        }
+        function trimReloadCache(extra=0){
+            while(reloadCache.size&&(reloadBytes+extra>reloadCacheBytes||reloadCache.size>=(extra?reloadEntryLimit:reloadEntryLimit+1)))
+                removeReloadEntry(reloadCache.keys().next().value,true);
+        }
+        function retainReload(r){
+            if(!reloadCacheBytes||!r.mesh||!(r.proof instanceof Uint8Array)||r.proof.byteLength>reloadProofLimit||!(r.published||r.parked))return false;
+            const signature=reloadIdentity(r.url,r.source),size=r.mesh.byteLength+r.proof.byteLength;
+            if(signature===null||!Number.isSafeInteger(size)||size<=0||size>reloadCacheBytes)return false;
+            removeReloadEntry(r.url);trimReloadCache(size);
+            reloadCache.set(r.url,{signature,mesh:r.mesh,proof:r.proof,maxCollisionEncodingM:r.maxCollisionEncodingM,size});
+            reloadBytes+=size;counters.reloadCacheRetained++;counters.reloadCachePeakBytes=Math.max(counters.reloadCachePeakBytes,reloadBytes);return true;
+        }
+        // Undefined means no matching proof; null means exact match but no
+        // available CPU residency slot. Never rebuild a known cached mesh
+        // merely because its smaller retained output cannot be admitted yet.
+        function adoptReload(tile,url,s,b,offset,retry){
+            if(!reloadCacheBytes||b.byteLength-offset>reloadProofLimit)return undefined;
+            const signature=reloadIdentity(url,s);if(signature===null)return undefined;
+            counters.reloadCacheLookups++;
+            const entry=reloadCache.get(url);if(!entry)return undefined;
+            if(entry.signature!==signature||entry.proof.byteLength!==b.byteLength-offset){
+                removeReloadEntry(url);counters.reloadCacheRejected++;return undefined;
+            }
+            const input=new Uint8Array(b,offset);
+            for(let i=0;i<input.length;i++)if(input[i]!==entry.proof[i]){
+                removeReloadEntry(url);counters.reloadCacheRejected++;return undefined;
+            }
+            // The new content's source transform is independently required by
+            // get(); reject adoption before publication if already inconsistent.
+            if(!matchesTransform({tile,source:s})){counters.reloadCacheRejected++;return undefined;}
+            let total=bytes+entry.size;const victims=[];
+            if(total>budgetBytes){
+                const score=priority(tile);
+                for(const far of [...records.values()].filter(r=>r.published&&r.mesh&&(!protectedTile(r.tile)||protectedTile(tile))&&priority(r.tile)>score+25).sort((a,b)=>priority(b.tile)-priority(a.tile))){
+                    if(total<=budgetBytes)break;victims.push(far);total-=far.bytes;
+                }
+            }
+            if(total>budgetBytes){
+                counters.reloadCacheBudgetDeferred++;
+                return retry?null:rememberDeferred(tile,url,s,b,offset);
+            }
+            removeReloadEntry(url);for(const far of victims){park(far);remove(far);counters.evictedForNear++;}
+            const r={tile,url,source:s,mesh:entry.mesh,proof:entry.proof,bytes:entry.size,maxCollisionEncodingM:entry.maxCollisionEncodingM,loaded:false,committed:false,published:false};
+            records.set(tile,r);account(r.bytes);r.loadTimer=setTimeout(()=>{if(records.get(tile)===r&&!r.published)remove(r,true);},loadTimeoutMs);
+            counters.reloadCacheHits++;return r;
+        }
         function park(r){
             // Preserve a small, already validated decoded working set when
             // admission displaces a distant resident. No re-download/decode.
-            if(!r.loaded||!r.published||!get(r.tile)||!makeDeferredRoom(r.tile,r.bytes))return;
+            if(!r.loaded||!r.published||!get(r.tile))return;
+            if(!makeDeferredRoom(r.tile,r.bytes)){retainReload(r);return;}
             storeDeferred({tile:r.tile,url:r.url,source:r.source,size:r.bytes,mesh:r.mesh,proof:r.proof,maxCollisionEncodingM:r.maxCollisionEncodingM,content:r.content,deferred:true,parked:true,committed:true,loaded:true,created:performance.now()});counters.deferredParked++;
         }
         function matchesTransform(r){const m=r.tile.computedTransform;return !!m&&r.source.sourceToEcef.every((x,i)=>Number.isFinite(m[i])&&Math.abs(x-m[i])<=1e-6);}
@@ -226,6 +290,8 @@
                     counters.focusFallback++;
                 }
             }
+            const memo=adoptReload(tile,url,s,b,offset,retry);
+            if(memo!==undefined)return memo;
             const declaration=header&&!building&&!mobile?declaredGeometry(b,offset):null;
             if(declaration){
                 counters.headerDeclaredPreflights++;
@@ -270,10 +336,12 @@
             // Retain a small byte-for-byte proof only when budgeted, never rely
             // on URL identity or a hash collision to reuse changed source data.
             // Native infrastructure tiles frequently exceed the old 256 KiB
-            // proof limit. Only protected desktop tiles qualify, and their
-            // complete source proof is charged to the existing memory budget.
+            // proof limit. Protected desktop and bounded mobile building
+            // proofs are charged to the existing active memory budget.
             const proofLimit=building?256*1024:1024*1024;
-            const proofBytes=!mobile&&prioritized&&deferredBudgetBytes>0&&protectedTile(tile)&&b.byteLength-offset<=proofLimit?b.byteLength-offset:0;
+            const desktopProof=!mobile&&prioritized&&deferredBudgetBytes>0&&protectedTile(tile);
+            const mobileProof=reloadCacheBytes>0&&reloadIdentity(url,s)!==null;
+            const proofBytes=(desktopProof||mobileProof)&&b.byteLength-offset<=proofLimit?b.byteLength-offset:0;
             const reserve=b.byteLength-offset+outputReserve+proofBytes;
             if(pending()<maxPending&&protectedTile(tile))grow(reserve,!building&&header);
             if(reserve>budgetBytes||prioritized&&!building&&header&&reserve>budgetBytes/2){counters.budgetDeferred++;if(header)counters.headerDeferred++;return null;}
@@ -306,21 +374,25 @@
         }
         function commit(r){if(r?.deferred){if(deferred.get(r.tile)===r)r.committed=true;return;}if(!r||records.get(r.tile)!==r||r.committed)return;r.committed=true;if(r.mesh){publish(r);return;}queue.push(r);drain();}
         function cancel(r){if(r?.deferred){dropDeferred(r);return;}if(r){remove(r,true);drain();}}
-        function residency(tile,loaded){const d=deferred.get(tile);if(d){if(loaded){if(!d.reloadOnly){d.loaded=true;d.content=tile.content;}}else if(!d.reloadOnly){if(d.parked&&d.proof){d.reloadOnly=true;d.loaded=false;d.content=null;d.created=performance.now();}else dropDeferred(d);}}const r=records.get(tile);if(!r)return;if(loaded){r.loaded=true;r.content=tile.content;publish(r);}else{
-            if(r.published&&r.mesh&&r.proof&&makeDeferredRoom(tile,r.bytes)){
+        function residency(tile,loaded){const d=deferred.get(tile);if(d){if(loaded){if(!d.reloadOnly){d.loaded=true;d.content=tile.content;}}else if(!d.reloadOnly){
+            if(d.parked&&d.proof&&retainReload(d))dropDeferred(d,false);
+            else if(d.parked&&d.proof&&!mobile){d.reloadOnly=true;d.loaded=false;d.content=null;d.created=performance.now();}
+            else dropDeferred(d);
+        }}const r=records.get(tile);if(!r)return;if(loaded){r.loaded=true;r.content=tile.content;publish(r);}else{
+            if(!retainReload(r)&&!mobile&&r.published&&r.mesh&&r.proof&&makeDeferredRoom(tile,r.bytes)){
                 storeDeferred({tile,url:r.url,source:r.source,proof:r.proof,mesh:r.mesh,maxCollisionEncodingM:r.maxCollisionEncodingM,size:r.bytes,reloadOnly:true,parked:true,deferred:true,committed:true,loaded:false,created:performance.now()});counters.exactReloadRetained++;
             }
             remove(r,!r.mesh);drain();
         }}
         const uriKey=url=>{try{const u=new URL(url);return u.origin+u.pathname;}catch(_){return url;}};
-        function failed(url){for(const r of [...deferred.values()])if(uriKey(r.url)===uriKey(url))dropDeferred(r);for(const r of Array.from(records.values()))if(uriKey(r.url)===uriKey(url))remove(r,!r.mesh);drain();}
+        function failed(url){for(const key of reloadCache.keys())if(uriKey(key)===uriKey(url))removeReloadEntry(key);for(const r of [...deferred.values()])if(uriKey(r.url)===uriKey(url))dropDeferred(r);for(const r of Array.from(records.values()))if(uriKey(r.url)===uriKey(url))remove(r,!r.mesh);drain();}
         function get(tile){const r=records.get(tile);if(!r?.loaded||!r.mesh||!r.published||tile.contentReady===false||tile.content!==r.content)return null;
             if(!matchesTransform(r))return null;
             return {mesh:r.mesh,enuToEcef:r.source.enuToEcef,worldBounds:r.worldBounds,maxCollisionEncodingM:r.maxCollisionEncodingM,headerCorrected:r.source.headerCorrected===true};
         }
         function status(){let resident=0,headerResident=0,awaitingLoad=0,triangles=0,retainedBytes=0;for(const r of records.values())if(r.mesh){retainedBytes+=r.bytes;if(get(r.tile)){resident++;if(r.source.headerCorrected)headerResident++;triangles+=r.mesh.triangleCount;}else awaitingLoad++;}
-            return {...counters,...spatial.status(),...segments.status(),workerFailureReasons:{...counters.workerFailureReasons},workerSizeFailureReasons:{...counters.workerSizeFailureReasons},deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
-        function dispose(){if(disposed)return;disposed=true;for(const r of [...deferred.values()])dropDeferred(r);idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
+            return {...counters,...spatial.status(),...segments.status(),workerFailureReasons:{...counters.workerFailureReasons},workerSizeFailureReasons:{...counters.workerSizeFailureReasons},reloadCacheBytes:reloadBytes,reloadCacheBudgetBytes:reloadCacheBytes,reloadCacheCount:reloadCache.size,deferredBytes,deferredBudgetBytes,deferredCount:deferred.size,supported:!!workerFactory,disposed,budgetBytes,maximumBudgetBytes,maximumDeferredBudgetBytes,headerGeometryLimit,maxPending,accountedBytes:bytes,retainedBytes,resident,headerResident,awaitingLoad,triangles,pending:pending(),workerActive:!!active,queued:queue.length,productionApproved:false};}
+        function dispose(){if(disposed)return;disposed=true;for(const key of reloadCache.keys())removeReloadEntry(key);for(const r of [...deferred.values()])dropDeferred(r);idleWorker?.terminate();idleWorker=null;for(const r of Array.from(records.values()))remove(r,!r.mesh);}
         return {stage,commit,cancel,residency,failed,get,status,dispose,pump,configureBudget,nearResidentTiles:(point,radius)=>segments.filter(spatial.near(point,radius),point,radius).filter(tile=>!!get(tile)),residentTiles:()=>Array.from(records.values()).filter(r=>r.published&&r.loaded).map(r=>r.tile)};
     }
     // Bounded sweep of the supplied native tiles. Positive-only callers can

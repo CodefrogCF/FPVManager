@@ -12,6 +12,7 @@ import '../../core/performance/app_lifecycle_probe.dart';
 import 'globe_view_status.dart';
 import '../offline/offline_map_store_native.dart';
 import 'globe_asset_server.dart';
+import 'benchmark_lifecycle.dart';
 import 'globe_controller.dart';
 import 'globe_page_path.dart';
 import 'globe_windows_bridge.dart';
@@ -51,6 +52,7 @@ class _GlobeViewWindowsState extends State<GlobeViewWindows>
   bool _initialized = false;
   bool _loading = true;
   bool _disposed = false;
+  final _benchmarkFocus = WindowsBenchmarkFocusTracker();
 
   String get _page => globePagePath(
     offline: widget.offline,
@@ -237,8 +239,15 @@ class _GlobeViewWindowsState extends State<GlobeViewWindows>
     AppLifecycleProbe.appState(state);
     if (!_initialized || _disposed) return;
     if (state == AppLifecycleState.paused) widget.controller.suspend();
-    if (state == AppLifecycleState.resumed) {
+    final resume = _benchmarkFocus.shouldResumeRenderer(
+      state,
+      benchmarkActive: widget.controller.benchmarkActive,
+      rendererReady: widget.controller.isReady,
+    );
+    if (resume) {
       unawaited(_resumeRenderer());
+    } else if (state == AppLifecycleState.resumed) {
+      AppLifecycleProbe.record('windows-benchmark-focus-restored');
     }
   }
 

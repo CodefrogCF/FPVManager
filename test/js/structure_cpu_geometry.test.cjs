@@ -86,3 +86,38 @@ test('large header geometry partitions into bounded complete FPC1 subtrees',()=>
     const stopped={};assert.equal(S.sweep(mesh,[.2,.2,-1],[.2,.2,1],.01,'double',stopped,{...budget,nodes:0}),null);assert.equal(stopped.incomplete,true);
     assert.deepEqual(result.sourceTriangleOrder,build({positions,indices},400000).sourceTriangleOrder);
 });
+
+test('median-selection BVH preserves exact Build 194 FPC1 bytes including leaf order and segmented trees',()=>{
+    function fixture(t,kind){
+        let r=0x5391cbb1;
+        const rng=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
+        const v=Math.min(600000,Math.max(3,Math.floor(t*1.1))),positions=new Float32Array(v*3),indices=new Uint32Array(t*3);
+        for(let i=0;i<v;i++){
+            const x=kind==='tie'?i%3:kind==='sorted'?i/v*1000:Math.floor(rng()*2000)/4;
+            positions.set([x,kind==='tie'?0:Math.floor(rng()*800)/4,kind==='tie'?0:Math.floor(rng()*100)/4],3*i);
+        }
+        for(let i=0;i<t;i++){
+            const a=kind==='sorted'?i%v:Math.floor(rng()*v);indices.set([a,(a+1)%v,(a+2)%v],3*i);
+        }
+        return {positions,indices};
+    }
+    // Digests are generated once with the pre-optimization full-sort builder,
+    // not from the code under test. The complete buffer covers vertex bytes,
+    // triangle ordering (hence contact IDs), node bounds and child offsets.
+    const expected=[
+        [1,'tie','a859229878429643bbae2671b9bbe5faf1d7ba2ed80fbd7009316aba199745ed'],
+        [17,'tie','6502c899778a15d64da698e22d25d44aad11b2ff49ca881529de5914f0b865aa'],
+        [63,'random','d4bdd1e9dc2c2fdcd33d5bc88be40c95b48c235f900745fae42cea87cdf89792'],
+        [65,'random','5f5aa8bb8bf6b003767149c827176f21972cad94a1e13eba9cea3a4c48dc7814'],
+        [1001,'sorted','4827ef93047318a683a9ad271b964dfc909533410903fefd722f0a5158531b99'],
+        [42028,'random','10d95ea46ed608f4586179c2b9cebcfcaaabc973da917fa35948cbd29d009570'],
+        [42028,'tie','60ba05ba8ebf17d4d1f33b028af1ae9e0b4699fed28df0966a888c515f9ca5e3'],
+        [100000,'sorted','820205fedc3f305db2353927ac23e51585a552c3c807eb5b48f718688fa220b1'],
+        [210001,'random','242144c4ee743bec5d5bce16908d90d3921a15c49433e70bd5fa1f84c3ed552f'],
+    ];
+    for(const [n,kind,hash] of expected){
+        const g=fixture(n,kind),result=build(g,n>200000?400000:200000);
+        assert.equal(digest(result.buffer),hash,`${n} ${kind}`);
+        assert.equal(new Set(result.sourceTriangleOrder).size,n);
+    }
+});

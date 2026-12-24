@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.21.60] - 2026-12-24
+
+### Exact mobile native building CPU reload reuse (+196)
+
+- Retain a bounded owner-local cache of validated building collision meshes and their exact compressed source bytes on mobile. Re-admit only after matching the source metadata, bytes and transform and obtaining fresh renderer commit and load evidence. Retain the active collision admission limits, local flight/RF scope and all original collision triangles. Low-memory and Compatibility profiles disable the extra cache; no persistent or cross-owner reuse.
+- Add mobile official native building/structure tile reload and rapid-reload diagnostics (bounded 1,024-entry histories) and per-generation cache work counters. Distinguish incomplete requested layers from incomplete disabled layers in isolation evidence; missing layer observations or incomplete requested geometry still fail verification.
+- Archive both Build 195 recordings (46 cases). User confirms the complete Windows run without an active RustDesk connection; Near+Sprint+Limited again has no >100 ms gaps. Mobile building worker CPU demand remains substantial. No production qualification claimed.
+
+
+## [0.21.59] - 2026-12-24
+
+### Visible-unfocused Windows benchmarks and deterministic CPU BVH acceleration (+195)
+
+- Let native Windows benchmarks continue through focus-only inactivity; avoid the destructive renderer hello on a focus-only regain of an active, ready benchmark. Hidden, paused or detached applications still cancel, and sticky WebView visibility evidence rejects hidden intervals even if the renderer becomes visible before the next sample. Record bounded lifecycle transitions, cancellation reason and run timeline. Other platforms and ordinary navigation retain their lifecycle policies.
+- Replace recursive full-subtree sorting in the shared native CPU collision BVH with deterministic bounded median selection. Keep the same split, leaf ordering, original triangles, FPC1 layout, collision IDs and validation. Verify exact pre-change bytes on ordered, tied, random and segmented fixtures and native render/collision fixtures. This reduces worker CPU demand without an optional loss of geometry.
+- Export per-generation CPU worker extract/BVH/validation timing deltas. Keep the comparable 23-case v6 matrix. Archive 46 Build 194 cases; PC Near+Sprint+Limited again has no >100 ms gaps, while mobile residual long tasks and thermal drift remain unresolved.
+
+
 ## [0.21.58] - 2026-12-24
 
 ### Distant native request admission and long-task timing (+194)

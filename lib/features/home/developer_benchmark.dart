@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
@@ -10,6 +11,7 @@ import '../../core/models/application_version.dart' show applicationBuildNumber;
 import '../../core/models/flight_route.dart';
 import '../../core/models/signal_settings.dart';
 import '../../core/models/scene_time.dart';
+import '../globe/benchmark_lifecycle.dart';
 import '../globe/globe_controller.dart';
 import '../scenery/scenery_asset_provider.dart' show sceneryApplicationVersion;
 import '../signal/live_radio_controller.dart';
@@ -1157,6 +1159,29 @@ bool benchmarkRfContinuityVerified(Map endpoint, int distance, int physicsHz) {
       range >= distance - 10;
 }
 
+/// Disabled layers may be quarantined or offline without invalidating a
+/// diagnostic isolation pass. Requested layers must be both observed and ready.
+Map<String, Object?> benchmarkLayerVisibilityEvidence(
+  Map<String, bool> requested,
+  Set<String> observed,
+  Set<String> visible,
+  Set<String> incomplete,
+) {
+  final verified = requested.entries.every(
+    (layer) =>
+        observed.contains(layer.key) &&
+        layer.value == visible.contains(layer.key),
+  );
+  final requestedIncomplete = incomplete
+      .where((layer) => requested[layer] == true)
+      .toList();
+  return {
+    'layerSettingsVerified': verified,
+    'requestedIncompleteLayers': requestedIncomplete,
+    'layerVisibilityVerified': verified && requestedIncomplete.isEmpty,
+  };
+}
+
 /// Compare only matching live tileset generations. Counters include the
 /// measured interval and final evidence collection, not the discovery warmup.
 Map<String, Object?> benchmarkStreamingDelta(
@@ -1237,6 +1262,32 @@ Map<String, Object?> benchmarkStreamingDelta(
             metric: (rb[metric] as num) - (ra[metric] as num),
       };
     }
+    final ca = a['nativeCpu'], cb = b['nativeCpu'];
+    if (ca is Map && cb is Map) {
+      values['nativeCpuWork'] = {
+        for (final metric in [
+          'workerComputeSamples',
+          'workerComputeTotalMs',
+          'workerTotalMs',
+          'workerExtractTotalMs',
+          'workerBvhTotalMs',
+          'workerValidateTotalMs',
+          'headerDecodeSamples',
+          'headerDecodeTotalMs',
+          'published',
+          'reloadCacheLookups',
+          'reloadCacheHits',
+          'reloadCacheRejected',
+          'reloadCacheBudgetDeferred',
+          'reloadCacheRetained',
+          'reloadCacheEvictions',
+        ])
+          if (ca[metric] is num &&
+              cb[metric] is num &&
+              (cb[metric] as num) >= (ca[metric] as num))
+            metric: (cb[metric] as num) - (ca[metric] as num),
+      };
+    }
     final va = a['visualSse'], vb = b['visualSse'];
     if (va is Map &&
         vb is Map &&
@@ -1259,6 +1310,27 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
   );
   bool active = false, _cancelled = false, _disposed = false;
   bool _fixedReference = false;
+  final _lifecycleClock = Stopwatch();
+  Map<String, Object?> _lifecycle = {};
+  AppLifecycleState? _lastLifecycleState;
+
+  void _startLifecycleEvidence() {
+    _lifecycleClock
+      ..reset()
+      ..start();
+    _lastLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _lifecycle = {
+      'policy': !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+          ? 'visible-unfocused-windows'
+          : 'foreground-only',
+      'initialState': _lastLifecycleState?.name,
+      'lastState': _lastLifecycleState?.name,
+      'inactiveTransitions': 0,
+      'rendererVisibilitySamples': 0,
+      'events': <Map<String, Object?>>[],
+    };
+  }
+
   String status = 'idle';
   String? error;
   int runIndex = 0, runCount = 0;
@@ -1371,12 +1443,80 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) cancel();
+    if (!active || _cancelled) return;
+    if (state != _lastLifecycleState) {
+      _lastLifecycleState = state;
+      _lifecycle['lastState'] = state.name;
+      if (state == AppLifecycleState.inactive) {
+        _lifecycle['inactiveTransitions'] =
+            (_lifecycle['inactiveTransitions'] as int? ?? 0) + 1;
+      }
+      final events = _lifecycle['events'] as List<Map<String, Object?>>?;
+      if (events != null) {
+        if (events.length == 32) events.removeAt(0);
+        events.add({
+          'state': state.name,
+          'elapsedMs': _lifecycleClock.elapsedMilliseconds,
+        });
+      }
+    }
+    if (benchmarkLifecycleCancels(
+      state,
+      allowVisibleInactive: _lifecycle['policy'] == 'visible-unfocused-windows',
+    )) {
+      _lifecycle['cancelReason'] = 'app-${state.name}';
+      cancel();
+    }
+  }
+
+  /// Refuse samples from an occluded WebView even if the native window only
+  /// reported inactive (for example during remote-desktop disconnect).
+  Future<Map<String, dynamic>> _scenePerformance({
+    String action = 'snapshot',
+    bool gpuTiming = true,
+    bool benchmarkWarmup = false,
+    bool physicsPhases = true,
+    bool protectedObstacleIds = false,
+  }) async {
+    final report = await globe.scenePerformance(
+      action: action,
+      gpuTiming: gpuTiming,
+      benchmarkWarmup: benchmarkWarmup,
+      physicsPhases: physicsPhases,
+      protectedObstacleIds: protectedObstacleIds,
+    );
+    _verifyRendererVisibility(report['rendererVisibility']);
+    return report;
+  }
+
+  void _verifyRendererVisibility(Object? evidence) {
+    final known = benchmarkRendererVisibilityKnown(evidence);
+    if (known) {
+      _lifecycle['rendererVisibilitySamples'] =
+          (_lifecycle['rendererVisibilitySamples'] as int? ?? 0) + 1;
+    }
+    final hidden = benchmarkRendererHidden(evidence);
+    final unfocusedWindows =
+        _lifecycle['policy'] == 'visible-unfocused-windows' &&
+        _lastLifecycleState == AppLifecycleState.inactive;
+    if (hidden || (unfocusedWindows && !known)) {
+      _lifecycle['cancelReason'] = hidden
+          ? 'renderer-hidden'
+          : 'renderer-visibility-unverified';
+      if (!_fixedReference && runs.isNotEmpty) {
+        runs.last['status'] = 'cancelled';
+        runs.last['technicalCompletion'] = false;
+        runs.last['scenarioValidation'] = 'not-exercised';
+      }
+      cancel();
+      throw const _BenchmarkCancelled();
+    }
   }
 
   void cancel() {
     if (!active || _cancelled) return;
     _cancelled = true;
+    _lifecycle['cancelReason'] ??= 'explicit-cancel';
     status = 'cancelling';
     _notify();
     // Also interrupt an in-flight terrain preparation or replay start. The
@@ -1427,11 +1567,13 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     checkpointFailures = 0;
     runs.clear();
     recording.clear();
+    _startLifecycleEvidence();
     WidgetsBinding.instance.addObserver(this);
     _notify();
     final resources = DeveloperDeviceResources();
     final metadata = <String, Object?>{
       'kind': 'fixed-renderer-benchmark',
+      'lifecycle': _lifecycle,
       'matrix': 'cross-platform-720p-v1',
       'diagnosticOnly': true,
       'applicationVersion': sceneryApplicationVersion,
@@ -1451,9 +1593,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         runIndex = repetition;
         status = 'measuring';
         _notify();
+        final lifecycleStartMs = _lifecycleClock.elapsedMilliseconds;
         final before = await resources.sample(force: true);
         check();
         final report = await globe.runFixedReferenceBenchmark();
+        _verifyRendererVisibility(report['rendererVisibility']);
         check();
         final after = await resources.sample(force: true);
         check();
@@ -1506,6 +1650,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         runs.add({
           'case': 'offline-city-720p',
           'repetition': repetition,
+          'lifecycleStartMs': lifecycleStartMs,
+          'lifecycleEndMs': _lifecycleClock.elapsedMilliseconds,
           'status': 'finished',
           'measurementKind': 'fixed-renderer-throughput',
           'technicalCompletion': true,
@@ -1566,11 +1712,19 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         error =
             'Could not confirm fixed reference cleanup. Reload the renderer.';
       }
+      if (status == 'cancelled' &&
+          [
+            'renderer-hidden',
+            'renderer-visibility-unverified',
+          ].contains(_lifecycle['cancelReason'])) {
+        error = 'Benchmark interrupted: renderer visibility could not be maintained. Keep the Windows window visible.';
+      }
       metadata['status'] = status;
       metadata['cleanupErrors'] = cleanupErrors;
       recording.stop();
       await _checkpoint(metadata);
       WidgetsBinding.instance.removeObserver(this);
+      _lifecycleClock.stop();
       if (!globe.developerMenusEnabled || _disposed) {
         recording.clear();
         runs.clear();
@@ -1740,6 +1894,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         .toString();
     globe.beginBenchmark();
     active = true;
+    _startLifecycleEvidence();
     WidgetsBinding.instance.addObserver(this);
     _cancelled = false;
     _terrainRevision = globe.terrainRevision;
@@ -1791,6 +1946,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     final resources = DeveloperDeviceResources();
     final metadata = <String, Object?>{
       'deviceResourceSamplingIntervalMs': 5000,
+      'lifecycle': _lifecycle,
       'thermalControlRequested': thermalControl,
       'kind': physicsTuning
           ? 'active-flight-physics-benchmark'
@@ -1988,6 +2144,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             'repetition': repeat,
             'status': 'warming',
             'firstSample': recording.count,
+            'lifecycleStartMs': _lifecycleClock.elapsedMilliseconds,
             'layers': variant.layers,
             if (variant.infrastructure != null)
               'infrastructureRequested': {
@@ -2075,7 +2232,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final infra = variant.infrastructure;
             if (infra != null) {
               // Capture setup costs separately from the two playback passes.
-              final beforeSetup = await globe.scenePerformance(
+              final beforeSetup = await _scenePerformance(
                 action: 'start',
                 benchmarkWarmup: true,
               );
@@ -2087,14 +2244,14 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 modelCollisionsEnabled: infra.collisions,
               );
               check();
-              final setup = await globe.scenePerformance();
+              final setup = await _scenePerformance();
               result['setup'] = {
                 'wallMs': setupClock.elapsedMilliseconds,
                 'initialInfrastructure': beforeSetup['infrastructure'],
                 'infrastructure': setup['infrastructure'],
                 'bridgeSupports': setup['bridgeSupports'],
               };
-              await globe.scenePerformance(action: 'stop');
+              await _scenePerformance(action: 'stop');
               check();
             }
             final effectiveMapSettings = globe.benchmarkMapSettings;
@@ -2119,7 +2276,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             check();
             double passDuration = speedAcro ? 150.0 : duration;
             Future<bool> configureRemoteStation() async {
-              final scene = await globe.scenePerformance();
+              final scene = await _scenePerformance();
               final endpoint = scene['activeFlightBenchmark'];
               final plan = endpoint is Map
                   ? endpoint['geographicRfPlan']
@@ -2180,7 +2337,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             // Profile the first pass independently. It is a fresh Structures
             // working set, not a cold HTTP/browser session. Do not freeze during
             // warmup; the frozen A/B variant must finish discovering geometry.
-            final initialWarmup = await globe.scenePerformance(
+            final initialWarmup = await _scenePerformance(
               action: 'start',
               gpuTiming: variant.gpuTiming,
               benchmarkWarmup: true,
@@ -2214,12 +2371,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               result['sampleCount'] =
                   recording.count - (result['firstSample'] as int);
               await globe.exitSimulation();
-              await globe.scenePerformance(action: 'stop');
+              await _scenePerformance(action: 'stop');
               check();
               continue;
             }
             if (speedAcro) {
-              final warmStart = await globe.scenePerformance(
+              final warmStart = await _scenePerformance(
                 protectedObstacleIds: true,
               );
               result['warmupSpeedPlan'] = benchmarkSpeedPlan(
@@ -2227,8 +2384,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               );
             }
             if (physicsTuning) {
-              result['warmupStartup'] = (await globe
-                  .scenePerformance())['flightStartup'];
+              result['warmupStartup'] =
+                  (await _scenePerformance())['flightStartup'];
               await globe.controlRoutePlayback('resume');
               check();
             }
@@ -2247,7 +2404,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               allowEarlyFinished: speedAcro,
               sampleIntervalMs: acroPhysics ? 1500 : 1000,
               sample: () async {
-                final scene = await globe.scenePerformance();
+                final scene = await _scenePerformance();
                 check();
                 final resource = await resources.sample();
                 if (resource != null) {
@@ -2354,7 +2511,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             check();
             // Reset the rolling window and counters after warmup without flushing
             // the actual resource caches. This isolates each measured pass.
-            await globe.scenePerformance(action: 'stop');
+            await _scenePerformance(action: 'stop');
             check();
             if (physicsTuning) {
               if (thermalControl) {
@@ -2365,7 +2522,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               }
               // Spawn and prepare separately, holding the real fixed-step runtime
               // until the measured profiler has been reset.
-              await globe.scenePerformance(
+              await _scenePerformance(
                 action: 'start',
                 benchmarkWarmup: true,
                 physicsPhases: variant.physicsPhases,
@@ -2391,11 +2548,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 result['sampleCount'] =
                     recording.count - (result['firstSample'] as int);
                 await globe.exitSimulation();
-                await globe.scenePerformance(action: 'stop');
+                await _scenePerformance(action: 'stop');
                 check();
                 continue;
               }
-              final startup = await globe.scenePerformance(
+              final startup = await _scenePerformance(
                 protectedObstacleIds: acroPhysics,
               );
               if (acroPhysics) {
@@ -2420,10 +2577,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 'flightStartup': startup['flightStartup'],
                 'mainThreadLongTasks': startup['mainThreadLongTasks'],
               };
-              await globe.scenePerformance(action: 'stop');
+              await _scenePerformance(action: 'stop');
               check();
             }
-            final initialRevisit = await globe.scenePerformance(
+            final initialRevisit = await _scenePerformance(
               action: 'start',
               gpuTiming: variant.gpuTiming,
               physicsPhases: variant.physicsPhases,
@@ -2495,6 +2652,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final observedLayerSettings = <String>{};
             final incompleteLayers = <String>{};
             final incompleteLayerReasons = <String, int>{};
+            final inactiveLayerIncompleteReasons = <String, int>{};
             var modelMaxReadyDeficit = 0,
                 modelPendingSnapshots = 0,
                 modelFailedSnapshots = 0;
@@ -2554,7 +2712,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               allowEarlyFinished: speedAcro,
               sampleIntervalMs: acroPhysics ? 1500 : 1000,
               sample: () async {
-                final scene = await globe.scenePerformance();
+                final scene = await _scenePerformance();
                 check();
                 if (speedAcro) {
                   result['lastMeasuredFlight'] = scene['activeFlightBenchmark'];
@@ -2989,7 +3147,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       incompleteLayers.add(layer.key);
                       final reason =
                           '${layer.key}:${layerSample['partialReason'] ?? layerSample['state']}';
-                      incompleteLayerReasons.update(
+                      final reasons = layer.value
+                          ? incompleteLayerReasons
+                          : inactiveLayerIncompleteReasons;
+                      reasons.update(
                         reason,
                         (value) => value + 1,
                         ifAbsent: () => 1,
@@ -3130,7 +3291,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             if (physicsTuning) {
               status = '${variant.id}: final evidence';
               _notify();
-              final finalScene = await globe.scenePerformance(
+              final finalScene = await _scenePerformance(
                 protectedObstacleIds: acroPhysics,
               );
               result['radioRendererEnd'] = finalScene['radioRenderer'];
@@ -3620,18 +3781,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             result['visibleLayers'] = visibleLayers.toList();
             result['incompleteLayers'] = incompleteLayers.toList();
             result['incompleteLayerReasons'] = incompleteLayerReasons;
-            result['layerSettingsVerified'] = variant.layers.entries.every(
-              (layer) =>
-                  observedLayerSettings.contains(layer.key) &&
-                  layer.value == visibleLayers.contains(layer.key),
-            );
-            result['requestedIncompleteLayers'] = incompleteLayers
-                .where((layer) => variant.layers[layer] == true)
-                .toList();
-            result['layerVisibilityVerified'] = variant.layers.entries.every(
-              (layer) =>
-                  layer.value == visibleLayers.contains(layer.key) &&
-                  !incompleteLayers.contains(layer.key),
+            result['inactiveLayerIncompleteReasons'] =
+                inactiveLayerIncompleteReasons;
+            result.addAll(
+              benchmarkLayerVisibilityEvidence(
+                variant.layers,
+                observedLayerSettings,
+                visibleLayers,
+                incompleteLayers,
+              ),
             );
             // A run with no valid RF cannot establish an RF-on/off comparison.
             if (variant.sse != null) {
@@ -3784,7 +3942,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               check();
             }
             await globe.exitSimulation();
-            await globe.scenePerformance(action: 'stop');
+            await _scenePerformance(action: 'stop');
             check();
           } on _BenchmarkCancelled {
             rethrow;
@@ -3808,6 +3966,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             await globe.scenePerformance(action: 'stop');
             check();
           } finally {
+            result['lifecycleEndMs'] = _lifecycleClock.elapsedMilliseconds;
             // Outside the measured pass, including skipped and failed cases.
             await _checkpoint(metadata);
           }
@@ -3883,12 +4042,20 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         runs.last['sampleCount'] =
             recording.count - (runs.last['firstSample'] as int);
       }
+      if (status == 'cancelled' &&
+          [
+            'renderer-hidden',
+            'renderer-visibility-unverified',
+          ].contains(_lifecycle['cancelReason'])) {
+        error = 'Benchmark interrupted: renderer visibility could not be maintained. Keep the Windows window visible.';
+      }
       metadata['status'] = status;
       metadata['cleanupErrors'] = cleanupErrors;
       recording.stop();
       await _checkpoint(metadata);
       // Do not retain developer measurements after developer mode is disabled.
       WidgetsBinding.instance.removeObserver(this);
+      _lifecycleClock.stop();
       if (!globe.developerMenusEnabled || _disposed) {
         portableRfHints = [];
         recording.clear();
@@ -3907,7 +4074,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
     await globe.controlRoutePlayback('pause');
     await globe.benchmarkRotationPose(0, 0);
     await globe.scenePerformance(action: 'stop');
-    await globe.scenePerformance(action: 'start');
+    await _scenePerformance(action: 'start');
     final samples = <Map<String, Object?>>[];
     Map<dynamic, dynamic> supportData(Map<String, dynamic> scene) =>
         scene['bridgeSupports'] is Map
@@ -3918,7 +4085,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
       // Allow the first source-backed supports to arrive, but do not spin forever.
       for (var i = 0; i < 20; i++) {
         check();
-        baseline = supportData(await globe.scenePerformance());
+        baseline = supportData(await _scenePerformance());
         if ((baseline['visibleSupports'] as num? ?? 0) > 0 &&
             baseline['geometryReady'] == true) {
           break;
@@ -3940,7 +4107,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
         await globe.benchmarkRotationPose(heading, pitch);
         await Future<void>.delayed(const Duration(milliseconds: 650));
         check();
-        final support = supportData(await globe.scenePerformance());
+        final support = supportData(await _scenePerformance());
         samples.add({
           'heading': heading,
           'pitch': pitch,

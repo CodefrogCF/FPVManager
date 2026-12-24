@@ -297,3 +297,24 @@ test('post-reversal small hitches and cadence remain visible independently of tu
     p.stop();p.start();assert.equal(p.snapshot().frameStalls.afterReverse.over20Ms,0);
     p.dispose();
 });
+
+test('renderer visibility is sticky within a pass and resets only on a fresh measurement',()=>{
+    const scene={preRender:new Event(),postRender:new Event()},target=new EventTarget();
+    let visible=true,time=0;
+    const profiler=create({scene},{isForeground:()=>visible,visibilityTarget:target,now:()=>time,Observer:null});
+    const frame=()=>{time+=16;scene.preRender.fire();time+=4;scene.postRender.fire();};
+    try{
+        profiler.start();frame();frame();
+        assert.deepEqual(profiler.snapshot().rendererVisibility,{visible:true,hiddenTransitions:0});
+        visible=false;target.dispatchEvent(new globalThis.Event('visibilitychange'));
+        time+=2000;visible=true;target.dispatchEvent(new globalThis.Event('visibilitychange'));
+        frame();assert.deepEqual(profiler.snapshot().rendererVisibility,{visible:true,hiddenTransitions:1});
+        assert.equal(profiler.snapshot().frameStalls.total.over100Ms,0,'hidden time is not presented as render stall');
+        profiler.stop();assert.deepEqual(profiler.visibilityStatus(),{visible:true,hiddenTransitions:1});
+        visible=false;target.dispatchEvent(new globalThis.Event('visibilitychange'));
+        assert.deepEqual(profiler.visibilityStatus(),{visible:false,hiddenTransitions:1});
+        profiler.start();assert.deepEqual(profiler.snapshot().rendererVisibility,{visible:false,hiddenTransitions:1});
+        visible=true;target.dispatchEvent(new globalThis.Event('visibilitychange'));profiler.stop();
+        profiler.start();assert.deepEqual(profiler.snapshot().rendererVisibility,{visible:true,hiddenTransitions:0});
+    }finally{profiler.dispose();}
+});

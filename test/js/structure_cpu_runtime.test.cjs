@@ -107,7 +107,7 @@ test('marked native import builds worker FPC from real corrected render bytes, c
             if(i===0)native.tileUnload.raiseEvent(tile);else native.tileFailed.raiseEvent({url:uri,message:'late native error'});
             assert.equal(loader.nativeCpuForTile(ts,tile),null);assert.equal(pilot.status().accountedBytes,0);
         }
-        assert.equal(exp.stats.meshCacheHits,1);assert.equal(exp.stats.meshFailed,0);assert.equal(pilot.status().failed,0);assert.equal(pilot.status().published,2);assert.equal(pilot.status().workerComputeSamples,2);assert.ok(pilot.status().workerComputeTotalMs>0);assert.equal(pilot.status().slowestWorker.vertices,29520);assert.equal(pilot.status().slowestWorker.wallMs,pilot.status().workerMaxMs);assert.ok(pilot.status().slowestWorker.bvhMs>=0);
+        assert.equal(exp.stats.meshCacheHits,1);assert.equal(exp.stats.meshFailed,0);assert.equal(pilot.status().failed,0);assert.equal(pilot.status().published,2);assert.equal(pilot.status().workerComputeSamples,2);assert.ok(pilot.status().workerComputeTotalMs>0);assert.ok(pilot.status().workerBvhTotalMs>0);assert.ok(Math.abs(pilot.status().workerComputeTotalMs-pilot.status().workerExtractTotalMs-pilot.status().workerBvhTotalMs-pilot.status().workerValidateTotalMs)<.01);assert.equal(pilot.status().slowestWorker.vertices,29520);assert.equal(pilot.status().slowestWorker.wallMs,pilot.status().workerMaxMs);assert.ok(pilot.status().slowestWorker.bvhMs>=0);
         ts.destroy();assert.equal(pilot.status().disposed,true);assert.equal(native.tileLoad.numberOfListeners,0);
     }finally{loader.dispose();pilot.dispose();}
 });
@@ -466,5 +466,44 @@ test('out-of-corridor CPU capture remains bounded and re-admits only when reside
         r.residency(b,false);a.interested=true;r.pump(performance.now()+2000);
         assert.equal(r.status().focusReadmitted,1);assert.equal(w.workers.length,2);w.workers[1].finish();
         assert.ok(r.get(a));assert.equal(r.get(b),null);assert.equal(r.status().deferredBytes,0);
+    }finally{r.dispose();}
+});
+
+test('mobile native building reload memo requires exact bytes, source and fresh renderer admission',()=>{
+    const w=controlled(),size=fakeMesh().byteLength+32;
+    const r=Registry.create({mobile:true,building:true,workerFactory:w.factory,budgetBytes:10000,reloadCacheBytes:size*2,deferredBudgetBytes:64});
+    const url='https://test/building.b3dm';
+    function load(t,input=result()){const record=r.stage(t,url,input);assert.ok(record);r.commit(record);r.residency(t,true);return record;}
+    try{
+        const a=tile();load(a);w.workers.at(-1).finish();assert.ok(r.get(a));
+        const started=r.status().started;r.residency(a,false);assert.equal(r.get(a),null);
+        assert.equal(r.status().reloadCacheCount,1);assert.equal(r.status().reloadCacheBytes,size);
+        const b=tile(),record=r.stage(b,url,result());assert.ok(record);assert.equal(r.get(b),null);
+        r.residency(b,true);assert.equal(r.get(b),null);r.commit(record);assert.ok(r.get(b));
+        assert.equal(r.status().started,started);assert.equal(r.status().reloadCacheHits,1);
+        r.residency(b,false);
+        const changed=result();new Uint8Array(changed.buffer)[0]=1;
+        const c=tile();load(c,changed);assert.equal(r.get(c),null);w.workers.at(-1).finish();assert.ok(r.get(c));
+        assert.equal(r.status().reloadCacheRejected,1);r.residency(c,false);
+        const d=tile();load(d,{buffer:changed.buffer,cpuSource:{...source,maxBoundM:.01}});
+        assert.equal(r.get(d),null);w.workers.at(-1).finish();assert.ok(r.get(d));
+        assert.equal(r.status().reloadCacheRejected,2);r.residency(d,false);
+        r.failed(url);assert.equal(r.status().reloadCacheCount,0);
+    }finally{r.dispose();}
+    assert.equal(r.status().reloadCacheBytes,0);
+});
+
+test('mobile building memo has an independent bounded LRU and is cleared by low-memory policy',()=>{
+    const w=controlled(),size=fakeMesh().byteLength+32;
+    const r=Registry.create({mobile:true,building:true,workerFactory:w.factory,budgetBytes:10000,reloadCacheBytes:size*2,deferredBudgetBytes:64});
+    try{
+        for(let i=0;i<3;i++){
+            const t=tile(),record=r.stage(t,'https://test/'+i,result());assert.ok(record);
+            r.commit(record);r.residency(t,true);w.workers.at(-1).finish();assert.ok(r.get(t));r.residency(t,false);
+        }
+        assert.equal(r.status().reloadCacheCount,2);assert.equal(r.status().reloadCacheBytes,size*2);
+        assert.equal(r.status().reloadCacheEvictions,1);
+        r.configureBudget({initial:10000,maximum:10000,deferredInitial:64,deferredMaximum:64,reloadCacheBytes:0});
+        assert.equal(r.status().reloadCacheCount,0);assert.equal(r.status().reloadCacheBytes,0);
     }finally{r.dispose();}
 });

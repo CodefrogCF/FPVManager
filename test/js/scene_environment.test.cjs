@@ -1014,3 +1014,20 @@ test('depth scope does not certify custom native model sources',async()=>{
         assert.equal(f.manager.nativeDepthScope({x:0,y:0,z:0}),'unknown');
     }finally{f.manager.dispose();}
 });
+
+test('mobile official native tile reload diagnostics are bounded and count actual reloads',async()=>{
+    let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),{mobile:true,now:()=>clock});
+    q.set({buildings:true});await flush();
+    const t=q.manager.buildingsTileset();
+    const tile={_contentResource:{url:'https://test/building.b3dm'}};
+    q.manager.setDiagnosticsEnabled(true);
+    try{
+        t.tileLoad.fire(tile);t.tileUnload.fire(tile);clock+=1000;t.tileLoad.fire(tile);
+        const stats=()=>q.manager.resourceStats().layerStats.buildings;
+        assert.equal(stats().tileReloads,1);assert.equal(stats().tileRapidReloads,1);
+        for(let i=0;i<1025;i++)t.tileLoad.fire({_contentResource:{url:'https://test/'+i+'.b3dm'}});
+        assert.ok(stats().tileHistoryEvictions>=2);
+        t.tileLoad.fire(tile);assert.equal(stats().tileReloads,1);
+    }finally{q.manager.dispose();}
+});

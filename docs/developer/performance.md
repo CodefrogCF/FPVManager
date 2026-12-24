@@ -3283,3 +3283,137 @@ remains separate from the desktop render bottleneck.
   On mobile, compare cooled devices and repeat in reverse order.
   Run dedicated standard collision and RF qualification before
   releasing; do not make optional Sprint the default on these data.
+
+### Build 194 device evidence (Windows + S22, 2026-12-24)
+
+Both v6 recordings contain 23 cases. Each route hash and raster
+match its own Build 193 capture. The user reports that disconnecting
+RustDesk currently aborts the Windows benchmark via focus loss; retain
+that streaming test condition until a genuinely visible disconnected
+run is possible. There is no controlled RustDesk-off baseline.
+
+| Case | PC median FPS | PC gaps >100 ms | S22 median FPS | S22 gaps >100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 38.6 | 7 | 50.4 | 3 |
+| Limited | 39.5 | 6 | 38.1 | 3 |
+| Full, GPU probes off | 37.9 | 3 | 55.4 | 4 |
+| Sprint | 57.7 | 1 | 42.7 | 15 |
+| Sprint, GPU probes off | 59.0 | 2 | 47.0 | 8 |
+| Near + Sprint | 67.4 | 1 | 42.3 | 3 |
+| Near + Sprint + Limited | 68.4 | 0 | 47.9 | 8 |
+| No native layers | 123.9 | 1 | 94.9 | 0 |
+| Reference repeat | 37.1 | 10 | 29.5 | 24 |
+
+PC Near+Sprint+Limited again has zero >50 ms post-reversal gaps.
+The optional distant request limiter actually deferred work (PC
+combined: buildings 8 admitted / 9 deferred; structures 113 / 18;
+S22 combined: buildings 82 / 15). These are wait episodes, not
+missing tiles. PC throughput remained close to Build 193. S22
+Sprint still did not solve the residual; thermal and case-order drift
+are substantial (reference 50.4 vs repeat 29.5 FPS). The new
+Sprint probe-off case has eight >100 ms gaps on S22, all
+outside-scene-dominant. In the full probe-off case all four
+observed >100 ms gaps overlap browser Long Tasks by approximately
+77–109 ms. Temporal overlap does not identify a function or prove
+that a particular worker caused a main-thread stall.
+
+Native building CPU collision workers also consume substantial
+compute time on the S22 while competing for mobile resources.
+First-to-last sampled (not whole-pass) same-generation worker
+compute deltas are 42 jobs / 6.23 s in reference, 48 / 7.87 s in
+full probe-off, 46 / 7.83 s in Sprint probe-off and 48 / 8.52 s in
+the combined control. Worker compute is not the measured main-thread
+long-task time. Reducing total collision-worker CPU work is a
+separate testable intervention without changing collision coverage.
+
+### Build 195 benchmark continuity and BVH acceleration
+
+Native Windows permits Flutter's inactive state while the WebView
+remains visible. The view tracks focus-only cycles independently of
+real hidden/paused/detached transitions; a ready owned benchmark does
+not receive the destructive renderer hello on focus-only regain.
+A real suspension or lost renderer keeps normal recovery. Mobile,
+web and normal interactive navigation policies remain unchanged.
+
+A profiler visibility listener records sticky hidden transitions
+including a hide/show between sampled snapshots. An actual hidden
+renderer (or missing evidence while Windows is inactive) invalidates
+the current measurement and cancels. Offline fixed renderer workload
+also verifies visibility across its complete run. The exported
+`lifecycle` includes policy, initial/last state, inactive transition
+count, a bounded 32-event timeline, visibility observations and
+cancellation reason; run start/end times use the same timeline.
+A visible unfocused window is not a guarantee of render throughput:
+RustDesk disconnect, lock or occlusion may still hide or throttle
+WebView2, in which case do not compare a suspended pass with a
+visible one. Windows integration must be tested on-device.
+
+Native CPU BVH builder now selects an exact median using deterministic
+partitioning, original triangle-ID tie-breaks and a bounded-work
+fallback to sort. Small nodes use full sort so leaf triangle ordering
+and FPC1 bytes remain identical to the recursive full-sort version.
+There is no geometry decimation, distance-based collision removal,
+or change to RF/classification thresholds. Nine synthetic byte-hash
+fixtures cover ties, threshold edges, sorted input and a segmented
+210,001-triangle tree. All eight real native fixture collision hashes
+also match Build 194. A local Node microbenchmark (five alternating
+timed runs after warmup, medians, synthetic geometry, same host)
+measured 345.0 -> 172.4 ms for 42,028 random triangles, 119.1 ->
+60.3 ms for the tied distribution, and 507.6 -> 238.1 ms for
+100,000 ordered triangles. These measure builder work only, not
+mobile FPS, RF latency or whole worker speed.
+
+Export monotonic same-generation `streamingDelta.*.nativeCpuWork`
+worker sample counts and total extract/BVH/validation time, including
+the existing total compute and decode counters. The v6 matrix remains
+at 23 cases for matched comparisons. First test on Windows while
+RustDesk is still connected, then disconnect with FPVManager visible
+and the desktop unlocked. Reconnect and verify that the same run
+continues; if the export shows hidden cancellation, retain a
+RustDesk-active comparison rather than forcing misleading results.
+On S22/S25, start cool; compare worker BVH time per completed job,
+long tasks, post-reversal gaps and readiness. Production collision,
+layer and RF qualification remains open.
+
+### Build 196 – exact mobile CPU reload reuse
+
+The Build 195 Windows export completed all 23 v6 runs after one
+inactive/resumed transition; the user confirmed no active RustDesk
+connection. This verifies the practical focus fix, not an isolated
+RustDesk performance comparison. The Windows Near+Sprint+Limited
+case had 68.5 median FPS, zero gaps over 100 ms and zero gaps over
+50 ms after reversal. S22 full/no-probe cases still showed long
+tasks; the same-generation native building CPU worker spent roughly
+5–6.7 seconds per full measured building-heavy run. These are worker
+totals, not equivalent main-thread stall durations.
+
+The mobile building registry can retain an owner-local, LRU-bounded
+validated CPU mesh with exact compressed source proof (max 256 KiB)
+after unloading. Reuse requires the exact URL, serialized CPU source
+metadata, input byte equality and valid new transform. Fresh commit
+and native tile load remain mandatory, and active geometry is charged
+to its original admission budget. No active work is cancelled for cache
+admission; no simplified mesh, missing collision clearance or RF
+result is invented. Cache is discarded when the owner is disposed.
+Profile allowances depend on reported memory: Compatibility or known
+under 3 GiB: disabled, Performance: 4–8 MiB, Balanced/Quality: 12 MiB
+unknown, 16 MiB below 8 GiB, 32/40 MiB at 8 GiB or above. Maximum
+64 entries; larger source proofs fall back to normal worker capture.
+Additional memory use is explicitly bounded, not assumed free.
+
+Check `nativeCpu.reloadCacheHits`, `reloadCacheRejected`,
+`reloadCacheRetained`, `reloadCacheBytes` and worker compute time.
+The `streamingDelta.*.nativeCpuWork` counters are generation-gated.
+The mobile official native building/structure reload history holds
+up to 1,024 identities; older mobile zero-reload counts were not
+instrumented. If exact hits are rare or thermal/memory pressure
+increases, disable or reduce the cache rather than weaken collision
+evidence. Compare the same 23-case v6 study without remote desktop
+streaming on Windows and from a cool start on both Android devices.
+
+Isolation evidence now separates inactive-layer partial reasons from
+requested-layer partial reasons. A disabled globally quarantined
+structure layer does not invalidate a no-structures diagnostic, but
+a requested incomplete layer or missing/mismatched visibility still
+does. Diagnostic runs do not establish production qualification;
+the global structure vertical quarantine remains open.

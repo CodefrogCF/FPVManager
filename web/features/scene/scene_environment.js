@@ -295,11 +295,20 @@
             const extra=key==='structures'&&deviceMemoryGiB>=8?(layers[key].rapidReserveMiB??0):0;
             return {initial,maximum:Number.isFinite(deviceMemoryGiB)?maximum+extra:Math.ceil((initial+maximum)/2),overflow};
         }
+        function mobileBuildingReloadBudget(key){
+            if(!mobile||key!=='buildings'||profile==='compatibility')return 0;
+            // Small/unknown-memory WebViews get a conservative bound. This
+            // cache never increases the live collision registry or GPU cap.
+            const known=Number.isFinite(deviceMemoryGiB),gib=known?deviceMemoryGiB:4;
+            if(gib<3)return 0;
+            if(profile==='performance')return (gib>=4?8:4)*1048576;
+            return (gib>=8?(profile==='quality'?40:32):known?16:12)*1048576;
+        }
         function cpuBudget(key){
             const mb=1048576,large=!mobile&&urbanBuildingStreaming&&(!Number.isFinite(deviceMemoryGiB)||deviceMemoryGiB>=8);
             const total=large?({quality:256,balanced:128,performance:64,compatibility:48,navigation:128}[profile]??48):(mobile?24:48);
             const initial=mobile?20:Math.min(80,Math.max(40,Math.floor(total/2)));
-            return {initial:initial*mb,maximum:Math.floor(total*5/6)*mb,deferredInitial:(mobile?4:8)*mb,deferredMaximum:(total-Math.floor(total*5/6))*mb,headerGeometryLimit:key==='structures'&&large&&total>=128?400000:200000};
+            return {initial:initial*mb,maximum:Math.floor(total*5/6)*mb,deferredInitial:(mobile?4:8)*mb,deferredMaximum:(total-Math.floor(total*5/6))*mb,reloadCacheBytes:mobileBuildingReloadBudget(key),headerGeometryLimit:key==='structures'&&large&&total>=128?400000:200000};
         }
         let flightFocus=null;
         function setNativeFlightFocus(point){
@@ -425,7 +434,7 @@
             const history=layer.reloadHistory,previous=history.get(identity),instant=now();
             if(loading&&previous?.unloadedAt!=null){r.reloads++;if(instant-previous.unloadedAt<=10000)r.rapidReloads++;}
             history.delete(identity);history.set(identity,{unloadedAt:loading?null:instant});
-            if(history.size>4096){history.delete(history.keys().next().value);r.historyEvictions++;}
+            if(history.size>(mobile?1024:4096)){history.delete(history.keys().next().value);r.historyEvictions++;}
         }
         let flightSprint=false,nativeFar=false;
         const farDefaults={dynamicScreenSpaceError:true,dynamicScreenSpaceErrorDensity:.0002,dynamicScreenSpaceErrorFactor:24,dynamicScreenSpaceErrorHeightFalloff:.25};
@@ -803,7 +812,7 @@
                 const resource=replaceTrees?VegetationModels.sourceResource(C,url,experiment?json=>experiment.rewrite(json,C.Matrix4.IDENTITY,url):undefined):
                     experiment?experiment.rootResource(url):url;
                 return Promise.all([
-                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,processBudget:()=>nativeProcessBudget(key),visualSseScale:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantSseScale(key,tile):null,distantRequestLimit:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantRequestLimit(key,tile):null,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
+                tileLoader.load(resource,options(key),null,experiment?.rewrite,{maxHeaderNodes:stableSceneRendering&&!mobile&&key==='buildings'&&url===sources[key]?(wideSceneHeaders?16384:512):64,prepareMesh:experiment?.prepareMesh,prepareHeaderCpu:experiment?.prepareHeaderCpu,finishMesh:experiment?.finishMesh,processBudget:()=>nativeProcessBudget(key),visualSseScale:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantSseScale(key,tile):null,distantRequestLimit:['buildings','structures'].includes(key)&&url===sources[key]?tile=>nativeDistantRequestLimit(key,tile):null,cpuPilot:experiment&&nationwideDatumExperiment&&(key==='structures'||key==='buildings')?globalThis.FPVStructureCpuRegistry?.create({mobile,building:key==='buildings',reuseWorker:true,prioritized:true,maxPending:key==='buildings'?(mobile?4:8):(mobile?2:4),budgetBytes:cpuBudget().initial,maximumBudgetBytes:cpuBudget().maximum,deferredBudgetBytes:cpuBudget().deferredInitial,maximumDeferredBudgetBytes:cpuBudget().deferredMaximum,reloadCacheBytes:cpuBudget(key).reloadCacheBytes,headerGeometryLimit:cpuBudget(key).headerGeometryLimit,protectedTile:cpuTileProtected,interestedTile:nativeGeometryInterested,priority:tile=>{
                     const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,p=viewer.camera.positionWC,c=sphere?.center,d=viewer.camera.directionWC;
                     if(!p||!c||!Number.isFinite(sphere.radius))return Infinity;
                     const distance=Math.max(0,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-sphere.radius);
@@ -831,7 +840,7 @@
                         const classification=tile?.hasRenderableContent===false&&!tile?._expiredContent?'hierarchy':tile?.hasRenderableContent===true?'renderable':'unknown';
                         l.residency[classification+suffix]++;
                         if(loading&&rayRenderable(tile)){l.rayResident?.add(tile);if(l.rayResident?.size>rayResidentLimit){l.rayResident=null;l.rayScopeOverflow=true;}}
-                        else if(!loading)l.rayResident?.delete(tile);if(urbanBuildingStreaming&&!mobile&&['buildings','structures'].includes(key))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
+                        else if(!loading)l.rayResident?.delete(tile);if(['buildings','structures'].includes(key)&&(urbanBuildingStreaming&&!mobile||mobile&&url===sources[key]))recordTileResidency(l,tile,event==='tileLoad');experiment?.meshResidency?.(tile,event==='tileLoad');}}));
                 }
                 l.tileset=tileset;observeTilesetUpdates(key,tileset);applyBudget(key);scene.primitives.add(tileset);if(key==='structures')applyStructureStyle();if(key==='buildings')applyBuildingDetail();visibility(key);
                 if(key==='structures')applyModelShader(key);

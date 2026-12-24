@@ -80,7 +80,9 @@
         canvas.width=fixture.width;canvas.height=fixture.height;
         Object.assign(canvas.style,{width:'100%',height:'100%',objectFit:'contain'});
         panel.append(canvas,credits);credits.style.display='none';document.body.appendChild(panel);
-        let scene;
+        let scene,hiddenObserved=false;
+        const noteVisibility=()=>{if(document.visibilityState==='hidden')hiddenObserved=true;};
+        document.addEventListener('visibilitychange',noteVisibility);noteVisibility();
         try{
             scene=new C.Scene({canvas,scene3DOnly:true,msaaSamples:1,creditContainer:credits,creditViewport:panel,
                 contextOptions:{webgl:{antialias:false,alpha:false,depth:true,stencil:true,preserveDrawingBuffer:false,powerPreference:'high-performance'}}});
@@ -99,7 +101,7 @@
             let minCommands=Infinity,maxCommands=0;
             function draw(i,measured){
                 signal?.throwIfAborted();
-                if(document.visibilityState==='hidden'||gl.isContextLost())throw Error('Fixed benchmark interrupted');
+                if(hiddenObserved||document.visibilityState==='hidden'||gl.isContextLost())throw Error('Fixed benchmark interrupted');
                 if(gl.drawingBufferWidth!==fixture.width||gl.drawingBufferHeight!==fixture.height||scene.msaaSamples!==1)throw Error('Fixed reference raster mismatch');
                 const p=pose(i),start=performance.now();
                 camera.setView({destination:C.Matrix4.multiplyByPoint(enu,new P(p.x,p.y,p.z),new P()),orientation:{heading:p.heading,pitch:p.pitch,roll:p.roll}});
@@ -120,15 +122,16 @@
             for(let i=0;i<fixture.measuredFrames;i++){
                 durations.push(draw(i,true));await pause();
             }
+            if(hiddenObserved||document.visibilityState==='hidden')throw Error('Fixed benchmark interrupted');
             const wallMs=performance.now()-start,summary=metrics(durations);
             if(!Number.isFinite(summary.throughputFps)||summary.totalRenderMs<=0)throw Error('Invalid fixed benchmark timing');
             const info=gl.getExtension('WEBGL_debug_renderer_info');
             return {fixture:{...fixture,cesiumVersion:C.VERSION,geometryCounts:geometry},raster:{width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,msaa:scene.msaaSamples,webgl2:true},
-                commands:{min:minCommands,max:maxCommands},renderer:{vendor:info?gl.getParameter(info.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)},
+                rendererVisibility:{visible:true,hiddenTransitions:0},commands:{min:minCommands,max:maxCommands},renderer:{vendor:info?gl.getParameter(info.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)},
                 ...summary,wallMs,wallFps:durations.length*1000/wallMs,frameRenderMs:durations,
                 blocks:Array.from({length:9},(_,i)=>({firstFrame:i*20,...metrics(durations.slice(i*20,i*20+20))}))};
         }finally{
-            try{if(scene&&!scene.isDestroyed())scene.destroy();}finally{panel.remove();}
+            try{if(scene&&!scene.isDestroyed())scene.destroy();}finally{document.removeEventListener('visibilitychange',noteVisibility);panel.remove();}
         }
     }
     root.FPVFixedRendererBenchmark=Object.freeze({fixture,pose,metrics,createFixture,run});
