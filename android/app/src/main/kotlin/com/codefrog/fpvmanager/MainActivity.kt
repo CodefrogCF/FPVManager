@@ -103,6 +103,16 @@ class MainActivity : FlutterActivity() {
                 val enabled = call.arguments as? Boolean
                 if (enabled == null) result.error("invalid", "Expected boolean", null)
                 else result.success(setBenchmarkScreenOn(enabled))
+            } else if (call.method == "memoryHeadroom") {
+                // Lightweight production recovery probe; no PSS, sysfs or
+                // developer sampling, and no background service.
+                val snapshot = try {
+                    val memory = ActivityManager.MemoryInfo()
+                    (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+                    mapOf("availableBytes" to memory.availMem, "totalBytes" to memory.totalMem,
+                        "thresholdBytes" to memory.threshold, "lowMemory" to memory.lowMemory)
+                } catch (_: Exception) { null }
+                result.success(snapshot)
             } else if (call.method != "sample") result.notImplemented()
             else if (!resourceSampling.compareAndSet(false, true)) result.success(null)
             else {

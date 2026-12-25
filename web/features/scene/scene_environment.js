@@ -268,7 +268,9 @@
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
         let buildingAppearance='legacy';
         let navigating=false,benchmarkLayers=null,benchmarkStructureTuning=null,benchmarkBuildingCacheMode=null,adaptiveSse=null;
-        let mobileMemoryPressure=false;
+        let mobileMemoryPressure=false,memoryPressureEpoch=0,memoryPressureSince=null,
+            memoryRecoverySamples=0,lastRecoverySample=null,memoryRecoveries=0,
+            memoryRecoveryState='idle',memoryHeadroomAvailableMiB=null,memoryHeadroomRequiredMiB=null;
         let portalCapacity=0,portalApertures=[],portalWorldFrames=[],portalCollisionBounds=[],portalSignature='',lastPortalCheck=-Infinity,lastPortalView=null,lastPortalRevision=null,lastPortalCapacity=0;
         const mapLayers={buildings:false,vegetation:false,structures:false},navigationLayers={buildings:null,vegetation:null};
         function publish(key){
@@ -311,6 +313,9 @@
             if(key!=='buildings')return null;
             const l=layers[key],policy=mobileBuildingPolicy(key),enabled=!!policy&&benchmarkBuildingCacheMode!=='fixed';
             return {mode:benchmarkBuildingCacheMode??'automatic',applicable:!!policy,enabled,memoryPressure:mobileMemoryPressure,
+                memoryPressureEpoch,memoryRecoveries,memoryRecoverySamples,memoryRecoveryState,
+                memoryHeadroomAvailableMiB,memoryHeadroomRequiredMiB,
+                memoryPressureAgeMs:mobileMemoryPressure&&memoryPressureSince!==null?Math.max(0,now()-memoryPressureSince):null,
                 initialMiB:policy?.initial??null,maximumMiB:policy?(enabled?policy.maximum:policy.initial):null,
                 cacheBytes:l.tileset?.cacheBytes??null,pressureWindows:l.cachePressure??0,growths:l.cacheGrowths??0};
         }
@@ -1331,15 +1336,56 @@
                 if(changed)scene.requestRender();
             },
             trimMobileMemory(){
-                // Flutter memory-pressure notification: keep the conservative
-                // baseline for this renderer lifetime. Never drop live CPU
-                // records or recreate a tileset merely to free optional caches.
-                if(disposed||!mobile||mobileMemoryPressure)return {applied:false};
-                mobileMemoryPressure=true;resetMobileBuildingCache(layers.buildings);
-                const t=layers.buildings.tileset;
-                if(t)tileLoader.configureNativeCpu?.(t,cpuBudget('buildings'));
+                // Every native pressure notice starts a new recovery epoch.
+                // Trim optional storage immediately, not live collision records.
+                if(disposed||!mobile)return {applied:false,pressureActive:false,pressureEpoch:memoryPressureEpoch};
+                memoryPressureEpoch++;memoryPressureSince=now();memoryRecoverySamples=0;lastRecoverySample=null;
+                memoryRecoveryState='awaiting-headroom';memoryHeadroomAvailableMiB=null;memoryHeadroomRequiredMiB=null;
+                const applied=!mobileMemoryPressure;
+                mobileMemoryPressure=true;
+                if(applied){
+                    resetMobileBuildingCache(layers.buildings);
+                    const t=layers.buildings.tileset;
+                    if(t)tileLoader.configureNativeCpu?.(t,cpuBudget('buildings'));
+                    if(applyBudget('buildings'))scene.requestRender();
+                }
+                return {applied,pressureActive:true,pressureEpoch:memoryPressureEpoch};
+            },
+            recoverMobileMemory(epoch,snapshot){
+                const result=()=>({pressureActive:mobileMemoryPressure,pressureEpoch:memoryPressureEpoch,
+                    recoverySamples:memoryRecoverySamples,recoveries:memoryRecoveries});
+                // Only an Android-native, fresh, same-epoch memory snapshot
+                // can contribute. Time alone never implies recovery.
+                if(disposed||!mobile||!mobileMemoryPressure||epoch!==memoryPressureEpoch)return result();
+                const instant=now(),mb=1048576;
+                const a=snapshot?.availableBytes,t=snapshot?.totalBytes,limit=snapshot?.thresholdBytes;
+                const sane=[a,t,limit].every(Number.isSafeInteger)&&a>=0&&t>0&&a<=t&&limit>0&&limit<t;
+                // Keep generous system headroom in addition to Android's
+                // own low-memory threshold; a single good reading is not enough.
+                const required=sane?Math.max(1536*mb,t*.18,limit*2.5):null;
+                memoryHeadroomAvailableMiB=sane?Math.floor(a/mb):null;
+                memoryHeadroomRequiredMiB=sane?Math.ceil(required/mb):null;
+                if(!sane||snapshot.lowMemory!==false||a<required){
+                    memoryRecoveryState=!sane?'missing-or-invalid-headroom':snapshot.lowMemory!==false?'low-memory-or-unknown':'insufficient-headroom';
+                    memoryRecoverySamples=0;lastRecoverySample=null;return result();
+                }
+                const fresh=lastRecoverySample===null||instant-lastRecoverySample>=10000;
+                if(!fresh&&instant>=lastRecoverySample)return result();
+                if(lastRecoverySample!==null&&(instant<lastRecoverySample||instant-lastRecoverySample>25000))
+                    memoryRecoverySamples=0;
+                lastRecoverySample=instant;
+                memoryRecoverySamples=Math.min(3,memoryRecoverySamples+1);
+                if(memoryRecoverySamples<3||instant-memoryPressureSince<45000){
+                    memoryRecoveryState=memoryRecoverySamples<3?'awaiting-streak':'cooldown';return result();
+                }
+                mobileMemoryPressure=false;memoryRecoveries++;memoryRecoverySamples=0;lastRecoverySample=null;memoryRecoveryState='recovered';
+                resetMobileBuildingCache(layers.buildings);
+                const tileset=layers.buildings.tileset;
+                // Re-arm the bounded exact CPU memo, and allow the visual
+                // budget to grow only on subsequent measured churn. No reload.
+                if(tileset)tileLoader.configureNativeCpu?.(tileset,cpuBudget('buildings'));
                 if(applyBudget('buildings'))scene.requestRender();
-                return {applied:true};
+                return result();
             },
             setDiagnosticsEnabled(enabled){if(enabled){diagnostics??={};}else diagnostics=null;bridgeSupports?.setDiagnosticsEnabled?.(enabled);},
             resourceStats(){

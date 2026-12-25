@@ -1087,6 +1087,7 @@ function postToFlutter(message) {
                 return {enabled:regional3DEnabled,active:regional3D?.region()===true};
             }
             case 'trim-scene-memory': return sceneEnvironment.trimMobileMemory();
+            case 'recover-scene-memory': return sceneEnvironment.recoverMobileMemory(command.pressureEpoch,command.headroom);
             case 'set-scene-environment': {
                 const result=sceneEnvironment.set(command);
                 regionalBuildingsRequested=command.buildings;regional3D?.tick(true);

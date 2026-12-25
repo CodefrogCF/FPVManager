@@ -165,6 +165,9 @@ void main() {
       int mib = 48,
       int cap = 64,
       int generation = 1,
+      int pressureEpoch = 0,
+      int recoveries = 0,
+      bool pressure = false,
     }) => {
       'residencyGeneration': generation,
       'mobileBuildingCache': {
@@ -174,6 +177,9 @@ void main() {
         'initialMiB': 32,
         'maximumMiB': cap,
         'cacheBytes': mib * 1048576,
+        'memoryPressureEpoch': pressureEpoch,
+        'memoryRecoveries': recoveries,
+        'memoryPressure': pressure,
       },
     };
     final a = observation();
@@ -238,6 +244,41 @@ void main() {
     );
     expect(result['mobileBuildingCacheVerified'], isTrue);
     expect(result['mobileBuildingCacheApplicable'], isFalse);
+    expect(result['mobileBuildingCacheComparisonReady'], isFalse);
+    final afterRecover = observation(pressureEpoch: 1, recoveries: 1);
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'adaptive',
+        a,
+        afterRecover,
+      )['mobileBuildingCacheVerified'],
+      isFalse,
+    );
+    final blocked = observation(
+      mode: 'adaptive',
+      applicable: false,
+      enabled: false,
+      pressure: true,
+      pressureEpoch: 1,
+    );
+    final unavailable = benchmarkMobileBuildingCacheEvidence(
+      'adaptive',
+      blocked,
+      blocked,
+    );
+    expect(unavailable['mobileBuildingCacheComparisonReady'], isFalse);
+    expect(
+      unavailable['mobileBuildingCacheUnavailableReason'],
+      'memory-pressure',
+    );
+    expect(
+      benchmarkMobileBuildingCacheEvidence(
+        'adaptive',
+        afterRecover,
+        afterRecover,
+      )['mobileBuildingCacheComparisonReady'],
+      isTrue,
+    );
   });
 
   test('isolation evidence ignores only disabled-layer quarantine', () {

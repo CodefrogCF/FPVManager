@@ -940,13 +940,31 @@ class GlobeController extends ChangeNotifier {
     }
   }
 
-  Future<void> trimSceneMemory() async {
-    if (!_ready || _disposed) return;
+  Future<int?> trimSceneMemory() async {
+    if (!_ready || _disposed) return null;
     try {
-      await _send({'type': 'trim-scene-memory'});
+      final result = await _request({'type': 'trim-scene-memory'});
+      final epoch = result['pressureEpoch'];
+      return result['pressureActive'] == true && epoch is int ? epoch : null;
     } catch (_) {
       // The WebView may already have been reclaimed or be restarting.
-      // A replacement renderer starts from its conservative initial budget.
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> reportSceneMemoryHeadroom(
+    int pressureEpoch,
+    Map<String, Object?>? headroom,
+  ) async {
+    if (!_ready || _disposed) return null;
+    try {
+      return await _request({
+        'type': 'recover-scene-memory',
+        'pressureEpoch': pressureEpoch,
+        'headroom': headroom,
+      });
+    } catch (_) {
+      return null;
     }
   }
 

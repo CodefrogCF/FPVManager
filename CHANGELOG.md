@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.62] - 2026-12-25
+
+### Recover mobile render and CPU cache allowances after transient pressure (+198)
+
+- Keep immediate pressure-driven trimming, but allow Android's foreground renderer to recover optional cache allowances after verified sustained system headroom. Sample only during a pending pressure episode, with a lightweight native memory-info query every 15 seconds. Require at least 45 seconds since the latest pressure notice, three spaced valid samples, no Android low-memory flag, and available memory of at least 1.5 GiB, 18% of physical memory and 2.5 times the OS threshold.
+- Reject stale pressure epochs, invalid or missing resource evidence and long sampling gaps. Do not recover merely on elapsed time. Re-arm only the previous profile's bounded CPU memo and demand-driven render cache policy; do not rebuild a tileset, change LOD, or remove live collision geometry. iOS stays conservative without a verified equivalent native headroom feed.
+- Record pressure epochs, recovery count, recovery samples and start/end cache observations. Mark pressure-blocked or interrupted fixed/adaptive controls unqualified for a cache comparison, including transitions that occur between the two endpoints. Preserve the 25-case v7 matrix.
+- Archive both Build 197 recordings (50 cases). Mobile visual and exact CPU caches were disabled throughout this benchmark by a pre-measurement pressure notice, despite no sampled Android low-memory flag. The fixed/adaptive mobile comparison was therefore not exercised. Windows Near+Sprint controls retain zero >100 ms gaps; standard full-scene rendering remains unqualified.
+
+
 ## [0.21.61] - 2026-12-24
 
 ### Adaptive mobile native building render residency (+197)

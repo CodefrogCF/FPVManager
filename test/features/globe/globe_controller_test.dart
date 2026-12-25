@@ -103,6 +103,17 @@ void main() {
           commands.where((command) => command['type'] == 'trim-scene-memory'),
           hasLength(1),
         );
+        await controller.reportSceneMemoryHeadroom(2, {
+          'availableBytes': 2147483648,
+          'totalBytes': 7516192768,
+          'thresholdBytes': 268435456,
+          'lowMemory': false,
+        });
+        final report = commands.singleWhere(
+          (command) => command['type'] == 'recover-scene-memory',
+        );
+        expect(report['pressureEpoch'], 2);
+        expect(report['headroom']['lowMemory'], isFalse);
       },
     );
 

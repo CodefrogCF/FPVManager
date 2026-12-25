@@ -3476,3 +3476,56 @@ absolute start/end cache allowance matters in addition to deltas.
 The usual v6 cases preserve their ordinary warm-cache policy.
 Neither an inapplicable control nor a diagnostic completion
 establishes production release qualification.
+
+### Build 198 – recover after transient native memory pressure
+
+The Build 197 S22 export showed the visual cache held at 32 MiB,
+exact CPU reload memo allowance zero, zero cache hits and no visual
+cache growth throughout all 25 cases (385 raw samples). In the
+same 14 building-heavy cases used for the Build 196 comparison,
+worker jobs rose from 168 to 667 and worker compute from 22.3 to
+83.6 seconds. These are matched case observations, not controlled
+A/B timings. The new fixed/adaptive controls explicitly reported `applicable:false` and
+`memoryPressure:true` at both endpoints. They therefore do not
+provide an A/B measurement of the Build 197 visual residency policy.
+Android's sampled system-low-memory flag was false and sampled
+available memory stayed above roughly 1.55 GiB, with about 2 GiB
+in the first case. These samples do not establish that the earlier
+pressure notification was false. Build 197's lifetime-long
+disablement was too conservative for a transient episode.
+
+Build 198 retains immediate fallback to the original visual cache
+budget and drops only optional CPU reload storage on pressure. On
+Android, a foreground view polls a lightweight ActivityManager
+MemoryInfo snapshot every 15 seconds only while that episode is
+active. Recovery requires:
+
+- the current renderer pressure epoch, no subsequent pressure event;
+- three valid good snapshots spaced at least 10 seconds apart and
+  no gap exceeding 25 seconds;
+- at least 45 seconds since the most recent pressure notice;
+- lowMemory == false and available memory at least the largest of
+  1.5 GiB, 18% of total physical memory and 2.5x the OS threshold.
+
+Missing, low or invalid headroom resets the streak; lengthy gaps,
+background intervals and replacement renderers cannot use old
+observations to qualify recovery. After recovery, the optional memo
+can again fill within the existing profile budget, while the
+visual allowance increases only after measured churn. No synthetic
+recovery, mandatory tile reload, collision simplification or lower
+requested SSE. The recovery poll stops after a successful response.
+On iOS the conservative pressure policy remains until a qualified
+native headroom source is implemented.
+
+Compare the unchanged 25-case v7 matrix. Inspect
+`mobileBuildingCache.memoryPressureEpoch`, `memoryRecoveries`,
+`memoryRecoverySamples`, `memoryRecoveryState`, available/required
+headroom MiB, CPU reload-cache allowance and hits,
+visual cache bytes, reloads/unloads, frame gaps and thermals.
+Explicit fixed/adaptive controls export
+`mobileBuildingCacheComparisonReady` and an ineligibility reason
+where pressure or a memory transition invalidates the comparison.
+A disabled policy does not constitute a clean benchmark of the
+adaptive cache. A sample may recover during an ordinary flight;
+the start/end observations help identify this. Production
+qualification remains open.

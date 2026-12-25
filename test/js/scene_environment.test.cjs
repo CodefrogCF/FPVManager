@@ -1108,7 +1108,7 @@ test('mobile cache expansion disabled for legacy/custom/low memory and never cha
     }
 });
 
-test('mobile memory pressure restores baseline and does not permit further optional growth',async()=>{
+test('mobile memory pressure restores baseline and prevents growth without recovery evidence',async()=>{
     const mb=1048576;let clock=0,q;
     q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
         {mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
@@ -1130,4 +1130,89 @@ test('mobile memory pressure restores baseline and does not permit further optio
         for(let i=0;i<5;i++)tick();assert.equal(t.cacheBytes,48*mb);
         assert.equal(q.manager.trimMobileMemory().applied,false);
     }finally{q.manager.dispose();}
+});
+
+test('mobile memory recovery requires a fresh native headroom streak, respects newer trim epochs and restores the cache without recreating the owner',async()=>{
+    const mb=1048576;let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({buildings:true});await flush();q.manager.setDiagnosticsEnabled(true);
+    try{
+        const t=q.manager.buildingsTileset();
+        const epoch=q.manager.trimMobileMemory().pressureEpoch;
+        const good={availableBytes:2200*mb,totalBytes:7200*mb,thresholdBytes:300*mb,lowMemory:false};
+        function sample(dt,snapshot=good,id=epoch){clock+=dt;return q.manager.recoverMobileMemory(id,snapshot);}
+        assert.equal(sample(15000).recoverySamples,1);
+        assert.equal(sample(1).recoverySamples,1,'duplicate rapid samples cannot accelerate recovery');
+        assert.equal(sample(14999,{...good,lowMemory:true}).recoverySamples,0);
+        assert.equal(sample(15000).recoverySamples,1);
+        assert.equal(sample(15000,{...good,availableBytes:1400*mb}).recoverySamples,0);
+        assert.equal(sample(15000).recoverySamples,1);
+        assert.equal(sample(30000).recoverySamples,1,'background / missing sample gap resets the streak');
+        assert.equal(sample(15000,null).recoverySamples,0);
+        assert.equal(sample(15000).recoverySamples,1);
+        const next=q.manager.trimMobileMemory().pressureEpoch;
+        assert.notEqual(next,epoch);
+        assert.equal(sample(15000,good,epoch).recoverySamples,0,'stale recovery epoch is ignored');
+        assert.equal(sample(0,good,next).recoverySamples,1);
+        assert.equal(sample(15000,good,next).recoverySamples,2);
+        const recovered=sample(15000,good,next);
+        assert.equal(recovered.pressureActive,false);assert.equal(recovered.recoveries,1);
+        assert.equal(q.manager.buildingsTileset(),t);assert.equal(t.cacheBytes,32*mb);
+        const stats=()=>q.manager.resourceStats().layerStats.buildings.mobileBuildingCache;
+        assert.equal(stats().memoryPressure,false);assert.equal(stats().enabled,true);
+        const tiles=Array.from({length:5},(_,i)=>({hasRenderableContent:true,_contentResource:{url:'https://test/recovered/'+i}}));
+        for(let i=0;i<5;i++){
+            for(const x of tiles){t.tileUnload.fire(x);t.tileLoad.fire(x);}
+            t.totalMemoryUsageInBytes=t.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();
+        }
+        assert.ok(t.cacheBytes>32*mb);
+        const again=q.manager.trimMobileMemory();
+        assert.equal(again.applied,true);assert.equal(t.cacheBytes,32*mb);assert.equal(stats().memoryPressure,true);
+    }finally{q.manager.dispose();}
+});
+
+test('memory recovery cannot be forced by time alone or invalid/impossibly large headroom',async()=>{
+    const mb=1048576;let clock=0;
+    const q=fixture(null,{mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({buildings:true});await flush();
+    try{
+        const epoch=q.manager.trimMobileMemory().pressureEpoch;
+        const invalid=[null,{availableBytes:9000*mb,totalBytes:7200*mb,thresholdBytes:300*mb,lowMemory:false},
+            {availableBytes:2200*mb,totalBytes:7200*mb,thresholdBytes:0,lowMemory:false},
+            {availableBytes:2200*mb,totalBytes:7200*mb,thresholdBytes:300*mb}];
+        for(let i=0;i<12;i++){
+            clock+=15000;
+            const r=q.manager.recoverMobileMemory(epoch,invalid[i%invalid.length]);
+            assert.equal(r.pressureActive,true);assert.equal(r.recoverySamples,0);
+        }
+        const good={availableBytes:2200*mb,totalBytes:7200*mb,thresholdBytes:300*mb,lowMemory:false};
+        // Reset epoch; a rapid cluster cannot satisfy the elapsed cooldown.
+        const newEpoch=q.manager.trimMobileMemory().pressureEpoch;
+        for(let i=0;i<3;i++){clock+=10000;assert.equal(q.manager.recoverMobileMemory(newEpoch,good).pressureActive,true);}
+        clock+=15000;assert.equal(q.manager.recoverMobileMemory(newEpoch,good).pressureActive,false);
+    }finally{q.manager.dispose();}
+});
+
+test('memory recovery re-arms exact CPU memo budget without changing the live collision admission limits',async()=>{
+    const Loader=require('../../web/features/scene/scene_tile_loading.js'),original=Loader.create,mb=1048576;
+    let q,clock=0;const configured=[];
+    Loader.create=runtime=>({load:(url,opts)=>runtime.Cesium3DTileset.fromUrl(url,opts),dispose(){},
+        configureNativeCpu:(tileset,budget)=>configured.push({tileset,budget:{...budget}})});
+    try{
+        q=fixture(null,{mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+        q.set({buildings:true});await flush();
+        const t=q.manager.buildingsTileset();
+        q.manager.performance('quality');q.manager.performance('balanced');
+        const normal=configured.at(-1).budget;
+        assert.equal(normal.reloadCacheBytes,32*mb);
+        const epoch=q.manager.trimMobileMemory().pressureEpoch;
+        assert.deepEqual(configured.at(-1),{tileset:t,budget:{...normal,reloadCacheBytes:0}});
+        const info={availableBytes:2200*mb,totalBytes:7200*mb,thresholdBytes:300*mb,lowMemory:false};
+        for(let i=0;i<3;i++){clock+=15000;q.manager.recoverMobileMemory(epoch,info);}
+        assert.deepEqual(configured.at(-1),{tileset:t,budget:normal});
+        assert.equal(q.manager.buildingsTileset(),t);
+        assert.equal(q.manager.trimMobileMemory().applied,true);
+        assert.equal(configured.at(-1).budget.reloadCacheBytes,0);
+    }finally{q?.manager.dispose();Loader.create=original;}
 });

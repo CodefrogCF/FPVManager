@@ -6,9 +6,11 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'globe_controller.dart';
+import 'scene_memory_recovery.dart';
 import 'globe_asset_server.dart';
 import 'globe_page_path.dart';
 import 'globe_view_windows.dart';
@@ -48,6 +50,7 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
   WebViewController? _controller;
   GlobeAssetServer? _assetServer;
   NavigationDeviceInput? _deviceInput;
+  SceneMemoryRecovery? _memoryRecovery;
 
   bool _loading = true;
   String? _error;
@@ -80,6 +83,16 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
     }
 
     if (_supported) {
+      _memoryRecovery = SceneMemoryRecovery(
+        ready: () => widget.controller.isReady,
+        foreground: () =>
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+        trim: () => widget.controller.trimSceneMemory(),
+        sample: _sampleMemoryHeadroom,
+        report: (epoch, headroom) =>
+            widget.controller.reportSceneMemoryHeadroom(epoch, headroom),
+        canRecover: Platform.isAndroid,
+      );
       _initializeGlobe();
     }
   }
@@ -204,6 +217,7 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
       oldWidget.controller.detach();
       widget.controller.attach(_sendCommand);
       widget.controller.addListener(_onControllerChanged);
+      _memoryRecovery?.rendererChanged(replaced: true);
       unawaited(_controller?.reload() ?? Future<void>.value());
     }
   }
@@ -215,6 +229,7 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
       return;
     }
     _deviceInput?.dispose();
+    _memoryRecovery?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
     widget.controller.detach();
@@ -230,6 +245,7 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
 
   void _onControllerChanged() {
     if (!mounted) return;
+    _memoryRecovery?.rendererChanged();
     _deviceInput?.setEnabled(
       widget.controller.navigationActive &&
           widget.controller.navigationFocused &&
@@ -258,7 +274,20 @@ class _GlobeViewState extends State<GlobeView> with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() {
-    if (_supported) unawaited(widget.controller.trimSceneMemory());
+    _memoryRecovery?.pressure();
+  }
+
+  Future<Map<String, Object?>?> _sampleMemoryHeadroom() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await const MethodChannel(
+            'com.codefrog.fpvmanager/device_resources',
+          )
+          .invokeMapMethod<String, Object?>('memoryHeadroom')
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _resumeRenderer() async {

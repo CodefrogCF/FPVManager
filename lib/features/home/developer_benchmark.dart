@@ -1226,17 +1226,36 @@ Map<String, Object?> benchmarkMobileBuildingCacheEvidence(
         (mode != 'fixed' || bytes == initial * 1048576);
   }
 
+  final stablePressure =
+      a is Map &&
+      b is Map &&
+      a['memoryPressureEpoch'] is num &&
+      a['memoryRecoveries'] is num &&
+      a['memoryPressure'] is bool &&
+      a['memoryPressureEpoch'] == b['memoryPressureEpoch'] &&
+      a['memoryRecoveries'] == b['memoryRecoveries'] &&
+      a['memoryPressure'] == b['memoryPressure'];
+  final verified =
+      sameGeneration &&
+      matches(a) &&
+      matches(b) &&
+      a is Map &&
+      b is Map &&
+      a['applicable'] == b['applicable'] &&
+      stablePressure;
+  final pressureBlocked =
+      a is Map && a['memoryPressure'] == true ||
+      b is Map && b['memoryPressure'] == true;
   return {
     'mobileBuildingCacheStart': a,
     'mobileBuildingCacheEnd': b,
     'mobileBuildingCacheApplicable': applicable,
-    'mobileBuildingCacheVerified':
-        sameGeneration &&
-        matches(a) &&
-        matches(b) &&
-        a is Map &&
-        b is Map &&
-        a['applicable'] == b['applicable'],
+    'mobileBuildingCacheVerified': verified,
+    'mobileBuildingCacheComparisonReady': applicable && verified,
+    if (pressureBlocked)
+      'mobileBuildingCacheUnavailableReason': 'memory-pressure',
+    if (!pressureBlocked && !stablePressure)
+      'mobileBuildingCacheUnavailableReason': 'memory-transition',
   };
 }
 
@@ -3414,19 +3433,28 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               final physics = finalScene['flightPhysics'];
               final steps = finalScene['physicsStep'];
               result['activeFlight'] = endpoint;
-              if (variant.mobileBuildingCacheMode != null) {
+              if (variant.buildings) {
                 final startLayers = initialRevisit['layerStats'];
                 final startBuilding = startLayers is Map
                     ? startLayers['buildings']
                     : null;
                 final endBuilding = layers is Map ? layers['buildings'] : null;
-                result.addAll(
-                  benchmarkMobileBuildingCacheEvidence(
-                    variant.mobileBuildingCacheMode!,
-                    startBuilding,
-                    endBuilding,
-                  ),
-                );
+                if (variant.mobileBuildingCacheMode != null) {
+                  result.addAll(
+                    benchmarkMobileBuildingCacheEvidence(
+                      variant.mobileBuildingCacheMode!,
+                      startBuilding,
+                      endBuilding,
+                    ),
+                  );
+                } else {
+                  result['mobileBuildingCacheStart'] = startBuilding is Map
+                      ? startBuilding['mobileBuildingCache']
+                      : null;
+                  result['mobileBuildingCacheEnd'] = endBuilding is Map
+                      ? endBuilding['mobileBuildingCache']
+                      : null;
+                }
               }
               result['streamingDelta'] = benchmarkStreamingDelta(
                 initialRevisit['layerStats'],
@@ -3594,6 +3622,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 }
                 result['streamingSettingsApplied'] =
                     result['mobileBuildingCacheVerified'] != false &&
+                    result['mobileBuildingCacheUnavailableReason'] !=
+                        'memory-pressure' &&
                     budget is Map &&
                     budget['flightStreaming'] == variant.flightStreaming.name &&
                     (variant.flightStreaming == FlightStreaming.standard ||
