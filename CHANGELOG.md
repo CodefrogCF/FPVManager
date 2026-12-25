@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.63] - 2026-12-25
+
+### Device-specific Sprint and resident render isolation (+199)
+
+- Keep desktop Sprint's existing distance-dependent native/terrain visual detail policy. On mobile, retain ordinary native and terrain visual LOD instead of imposing the Sprint distance ramp or SSE 5; use bounded 1.25 ms terrain loading slices and 3 / 2.5 / 1.5 ms native building / structure / vegetation processing budgets. Preserve protected nearby and RF geometry, conservative descent behavior, source ownership, and cache/pressure policies.
+- Separate a costly mobile Limited directional miss from its independent depth follow-up without the additional fixed 1.4 s throttle; use a fresh target and the existing spatial scope and cost-based cooldown. Keep normal probes, CPU collision, and positive contacts authoritative.
+- Sample the three owned native tilesets' selected tile, command and triangle counts once per instrumented continuous frame. Export bounded phase totals, peaks, changes, and long frame intervals following changes in those counts. Counts are workload indicators, not tile identities or GPU times.
+- Extend Native layer isolation v8 to 27 cases: two otherwise matched buildings-only passes with/without GPU model probes, no live RF or auxiliary infrastructure, two discovery passes, and strict generation, residency, selection, terrain, and pressure evidence. Require two spaced light thermal observations before their measured mobile passes. Mark unavailable thermal data explicitly and report matched residency separately from thermally qualified comparisons. These are diagnostic-only controls, not production presets.
+- Archive both Build 198 v7 exports (50 cases). Mobile memory pressure was not observed, cache growth recovered, and CPU reload work was much smaller. Repeat-course long gaps remain even with quiet native residency/worker counters. Mobile and desktop Sprint behavior differs; the mobile fixed/adaptive comparison was thermally confounded. Native vertical and production performance qualification remain open.
+
+
 ## [0.21.62] - 2026-12-25
 
 ### Recover mobile render and CPU cache allowances after transient pressure (+198)

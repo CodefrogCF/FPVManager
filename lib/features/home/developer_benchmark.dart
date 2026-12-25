@@ -45,6 +45,7 @@ class BenchmarkCase {
     this.flightStreaming = FlightStreaming.standard,
     this.modelProbes = ModelProbes.standard,
     this.mobileBuildingCacheMode,
+    this.residentRenderControl = false,
     this.rfDistance,
     this.rfFailsafe = false,
     this.rfRescue = false,
@@ -60,6 +61,7 @@ class BenchmarkCase {
   final FlightStreaming flightStreaming;
   final ModelProbes modelProbes;
   final String? mobileBuildingCacheMode;
+  final bool residentRenderControl;
   final int? rfDistance;
   final bool rfFailsafe, rfRescue;
   // 0 normal, 1 freeze warmed visual supports, 2 compute without geometry.
@@ -1016,6 +1018,36 @@ class BenchmarkCase {
         collisions: true,
       ),
     ),
+    // Two full discovery passes, then test actual residency without pinning
+    // tiles, suppressing network activity or weakening CPU collision.
+    BenchmarkCase(
+      'native-resident-buildings-180',
+      physicsScenario: 'speed-course',
+      structures: false,
+      vegetation: false,
+      rf: false,
+      residentRenderControl: true,
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
+    BenchmarkCase(
+      'native-resident-buildings-no-probes-180',
+      physicsScenario: 'speed-probe-control',
+      structures: false,
+      vegetation: false,
+      rf: false,
+      residentRenderControl: true,
+      infrastructure: (
+        tunnels: false,
+        vectors: false,
+        models: false,
+        collisions: true,
+      ),
+    ),
   ];
 
   static Iterable<BenchmarkCase> order(
@@ -1400,6 +1432,110 @@ Map<String, Object?> benchmarkStreamingDelta(
     output[key] = values;
   }
   return output;
+}
+
+/// Qualification is deliberately stricter than a warm HTTP cache. Missing
+/// counters, changed generations, empty selection or pending terrain fail closed.
+Map<String, Object?> benchmarkResidentRenderEvidence(
+  Map<String, Object?> start,
+  Map<String, Object?> end,
+  Object? delta,
+) {
+  final before = start['layerStats'], after = end['layerStats'];
+  final a = before is Map ? before['buildings'] : null;
+  final b = after is Map ? after['buildings'] : null;
+  final work = delta is Map ? delta['buildings'] : null;
+  final cpu = work is Map ? work['nativeCpuWork'] : null;
+  final nativeRender = end['nativeRenderWork'];
+  final total = nativeRender is Map ? nativeRender['total'] : null;
+  final layers = total is Map ? total['layers'] : null;
+  final building = layers is Map ? layers['buildings'] : null;
+  final tiles = building is Map ? building['tiles'] : null;
+  final selectionObserved =
+      tiles is Map && tiles['peak'] is num && (tiles['peak'] as num) > 0;
+  final quiet =
+      work is Map &&
+      work['verified'] == true &&
+      [
+        'tileLoads',
+        'tileUnloads',
+        'renderableLoads',
+        'renderableUnloads',
+        'hierarchyLoads',
+        'hierarchyUnloads',
+        'tileFailureCount',
+      ].every((key) => work[key] == 0) &&
+      cpu is Map &&
+      cpu['workerComputeSamples'] == 0;
+  final cacheA = a is Map ? a['mobileBuildingCache'] : null;
+  final cacheB = b is Map ? b['mobileBuildingCache'] : null;
+  final pressureQuiet =
+      cacheA is Map &&
+      cacheB is Map &&
+      cacheA['memoryPressure'] == false &&
+      cacheB['memoryPressure'] == false &&
+      cacheA['memoryPressureEpoch'] != null &&
+      cacheA['memoryPressureEpoch'] == cacheB['memoryPressureEpoch'];
+  final nativeReady =
+      a is Map &&
+      b is Map &&
+      a['visible'] == true &&
+      b['visible'] == true &&
+      a['state'] == 'ready' &&
+      b['state'] == 'ready' &&
+      a['rootLoading'] == false &&
+      b['rootLoading'] == false;
+  final terrain = end['terrainStreaming'];
+  return {
+    'nativeResidentVerified':
+        quiet && nativeReady && selectionObserved && pressureQuiet,
+    'memoryPressureQuietVerified': pressureQuiet,
+    'nativeCountersQuiet': quiet,
+    'nativeEndpointsReady': nativeReady,
+    'selectionObserved': selectionObserved,
+    'terrainQuietVerified':
+        start['pendingTerrainTiles'] == 0 &&
+        terrain is Map &&
+        terrain['pending'] == 0 &&
+        terrain['peak'] == 0 &&
+        terrain['batches'] == 0,
+    'terrainStreaming': terrain,
+    'note': 'Observed resident native buildings and terrain progress; not proof of complete world residency.',
+  };
+}
+
+Map<String, Object?> benchmarkResidentRenderPair(
+  List<Map<String, Object?>> runs,
+  int repetition,
+) {
+  final pair = runs
+      .where(
+        (r) =>
+            r['residentRenderControl'] == true && r['repetition'] == repetition,
+      )
+      .toList();
+  final comparable =
+      pair.length == 2 &&
+      pair.every((r) => r['residentRenderComparisonReady'] == true);
+  final thermal = pair.length != 2
+      ? 'missing'
+      : pair.every((r) => r['residentThermalEvidence'] == 'ready')
+      ? 'ready'
+      : pair.every((r) => r['residentThermalEvidence'] == 'unavailable')
+      ? 'unavailable'
+      : 'not-comparable';
+  final matchedPlan =
+      pair.length == 2 &&
+      pair.first['speedPlan'] != null &&
+      jsonEncode(pair.first['speedPlan']) == jsonEncode(pair.last['speedPlan']);
+  return {
+    'repetition': repetition,
+    'cases': [for (final run in pair) run['case']],
+    'observedResidentPair': comparable && matchedPlan,
+    'matchedSpeedPlan': matchedPlan,
+    'thermalComparison': thermal,
+    'thermallyQualified': comparable && matchedPlan && thermal == 'ready',
+  };
 }
 
 class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
@@ -2073,7 +2209,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
           : 'resident-warmup-pass-per-case-no-cache-flush',
       if (streamingStudy) 'diagnosticOnly': true,
       'matrix': nativeLayerStudy
-          ? 'native-layer-isolation-v7'
+          ? 'native-layer-isolation-v8'
           : streamingStudy
           ? 'flight-streaming-isolation-v1'
           : urbanStreaming
@@ -2256,6 +2392,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 'modelCollisions': variant.infrastructure!.collisions,
               },
             'rfEnabled': variant.rf,
+            if (variant.residentRenderControl) 'residentRenderControl': true,
             'gpuTiming': variant.gpuTiming,
             'adaptiveRequested': variant.adaptive,
             'graphicsProfileRequested':
@@ -2282,6 +2419,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               status = '${variant.id}: thermal preflight';
               _notify();
               String outcome = 'unavailable';
+              var consecutiveLightSamples = 0;
               final previousRadio = globe.liveRadio.settings;
               try {
                 await globe.liveRadio.configure(
@@ -2302,7 +2440,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   if (snapshot != null) coolingSamples.add(snapshot);
                   final thermal = snapshot?['thermalStatus'];
                   if (thermal is! num) break;
-                  if (thermal <= 1) {
+                  consecutiveLightSamples = thermal <= 1
+                      ? consecutiveLightSamples + 1
+                      : 0;
+                  if (consecutiveLightSamples >=
+                      (variant.residentRenderControl ? 2 : 1)) {
                     outcome = 'ready';
                     break;
                   }
@@ -2616,6 +2758,56 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             // the actual resource caches. This isolates each measured pass.
             await _scenePerformance(action: 'stop');
             check();
+            if (variant.residentRenderControl) {
+              status = '${variant.id}: second residency warmup';
+              _notify();
+              await globe.exitSimulation();
+              await _scenePerformance(
+                action: 'start',
+                benchmarkWarmup: true,
+                gpuTiming: variant.gpuTiming,
+                physicsPhases: variant.physicsPhases,
+              );
+              await globe.startBenchmarkPlayback(
+                route,
+                passSettings,
+                activePhysics: true,
+                acroPhysics: acroPhysics,
+                physicsScenario: variant.physicsScenario,
+              );
+              check();
+              final residentStart = await _scenePerformance(
+                protectedObstacleIds: true,
+              );
+              await globe.controlRoutePlayback('resume');
+              await _waitPass(
+                passDuration,
+                allowInitialPaused: true,
+                allowEarlyFinished: true,
+              );
+              final residentEnd = await _scenePerformance();
+              result['residentWarmup'] = {
+                'streamingDelta': benchmarkStreamingDelta(
+                  residentStart['layerStats'],
+                  residentEnd['layerStats'],
+                  null,
+                ),
+                'speedPlanReproduced':
+                    benchmarkSpeedPlan(
+                          residentStart['activeFlightBenchmark'],
+                        ) !=
+                        null &&
+                    jsonEncode(
+                          benchmarkSpeedPlan(
+                            residentStart['activeFlightBenchmark'],
+                          ),
+                        ) ==
+                        jsonEncode(result['warmupSpeedPlan']),
+                'terrainStreaming': residentEnd['terrainStreaming'],
+              };
+              await _scenePerformance(action: 'stop');
+              check();
+            }
             if (physicsTuning) {
               if (thermalControl) {
                 await globe.exitSimulation();
@@ -3536,6 +3728,15 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
               result['flightPhysics'] = physics;
               result['physicsHeightCache'] = finalScene['physicsHeightCache'];
               result['frameStalls'] = finalScene['frameStalls'];
+              result['nativeRenderWork'] = finalScene['nativeRenderWork'];
+              if (variant.residentRenderControl) {
+                result['residentRenderEvidence'] =
+                    benchmarkResidentRenderEvidence(
+                      initialRevisit,
+                      finalScene,
+                      result['streamingDelta'],
+                    );
+              }
               if (streamingStudy) {
                 final requests = finalScene['terrainRequests'];
                 final budget = requests is Map
@@ -3565,6 +3766,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                             'commands',
                             'selectedTriangles',
                             'estimatedBytes',
+                            'nativeSprintStrategy',
+                            'nativeProcessBudgetMs',
+                            'nativeDistantRequestPacing',
+                            'nativeDistantDetail',
                           ])
                             key: layer[key],
                         },
@@ -3594,6 +3799,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'pickAttempts',
                       'pickMs',
                       'limitedDeferrals',
+                      'mobileDepthPriority',
                       'splitDepthReads',
                       'costlyRayDepthDeferrals',
                       'rayScopeSkipped',
@@ -4015,6 +4221,30 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                 : variant.rf && rfValid == 0
                 ? 'completed-rf-unverified'
                 : 'completed';
+            if (variant.residentRenderControl) {
+              final thermal = result['thermalMeasuredPreflight'];
+              result['residentThermalEvidence'] =
+                  result['thermalClassification'] == 'unavailable'
+                  ? 'unavailable'
+                  : thermal is Map &&
+                        thermal['outcome'] == 'ready' &&
+                        result['thermalClassification'] == 'none-or-light' &&
+                        result['powerSaveObserved'] != true &&
+                        result['nonInteractiveObserved'] != true
+                  ? 'ready'
+                  : 'not-comparable';
+              final resident = result['residentRenderEvidence'];
+              final residentWarmup = result['residentWarmup'];
+              result['residentRenderComparisonReady'] =
+                  result['status'] == 'completed' &&
+                  result['speedPlanReproduced'] == true &&
+                  residentWarmup is Map &&
+                  residentWarmup['speedPlanReproduced'] == true &&
+                  result['scenarioValidation'] == 'observed' &&
+                  resident is Map &&
+                  resident['nativeResidentVerified'] == true &&
+                  resident['terrainQuietVerified'] == true;
+            }
             if (thermalAdaptive) {
               final reference = runs.firstWhere(
                 (run) =>
@@ -4100,6 +4330,12 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             await _checkpoint(metadata);
           }
         }
+      }
+      if (nativeLayerStudy) {
+        metadata['residentRenderPairs'] = [
+          for (var rep = 1; rep <= repetitions; rep++)
+            benchmarkResidentRenderPair(runs, rep),
+        ];
       }
       status =
           runs.any(

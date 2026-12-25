@@ -1471,7 +1471,7 @@ function postToFlutter(message) {
         }
         const mobileBridgeBudget=/Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent??'')||
             (globalThis.navigator?.platform==='MacIntel'&&(globalThis.navigator?.maxTouchPoints??0)>1);
-        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,
+        const flightRenderer = FPVFlightRendering.create(Cesium,viewer,{desktopQualityMsaa:!mobileBridgeBudget,mobileSprint:mobileBridgeBudget,
             regionalTerrain:()=>regionalTerrain&&!regionalTerrainChanging,
             onSprint:value=>sceneEnvironment?.flightSprint(value),
             regionalDesktop:!mobileBridgeBudget&&globalThis.navigator?.deviceMemory>=8,
@@ -1612,6 +1612,7 @@ function postToFlutter(message) {
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
             flightStage:()=>flyer?.benchmarkStageName,
+            nativeRenderCounters:()=>sceneEnvironment?.nativeRenderCounters?.(),
             hitchContext:({start,end})=>{
                 const stream=flightRenderer.streamingStatus();
                 return {step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.(),
@@ -1680,7 +1681,7 @@ function postToFlutter(message) {
         });
         modelCollisions = typeof FPVSceneModelCollision !== 'undefined'
             ? FPVSceneModelCollision.create(Cesium,viewer,
-                {probePolicy:()=>flyer?.modelProbePolicy??'standard',scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,terrainProgress:()=>collisionTerrainRevision,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,nativeShadow:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1"?
+                {probePolicy:()=>flyer?.modelProbePolicy??'standard',mobileProbePacing:mobileBridgeBudget,scheduler:infrastructureScheduler,exclusionRevision:()=>`${sceneryReplacement?.revision()??0}:${obstacleVectors?.collisionRevision()??0}`,terrainProgress:()=>collisionTerrainRevision,residencySignature:point=>sceneEnvironment?.collisionResidencySignature(point)??null,nativeShadow:new URLSearchParams(window.location.search).get("swissNationwideDatumTest")==="1"?
                     ((from,to,radius)=>!regionalTerrain&&!regionalTerrainChanging?sceneEnvironment?.nativeStructureShadowSweep(from,to,radius)??null:null):null,hasVisibleModels:()=>flyer?.active===true&&(
                     sceneEnvironment?.hasVisibleModels?.()===true ||
                     (obstacleVectors?.hasRenderedCollisionModels?.()??obstacleVectors?.hasVisibleModels?.())===true),

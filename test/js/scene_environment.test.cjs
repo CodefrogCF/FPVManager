@@ -1216,3 +1216,26 @@ test('memory recovery re-arms exact CPU memo budget without changing the live co
         assert.equal(configured.at(-1).budget.reloadCacheBytes,0);
     }finally{q?.manager.dispose();Loader.create=original;}
 });
+
+test('mobile Sprint keeps visual SSE stable while restricting only distant requests',async()=>{
+    const f=fixture(null,{mobile:true,urbanBuildingStreaming:true,deviceMemoryGiB:8,focusAdmissionEnabled:()=>true,radioGeometryFocus:()=>({required:false})});
+    const C=require('../../web/cesium/index.cjs');f.C.Cartesian3=C.Cartesian3;
+    f.set({buildings:true});await flush();
+    const [building]=f.primitives,base=building.maximumScreenSpaceError,dynamic=building.dynamicScreenSpaceError,density=building.dynamicScreenSpaceErrorDensity,cull=building.cullRequestsWhileMoving;
+    const point={longitude:8,latitude:46,height:600,agl:115,verticalSpeed:0,flightStreaming:'sprint'};
+    const tile={_distanceToCamera:2400,boundingSphere:{center:C.Cartesian3.fromDegrees(8.04,46,600),radius:2}};
+    try{
+        f.manager.flightSprint(true);f.manager.setNativeFlightFocus(point);
+        assert.equal(building.maximumScreenSpaceError,base);
+        assert.equal(building.dynamicScreenSpaceError,dynamic);
+        assert.equal(building.dynamicScreenSpaceErrorDensity,density);
+        assert.equal(building.cullRequestsWhileMoving,cull);
+        assert.equal(f.manager.nativeDistantSseScale('buildings',tile),1);
+        assert.equal(f.manager.nativeDistantRequestLimit('buildings',tile),2);
+        f.manager.setNativeFlightFocus({...point,verticalSpeed:-6});
+        assert.equal(f.manager.nativeDistantRequestLimit('buildings',tile),null);
+        assert.equal(building.dynamicScreenSpaceError,dynamic);
+        f.manager.flightSprint(false);
+        assert.equal(building.maximumScreenSpaceError,base);
+    }finally{f.manager.dispose();}
+});

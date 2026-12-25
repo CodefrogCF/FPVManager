@@ -3529,3 +3529,60 @@ A disabled policy does not constitute a clean benchmark of the
 adaptive cache. A sample may recover during an ordinary flight;
 the start/end observations help identify this. Production
 qualification remains open.
+
+
+### Build 199 — stable mobile Sprint and observed-resident render controls
+
+Build 198 reference: `tool/benchmarks/reference/devices_build198_2026-12-25_summary.json`
+contains exact export hashes and summarized evidence for 25 Android and 25 Windows cases.
+Android's repeated route still measured ten gaps over 100 ms despite no building
+tile loads or building worker jobs. Windows measured nine such gaps with zero
+building reloads/worker jobs but ten building tile loads. This does not prove a
+GPU bottleneck. Compare the native command/selection work and scene preparation,
+probe timing, and animation cadence before choosing a production policy.
+
+The optional mobile Sprint policy keeps the ordinary visual building/structure
+SSE (including existing adaptive pressure handling) and ordinary terrain SSE
+instead of the desktop distance ramp and forced SSE 5. Native process slices
+are 3/2.5/1.5 ms (buildings/structures/vegetation); terrain uses a 1.25 ms Sprint
+slice with up to eight loading descendants. The protected far-native-request
+admission envelope is unchanged. Desktop uses the previous Sprint policy.
+Verify `flightBudget.sprintStrategy`, `nativeLayerWork.*.nativeSprintStrategy`,
+`nativeProcessBudgetMs` and `nativeDistantRequestPacing`. GPU job admission,
+collision mesh fidelity, RF scope, exact CPU reload cache, memory-pressure
+recovery and user-selected graphics settings are not relaxed.
+
+`nativeRenderWork` records bounded per-phase aggregates of selected native tiles,
+commands and triangles: sample count, peak, changed frames and positive count
+deltas. Long gaps are associated with the *preceding* frame's observed change
+only when an adjacent comparison was valid. A constant count does not prove
+constant visibility or GPU load; it does not detect replacement of tiles with
+the same count. The measurement does not enumerate tiles or issue GPU readbacks.
+The mobile Limited probe path gives an independent depth follow-up priority
+after a costly directional miss; inspect `probeCounters.mobileDepthPriority`
+with `splitDepthReads`, ray/depth timings and contact regressions.
+
+Native layer isolation v8 appends two cases to the original 25:
+`native-resident-buildings-180` and `native-resident-buildings-no-probes-180`.
+Both use the same scripted course, enabled CPU/model collision, buildings only,
+RF off and no tunnel or obstacle visuals, and two full discovery laps before
+measurement. The no-probes variant suppresses rendered GPU collision probes only
+during that scripted diagnostic; CPU collision remains enabled. No forced tile
+pinning, network shutdown or artificial residency is used. If the scene cannot
+be kept resident at its selected limits, the test reports that fact rather than
+pretending residency. It is not a complete terrain/imagery residency guarantee.
+
+Check `residentRenderEvidence` for the verified unchanged native counter generation,
+zero loads/unloads/failures and worker compute, stable pressure epoch, visible
+ready endpoints, positive selected-tile evidence and quiet observed terrain
+progress. The pair summary also requires matching measured speed plans and
+successful completed scenarios. Missing counters invalidate the residency claim.
+For mobile thermal comparison require both measured preflights to reach two
+spaced light observations, both measured intervals to remain none-or-light, and
+no observed power saver/noninteractive state. Desktop thermal data can be
+unavailable; do not treat that as a verified thermally matched comparison.
+
+These extra controls are diagnostic-only and increase runtime. Use the same
+route/settings on both devices, avoid remote streaming if practical, and record
+the actual remote-session, power and thermal conditions. Production native
+vertical coverage and full-scene frame pacing remain release gates.

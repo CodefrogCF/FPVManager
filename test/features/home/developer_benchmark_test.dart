@@ -44,13 +44,13 @@ void main() {
 
   test('native layer diagnostic matrix keeps reference, independent controls and repeated course', () {
     final cases = BenchmarkCase.order(1, nativeLayerStudy: true).toList();
-    expect(cases, hasLength(25));
-    expect(cases.map((c) => c.id).toSet(), hasLength(25));
+    expect(cases, hasLength(27));
+    expect(cases.map((c) => c.id).toSet(), hasLength(27));
     expect(cases.first.layers, cases[22].layers);
     expect(cases[22].id, 'native-repeat-180');
     expect(
       cases.where((c) => c.buildings && !c.structures && !c.vegetation),
-      hasLength(3),
+      hasLength(5),
     );
     final fixedCache = cases[23], adaptiveCache = cases[24];
     expect(fixedCache.mobileBuildingCacheMode, 'fixed');
@@ -74,7 +74,7 @@ void main() {
     expect(
       cases.every(
         (c) =>
-            c.rf &&
+            (c.rf || c.residentRenderControl) &&
             c.infrastructure?.collisions == true &&
             (c.physicsScenario == 'speed-course' ||
                 c.physicsScenario == 'speed-probe-control'),
@@ -151,9 +151,116 @@ void main() {
     expect(residual.infrastructure?.tunnels, isFalse);
     expect(residual.infrastructure?.vectors, isFalse);
     expect(residual.infrastructure?.models, isFalse);
+    final resident = cases.where((c) => c.residentRenderControl).toList();
+    expect(resident.map((c) => c.id), [
+      'native-resident-buildings-180',
+      'native-resident-buildings-no-probes-180',
+    ]);
+    expect(
+      resident.every(
+        (c) =>
+            !c.rf &&
+            c.buildings &&
+            !c.structures &&
+            !c.vegetation &&
+            c.infrastructure?.collisions == true &&
+            c.infrastructure?.tunnels == false &&
+            c.infrastructure?.vectors == false &&
+            c.infrastructure?.models == false,
+      ),
+      isTrue,
+    );
+    expect(resident.first.physicsScenario, 'speed-course');
+    expect(resident.last.physicsScenario, 'speed-probe-control');
     expect(
       BenchmarkCase.order(2, nativeLayerStudy: true),
       cases.reversed.toList(),
+    );
+  });
+
+  test('resident comparison requires observed selection, quiet counters and terrain', () {
+    final layer = {
+      'visible': true,
+      'state': 'ready',
+      'rootLoading': false,
+      'mobileBuildingCache': {
+        'memoryPressure': false,
+        'memoryPressureEpoch': 0,
+      },
+    };
+    final start = <String, Object?>{
+      'layerStats': {'buildings': layer},
+      'pendingTerrainTiles': 0,
+    };
+    final end = <String, Object?>{
+      'layerStats': {'buildings': layer},
+      'terrainStreaming': {'pending': 0, 'peak': 0, 'batches': 0},
+      'nativeRenderWork': {
+        'total': {
+          'layers': {
+            'buildings': {
+              'tiles': {'peak': 12},
+            },
+          },
+        },
+      },
+    };
+    final counters = <String, Object?>{
+      'verified': true,
+      for (final key in [
+        'tileLoads',
+        'tileUnloads',
+        'renderableLoads',
+        'renderableUnloads',
+        'hierarchyLoads',
+        'hierarchyUnloads',
+        'tileFailureCount',
+      ])
+        key: 0,
+      'nativeCpuWork': {'workerComputeSamples': 0},
+    };
+    Map evidence() =>
+        benchmarkResidentRenderEvidence(start, end, {'buildings': counters});
+    expect(evidence()['nativeResidentVerified'], isTrue);
+    expect(evidence()['terrainQuietVerified'], isTrue);
+    counters['tileLoads'] = 1;
+    expect(evidence()['nativeResidentVerified'], isFalse);
+    counters['tileLoads'] = 0;
+    counters['nativeCpuWork'] = null;
+    expect(evidence()['nativeResidentVerified'], isFalse);
+    counters['nativeCpuWork'] = {'workerComputeSamples': 0};
+    counters['verified'] = false;
+    expect(evidence()['nativeResidentVerified'], isFalse);
+    counters['verified'] = true;
+    end['terrainStreaming'] = {'pending': 0, 'peak': 2, 'batches': 1};
+    expect(evidence()['terrainQuietVerified'], isFalse);
+    end.remove('nativeRenderWork');
+    expect(evidence()['nativeResidentVerified'], isFalse);
+  });
+
+  test('resident pairs reject unmatched plans or thermal conditions', () {
+    final pair = [
+      for (final name in ['normal', 'no-probes'])
+        <String, Object?>{
+          'case': name,
+          'repetition': 1,
+          'residentRenderControl': true,
+          'residentRenderComparisonReady': true,
+          'speedPlan': {'course': 1},
+          'residentThermalEvidence': 'ready',
+        },
+    ];
+    expect(benchmarkResidentRenderPair(pair, 1)['thermallyQualified'], isTrue);
+    pair.last['residentThermalEvidence'] = 'unavailable';
+    expect(benchmarkResidentRenderPair(pair, 1)['thermallyQualified'], isFalse);
+    expect(
+      benchmarkResidentRenderPair(pair, 1)['observedResidentPair'],
+      isTrue,
+    );
+    pair.last['speedPlan'] = {'course': 2};
+    expect(
+      benchmarkResidentRenderPair(pair, 1)['observedResidentPair'],
+      isFalse,
     );
   });
 

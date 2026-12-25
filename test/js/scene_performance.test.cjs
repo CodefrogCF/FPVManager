@@ -318,3 +318,27 @@ test('renderer visibility is sticky within a pass and resets only on a fresh mea
         profiler.start();assert.deepEqual(profiler.snapshot().rendererVisibility,{visible:true,hiddenTransitions:0});
     }finally{profiler.dispose();}
 });
+
+test('native render work correlates previous frame count changes with phase-specific long gaps',()=>{
+    let time=0,stage='speed-curve',commands=10,continuous=true;
+    const scene={preRender:new Event(),postRender:new Event()};
+    const p=create({scene},{now:()=>time,isContinuous:()=>continuous,
+        flightStage:()=>stage,nativeRenderCounters:()=>({buildings:{tiles:2,commands,triangles:null}})});
+    const frame=(at)=>{time=at;scene.preRender.fire();time+=4;scene.postRender.fire();};
+    try{
+        p.start();
+        frame(0);commands=20;frame(16);stage='speed-reverse';frame(150);stage='speed-west';commands=25;frame(166);frame(300);
+        let work=p.snapshot().nativeRenderWork;
+        assert.equal(work.total.frames,5);
+        assert.equal(work.total.changedFrames,2);
+        assert.equal(work.total.layers.buildings.commands.peak,25);
+        assert.equal(work.total.layers.buildings.commands.positiveDelta,15);
+        assert.equal(work.total.layers.buildings.triangles.samples,0);
+        assert.equal(work.firstTurn.longGapsAfterChange,1);
+        assert.equal(work.afterReverse.longGapsAfterChange,1);
+        continuous=false;frame(500);commands=100;continuous=true;frame(600);
+        work=p.snapshot().nativeRenderWork;
+        assert.equal(work.total.changedFrames,2,'no comparison across pause');
+        p.stop();p.start();assert.equal(p.snapshot().nativeRenderWork.total.frames,0);
+    }finally{p.dispose();}
+});

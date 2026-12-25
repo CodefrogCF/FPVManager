@@ -521,3 +521,21 @@ test('sprint holds native and terrain streaming policy through high-clearance re
     time+=100;heading+=.075;fly(10);assert.equal(budget.status().sprintActive,false);
     budget.stop();
 });
+
+test('mobile Sprint keeps terrain LOD stable at clearance and uses a moderate load slice',()=>{
+    let time=0;
+    const globe={tilesLoaded:false,maximumScreenSpaceError:2,preloadSiblings:true,
+        loadingDescendantLimit:20,_surface:{_loadQueueTimeSlice:5}};
+    const budget=createStreamingBudget(globe,{now:()=>time,mobileSprint:true});
+    const p={heading:0,pitch:0,roll:0,agl:150,horizontalSpeed:50,verticalSpeed:0};
+    budget.start('sprint','standard');budget.update(p);
+    assert.equal(budget.status().sprintStrategy,'stable-mobile');
+    assert.equal(globe.maximumScreenSpaceError,2);
+    assert.equal(globe._surface._loadQueueTimeSlice,1.25);
+    assert.equal(globe.loadingDescendantLimit,8);
+    assert.equal(globe.preloadSiblings,false);
+    time+=16;budget.update({...p,paused:true});
+    assert.equal(globe.loadingDescendantLimit,20);
+    assert.equal(globe.preloadSiblings,true);
+    budget.stop();assert.equal(globe._surface._loadQueueTimeSlice,5);
+});

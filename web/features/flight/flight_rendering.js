@@ -370,7 +370,7 @@
         }
         return false;
     }
-    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{}}={}){
+    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{},mobileSprint=false}={}){
         let flightStreaming='standard',terrainHorizon='standard',savedFog=null,siblings,descendants;
         let fast=false,fastUntil=0,sprintActive=false,horizontalSpeed=0,turnRate=0,lastFastAt=-Infinity,turnHoldUntil=0,turnCarryFrames=0;
         let fastFrames=0,pacedFrames=0,sprintFrames=0,minSlice=null;
@@ -378,7 +378,7 @@
             if(value===sprintActive)return;
             sprintActive=value;
             if(typeof siblings==='boolean')globe.preloadSiblings=value?false:siblings;
-            if(Number.isFinite(descendants))globe.loadingDescendantLimit=value?Math.min(4,descendants):descendants;
+            if(Number.isFinite(descendants))globe.loadingDescendantLimit=value?Math.min(mobileSprint?8:4,descendants):descendants;
             onSprint(value);
         }
         function horizon(mode){
@@ -486,7 +486,7 @@
                     else if(flightStreaming==='standard'&&slowFrames>=2)backlogHoldUntil=time+350;
                     const backlogLoad=flightStreaming==='standard'&&(earlyPace||time<backlogHoldUntil);
                     const loadSlice=paced?Math.min(normalLoadSlice,
-                        sprintActive ? .75 : fast||time<loadHoldUntil ? 1 : 1.5):regionalLoad?Math.min(1.5,normalLoadSlice):
+                        sprintActive ? (mobileSprint?1.25:.75) : fast||time<loadHoldUntil ? 1 : 1.5):regionalLoad?Math.min(1.5,normalLoadSlice):
                         !point.paused&&(backlogLoad||time<loadHoldUntil)?Math.min(2,normalLoadSlice):normalLoadSlice;
                     if(backlogLoad)backlogSlices++;
                     if(regionalLoad)regionalSlices++;
@@ -502,7 +502,7 @@
                     (turning||(nearGround&&slowFrames>=2));
                 // Sprint also avoids refining tiles that will leave the view
                 // within a few frames. Protect low or unknown clearance.
-                if(sprintActive&&Number.isFinite(point.agl)&&point.agl>=100&&point.verticalSpeed>=-5){
+                if(!mobileSprint&&sprintActive&&Number.isFinite(point.agl)&&point.agl>=100&&point.verticalSpeed>=-5){
                     holdUntil=time+450;nextRefinement=holdUntil;
                     if(target!==5)apply(5);
                 }else if(target>4&&(!Number.isFinite(point.agl)||point.agl<100||point.verticalSpeed< -5)){
@@ -516,7 +516,7 @@
                 }
             },
             status:()=>({active,flightStreaming,terrainHorizon,horizonApplied:!!savedFog,
-                fast,sprintActive,horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,turnCarryFrames,minLoadSliceMs:minSlice,
+                fast,sprintActive,sprintStrategy:flightStreaming==='sprint'?(mobileSprint?'stable-mobile':'distant-desktop'):'standard',horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,turnCarryFrames,minLoadSliceMs:minSlice,
                 terrainScreenSpaceError:target,adjustments:changes,
                 terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,tileCacheSize:globe.tileCacheSize})
         };
@@ -562,7 +562,7 @@
                 mode,configuredMode:configured,baseBudgetMs:baseBudget,budgetMs:owned?.totalBudget??null,appliedBudgetMs:appliedBudget,admitted,deferred,totalMs,maxMs})
         };
     }
-    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false,onSprint}={}){
+    function create(C,viewer,{onProfile=()=>{},terrainPassage=()=>false,terrainIntervals=()=>[[0,1]],now,desktopQualityMsaa=false,regionalTerrain=()=>false,regionalDesktop=false,onSprint,mobileSprint=false}={}){
         // Each result stays private to this adapter. Cesium copies camera
         // poses; no retained scene geometry refers to these scratch objects.
         const destination=new C.Cartesian3(),transform=new C.Matrix4(),direction=new C.Cartesian3(),up=new C.Cartesian3();
@@ -570,7 +570,7 @@
         const ray=new C.Ray(),location=new C.Cartographic();
         const euler={heading:0,pitch:0,roll:0},body={direction,up},view={destination,orientation:euler};
         const ellipsoid=viewer.scene.globe.ellipsoid;
-        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,fog:viewer.scene.fog});
+        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,mobileSprint,fog:viewer.scene.fog});
         const gpuBudget=createFlightGpuBudget(C,viewer.scene,{now});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);

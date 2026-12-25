@@ -202,7 +202,7 @@ test('native CPU shadow is rate limited, diagnostic only and never changes the r
     }finally{f.probe.dispose();}
 });
 
-function directionalFixture({probePolicy,nativeBuildingSweep,hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null,nativeRayMayHit=()=>true}={}){
+function directionalFixture({probePolicy,mobileProbePacing,depthScopeEnabled,nativeBuildingSweep,hitDistance=2,rayCost=0,rayPlaneZ=null,sourceName='buildings',nativeShadow=null,nativeRayMayHit=()=>true}={}){
     const C=require('../../web/cesium/index.cjs');let time=1000,job=0,rays=0,depths=0,revision=0,selected=true,source=true,otherRevision=0;
     const timers=new Map(),listeners=new Set(),feature={content:{tile:{computedTransform:Array.from({length:16},(_,i)=>i%5===0?1:0)}}},excluded={};
     const a={longitude:8.2,latitude:46.8,height:130},origin=C.Cartesian3.fromDegrees(a.longitude,a.latitude,a.height),enu=C.Transforms.eastNorthUpToFixedFrame(origin);
@@ -220,7 +220,7 @@ function directionalFixture({probePolicy,nativeBuildingSweep,hitDistance=2,rayCo
             return {object:feature,position:C.Ray.getPoint(ray,distance)};},
         postRender:{addEventListener:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}}}};
     const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>true,now:()=>time,exclusionRevision:()=>otherRevision,residencySignature:()=>String(otherRevision),
-        probePolicy,nativeBuildingSweep,nativeShadow,nativeRayMayHit,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
+        probePolicy,mobileProbePacing,depthScopeEnabled,nativeBuildingSweep,nativeShadow,nativeRayMayHit,nativeRaySource:(f,requireSelected)=>f===feature&&source&&(!requireSelected||selected)?sourceName:false,nativeRayRevision:()=>revision,nativeRayExclusions:()=>[excluded],
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     probe.setEnabled(true);probe.setDiagnosticsEnabled(true);
     return {probe,pos,viewer,flush(){for(const f of listeners)f();for(const [id,f] of [...timers]){timers.delete(id);f();}},rays:()=>rays,depths:()=>depths,
@@ -514,4 +514,15 @@ test('exception in optional depth scope retains the ordinary GPU fallback',()=>{
     f.probe.setEnabled(true);
     f.probe.collision(f.a,f.b);f.flush();
     assert.equal(f.attempts(),1);f.probe.dispose();
+});
+
+test('mobile limited costly miss keeps the fresh independent depth follow-up eligible',()=>{
+    const f=directionalFixture({hitDistance:60,rayCost:30,probePolicy:()=>'limited',
+        mobileProbePacing:true,depthScopeEnabled:()=>true});
+    const sample=()=>{f.probe.collision(f.pos(0,0,100),f.pos(.1,0,100));f.flush();};
+    try{
+        sample();assert.equal(f.rays(),1);assert.equal(f.depths(),0);
+        f.advance(400);sample();assert.equal(f.rays(),1);assert.equal(f.depths(),1);
+        assert.equal(f.probe.diagnostics().mobileDepthPriority,1);
+    }finally{f.probe.dispose();}
 });

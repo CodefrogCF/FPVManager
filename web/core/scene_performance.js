@@ -94,7 +94,7 @@
         const engine=ua.match(/(?:Chrome|Chromium)\/([\d.]+)/)?.[1]??null;
         return {vendor,renderer,unmasked,webglVersion,chromiumVersion:engine};
     }
-    function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),hitchContext=()=>null,flightStage=()=>null,
+    function create(viewer,{now=()=>performance.now(),capacity=240,resources=()=>({}),hitchContext=()=>null,flightStage=()=>null,nativeRenderCounters=null,
         isContinuous=()=>false,isForeground=()=>globalThis.document?.visibilityState!=='hidden',gpuContext=()=>viewer.scene.context?._gl,
         Observer=globalThis.PerformanceObserver,visibilityTarget=globalThis.document,
         requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),onAnimationGap=()=>{},onStart=()=>{}}={}){
@@ -139,6 +139,35 @@
             preparationMsInLongGaps:0,outsideSceneMsInLongGaps:0,physicsMsInLongGaps:0,snapshotMsInLongGaps:0,microHitches:0,microCadenceNear1s:0,microCadenceNear2s:0});
         const stallTotals=()=>({total:stallBucket(),firstTurn:stallBucket(),reverse:stallBucket(),afterReverse:stallBucket()});
         let stalls=stallTotals(),previousStage=null,lastSnapshotAt=-Infinity,previousPhysicsTotal=0,previousSnapshotTotal=0;
+        const renderNames=['buildings','structures','vegetation'];
+        const renderMetrics=['tiles','commands','triangles'];
+        const renderBucket=()=>({frames:0,comparableFrames:0,changedFrames:0,
+            longGaps:0,longGapsAfterChange:0,layers:Object.fromEntries(renderNames.map(name=>[name,
+                Object.fromEntries(renderMetrics.map(metric=>[metric,{samples:0,peak:null,changed:0,positiveDelta:0}]))]))});
+        const renderTotals=()=>({total:renderBucket(),firstTurn:renderBucket(),reverse:renderBucket(),afterReverse:renderBucket()});
+        let nativeRenderWork=renderTotals(),lastNativeCounts=null,lastNativeChange=null;
+        function renderBuckets(stage){const phase=stage==='speed-curve'?'firstTurn':stage==='speed-reverse'?'reverse':stage==='speed-west'?'afterReverse':null;
+            return phase?[nativeRenderWork.total,nativeRenderWork[phase]]:[nativeRenderWork.total];}
+        function observeNativeRender(){
+            if(!nativeRenderCounters||!isContinuous()||lastFrame===null){lastNativeCounts=null;lastNativeChange=null;return;}
+            let current;try{current=nativeRenderCounters();}catch(_){lastNativeCounts=null;lastNativeChange=null;return;}
+            if(!current){lastNativeCounts=null;lastNativeChange=null;return;}
+            let comparable=false,changed=false;
+            for(const bucket of renderBuckets(previousStage)){
+                bucket.frames++;
+                for(const name of renderNames)for(const metric of renderMetrics){
+                    const v=current[name]?.[metric],old=lastNativeCounts?.[name]?.[metric],m=bucket.layers[name][metric];
+                    if(!Number.isSafeInteger(v)||v<0)continue;
+                    m.samples++;m.peak=Math.max(m.peak??0,v);
+                    if(!Number.isSafeInteger(old)||old<0)continue;
+                    comparable=true;
+                    if(v!==old){changed=true;m.changed++;m.positiveDelta+=Math.max(0,v-old);}
+                }
+                if(comparable)bucket.comparableFrames++;
+                if(changed)bucket.changedFrames++;
+            }
+            lastNativeCounts=current;lastNativeChange=comparable?changed:null;
+        }
         // Cadence uses relatively slow frames, not every frame of a low-FPS run.
         // Count consecutive anomalous intervals only; this indicates recurrence,
         // not an attribution to a timer. Keep state outside exported buckets.
@@ -193,6 +222,9 @@
                 physicsMs:Math.round(Math.max(0,physicsTotalMs-previousPhysicsTotal)*10)/10,
                 snapshotMs:Math.round(Math.max(0,snapshotTotalMs-previousSnapshotTotal)*10)/10};
 
+            if(gap>100&&lastNativeChange!==null)for(const bucket of renderBuckets(previousStage)){
+                bucket.longGaps++;if(lastNativeChange)bucket.longGapsAfterChange++;
+            }
             const baseline=cadence??16.67;
             const hitch=gap>=Math.max(33.34,baseline*1.8);
             const context=hitch||gap>100?hitchContext({start:lastFrame,end:lastFrame+gap}):null;
@@ -224,7 +256,7 @@
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
             hitchCount=hitches.length=0;previousGapAt=hitchPeak=cadence=previousRender=null;
-            stalls=stallTotals();microAt.clear();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
+            stalls=stallTotals();nativeRenderWork=renderTotals();lastNativeCounts=null;lastNativeChange=null;microAt.clear();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
             drawSampler.reset();snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;
@@ -269,12 +301,12 @@
                 const continuous=isContinuous();
                 if(gap>=1&&(gap<=250||(continuous&&gap<60000)))record(interval,intervalCount++,gap);
                 if(continuous&&previousRender!==null&&gap>=1&&gap<60000)noteGap(gap);
-                else {previousGapAt=cadence=null;microAt.clear();}
+                else {lastNativeCounts=null;lastNativeChange=null;previousGapAt=cadence=null;microAt.clear();}
             }
             updateEnd=null;previousPhysicsTotal=physicsTotalMs;previousSnapshotTotal=snapshotTotalMs;
             previousRender=null;previousStage=flightStage();
             lastFrame=noteVisibility()&&Number.isFinite(frameStart)?frameStart:null;
-            if(lastFrame===null){previousGapAt=cadence=null;microAt.clear();}
+            if(lastFrame===null){lastNativeCounts=null;lastNativeChange=null;previousGapAt=cadence=null;microAt.clear();}
         }
         function post(){
             drawSampler.finish(true);gpuSampler?.post();
@@ -282,7 +314,7 @@
             const elapsed=now()-frameStart;frameStart=null;
             if(Number.isFinite(elapsed)&&elapsed>=0&&elapsed<60000){
                 if(isContinuous()&&lastFrame!==null)previousRender=Math.round(elapsed*10)/10;
-                record(render,renderCount++,elapsed);allFrames++;
+                record(render,renderCount++,elapsed);allFrames++;observeNativeRender();
                 if(sceneStart!==null){const total=now()-sceneStart;if(Number.isFinite(total)&&total>=0&&total<60000)record(sceneCpu,sceneCount++,total);}
                 sceneStart=null;
             }
@@ -374,6 +406,7 @@
                 physicsPhaseTiming,physicsHeightCache:resource.physicsHeightCache??null,activeFlightBenchmark:resource.activeFlightBenchmark??null,physicsPhases:Object.fromEntries([...physicsPhases].map(([name,p])=>[name,{...p}])),flightStartup:resource.flightStartup??null,
                 pendingTerrainTiles:resource.pendingTerrainTiles??null,scenery:resource.scenery??null,flightPhysics:resource.flightPhysics??null,
                 frameHitches:{count:hitchCount,peak:hitchPeak,recent:{...hitches}},
+                nativeRenderWork:JSON.parse(JSON.stringify(nativeRenderWork)),
                 frameStalls:{total:{...stalls.total},firstTurn:{...stalls.firstTurn},reverse:{...stalls.reverse},afterReverse:{...stalls.afterReverse}},
                 framePacingMs:{p50:intervalStats.p50,p95:intervalStats.p95,max:intervalStats.max},
                 over33Ms:intervalMs.filter(ms=>ms>33.34).length,

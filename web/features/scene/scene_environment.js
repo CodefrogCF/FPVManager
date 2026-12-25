@@ -496,29 +496,30 @@
         function syncNativeFar(enabled){
             if(nativeFar===enabled)return;
             nativeFar=enabled;
+            // Mobile Sprint paces requests without changing the visual LOD policy.
+            if(mobile)return;
             for(const key of ['buildings','structures']){
                 const t=layers[key].tileset;if(!t||(urls[key]??sources[key])!==sources[key])continue;
                 const policy=options(key);
                 for(const [name,fallback] of Object.entries(farDefaults)){const value=policy[name]??fallback;if(t[name]!==value)t[name]=value;}
             }
         }
-        function nativeDistantSseScale(key,tile){
+        function nativeDistantEligible(key,tile){
             if(!nativeFar||!flightFocus||flightFocus.paused||
-                !['buildings','structures'].includes(key)||(urls[key]??sources[key])!==sources[key])return 1;
+                !['buildings','structures'].includes(key)||(urls[key]??sources[key])!==sources[key])return false;
             const distance=tile?._distanceToCamera;
-            // Do not touch the near visual/physical envelope, or unknown bounds.
-            if(!Number.isFinite(distance)||distance<=450)return 1;
+            if(!Number.isFinite(distance)||distance<=450)return false;
             const sphere=tile?.boundingSphere??tile?.boundingVolume?.boundingSphere,c=sphere?.center;
-            if(!c||![c.x,c.y,c.z,sphere.radius].every(Number.isFinite)||sphere.radius<0||
-                segmentGap(sphere,flightFocus.current,flightFocus.ahead)<=300||nativeGeometryInterested(tile))return 1;
-            // Additional optional distance ramp: 1x at 450 m, up to 3x at
-            // 1800 m. Do not edit the chosen tileset-wide SSE or RF admission.
-            return 1+2*Math.min(1,(distance-450)/1350);
+            return !!c&&[c.x,c.y,c.z,sphere.radius].every(Number.isFinite)&&sphere.radius>=0&&
+                segmentGap(sphere,flightFocus.current,flightFocus.ahead)>300&&!nativeGeometryInterested(tile);
+        }
+        function nativeDistantSseScale(key,tile){
+            if(mobile||!nativeDistantEligible(key,tile))return 1;
+            return 1+2*Math.min(1,(tile._distanceToCamera-450)/1350);
         }
         function nativeDistantRequestLimit(key,tile){
-            // Use the same high-clearance/protected flight & RF envelope as
-            // visual SSE. Unknown scope, low flight, pause and Standard bypass.
-            if(nativeDistantSseScale(key,tile)<=1)return null;
+            // Request pacing is independent of visual LOD changes on mobile.
+            if(!nativeDistantEligible(key,tile))return null;
             return key==='buildings'?(mobile?2:4):(mobile?1:2);
         }
         function nativeProcessBudget(key){
@@ -526,17 +527,19 @@
             // Mapping, startup, pause and unknown/custom content use the
             // original Cesium path. The current native priority queue is kept.
             if(!flightFocus||flightFocus.paused||(urls[key]??sources[key])!==sources[key])return null;
-            return flightSprint?({buildings:2,structures:1.5,vegetation:1}[key]??null):
+            return flightSprint?((mobile?{buildings:3,structures:2.5,vegetation:1.5}:{buildings:2,structures:1.5,vegetation:1})[key]??null):
                 ({buildings:4,structures:3,vegetation:2}[key]??null);
         }
         function options(key){
             const base=baseOptions(key);
             if(flightSprint&&(key==='buildings'||key==='structures')){
                 base.loadSiblings=false;
-                base.cullRequestsWhileMoving=true;
-                base.cullRequestsWhileMovingMultiplier=24;
+                if(!mobile){
+                    base.cullRequestsWhileMoving=true;
+                    base.cullRequestsWhileMovingMultiplier=24;
+                }
             }
-            if(nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key]){
+            if(!mobile&&nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key]){
                 // Distance-dependent relaxation, not a global base SSE change.
                 base.dynamicScreenSpaceError=true;
                 base.dynamicScreenSpaceErrorDensity=.0008;
@@ -1388,6 +1391,16 @@
                 return result();
             },
             setDiagnosticsEnabled(enabled){if(enabled){diagnostics??={};}else diagnostics=null;bridgeSupports?.setDiagnosticsEnabled?.(enabled);},
+            nativeRenderCounters(){
+                // Three owned tilesets, no traversal or per-tile allocations.
+                return Object.fromEntries(Object.entries(layers).map(([key,l])=>{
+                    const t=l.tileset,s=t?.statistics??t?._statistics;
+                    const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+                    return [key,{tiles:t?.show===true?count(s?.selected??s?.numberOfTilesSelected):0,
+                        commands:t?.show===true?count(s?.numberOfCommands):0,
+                        triangles:t?.show===true?count(s?.numberOfTrianglesSelected):0}];
+                }));
+            },
             resourceStats(){
                 let resident=0,visible=0,pending=0,estimatedTilesetBytes=0;
                 for(const l of Object.values(layers)){
@@ -1422,7 +1435,7 @@
                             .map(stage=>[stage,experiment.meshStageFailures[stage]])),
                         failedManifestSamples:Array.isArray(experiment.failedManifests)?experiment.failedManifests.length:null}:null;
                     return [key,{state:l.phase,visible:t?.show===true,rootLoading:!!l.pending,cpuTilesetUpdate:updateTiming(d),cpuTilesetPrePassesUpdate:updateTiming(d,'prePasses'),
-                        layerFailed:!!l.failed,verticalQualification,nativeDistantDetail:nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key],partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
+                        layerFailed:!!l.failed,verticalQualification,nativeSprintStrategy:flightSprint?(mobile?'stable-mobile':'distant-desktop'):'standard',nativeProcessBudgetMs:nativeProcessBudget(key),nativeDistantRequestPacing:nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key],nativeDistantDetail:!mobile&&nativeFar&&['buildings','structures'].includes(key)&&(urls[key]??sources[key])===sources[key],partialReason:l.phase==='partial'?(l.failed?'tile-failure':experiment?.quarantined?'global-vertical-quarantine':'unknown'):null,tileFailureCount:l.tileFailureCount??0,
                         tileLoads:l.residency?.loads??0,tileUnloads:l.residency?.unloads??0,tileReloads:l.residency?.reloads??0,tileRapidReloads:l.residency?.rapidReloads??0,tileUnidentifiedLoads:l.residency?.unidentifiedLoads??0,tileHistoryEvictions:l.residency?.historyEvictions??0,sharedCacheBorrowedMiB:key==='structures'&&t&&urbanBuildingPolicy(key)?Math.max(0,t.cacheBytes/1048576-urbanBuildingPolicy(key).maximum):0,sharedCacheReclaims:l.cacheReclaims??0,
                         renderableLoads:l.residency?.renderableLoads??0,renderableUnloads:l.residency?.renderableUnloads??0,
                         hierarchyLoads:l.residency?.hierarchyLoads??0,hierarchyUnloads:l.residency?.hierarchyUnloads??0,
@@ -6037,7 +6050,7 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,terrainProgress=()=>0,residencySignature=()=>null,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayMayHit=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0,probePolicy=()=>'standard',depthScopeEnabled=()=>false,nativeDepthScope=()=> 'unknown'}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayMayHit=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0,probePolicy=()=>'standard',mobileProbePacing=false,depthScopeEnabled=()=>false,nativeDepthScope=()=> 'unknown'}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),lastProgress=terrainProgress(),metrics=null;
@@ -6178,7 +6191,7 @@
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
         const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','PartitionRootsTested','PartitionRootsSelected','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
-        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),limitedDeferrals:0,probeSuppressed:0,depthScopeChecks:0,depthScopeSkipped:0,depthScopeOverlap:0,depthScopeUnknown:0,depthScopeMs:0,depthScopeReleases:0,splitDepthReads:0,costlyRayDepthDeferrals:0,terrainCooldownPreserved:0,rayScopeSkipped:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),limitedDeferrals:0,mobileDepthPriority:0,probeSuppressed:0,depthScopeChecks:0,depthScopeSkipped:0,depthScopeOverlap:0,depthScopeUnknown:0,depthScopeMs:0,depthScopeReleases:0,splitDepthReads:0,costlyRayDepthDeferrals:0,terrainCooldownPreserved:0,rayScopeSkipped:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -6224,7 +6237,16 @@
                 if(ray==='costly'){
                     depthDue=true;
                     if(metrics)metrics.costlyRayDepthDeferrals++;
-                    if(limited)limitedUntil=now()+1400;
+                    if(limited){
+                        // Mobile keeps the independent depth follow-up eligible
+                        // once the bounded ray cooldown expires; do not make it
+                        // wait for the full additional open-space throttle.
+                        // A fresh target and the usual scope check are required.
+                        if(mobileProbePacing&&depthScopeEnabled()){
+                            limitedUntil=-Infinity;
+                            if(metrics)metrics.mobileDepthPriority++;
+                        }else limitedUntil=now()+1400;
+                    }
                 }
                 nextSampleAt=nextRayAt;return;
             }
