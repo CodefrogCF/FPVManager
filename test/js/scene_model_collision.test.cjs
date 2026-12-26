@@ -2,14 +2,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {FPVSceneModelCollision}=require('../../web/features/scene/scene_environment.js');
-function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope}={}){
+function fixture({top=130,ground=100,models=true,supported=true,cost=0,postRender=true,residencySignature=()=>null,nativeShadow=null,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope,highClearanceDepthScope}={}){
     let calls=0,time=1000,job=0,lastPoint=null;
     const timers=new Map(),listeners=new Set();
     const C={Cartographic:{fromDegrees:(longitude,latitude)=>({longitude,latitude})},SceneMode:{SCENE3D:3}};
     const viewer={scene:{mode:3,sampleHeightSupported:supported,
         sampleHeight:point=>{calls++;time+=cost;lastPoint=point;return top;},globe:{getHeight:()=>ground}}};
     if(postRender)viewer.scene.postRender={addEventListener:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
-    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope,
+    const probe=FPVSceneModelCollision.create(C,viewer,{hasVisibleModels:()=>models,now:()=>time,residencySignature,nativeShadow,terrainProgress,exclusionRevision,depthScopeEnabled,nativeDepthScope,highClearanceDepthScope,
         setTimer:fn=>{timers.set(++job,fn);return job;},clearTimer:id=>timers.delete(id)});
     const a={latitude:46.8,longitude:8.2,height:130},b={...a,longitude:8.200001};
     const render=()=>{for(const listener of listeners)listener();};
@@ -525,4 +525,22 @@ test('mobile limited costly miss keeps the fresh independent depth follow-up eli
         f.advance(400);sample();assert.equal(f.rays(),1);assert.equal(f.depths(),1);
         assert.equal(f.probe.diagnostics().mobileDepthPriority,1);
     }finally{f.probe.dispose();}
+});
+
+test('standard depth broad phase requires a slow read and current high clearance, releases on descent',()=>{
+    for(const cost of [11,12,35]){
+        let high=true,scope='clear';
+        const f=fixture({top:100,cost,highClearanceDepthScope:()=>high,nativeDepthScope:()=>scope});
+        f.probe.setEnabled(true);f.probe.setDiagnosticsEnabled(true);
+        const sample=()=>{f.probe.collision(f.a,f.b);f.flush();};
+        try{
+            sample();assert.equal(f.attempts(),1);
+            f.advance(600);sample();assert.equal(f.attempts(),cost>=12?1:2);
+            assert.equal(f.probe.diagnostics().costlyDepthScopeSkipped,cost>=12?1:0);
+            high=false;sample();assert.equal(f.attempts(),2);
+            high=true;scope='unknown';f.advance(600);sample();assert.equal(f.attempts(),3);
+            scope='overlap';f.advance(600);sample();assert.equal(f.attempts(),4);
+            scope='clear';f.probe.resetContacts();sample();assert.equal(f.attempts(),5);
+        }finally{f.probe.dispose();}
+    }
 });

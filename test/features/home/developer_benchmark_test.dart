@@ -178,6 +178,74 @@ void main() {
     );
   });
 
+  test('RF-off resident motion is separate from the RF-on qualification', () {
+    final variants = BenchmarkCase.nativeLayerStudyMatrix;
+    final resident = variants.firstWhere((v) => v.residentRenderControl);
+    final endpoint = <String, Object?>{
+      'scenario': resident.physicsScenario,
+      'courseMotionVerified': true,
+      'terminalReason': 'speed-course-completed',
+      'contacts': 0,
+      'speedTest': {'rfPublications': 0, 'rfValidSteps': 0},
+      'speedScenarioVerified': false,
+    };
+    final evidence = <String, Object?>{
+      'speedPlanReproduced': true,
+      'rfValidSnapshots': 0,
+      'rfRequestIdStart': 42,
+      'rfRequestIdEnd': 42,
+    };
+    expect(benchmarkSpeedEvidence(resident, endpoint, evidence), isTrue);
+    expect(benchmarkSpeedEvidence(variants.first, endpoint, evidence), isFalse);
+    evidence['rfRequestIdEnd'] = 43;
+    expect(benchmarkSpeedEvidence(resident, endpoint, evidence), isFalse);
+    evidence['rfRequestIdEnd'] = 42;
+    endpoint['courseMotionVerified'] = false;
+    expect(benchmarkSpeedEvidence(resident, endpoint, evidence), isFalse);
+    endpoint['courseMotionVerified'] = true;
+    endpoint['speedTest'] = {'rfPublications': 1, 'rfValidSteps': 0};
+    expect(benchmarkSpeedEvidence(resident, endpoint, evidence), isFalse);
+  });
+
+  test('local structure scope distinguishes absent candidates from validated residents', () {
+    final local = {
+      'failed': 0,
+      'rejectedRegions': 0,
+      'pending': 0,
+      'notRequested': 0,
+      'acceptedNotResident': 0,
+      'resident': 0,
+    };
+    final scope = <String, Object?>{
+      'local': local,
+      'radiusM': 150,
+      'manifestBoundsKnown': true,
+    };
+    final layer = <String, Object?>{
+      'visible': true,
+      'layerFailed': false,
+      'state': 'partial',
+      'partialReason': 'global-vertical-quarantine',
+      'tileFailureCount': 0,
+      'verticalQualification': {
+        'cameraMeshScope': scope,
+        'cameraQuarantined': false,
+        'cameraNotResident': false,
+        'cameraCoverageUnknown': false,
+      },
+    };
+    expect(benchmarkStructureScope(layer), 'no-local-candidates');
+    local['resident'] = 1;
+    expect(benchmarkStructureScope(layer), 'local-resident');
+    local['pending'] = 1;
+    expect(benchmarkStructureScope(layer), 'pending');
+    local.remove('pending');
+    expect(benchmarkStructureScope(layer), 'unknown');
+    layer['tileFailureCount'] = 1;
+    expect(benchmarkStructureScope(layer), 'layer-incomplete');
+    expect(benchmarkStructureScope(null), 'unobserved');
+  });
+
   test('resident comparison requires observed selection, quiet counters and terrain', () {
     final layer = {
       'visible': true,

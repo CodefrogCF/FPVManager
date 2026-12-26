@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.64] - 2026-12-26
+
+### Return-flight residency, depth readbacks and benchmark validation (+200)
+
+- In the desktop Balanced profile with at least 8 GiB reported device memory, allow the first existing structure reserve at 80% building occupancy when the building cache is already at its cap and sustained rapid reloads are observed. Preserve three-window admission, the stricter second reserve and all maximum budgets. Let eligible Balanced/Quality desktop flights grow the normal terrain cache from 512 to at most 768 tiles in two steps after sustained fast, high-clearance loading.
+- After an expensive Standard depth read, use the existing bounded native geometry test at high clearance. Keep GPU fallback on overlap, unknown scope and descent. Keep CPU sweeps, directional contacts, terrain, and RF independent.
+- Reuse identical, complete Swiss provider height batches for automatic tunnel fits for up to 90 seconds. Limit storage to 64 batches and 4,096 heights per provider. Recompute bridge picks, geometry, and cover checks. Reuse two instrumentation buffers for native rendering counters.
+- Correct the v8 resident controls' unintended dependency on RF publications. Require the complete motion course, unchanged RF request ID, zero RF work and the existing plan, residency and thermal checks. Report camera-local vertical scope, unexercised probe controls, and tunnel evidence separately. Keep full global layer and RF-enabled qualification strict.
+- Archive both Build 199 diagnostic exports (54 cases). No production approval is inferred from this matrix.
+
+
 ## [0.21.63] - 2026-12-25
 
 ### Device-specific Sprint and resident render isolation (+199)

@@ -183,6 +183,10 @@
         const targetedBenchmark=()=>benchmarkScript?.script==='acro-targeted-v2';
         const speedBenchmark=()=>targetedBenchmark()&&['speed-course','speed-slow-course','speed-probe-control','speed-terrain-course','native-slow-contact','native-fast-contact','native-structure-slow-contact','native-structure-fast-contact','native-roof-contact','native-deck-contact','bridge-pier-contact'].includes(benchmarkScript.scenario);
         const courseBenchmark=()=>speedBenchmark()&&benchmarkScript.scenario.startsWith('speed-');
+        // A diagnostic RF-off lap must still prove the same speed, turns,
+        // completion, and uninterrupted motion as the RF-enabled course.
+        const courseMotionVerified=()=>courseBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&
+            benchmarkV2.terminalReason==='speed-course-completed'&&(benchmarkScript.scenario==='speed-slow-course'?benchmarkV2.speedTest.peakHorizontalMs>=19&&benchmarkV2.speedTest.peakHorizontalMs<=22:benchmarkV2.speedTest.peakHorizontalMs>=49)&&(benchmarkV2.speedTest.curveCombinedRadians??0)>=Math.PI/3&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3);
         const nativeContactBenchmark=()=>speedBenchmark()&&!courseBenchmark();
         const fastContactBenchmark=()=>nativeContactBenchmark()&&benchmarkScript.scenario.includes('fast');
         const verticalContactBenchmark=()=>nativeContactBenchmark()&&['native-roof-contact','native-deck-contact'].includes(benchmarkScript.scenario);
@@ -2003,7 +2007,8 @@
                 geographicRfPlan:detail?benchmarkV2.geographicRfPlan:benchmarkV2.geographicRfPlan&&{point:benchmarkV2.geographicRfPlan.point,clearPoint:benchmarkV2.geographicRfPlan.clearPoint,transition:benchmarkV2.geographicRfPlan.transition,antennaHeight:benchmarkV2.geographicRfPlan.antennaHeight,pilot:benchmarkV2.geographicRfPlan.pilot,rangeMeters:benchmarkV2.geographicRfPlan.rangeMeters,plannedRangeMeters:benchmarkV2.geographicRfPlan.plannedRangeMeters??benchmarkV2.geographicRfPlan.rangeMeters,planningVersion:benchmarkV2.geographicRfPlan.planningVersion??1,altitudeEnvelopeFingerprint:benchmarkV2.geographicRfPlan.altitudeEnvelope?.reduce((h,v)=>Math.imul(h^Math.round(v*100),16777619)>>>0,2166136261)??null,clearHeight:benchmarkV2.geographicRfPlan.clearHeight,blockedHeight:benchmarkV2.geographicRfPlan.blockedHeight,pilotGround:benchmarkV2.geographicRfPlan.pilotGround,aircraftGround:benchmarkV2.geographicRfPlan.aircraftGround,plannedSeconds:benchmarkV2.geographicRfPlan.plannedSeconds},rfPlanning:benchmarkV2.rfPlanning??null,
                 ...(detail?{approachPlan:benchmarkV2.approachPlan,speedPlan:compactSpeedPlan(benchmarkV2.speedPlan)}:{}),speedTest:benchmarkV2.speedTest?{...benchmarkV2.speedTest,rfEvidence:detail?benchmarkV2.speedTest.rfEvidence:undefined}:null,
                 probeMode:benchmarkScript.scenario==='speed-probe-control'?'disabled':config.modelProbes,
-                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?benchmarkV2.terminalReason==='speed-course-completed'&&(benchmarkScript.scenario==='speed-slow-course'?benchmarkV2.speedTest.peakHorizontalMs>=19&&benchmarkV2.speedTest.peakHorizontalMs<=22:benchmarkV2.speedTest.peakHorizontalMs>=49)&&(benchmarkV2.speedTest.curveCombinedRadians??0)>=Math.PI/3&&benchmarkV2.speedTest.turns.some(t=>t.stage==='speed-reverse'&&t.maxChangeRadians>=Math.PI*2/3):benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
+                courseMotionVerified:courseMotionVerified(),
+                speedScenarioVerified:speedBenchmark()&&benchmarkBlocked===0&&benchmarkFailsafe===0&&benchmarkV2.speedTest.rfPublications>0&&(courseBenchmark()?courseMotionVerified():benchmarkV2.terminalReason==='native-target-contact'&&(fastContactBenchmark()?benchmarkV2.speedTest.impactHorizontalMs>=49:verticalContactBenchmark()?benchmarkV2.speedTest.impactSpeedMs>=1&&benchmarkV2.speedTest.impactSpeedMs<=4:benchmarkV2.speedTest.impactHorizontalMs>=1&&benchmarkV2.speedTest.impactHorizontalMs<=4)),completedManeuvers:benchmarkV2.completed,
                 minimumAgl:benchmarkV2.minimumAgl,peakAgl:benchmarkV2.peakAgl,maneuverSteps:benchmarkV2.maneuverSteps,interruptedManeuvers:benchmarkV2.interruptedManeuvers,
                 maneuversVerified:['roll','flip','dive','direction-change'].every(m=>benchmarkV2.completed.includes(m))&&benchmarkContacts===0&&benchmarkFailsafe===0&&benchmarkBlocked===0,
                 liveFailsafeHoldVerified:benchmarkScript.rfFailsafe===true&&!benchmarkScript.rfRescue&&benchmarkV2.liveHold===true&&!benchmarkV2.rfPremature&&benchmarkContacts===0&&benchmarkBlocked===0,
@@ -2013,6 +2018,10 @@
                 ...(detail?{finalAttitude:{...q},finalVelocity:{...velocity},finalRates:{...rates},finalWind:windInfo}: {})}:{})}:null,playbackPose,playbackEnd,enterTunnel,get active(){return active;},get pending(){return pending;},get flightId(){return operation;},get benchmarkStageName(){return benchmarkV2?.stage??null;},
             // Maintain bounded spatial probe admission during a slow high-clearance
             // reversal; ordinary limited cadence still requires real speed.
+            get highClearanceDepthScope(){
+                return active&&!paused&&Number.isFinite(ground)&&Number.isFinite(height)&&height-ground>=100&&
+                    Number.isFinite(velocity.up)&&velocity.up>=-5;
+            },
             get modelProbeScopeEnabled(){return config.modelProbes==='limited'&&active&&!paused&&
                 Number.isFinite(ground)&&Number.isFinite(height)&&height-ground>=80&&Number.isFinite(velocity.up)&&velocity.up>=-5;},
             get modelProbePolicy(){

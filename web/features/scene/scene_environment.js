@@ -263,6 +263,8 @@
         let diagnostics=null,lastBudgetCheck=-Infinity,buildingCollisionFrame=false,buildingCandidates={};
         const collisionGeometryIds=new WeakMap();let collisionGeometryId=0;
         const collisionId=value=>{if(!value||typeof value!=='object')return null;if(!collisionGeometryIds.has(value))collisionGeometryIds.set(value,++collisionGeometryId);return collisionGeometryIds.get(value);};
+        const nativeRenderKeys=Object.keys(sources);
+        const nativeCount=value=>Number.isSafeInteger(value)&&value>=0?value:null;
         const layers=Object.fromEntries(Object.keys(sources).map(key=>[key,{requested:false,tileset:null,pending:null,revision:0,
             phase:'hidden',failed:false,removers:[],lastStatus:null,timer:null,appliedOpacity:null,detailShader:null}]));
         let disposed=false,lighting=false,profile='balanced',credited=false,forestCredited=false,appliedTime=null,structuresOpacity=1;
@@ -778,9 +780,15 @@
                         // saturated windows with severe rapid reloads in dense
                         // scenes before spending the final 64 MiB. No new SSE.
                         const second=l.rapidReserveMiB===64;
+                        // At the building cap there is no unallocated growth
+                        // allowance left to borrow. Bern repeatedly cycled
+                        // structures with buildings at 87–88% of that cap.
+                        const building=layers.buildings.tileset,policy=urbanBuildingPolicy('buildings');
+                        const capped=policy&&building?.cacheBytes>=policy.maximum*mb;
                         const saturated=cycling&&occupancy>=.95&&rapid-previous.rapid>=(second?8:2)*dt&&
                             spare===0&&t.cacheBytes>=urban.maximum*mb&&layers.buildings.tileset?.show&&
-                            layers.buildings.tileset.totalMemoryUsageInBytes>=.9*layers.buildings.tileset.cacheBytes;
+                            Number.isFinite(building.totalMemoryUsageInBytes)&&
+                            building.totalMemoryUsageInBytes>=(capped&&!second ? .8 : .9)*building.cacheBytes;
                         l.rapidWindows=saturated?(l.rapidWindows??0)+1:0;
                         if(l.rapidWindows>=3){
                             l.rapidWindows=0;l.rapidReserveMiB=second?128:64;l.adaptiveCacheMiB=urban.maximum+64;l.borrowedMiB=0;
@@ -1391,15 +1399,15 @@
                 return result();
             },
             setDiagnosticsEnabled(enabled){if(enabled){diagnostics??={};}else diagnostics=null;bridgeSupports?.setDiagnosticsEnabled?.(enabled);},
-            nativeRenderCounters(){
-                // Three owned tilesets, no traversal or per-tile allocations.
-                return Object.fromEntries(Object.entries(layers).map(([key,l])=>{
-                    const t=l.tileset,s=t?.statistics??t?._statistics;
-                    const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
-                    return [key,{tiles:t?.show===true?count(s?.selected??s?.numberOfTilesSelected):0,
-                        commands:t?.show===true?count(s?.numberOfCommands):0,
-                        triangles:t?.show===true?count(s?.numberOfTrianglesSelected):0}];
-                }));
+            nativeRenderCounters(out={}){
+                for(const key of nativeRenderKeys){
+                    const t=layers[key].tileset,s=t?.statistics??t?._statistics,visible=t?.show===true;
+                    const entry=out[key]??={};
+                    entry.tiles=visible?nativeCount(s?.selected??s?.numberOfTilesSelected):0;
+                    entry.commands=visible?nativeCount(s?.numberOfCommands):0;
+                    entry.triangles=visible?nativeCount(s?.numberOfTrianglesSelected):0;
+                }
+                return out;
             },
             resourceStats(){
                 let resident=0,visible=0,pending=0,estimatedTilesetBytes=0;
@@ -4061,7 +4069,7 @@
         });
     }
     function create(C,viewer,emit=()=>{}, {sampleTerrain=async()=>[],ready=()=>true,
-        isSimulating=()=>false,getDeckTileset=null,now=()=>Date.now(),yieldToFrame=yieldSceneFrame,
+        isSimulating=()=>false,getDeckTileset=null,now=()=>Date.now(),yieldToFrame=yieldSceneFrame,terrainSampleOwner=()=>null,
         externalPortalUpdate=false,canReserveApertures=()=>true,sceneryPortalConflict=null,scenerySegmentConflict=null,sceneryHasBuildingReplacement=()=>true,sceneryReplacementRevision=()=>0}={}){
         let model=null,primitive=null,clipping=null,oldClipping=null,flight=false,collisionEnabled=false,revision=0,disposed=false,pending=false;
         const scene=viewer.scene;
@@ -4104,6 +4112,8 @@
                 replacedWindows:perf.replacedWindows,reusedWindows:perf.reusedWindows,newWindows:perf.newWindows,
                 candidates:autoDiagnostics.candidateCount??0,skipped:autoDiagnostics.skipped,
                 emptyWindowQueries:perf.emptyWindowQueries??0,
+                terrainBatchHits:perf.terrainBatchHits??0,terrainPointsReused:perf.terrainPointsReused??0,
+                terrainBatchRequests:perf.terrainBatchRequests??0,
                 rejectionCounts:{...autoDiagnostics.rejectionCounts},
                 geometryFailures:{...autoDiagnostics.geometryFailures},
                 terrainBatches:autoDiagnostics.terrainBatches??0,
@@ -4690,7 +4700,47 @@
                 }));
             });
         }
-        async function elevations(routeBatch,signal,refineCenterline=false){
+        // A failed cover check frequently triggers overlapping background
+        // windows. Reuse complete, identical provider batches only. Never
+        // retain rendered heights, bridge picks, failed fits or decisions.
+        const terrainBatchesByKey=new Map();
+        let terrainOwner=null,terrainPointCount=0;
+        async function automaticTerrain(points){
+            const owner=terrainSampleOwner();
+            if(owner!==terrainOwner){
+                terrainBatchesByKey.clear();terrainPointCount=0;terrainOwner=owner;
+            }
+            const eligible=owner&&points.length>0&&points.length<=1024&&
+                points.every(p=>finite(p.longitude)&&finite(p.latitude));
+            const key=eligible?points.map(p=>p.longitude+','+p.latitude).join('|'):null;
+            const cached=key&&terrainBatchesByKey.get(key);
+            if(cached){
+                const age=now()-cached.at;
+                if(age>=0&&age<90000){
+                    if(perf){
+                        perf.terrainBatchHits=(perf.terrainBatchHits??0)+1;
+                        perf.terrainPointsReused=(perf.terrainPointsReused??0)+points.length;
+                    }
+                    return cached.heights.slice();
+                }
+                terrainPointCount-=cached.heights.length;terrainBatchesByKey.delete(key);
+            }
+            if(perf)perf.terrainBatchRequests=(perf.terrainBatchRequests??0)+1;
+            const heights=await sampleTerrain(points);
+            if(key&&!disposed&&terrainOwner===owner&&terrainSampleOwner()===owner&&
+                Array.isArray(heights)&&heights.length===points.length&&
+                points.every((_,i)=>finite(heights[i]))&&!terrainBatchesByKey.has(key)){
+                while(terrainPointCount+points.length>4096||terrainBatchesByKey.size>=64){
+                    const oldest=terrainBatchesByKey.keys().next().value;
+                    terrainPointCount-=terrainBatchesByKey.get(oldest).heights.length;
+                    terrainBatchesByKey.delete(oldest);
+                }
+                terrainBatchesByKey.set(key,{at:now(),heights:heights.slice()});
+                terrainPointCount+=points.length;
+            }
+            return heights;
+        }
+        async function elevations(routeBatch,signal,refineCenterline=false,automatic=false){
             const sourceEndpoints=route=>{
                 if(!route.partial)return [];
                 const ends=(route.originalEndpoints||[]).map(p=>({longitude:p[0],latitude:p[1]}));
@@ -4738,7 +4788,8 @@
             let terrainError=null;
             if(missing.length){
                 try{
-                    const sampled=await sampleTerrain(missing.map(i=>allPoints[i]),signal);
+                    const points=missing.map(i=>allPoints[i]);
+                    const sampled=automatic?await automaticTerrain(points):await sampleTerrain(points,signal);
                     if(Array.isArray(sampled))for(let j=0;j<missing.length;j++){
                         if(finite(sampled[j]))heights[missing[j]]=sampled[j];
                     }
@@ -5078,7 +5129,7 @@
                 let result={heights:[],terrainError:null};
                 if(pending.length){
                     terrainBatches++;terrainRoutes+=pending.length;
-                    result=await elevations(pending,undefined,refine);
+                    result=await elevations(pending,undefined,refine,true);
                 }
                 if(token!==autoRevision||disposed){
                     for(const entry of added)removePrimitive(entry.primitive);
@@ -5723,7 +5774,7 @@
             apertureRevision:()=>apertureRevision,apertureCapacity,setFlightApertures,updateApertureFrame,
             setAutomaticEnabled,setAutomaticRoutes,setPerformanceProfile,diagnostics,setDiagnosticsEnabled,performanceDiagnostics,
             get flight(){return flight;},get model(){return model;},stop,
-            dispose(){if(disposed)return;flightApertures=false;stop();clearAuto();removeAutoClipFrame?.();disposed=true;},status(){return {ready:!!model,flight,pending,
+            dispose(){if(disposed)return;terrainBatchesByKey.clear();terrainOwner=null;terrainPointCount=0;flightApertures=false;stop();clearAuto();removeAutoClipFrame?.();disposed=true;},status(){return {ready:!!model,flight,pending,
                 collisionEnabled,autoEnabled,autoCount:autoModels.length,quality:model?.quality??null};}};
     }
     return {procedural,importSections,importGeoreferencedMesh,validateSections,validateTriMesh,
@@ -6050,7 +6101,7 @@
     'use strict';
     const MIN_INTERVAL_MS=350,MAX_INTERVAL_MS=2500,MAX_CACHE_AGE_MS=500;
     function create(C,viewer,{hasVisibleModels=()=>false,extraVisualOnly=()=>[],exclusionRevision=()=>0,terrainProgress=()=>0,residencySignature=()=>null,now=()=>performance.now(),
-        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayMayHit=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0,probePolicy=()=>'standard',mobileProbePacing=false,depthScopeEnabled=()=>false,nativeDepthScope=()=> 'unknown'}={}){
+        setTimer=setTimeout,clearTimer=clearTimeout,scheduler=null,nativeShadow=null,nativeBuildingSweep=null,nativeBuildingAllowed=()=>true,nativeStructureSweep=null,nativeStructureAllowed=()=>true,nativeRaySource=null,nativeRayAvailable=()=>true,nativeRayMayHit=()=>true,nativeRayExclusions=()=>[],nativeRayRevision=()=>0,probePolicy=()=>'standard',mobileProbePacing=false,highClearanceDepthScope=()=>false,depthScopeEnabled=()=>false,nativeDepthScope=()=> 'unknown'}={}){
         const scene=viewer.scene;
         let enabled=false,disposed=false,nextSampleAt=-Infinity,lastSampleMs=0,samples=0;
         let requested=null,cached=null,timer=null,lastExclusionRevision=exclusionRevision(),lastProgress=terrainProgress(),metrics=null;
@@ -6191,7 +6242,7 @@
         function endPhysicsFrame(){physicsFrame=false;frameSupported=frameExclusionRevision=frameBuildingAllowed=frameStructureAllowed=undefined;}
         const cpuReasons=['Layer','Visual','Portal','Mesh','NoCandidate','Other'];
         const cpuMetrics=prefix=>Object.fromEntries(['Queries','Hits','Unavailable','Partial','Budget','Nodes','Triangles','Ms','BroadRejected','PartitionRejects','PartitionRootsTested','PartitionRootsSelected','Candidates','Errors','Skipped',...cpuReasons.map(x=>'Unavailable'+x)].map(k=>[prefix+k,0]));
-        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),limitedDeferrals:0,mobileDepthPriority:0,probeSuppressed:0,depthScopeChecks:0,depthScopeSkipped:0,depthScopeOverlap:0,depthScopeUnknown:0,depthScopeMs:0,depthScopeReleases:0,splitDepthReads:0,costlyRayDepthDeferrals:0,terrainCooldownPreserved:0,rayScopeSkipped:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
+        function setDiagnosticsEnabled(value){if(value)metrics??={...cpuMetrics('buildingCpu'),...cpuMetrics('structureCpu'),limitedDeferrals:0,mobileDepthPriority:0,costlyDepthScopeChecks:0,costlyDepthScopeSkipped:0,probeSuppressed:0,depthScopeChecks:0,depthScopeSkipped:0,depthScopeOverlap:0,depthScopeUnknown:0,depthScopeMs:0,depthScopeReleases:0,splitDepthReads:0,costlyRayDepthDeferrals:0,terrainCooldownPreserved:0,rayScopeSkipped:0,rayCpuAlignedChecks:0,rayCpuAlignedContacts:0,rayAttempts:0,rayHits:0,rayExpired:0,raySelectionInvalidations:0,raySourceInvalidations:0,raySuperseded:0,rayNoPosition:0,rayOutOfReach:0,rayRejectedSource:0,rayBuildingHits:0,rayStructureHits:0,rayBuildingContacts:0,rayStructureContacts:0,rayMisses:0,rayFailures:0,rayMs:0,rayContacts:0,rayInvalidations:0,rayLatches:0,rayHeldContacts:0,rayHoldReleases:0,rayHoldInvalidations:0,queries:0,pickAttempts:0,pickFailures:0,pickMs:0,coherentProbeReuses:0,residencyInvalidations:0,exclusionInvalidations:0,unknownResidencySamples:0,targetResidencyInvalidations:0,unknownSpatialReuseRejected:0,nativeCpuShadow:nativeShadow?shadowMetrics():null};else {metrics=null;nextShadowAt=-Infinity;}}
         function probeObservation(){return cached?{longitude:cached.longitude,latitude:cached.latitude,top:cached.top,ground:cached.ground,
             ageMs:Math.max(0,now()-cached.at),residency:cached.residency===null?'unknown':'selected-content-identity',contactReported:!!cached.contactReported,
             fresh:now()-cached.at<=MAX_CACHE_AGE_MS}:null;}
@@ -6218,6 +6269,11 @@
                 for(const entity of source.entities?.values??[])results.push(entity);
             }
             return results;
+        }
+        // Standard mode only pays for the broad phase after an expensive
+        // readback. The depth test still runs on overlap or incomplete scope.
+        function costlyDepthEligible(){
+            return lastSampleMs>=12&&highClearanceDepthScope();
         }
         function sample(){
             timer=null;
@@ -6263,11 +6319,14 @@
             // frame, including progress reported since the last physics step.
             const progress=terrainProgress();
             if(lastProgress!==progress){cached=null;lastProgress=progress;}
-            // The bounded scope is used only by the optional high-clearance
-            // policy. Keep positive contacts, never cache a negative result,
+            // Check current resident geometry only at high clearance.
+            // Keep positive contacts, never cache a negative result,
             // and retry after at most 100 ms while streaming/moving.
             const d=metrics;
-            if(depthScopeEnabled()&&!heldRay&&!rayCached){
+            const optionalScope=depthScopeEnabled();
+            const costlyScope=!optionalScope&&policy==='standard'&&costlyDepthEligible();
+            if((optionalScope||costlyScope)&&!heldRay&&!rayCached){
+                if(d&&costlyScope)d.costlyDepthScopeChecks++;
                 const start=now();let scope='unknown';
                 try{scope=nativeDepthScope(target.to);}catch(_){/* retain normal depth fallback */}
                 if(d){
@@ -6276,7 +6335,7 @@
                     else if(scope!=='clear')d.depthScopeUnknown++;
                 }
                 if(scope==='clear'){
-                    if(d)d.depthScopeSkipped++;
+                    if(d){d.depthScopeSkipped++;if(costlyScope)d.costlyDepthScopeSkipped++;}
                     scopeDeferred=true;nextSampleAt=now()+100;return;
                 }
             }
@@ -6317,7 +6376,7 @@
         const removePost=scene.postRender?.addEventListener?.(schedule);
         function resetContacts(){
             endPhysicsFrame();gpuProbes.length=0;gpuProbeCount=0;releaseHeld('reset');requested=cached=rayCached=null;
-            depthDue=false;scopeDeferred=false;limitedUntil=nextSampleAt=nextShadowAt=nextRayAt=-Infinity;
+            depthDue=false;scopeDeferred=false;lastSampleMs=0;limitedUntil=nextSampleAt=nextShadowAt=nextRayAt=-Infinity;
             if(timer!==null){clearTimer(timer);timer=null;}
         }
         function setEnabled(value){
@@ -6381,7 +6440,7 @@
                 depthDue=false;scopeDeferred=false;requested=null;return false;
             }
             if(policy!=='limited')limitedUntil=-Infinity;
-            if(scopeDeferred&&!depthScopeEnabled()){
+            if(scopeDeferred&&!depthScopeEnabled()&&!(policy==='standard'&&costlyDepthEligible())){
                 scopeDeferred=false;nextSampleAt=-Infinity;
                 if(metrics)metrics.depthScopeReleases++;
             }

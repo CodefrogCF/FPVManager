@@ -342,3 +342,18 @@ test('native render work correlates previous frame count changes with phase-spec
         p.stop();p.start();assert.equal(p.snapshot().nativeRenderWork.total.frames,0);
     }finally{p.dispose();}
 });
+
+test('native frame counters rotate two buffers and restart phase aggregation on reset',()=>{
+    let time=0,count=0;
+    const buffers=new Set(),scene={preRender:new Event(),postRender:new Event()};
+    const p=create({scene},{now:()=>time,isContinuous:()=>true,flightStage:()=>'speed-reverse',
+        nativeRenderCounters:out=>{buffers.add(out);out.buildings??={};out.buildings.tiles=++count;return out;}});
+    const frame=()=>{time+=20;scene.preRender.fire();time+=3;scene.postRender.fire();};
+    try{
+        p.start();for(let i=0;i<20;i++)frame();
+        assert.equal(buffers.size,2);
+        assert.equal(p.snapshot().nativeRenderWork.reverse.changedFrames,19);
+        p.stop();p.start();frame();frame();
+        assert.equal(p.snapshot().nativeRenderWork.reverse.changedFrames,1);
+    }finally{p.dispose();}
+});

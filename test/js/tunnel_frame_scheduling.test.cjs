@@ -215,3 +215,24 @@ test('grade conflicts trigger a consistent detailed centreline on a new flight w
         assert.deepEqual(sizes,[14,17]);
     }finally{f.service.dispose();}
 });
+
+test('automatic tunnel batches reuse exact provider data only across matching fresh windows',async()=>{
+    let clock=0,owner={},requests=0,fail=false;
+    const f=fixture({now:()=>clock,terrainSampleOwner:()=>owner,
+        sampleTerrain:async points=>{requests++;return points.map(()=>fail?NaN:500);}});
+    f.service.setDiagnosticsEnabled(true);
+    const refresh=async()=>{
+        f.service.setAutomaticEnabled(false);f.service.setAutomaticEnabled(true);
+        return f.service.setAutomaticRoutes([routes[0]],pose(0));
+    };
+    try{
+        await refresh();assert.equal(requests,1);
+        clock=2000;await refresh();assert.equal(requests,1);
+        assert.equal(f.service.performanceDiagnostics().visual.terrainBatchHits,1);
+        assert.equal(f.service.performanceDiagnostics().visual.terrainPointsReused,14);
+        clock=90000;await refresh();assert.equal(requests,2);
+        owner={};await refresh();assert.equal(requests,3);
+        owner={};fail=true;await refresh();await refresh();assert.equal(requests,5);
+        owner=null;fail=false;await refresh();await refresh();assert.equal(requests,7);
+    }finally{f.service.dispose();}
+});

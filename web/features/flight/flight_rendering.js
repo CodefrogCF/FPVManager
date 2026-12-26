@@ -370,10 +370,26 @@
         }
         return false;
     }
-    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{},mobileSprint=false}={}){
+    function createStreamingBudget(globe,{now=()=>performance.now(),regionalTerrain=()=>false,fog,onSprint=()=>{},mobileSprint=false,desktopHeadroom=false}={}){
         let flightStreaming='standard',terrainHorizon='standard',savedFog=null,siblings,descendants;
         let fast=false,fastUntil=0,sprintActive=false,horizontalSpeed=0,turnRate=0,lastFastAt=-Infinity,turnHoldUntil=0,turnCarryFrames=0;
         let fastFrames=0,pacedFrames=0,sprintFrames=0,minSlice=null;
+        let reserveEligible=false,reserveBase=null,reserveMs=0,reserveGrowths=0;
+        function retainReturnTerrain(point,elapsed){
+            if(!reserveEligible||reserveGrowths>=2||regionalTerrain())return;
+            // Count actual high-speed backlog time, never an idle gap. Two
+            // bounded steps retain return terrain without forcing requests.
+            if(point.paused||!Number.isFinite(point.agl)||point.agl<100||
+                !Number.isFinite(point.verticalSpeed)||point.verticalSpeed< -5){
+                reserveMs=0;return;
+            }
+            if(horizontalSpeed<30||globe.tilesLoaded!==false||elapsed<=0||elapsed>250)return;
+            reserveMs+=elapsed;
+            if(reserveMs<2000||!Number.isFinite(globe.tileCacheSize)||globe.tileCacheSize>=768)return;
+            reserveBase??=globe.tileCacheSize;
+            globe.tileCacheSize=Math.min(768,globe.tileCacheSize+128);
+            reserveMs=0;reserveGrowths++;
+        }
         function sprint(value){
             if(value===sprintActive)return;
             sprintActive=value;
@@ -405,11 +421,13 @@
             if(globe.maximumScreenSpaceError!==value){globe.maximumScreenSpaceError=value;changes++;}
         }
         return {
-            start(mode='standard',view='standard'){
+            start(mode='standard',view='standard',profile='balanced'){
                 if(!['standard','paced','sprint'].includes(mode)||!['standard','reduced','near'].includes(view))
                     throw Error('Invalid terrain streaming parameters');
                 if(active)this.stop();
                 flightStreaming=mode;horizon(view);
+                reserveEligible=desktopHeadroom&&!mobileSprint&&['balanced','quality'].includes(profile)&&!regionalTerrain();
+                reserveBase=null;reserveMs=reserveGrowths=0;
                 fastFrames=pacedFrames=sprintFrames=turnCarryFrames=0;minSlice=null;lastFastAt=-Infinity;turnHoldUntil=0;
                 siblings=globe.preloadSiblings;descendants=globe.loadingDescendantLimit;
                 surface=globe._surface;
@@ -418,6 +436,8 @@
             },
             stop(){
                 if(active&&Number.isFinite(normalLoadSlice))surface._loadQueueTimeSlice=normalLoadSlice;
+                if(reserveBase!==null)globe.tileCacheSize=reserveBase;
+                reserveBase=null;reserveEligible=false;reserveMs=reserveGrowths=0;
                 sprint(false);horizon('standard');flightStreaming='standard';
                 fast=false;fastUntil=horizontalSpeed=turnRate=turnHoldUntil=0;lastFastAt=-Infinity;
                 active=false;reset();
@@ -453,6 +473,7 @@
                 if(fast)fastFrames++;
                 sprint(flightStreaming==='sprint'&&fast);
                 if(sprintActive)sprintFrames++;
+                retainReturnTerrain(point,elapsed);
                 const paced=!point.paused&&flightStreaming!=='standard';
                 if(paced)pacedFrames++;
                 const turning=turnRate>1.2;
@@ -518,7 +539,7 @@
             status:()=>({active,flightStreaming,terrainHorizon,horizonApplied:!!savedFog,
                 fast,sprintActive,sprintStrategy:flightStreaming==='sprint'?(mobileSprint?'stable-mobile':'distant-desktop'):'standard',horizontalSpeed,turnRate,fastFrames,pacedFrames,sprintFrames,turnCarryFrames,minLoadSliceMs:minSlice,
                 terrainScreenSpaceError:target,adjustments:changes,
-                terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,tileCacheSize:globe.tileCacheSize})
+                terrainLoadSliceMs:surface?._loadQueueTimeSlice,regionalSlices,backlogSlices,terrainReserveGrowths:reserveGrowths,terrainReserveEligible:reserveEligible,tileCacheSize:globe.tileCacheSize})
         };
     }
     // Cesium 1.145's scene JobScheduler otherwise allows 50 ms of
@@ -570,7 +591,7 @@
         const ray=new C.Ray(),location=new C.Cartographic();
         const euler={heading:0,pitch:0,roll:0},body={direction,up},view={destination,orientation:euler};
         const ellipsoid=viewer.scene.globe.ellipsoid;
-        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,mobileSprint,fog:viewer.scene.fog});
+        const streaming=createStreamingBudget(viewer.scene.globe,{now,regionalTerrain,onSprint,mobileSprint,desktopHeadroom:regionalDesktop,fog:viewer.scene.fog});
         const gpuBudget=createFlightGpuBudget(C,viewer.scene,{now});
         const meshPicker=createTerrainMeshPicker(C);
         const shaderWarmup=createTerrainShaderWarmup(C,viewer);
@@ -617,7 +638,7 @@
                 const samples=requestedMsaa(profile,msaaMode);
                 if(renderScale!==null&&(!Number.isFinite(renderScale)||renderScale<.4||renderScale>1))throw Error('Invalid render scale');
                 const settings=profiles[profile];
-                streaming.start(flightStreaming,terrainHorizon);gpuBudget.start(flightStreaming);
+                streaming.start(flightStreaming,terrainHorizon,profile);gpuBudget.start(flightStreaming);
                 viewer.scene.globe.maximumScreenSpaceError=2;
                 meshPicker.start();
                 // Choose one baseline before the physics/depth locks engage.

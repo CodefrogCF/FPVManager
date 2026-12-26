@@ -539,3 +539,22 @@ test('mobile Sprint keeps terrain LOD stable at clearance and uses a moderate lo
     assert.equal(globe.preloadSiblings,true);
     budget.stop();assert.equal(globe._surface._loadQueueTimeSlice,5);
 });
+
+test('desktop return terrain retention requires sustained high flight backlog and restores the cache',()=>{
+    for(const [desktopHeadroom,mobileSprint,profile,eligible] of [
+        [true,false,'balanced',true],[true,false,'quality',true],
+        [false,false,'balanced',false],[true,true,'balanced',false],[true,false,'performance',false]]){
+        let t=0;
+        const globe={tileCacheSize:512,tilesLoaded:false,maximumScreenSpaceError:2};
+        const b=createStreamingBudget(globe,{now:()=>t,desktopHeadroom,mobileSprint});
+        b.start('standard','standard',profile);
+        const fly=(n,extra={})=>{for(let i=0;i<n;i++){t+=100;b.update({agl:110,verticalSpeed:0,horizontalSpeed:50,...extra});}};
+        fly(30,{agl:NaN});fly(25,{verticalSpeed:-6});fly(25,{paused:true});
+        globe.tilesLoaded=true;fly(25);globe.tilesLoaded=false;
+        fly(19);assert.equal(globe.tileCacheSize,512);
+        fly(1);assert.equal(globe.tileCacheSize,eligible?640:512);
+        fly(80);assert.equal(globe.tileCacheSize,eligible?768:512);
+        assert.equal(b.status().terrainReserveGrowths,eligible?2:0);
+        b.stop();assert.equal(globe.tileCacheSize,512);
+    }
+});

@@ -1612,7 +1612,7 @@ function postToFlutter(message) {
             isContinuous:()=>flyer?.active===true&&!flyer.paused,
             onStart:()=>flightRenderer.resetHeightDiagnostics(),
             flightStage:()=>flyer?.benchmarkStageName,
-            nativeRenderCounters:()=>sceneEnvironment?.nativeRenderCounters?.(),
+            nativeRenderCounters:out=>sceneEnvironment?.nativeRenderCounters?.(out),
             hitchContext:({start,end})=>{
                 const stream=flightRenderer.streamingStatus();
                 return {step:flyer?.benchmarkStep,apertureRevision:tunnelVolumes?.apertureRevision?.(),
@@ -1644,6 +1644,9 @@ function postToFlutter(message) {
                 ready:terrainAvailable,
                 isSimulating:()=>!!benchmarkCooldown||flyer?.active===true,
                 sampleTerrain:sampleSceneTerrain,
+                terrainSampleOwner:()=>terrainAvailable()&&!regionalTerrain&&!regionalTerrainChanging&&
+                    !window.FPVMapProviderConfig?.prepared&&!window.FPVMapProviderConfig?.terrain&&
+                    terrainManager.provider?.availability?terrainManager.provider:null,
                 getDeckTileset:()=>sceneEnvironment?.structuresTileset?.(),
                 externalPortalUpdate:!!sceneEnvironment,canReserveApertures,
                 sceneryPortalConflict:(point,probes,query)=>sceneryManager?.tunnelPortalConflict(point,probes,query),
@@ -1692,6 +1695,7 @@ function postToFlutter(message) {
                     nativeRayAvailable:()=>!regionalTerrain&&!regionalTerrainChanging&&sceneEnvironment?.hasNativeCollisionModels()===true,
                     nativeRaySource:(feature,selected)=>!regionalTerrain&&!regionalTerrainChanging&&(sceneEnvironment?.nativeCollisionRaySource(feature,selected)??false),
                     nativeRayMayHit:(p,q)=>sceneEnvironment?.nativeCollisionRayMayHit(p,q)??true,
+                    highClearanceDepthScope:()=>flyer?.highClearanceDepthScope===true,
                     depthScopeEnabled:()=>flyer?.modelProbeScopeEnabled===true,
                     nativeDepthScope:point=>{
                         // Other geometry uses the original fallback unless it

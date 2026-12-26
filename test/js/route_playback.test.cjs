@@ -645,7 +645,7 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
         sim.playbackPose=()=>{throw Error('Speed test must not teleport');};
         const replay=create({simulator:sim,sampleGround:async points=>points.map(()=>1000)});
         await replay.prepareBenchmark(route,signal());await replay.start(route,signal());assert.equal(replay.status().duration,150);
-        sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
+        if(budgetMode!=='rf-off')sim.linkAssessment({observation:{id:42,quality:'valid',ageMs:0},controlLink:{quality:1}},{pilot:{...a,height:1002},rays:[{...a,height:1100}],assessment:{source:'sampledTerrain',sampleCount:2,visibility:'clear'}});
         replay.control({action:'resume'});
         const policies=new Set(),scopePolicies=new Set();
         for(let i=0;i<151*fps&&replay.status().phase!=='finished';i++){
@@ -680,6 +680,13 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     assert.equal(slowCourse.speedTest.requestedSpeedMs,20);
     assert.ok(slowCourse.speedTest.peakHorizontalMs>=19&&slowCourse.speedTest.peakHorizontalMs<22);
     assert.deepEqual(slowCourse.speedPlan,course.speedPlan);
+    for(const scenario of ['speed-course','speed-probe-control']){
+        const clean=await run(scenario,60,true,false,false,'rf-off');
+        assert.equal(clean.courseMotionVerified,true);
+        assert.equal(clean.speedTest.rfPublications,0);
+        assert.equal(clean.speedScenarioVerified,false,'production RF gate remains strict');
+        assert.deepEqual(clean.speedPlan,course.speedPlan);
+    }
     const control=await run('speed-probe-control',60);
     assert.equal(control.speedScenarioVerified,true);
     assert.equal(control.probeMode,'disabled');
@@ -706,7 +713,7 @@ test('speed Acro matrix executes physical turns and native contact runs; no targ
     assert.ok(screened.speedTest.planningRays>1&&screened.speedTest.planningRays<=16);
     const missingCourse=await run('speed-course',60,true,false,false,'missing');
     assert.equal(missingCourse.terminalReason,'no-safe-course');
-    assert.equal(missingCourse.speedScenarioVerified,false);
+    assert.equal(missingCourse.speedScenarioVerified,false);assert.equal(missingCourse.courseMotionVerified,false);
     const repeat=await run('speed-course',30);assert.deepEqual(course,repeat);
     const slow=await run('native-slow-contact',60);assert.equal(slow.terminalReason,'native-target-contact');assert.equal(slow.speedScenarioVerified,true,JSON.stringify(slow.speedTest));
     const fast=await run('native-fast-contact',60);assert.equal(fast.terminalReason,'native-target-contact',JSON.stringify({stage:fast.stage,steps:fast.steps,events:fast.events,speed:fast.speedTest}));assert.equal(fast.speedScenarioVerified,true,JSON.stringify(fast.speedTest));assert.ok(fast.speedTest.corridorChecks>0);assert.equal(fast.speedTest.corridorChecks,fast.speedTest.corridorPartialChecks);assert.equal(fast.speedTest.corridorBudgetChecks,0);const finalStage=fast.events.find(x=>x.stage==='native-final');assert.ok(Math.abs(Math.atan2(Math.sin(finalStage.heading-fast.approachPlan.direction),Math.cos(finalStage.heading-fast.approachPlan.direction)))<=8*Math.PI/180);

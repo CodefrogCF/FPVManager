@@ -3586,3 +3586,62 @@ These extra controls are diagnostic-only and increase runtime. Use the same
 route/settings on both devices, avoid remote streaming if practical, and record
 the actual remote-session, power and thermal conditions. Production native
 vertical coverage and full-scene frame pacing remain release gates.
+
+
+### Build 200 — measured cache pressure, readbacks and RF-off controls
+
+The two Build 199 Bern Altstadt v8 exports contain 27 runs each (432 Windows
+and 404 Android measured samples). Both have the same route hash as the prior
+run on the respective platform. See
+`tool/benchmarks/reference/devices_build199_2026-12-26_summary.json` for hashes,
+original statuses, phase totals, probe and worker counters and local scope.
+Neither the phone model nor remote streaming state is identified by the exports.
+
+* Windows recorded 74 intervals above 100 ms across the entire matrix. Terrain
+  was pending in 51, and the previous render occupied more than half of 49.
+  These categories overlap. In the repeated case, 410 structure reloads included
+  108 rapid reloads. The 96 MiB base was saturated while buildings consumed
+  504 of 576 MiB, preventing both borrowing and the former first-reserve test.
+  The first 64 MiB reserve now also admits that capped case after three qualifying
+  windows. The second still needs at least 90% building pressure. Validate using
+  `rapidReserveMiB`, `tileRapidReloads`, `tileReloads` and total memory.
+* A desktop reporting at least 8 GiB can retain up to 128 extra terrain tiles
+  after each two accumulated seconds of pending loads at >=30 m/s, >=100 m AGL
+  and vertical speed >=-5 m/s, up to 768, for Balanced and Quality. No forced
+  loads. Gaps over 250 ms do not count. Regional DGM5 keeps its own policy.
+  Inspect `flightBudget.terrainReserveGrowths` and `tileCacheSize`. The higher
+  limits can increase resident memory. The original size is restored on exit.
+* Android recorded 129 intervals above 100 ms. 127 spent over half their time
+  outside the measured render/preparation callbacks. GPU probes accounted for
+  over half of 42 intervals. No terrain backlog was recorded at these gap
+  observations. The repeated case had 23 long intervals and zero native layer
+  loads. Causes can overlap and the remaining time includes scheduling and
+  uninstrumented work. Eight cases reached severe or higher thermal status.
+* After a depth read taking >=12 ms, Standard can skip a subsequent depth read
+  only at >=100 m AGL, vertical speed >=-5 m/s, and a clear current native
+  scope. Recheck after 100 ms. Incomplete geometry, ambiguous bounds and
+  unsupported providers retain the normal depth fallback. Watch
+  `costlyDepthScopeChecks`, `costlyDepthScopeSkipped`, `pickMs`, `pickAttempts`
+  and positive contacts. No changes to RF, CPU collision or normal visual LOD.
+* Several Android tunnel-on passes recorded zero admissions and repeated cover
+  rejections. Compare `tunnelEvidence`, `geometryFailures.cover`,
+  `terrainBatchRequests`, `terrainBatchHits`, and `terrainPointsReused`.
+  Only exact complete ordered provider queries for automatic fitting are eligible.
+  Manual imports, provider transitions, custom/regional terrain, failed queries,
+  bridge checks, and geometry decisions cannot supply a cached fit.
+* The Build 199 resident controls disabled RF as requested but the course gate
+  required a publication. Build 200 validates motion and actual RF inactivity
+  separately for these two cases. Both Android controls showed quiet native and
+  terrain counters but severe heat. Windows still had 21 and 12 building loads
+  and nonzero terrain progress. Retain the original evidence and rerun v8.
+  The no-layer/no-infrastructure/no-probe case can have no model source to
+  suppress. This is labeled separately and cannot prove suppression.
+* All 433 retained observations with structures requested had zero local mesh
+  candidates. `structureCameraScopeSamples` distinguishes this from a resident
+  candidate, missing evidence and unresolved candidates. National quarantine,
+  failed coverage and incomplete infrastructure still block full qualification.
+
+For comparison use the unchanged 27-case v8 matrix, same route, raster and
+profile per device. Check both case-level status and thermal readings.
+Release qualification still requires the separate reference suites described
+by `tool/quality/check_benchmark_qualification.py`.

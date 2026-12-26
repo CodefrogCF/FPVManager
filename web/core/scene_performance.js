@@ -146,11 +146,19 @@
                 Object.fromEntries(renderMetrics.map(metric=>[metric,{samples:0,peak:null,changed:0,positiveDelta:0}]))]))});
         const renderTotals=()=>({total:renderBucket(),firstTurn:renderBucket(),reverse:renderBucket(),afterReverse:renderBucket()});
         let nativeRenderWork=renderTotals(),lastNativeCounts=null,lastNativeChange=null;
-        function renderBuckets(stage){const phase=stage==='speed-curve'?'firstTurn':stage==='speed-reverse'?'reverse':stage==='speed-west'?'afterReverse':null;
-            return phase?[nativeRenderWork.total,nativeRenderWork[phase]]:[nativeRenderWork.total];}
+        // Reuse two independent records so postRender never overwrites
+        // the adjacent frame used by the delta calculation.
+        const renderBuffers=[{},{}];
+        const renderBucketsByPhase=new Map();
+        function renderBuckets(stage){
+            const phase=stage==='speed-curve'?'firstTurn':stage==='speed-reverse'?'reverse':stage==='speed-west'?'afterReverse':null;
+            if(!renderBucketsByPhase.has(phase))
+                renderBucketsByPhase.set(phase,phase?[nativeRenderWork.total,nativeRenderWork[phase]]:[nativeRenderWork.total]);
+            return renderBucketsByPhase.get(phase);
+        }
         function observeNativeRender(){
             if(!nativeRenderCounters||!isContinuous()||lastFrame===null){lastNativeCounts=null;lastNativeChange=null;return;}
-            let current;try{current=nativeRenderCounters();}catch(_){lastNativeCounts=null;lastNativeChange=null;return;}
+            let current;try{current=nativeRenderCounters(renderBuffers[lastNativeCounts===renderBuffers[0]?1:0]);}catch(_){lastNativeCounts=null;lastNativeChange=null;return;}
             if(!current){lastNativeCounts=null;lastNativeChange=null;return;}
             let comparable=false,changed=false;
             for(const bucket of renderBuckets(previousStage)){
@@ -256,7 +264,7 @@
         const samples=(buffer,count)=>Array.from(buffer.slice(0,Math.min(capacity,count)));
         function reset(){
             hitchCount=hitches.length=0;previousGapAt=hitchPeak=cadence=previousRender=null;
-            stalls=stallTotals();nativeRenderWork=renderTotals();lastNativeCounts=null;lastNativeChange=null;microAt.clear();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
+            stalls=stallTotals();nativeRenderWork=renderTotals();renderBucketsByPhase.clear();lastNativeCounts=null;lastNativeChange=null;microAt.clear();previousStage=null;lastSnapshotAt=-Infinity;previousPhysicsTotal=previousSnapshotTotal=0;
             drawSampler.reset();snapshotCount=snapshotTotalMs=snapshotMaxMs=0;renderCount=0;intervalCount=0;allFrames=0;lastFrame=null;frameStart=null;
             physicsCount=0;physicsTotalMs=0;physicsMaxMs=0;physicsPhases.clear();gpuCount=0;
             updateCount=sceneCount=rafCount=betweenCount=0;updateStart=updateEnd=sceneStart=lastRaf=null;

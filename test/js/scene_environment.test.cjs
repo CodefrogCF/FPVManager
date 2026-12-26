@@ -1239,3 +1239,24 @@ test('mobile Sprint keeps visual SSE stable while restricting only distant reque
         assert.equal(building.maximumScreenSpaceError,base);
     }finally{f.manager.dispose();}
 });
+
+test('balanced desktop at the building cap admits a first structure reserve at Bern occupancy',async()=>{
+    let clock=0,q;
+    q=fixture((_url,options)=>Promise.resolve({...q.tile(options),tileLoad:new Event(),tileUnload:new Event()}),
+        {urbanBuildingStreaming:true,deviceMemoryGiB:8,now:()=>clock});
+    q.set({structures:true,buildings:true});await flush();
+    const t=q.manager.structuresTileset(),b=q.manager.buildingsTileset(),mb=1048576;
+    b.cacheBytes=576*mb;b.totalMemoryUsageInBytes=504*mb;t.cacheBytes=96*mb;
+    const tick=()=>{t.totalMemoryUsageInBytes=t.cacheBytes;clock+=1000;q.viewer.scene.preUpdate.fire();};
+    const churn=()=>{for(let i=0;i<12;i++){
+        const tile={_contentResource:{url:'https://test/bern'+i}};
+        t.tileUnload.fire(tile);t.tileLoad.fire(tile);
+    }tick();};
+    try{
+        tick();churn();churn();assert.equal(t.cacheBytes,96*mb);
+        churn();assert.equal(t.cacheBytes,160*mb);
+        for(let i=0;i<6;i++)churn();
+        assert.equal(t.cacheBytes,160*mb,'second reserve still requires >=90% building pressure');
+        assert.equal(b.cacheBytes,576*mb);assert.equal(t.maximumScreenSpaceError,24);
+    }finally{q.manager.dispose();}
+});

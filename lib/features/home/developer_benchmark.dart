@@ -1434,6 +1434,69 @@ Map<String, Object?> benchmarkStreamingDelta(
   return output;
 }
 
+/// Keep RF-on scenarios strict. Only the two explicit resident controls
+/// require a completed speed course with zero RF work.
+bool benchmarkSpeedEvidence(BenchmarkCase variant, Map endpoint, Map result) {
+  if (result['speedPlanReproduced'] != true) return false;
+  if (!variant.residentRenderControl) {
+    return endpoint['speedScenarioVerified'] == true;
+  }
+  final speed = endpoint['speedTest'];
+  return !variant.rf &&
+      endpoint['scenario'] == variant.physicsScenario &&
+      endpoint['courseMotionVerified'] == true &&
+      endpoint['terminalReason'] == 'speed-course-completed' &&
+      endpoint['contacts'] == 0 &&
+      speed is Map &&
+      speed['rfPublications'] == 0 &&
+      speed['rfValidSteps'] == 0 &&
+      result['rfValidSnapshots'] == 0 &&
+      result['rfRequestIdStart'] is int &&
+      result['rfRequestIdStart'] == result['rfRequestIdEnd'];
+}
+
+/// A local observation is narrower than national coverage. Never use it to
+/// override the full layer gate, even if all sampled camera scopes are clear.
+String benchmarkStructureScope(Object? layer) {
+  if (layer is! Map || layer['visible'] != true) return 'unobserved';
+  if (layer['layerFailed'] != false ||
+      layer['tileFailureCount'] != 0 ||
+      !['ready', 'partial', 'loading'].contains(layer['state']) ||
+      layer['state'] == 'partial' &&
+          layer['partialReason'] != 'global-vertical-quarantine') {
+    return 'layer-incomplete';
+  }
+  final q = layer['verticalQualification'];
+  final scope = q is Map ? q['cameraMeshScope'] : null;
+  final local = scope is Map ? scope['local'] : null;
+  if (q is! Map ||
+      scope is! Map ||
+      local is! Map ||
+      scope['manifestBoundsKnown'] != true ||
+      scope['radiusM'] is! num ||
+      (scope['radiusM'] as num) < 150 ||
+      q['cameraCoverageUnknown'] != false) {
+    return 'unknown';
+  }
+  if (q['cameraQuarantined'] == true) return 'quarantined';
+  if (q['cameraNotResident'] == true) return 'not-resident';
+  if (q['cameraQuarantined'] != false || q['cameraNotResident'] != false) {
+    return 'unknown';
+  }
+  for (final key in [
+    'failed',
+    'rejectedRegions',
+    'notRequested',
+    'pending',
+    'acceptedNotResident',
+  ]) {
+    if (local[key] is! int || local[key] < 0) return 'unknown';
+    if (local[key] > 0) return key;
+  }
+  if (local['resident'] is! int || local['resident'] < 0) return 'unknown';
+  return local['resident'] == 0 ? 'no-local-candidates' : 'local-resident';
+}
+
 /// Qualification is deliberately stricter than a warm HTTP cache. Missing
 /// counters, changed generations, empty selection or pending terrain fail closed.
 Map<String, Object?> benchmarkResidentRenderEvidence(
@@ -2946,6 +3009,7 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             final visibleLayers = <String>{};
             final observedLayerSettings = <String>{};
             final incompleteLayers = <String>{};
+            final structureScopes = <String, int>{};
             final incompleteLayerReasons = <String, int>{};
             final inactiveLayerIncompleteReasons = <String, int>{};
             var modelMaxReadyDeficit = 0,
@@ -3424,6 +3488,16 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       (scene['gpuRenderMs'] as Map)['enabled'] ==
                           variant.gpuTiming;
                 }
+                if (variant.structures) {
+                  final scope = benchmarkStructureScope(
+                    layerStats is Map ? layerStats['structures'] : null,
+                  );
+                  structureScopes.update(
+                    scope,
+                    (n) => n + 1,
+                    ifAbsent: () => 1,
+                  );
+                }
                 if (layerStats is Map) {
                   for (final layer in variant.layers.entries) {
                     final layerSample = layerStats[layer.key];
@@ -3770,6 +3844,10 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                             'nativeProcessBudgetMs',
                             'nativeDistantRequestPacing',
                             'nativeDistantDetail',
+                            'rapidReserveMiB',
+                            'cacheBytes',
+                            'cacheOccupancy',
+                            'sharedCacheBorrowedMiB',
                           ])
                             key: layer[key],
                         },
@@ -3804,6 +3882,8 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       'costlyRayDepthDeferrals',
                       'rayScopeSkipped',
                       'probeSuppressed',
+                      'costlyDepthScopeChecks',
+                      'costlyDepthScopeSkipped',
                       'depthScopeChecks',
                       'depthScopeSkipped',
                       'depthScopeOverlap',
@@ -3825,6 +3905,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                       probes is Map &&
                       probes['rayAttempts'] == 0 &&
                       probes['pickAttempts'] == 0;
+                  result['probeControlEvidence'] =
+                      result['probeDisabledVerified'] != true
+                      ? 'unverified'
+                      : result['probeControlExercised'] == true
+                      ? 'suppression-observed'
+                      : !variant.buildings &&
+                            !variant.structures &&
+                            !variant.vegetation &&
+                            variant.infrastructure?.models == false
+                      ? 'no-model-source'
+                      : 'no-suppression-observed';
                 }
                 result['streamingSettingsApplied'] =
                     result['mobileBuildingCacheVerified'] != false &&
@@ -3988,9 +4079,11 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   'native-structure-fast-contact' ||
                   'native-roof-contact' ||
                   'native-deck-contact' ||
-                  'bridge-pier-contact' =>
-                    endpoint['speedScenarioVerified'] == true &&
-                        result['speedPlanReproduced'] == true,
+                  'bridge-pier-contact' => benchmarkSpeedEvidence(
+                    variant,
+                    endpoint,
+                    result,
+                  ),
                   _ => endpoint['maneuversVerified'] == true,
                 };
               }
@@ -4115,6 +4208,9 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
             }
             result['visibleLayers'] = visibleLayers.toList();
             result['incompleteLayers'] = incompleteLayers.toList();
+            if (variant.structures) {
+              result['structureCameraScopeSamples'] = structureScopes;
+            }
             result['incompleteLayerReasons'] = incompleteLayerReasons;
             result['inactiveLayerIncompleteReasons'] =
                 inactiveLayerIncompleteReasons;
@@ -4198,8 +4294,17 @@ class DeveloperBenchmark extends ChangeNotifier with WidgetsBindingObserver {
                   diagnosticsObserved && collisionPreferenceVerified;
               result['tunnelPreferenceVerified'] =
                   diagnosticsObserved && tunnelPreferenceVerified;
+              result['tunnelEvidence'] =
+                  !diagnosticsObserved || !tunnelPreferenceVerified
+                  ? 'unverified'
+                  : tunnelObserved
+                  ? 'admitted'
+                  : infra.tunnels
+                  ? 'enabled-no-admission'
+                  : 'disabled';
               result['infrastructureVerified'] =
                   diagnosticsObserved &&
+                  tunnelPreferenceVerified &&
                   collisionPreferenceVerified &&
                   vectorObserved == infra.vectors &&
                   modelObserved == infra.models &&
